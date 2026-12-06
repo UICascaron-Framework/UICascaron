@@ -6,7 +6,7 @@ version: 1.0.0
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-03, FC-TEM-04, FC-TEM-05, FC-TEM-06, FC-TEM-07, FC-TEM-08, FC-ANEXO-99]
@@ -38,22 +38,22 @@ obligatoria (`fw-ok`) impide que un cambio rompa lo que ya funcionaba, y cuatro 
 corre en cada teléfono.
 
 El hilo conductor es una demo que se compila y se prueba: está en
-[`Demo/`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md) y toma su dominio de la app
+[`Demo/`](Demo/README.md) y toma su dominio de la app
 `MovilidadUrbana.MAUI` del laboratorio Lab-E2E.WebBlazor. Todo lo que la guía afirma remite a un archivo de la demo, a
 una fuente o a un folio del expediente 0001; lo que no se pudo verificar está marcado. El antecedente es el borrador del
 PO, `Framework-APP.md`, que está en esta carpeta como insumo **fuera del conjunto**: la guía lo cita, no lo reemplaza
-ni lo enlaza como parte de ella (ver [`FC-ANEXO-99` §8](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#8-insumos-fuera-del-conjunto-y-apartamientos-declarados)).
+ni lo enlaza como parte de ella (ver [`FC-ANEXO-99` §8](99-Anexos.md#8-insumos-fuera-del-conjunto-y-apartamientos-declarados)).
 
 **Cómo leer las referencias.** Este documento es el **único índice** del conjunto (P10). Las marcas entre paréntesis
-remiten a la evidencia y están todas en el [glosario](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#1-glosario):
+remiten a la evidencia y están todas en el [glosario](99-Anexos.md#1-glosario):
 
 | Marca | Qué es | Dónde se consulta |
 | --- | --- | --- |
-| **P1**…**P13** | Las trece decisiones de la mesa evaluadora del expediente 0001 (por ejemplo, P2 = canal de actualización) | [Folio 037](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md), tabla de decisiones |
-| **folio NNN** | Cada actuación numerada del expediente 0001 | [`FC-ANEXO-99` §4](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#4-trazabilidad-a-folios) |
-| **E01**, **E02**, **E03** | Los tres ensayos que corrieron la técnica de verdad | [`FC-ANEXO-99` §4](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#4-trazabilidad-a-folios) |
+| **P1**…**P13** | Las trece decisiones de la mesa evaluadora del expediente 0001 (por ejemplo, P2 = canal de actualización) | [Folio 037](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md), tabla de decisiones |
+| **folio NNN** | Cada actuación numerada del expediente 0001 | [`FC-ANEXO-99` §4](99-Anexos.md#4-trazabilidad-a-folios) |
+| **E01**, **E02**, **E03** | Los tres ensayos que corrieron la técnica de verdad | [`FC-ANEXO-99` §4](99-Anexos.md#4-trazabilidad-a-folios) |
 | **r01**…**r18** | Los rojos provocados de la compuerta, numerados en E02 `rojos-compuerta.md` | [§7](#7-los-rojos-provocados) |
-| **PO** | El dueño del producto (quien pidió la guía y decide) | [Glosario](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#1-glosario) |
+| **PO** | El dueño del producto (quien pidió la guía y decide) | [Glosario](99-Anexos.md#1-glosario) |
 
 ## 2. Para quién es y qué tiene que traer
 
@@ -82,26 +82,26 @@ digital ni integración continua. Esos cuatro temas se explican acá.
 
 | Si querés… | Leé |
 | --- | --- |
-| **Leerlo todo de corrido** | El libro unificado [`MAUI-Framework-Developer-Guide`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/MAUI-Framework-Developer-Guide.md): reúne este documento y los temas en un solo texto autocontenido. Esta guía sigue siendo el índice |
-| **Aprender** la técnica en orden | Este documento de corrido, después [`00-Marco`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/00-Marco.md) y los temas `01` a `07` |
+| **Leerlo todo de corrido** | El libro unificado [`MAUI-Framework-Developer-Guide`](MAUI-Framework-Developer-Guide.md): reúne este documento y los temas en un solo texto autocontenido. Esta guía sigue siendo el índice |
+| **Aprender** la técnica en orden | Este documento de corrido, después [`00-Marco`](00-Marco.md) y los temas `01` a `07` |
 | **Hacerlo ahora** | [§6 Ejercicios guiados](#6-ejercicios-guiados) |
-| **Evaluar** un PR o una decisión | Las «Preguntas guía» y «Criterios de calidad» de cada tema y [`FC-TEM-06`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md) |
+| **Evaluar** un PR o una decisión | Las «Preguntas guía» y «Criterios de calidad» de cada tema y [`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md) |
 
 Los documentos del conjunto:
 
 | Documento | Id | Qué contiene |
 | --- | --- | --- |
-| [00-Marco.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/00-Marco.md) | `FC-MARCO-REFERENCIA` | Siete escenarios, contextos, actores y mapa conceptual |
-| [01-Actualizacion-Sin-Tienda.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/01-Actualizacion-Sin-Tienda.md) | `FC-TEM-01` | N1: contenido descargable, canal firmado, activación, rollback, semilla |
-| [02-Cascaron-Puente-Y-Capacidades.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md) | `FC-TEM-02` | N2: puente, catálogo, predicado de compatibilidad, base local, outbox, encuestas como datos |
-| [03-Integracion-Y-Versionado.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/03-Integracion-Y-Versionado.md) | `FC-TEM-03` | N3: conceptos y alternativas de ramas, protección y líneas de versión |
-| [04-Estrategia-De-Pruebas.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/04-Estrategia-De-Pruebas.md) | `FC-TEM-04` | N4: capas, compuerta mínima, rojos provocados |
-| [05-La-Demo-Como-Caso-De-Estudio.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/05-La-Demo-Como-Caso-De-Estudio.md) | `FC-TEM-05` | N5: cómo está armada la demo, el caso base, el contenedor y el guion |
-| [06-Procedimientos-PR-Integracion-Versionado.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md) | `FC-TEM-06` | Pasos: `fw-ok`, ramas, protección de `main`, las cuatro líneas de versión, fusionar y publicar |
-| [07-Red-Y-Autenticacion.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/07-Red-Y-Autenticacion.md) | `FC-TEM-07` | Estado de red, política de acciones, OIDC + PKCE, desbloqueo con la seguridad del teléfono |
-| [08-Cohesion-Global.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/08-Cohesion-Global.md) | `FC-TEM-08` | Relaciones entre núcleos, contratos en cada borde, contradicciones resueltas |
-| [99-Anexos.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md) | `FC-ANEXO-99` | Glosario, fuentes, trazabilidad a folios, mapa guía↔demo, pendientes, verificación y apartamientos |
-| [Demo/README.md](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md) | — | Cómo se compila y se corre la demo, y su estado |
+| [00-Marco.md](00-Marco.md) | `FC-MARCO-REFERENCIA` | Siete escenarios, contextos, actores y mapa conceptual |
+| [01-Actualizacion-Sin-Tienda.md](01-Actualizacion-Sin-Tienda.md) | `FC-TEM-01` | N1: contenido descargable, canal firmado, activación, rollback, semilla |
+| [02-Cascaron-Puente-Y-Capacidades.md](02-Cascaron-Puente-Y-Capacidades.md) | `FC-TEM-02` | N2: puente, catálogo, predicado de compatibilidad, base local, outbox, encuestas como datos |
+| [03-Integracion-Y-Versionado.md](03-Integracion-Y-Versionado.md) | `FC-TEM-03` | N3: conceptos y alternativas de ramas, protección y líneas de versión |
+| [04-Estrategia-De-Pruebas.md](04-Estrategia-De-Pruebas.md) | `FC-TEM-04` | N4: capas, compuerta mínima, rojos provocados |
+| [05-La-Demo-Como-Caso-De-Estudio.md](05-La-Demo-Como-Caso-De-Estudio.md) | `FC-TEM-05` | N5: cómo está armada la demo, el caso base, el contenedor y el guion |
+| [06-Procedimientos-PR-Integracion-Versionado.md](06-Procedimientos-PR-Integracion-Versionado.md) | `FC-TEM-06` | Pasos: `fw-ok`, ramas, protección de `main`, las cuatro líneas de versión, fusionar y publicar |
+| [07-Red-Y-Autenticacion.md](07-Red-Y-Autenticacion.md) | `FC-TEM-07` | Estado de red, política de acciones, OIDC + PKCE, desbloqueo con la seguridad del teléfono |
+| [08-Cohesion-Global.md](08-Cohesion-Global.md) | `FC-TEM-08` | Relaciones entre núcleos, contratos en cada borde, contradicciones resueltas |
+| [99-Anexos.md](99-Anexos.md) | `FC-ANEXO-99` | Glosario, fuentes, trazabilidad a folios, mapa guía↔demo, pendientes, verificación y apartamientos |
+| [Demo/README.md](Demo/README.md) | — | Cómo se compila y se corre la demo, y su estado |
 
 Ruta de lectura sugerida:
 
@@ -134,7 +134,7 @@ Una app de tienda no puede actualizarse a sí misma por otro camino que la tiend
 **Qué significa para nosotros.** Lo que se actualiza tiene que correr **dentro** de un WebView y tocar el teléfono
 **indirectamente**. Por eso las pantallas son Blazor WebAssembly sin AOT (código intermedio interpretado dentro del
 WebView) y todo acceso al dispositivo pasa por un puente del cascarón. El detalle de Apple y de Play, y lo que queda sin
-verificar (`.wasm`), está en [`FC-TEM-01` §2.4](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/01-Actualizacion-Sin-Tienda.md#24-lo-que-permiten-las-tiendas-dos-citas-y-lo-que-implican).
+verificar (`.wasm`), está en [`FC-TEM-01` §2.4](01-Actualizacion-Sin-Tienda.md#24-lo-que-permiten-las-tiendas-dos-citas-y-lo-que-implican).
 
 ### 4.2 La arquitectura
 
@@ -171,29 +171,29 @@ flowchart TB
 ### 4.3 Las reglas que no se negocian
 
 1. **Bajar no es aplicar.** Lo nuevo se baja en segundo plano y se activa en el próximo
-   [arranque en frío](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#1-glosario) (la app se abre con su proceso cerrado), antes de mostrar (P2).
+   [arranque en frío](99-Anexos.md#1-glosario) (la app se abre con su proceso cerrado), antes de mostrar (P2).
 2. **Nada sin firma.** El índice se verifica con ECDSA P-256 antes de leer su contenido; vence a los 30 días (P2).
 3. **Hacia adelante.** No hay «bajar de versión» en el servidor: se publica una mayor o se retira la mala (P2).
 4. **El puente es un contrato.** Tabla de métodos + catálogo + transporte, con versión propia y prueba de instantánea
    (P3).
 5. **Lo pendiente no se toca.** Ninguna actualización ni cierre de sesión descarta respuestas sin enviar (P4, P13).
-6. **Ningún PR entra en rojo.** [`fw-ok`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#1-glosario) (el job que resume la compuerta) es el único check requerido de `main` y no admite omisiones silenciosas (P6).
+6. **Ningún PR entra en rojo.** [`fw-ok`](99-Anexos.md#1-glosario) (el job que resume la compuerta) es el único check requerido de `main` y no admite omisiones silenciosas (P6).
 
 ## 5. Recorrido con la demo
 
 Cada paso dice qué se ve y en qué tema se explica. Dos gestos se repiten:
 
-- **Abrir en frío**: cerrar la app del todo y volver a abrirla. Con `adb`, `adb shell am force-stop com.frameworkconcept.demo`
+- **Abrir en frío**: cerrar la app del todo y volver a abrirla. Con `adb`, `adb shell am force-stop com.uicascaron.demo`
   y tocar el ícono; a mano, quitarla de las recientes. Es lo que hace la función `arrancar` de
-  [`scripts/guion.sh`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/scripts/guion.sh) (L329–L344).
+  [`scripts/guion.sh`](Demo/scripts/guion.sh) (L329–L344).
 - **Diagnóstico**: el ítem «Diagnóstico» de la barra superior de la pantalla de contenido; también hay un botón
   «Diagnóstico» en las pantallas «WebView viejo» y «estado terminal»
-  ([`ContenidoPage.xaml`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Shell/Pages/ContenidoPage.xaml) L9,
-  [`WebViewViejoPage.xaml`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Shell/Pages/WebViewViejoPage.xaml) L23,
-  [`EstadoTerminalPage.xaml`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Shell/Pages/EstadoTerminalPage.xaml) L16). Los resultados citados son corridas reales: las del emulador
+  ([`ContenidoPage.xaml`](Demo/src/UICascaron.Shell/Pages/ContenidoPage.xaml) L9,
+  [`WebViewViejoPage.xaml`](Demo/src/UICascaron.Shell/Pages/WebViewViejoPage.xaml) L23,
+  [`EstadoTerminalPage.xaml`](Demo/src/UICascaron.Shell/Pages/EstadoTerminalPage.xaml) L16). Los resultados citados son corridas reales: las del emulador
 `fc-android-emu-hpdev` (Android 13, WebView 155) en los ensayos
-[E02](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md)
-y [E03](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md),
+[E02](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md)
+y [E03](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md),
 y las de esta guía sobre una copia de la demo.
 
 ### 5.1 La demo por dentro
@@ -201,14 +201,14 @@ y las de esta guía sobre una copia de la demo.
 Ocho proyectos: `Core` (dominio portado, contratos, actualizador, red y sesión como funciones puras), `Shell` (el
 cascarón MAUI), `Content` (Blazor WASM), `Tools` (claves, empaquetar, firmar, retirar, contrato), `Receptor` (doble de
 prueba del servidor) y tres suites (`Core.Tests`, `Update.Tests`, `Gate.Tests`). Detalle en
-[`FC-TEM-05`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/05-La-Demo-Como-Caso-De-Estudio.md).
+[`FC-TEM-05`](05-La-Demo-Como-Caso-De-Estudio.md).
 
 ### 5.2 Del caso base a pantallas descargables
 
 El caso base es un ABM de localidades y una encuesta de movilidad de tres pasos escritos en XAML. En la demo, el
 dominio y las reglas se copiaron tal cual (con mapa por archivo en
-[`MAPA-CASO-BASE.md`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/MAPA-CASO-BASE.md)), las
-pantallas pasaron a Razor (`src/FrameworkConcept.Content/Pages/`: `Inicio.razor`, `Localidades.razor`,
+[`MAPA-CASO-BASE.md`](Demo/MAPA-CASO-BASE.md)), las
+pantallas pasaron a Razor (`src/UICascaron.Content/Pages/`: `Inicio.razor`, `Localidades.razor`,
 `Encuesta.razor`) y la encuesta pasó a ser un dato:
 `definiciones/encuesta-movilidad/v1.json`.
 
@@ -233,7 +233,7 @@ En el paso 8 el puente decía 1.0.0 porque E02 es anterior al incremento de red 
 Con el APK compilado contra el emisor de ensayo (Keycloak en contenedor), E03 mostró el ingreso por el navegador del
 sistema, el desbloqueo con huella y con PIN, la banda «Sin conexión», la banda «Sin acceso al servidor», la reconexión
 automática en 6,4 s con el outbox vaciándose solo, y el cierre de sesión que conserva lo pendiente. Se explica en
-[`FC-TEM-07`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/07-Red-Y-Autenticacion.md).
+[`FC-TEM-07`](07-Red-Y-Autenticacion.md).
 
 Lo vigente en `main`: por defecto el ingreso y el desbloqueo son pantallas del contenido
 (`-p:FcPantallasDeSesion=Contenido`) con formulario propio (`-p:FcModoDeIngreso=Formulario`). El contenido pide
@@ -247,17 +247,17 @@ desde el 2026-10-30. Para repetir E03 tal cual: `-p:FcModoDeIngreso=Navegador`.
 ### 5.5 El PR que protege lo que funcionaba
 
 `scripts/ci-local.sh` corre los mismos pasos, en el mismo orden, que el workflow
-[`framework-concept-demo.yml`](/LAB/Lab-Documentos/Lab-Documentos/.github/workflows/framework-concept-demo.yml) en el
+[`framework-concept-demo.yml`](https://github.com/hdcm-dev/Lab-Documentos/blob/19fa5b9b4edd788e3c94485f5fa160e2df16af5d/.github/workflows/framework-concept-demo.yml) en el
 runner `[self-hosted, i7infra-dev]`. Los parches de `etapas/` provocan rojos. Se explica en
-[`FC-TEM-04`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/04-Estrategia-De-Pruebas.md) y
-[`FC-TEM-06`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md).
+[`FC-TEM-04`](04-Estrategia-De-Pruebas.md) y
+[`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md).
 
 ## 6. Ejercicios guiados
 
 Todos se corren desde la carpeta de la demo:
 
 ```bash
-cd LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo   # desde la raíz del espacio de trabajo
+cd Demo   # desde la raíz del repositorio
 ```
 
 Los ejercicios 1 a 5 no necesitan dispositivo. Los que modifican archivos (3, 4, 5, 6) conviene hacerlos en una copia
@@ -269,7 +269,7 @@ rsync -a --exclude bin --exclude obj --exclude salida ./ ../Demo-copia/ && cd ..
 ```
 
 Si ya copiaste con `cp -r`, `scripts/guion.sh limpiar` borra `salida/`, `bin/` y `obj/` y no toca `claves/` ni
-`semilla/` ([`guion.sh`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/scripts/guion.sh) L37 y
+`semilla/` ([`guion.sh`](Demo/scripts/guion.sh) L37 y
 L540–L544).
 
 ### Ejercicio 1 — Compilar sin instalar nada
@@ -277,7 +277,7 @@ L540–L544).
 **Objetivo.** Ver que el contenedor resuelve la cadena de herramientas.
 
 ```bash
-scripts/contenedor.sh dotnet build FrameworkConcept.Demo.SinMaui.slnf -c Release
+scripts/contenedor.sh dotnet build UICascaron.Demo.SinMaui.slnf -c Release
 ```
 
 **Qué tiene que pasar.** La primera vez se construye la imagen `fc-demo-build:<huella>` (unos minutos). Después:
@@ -293,11 +293,11 @@ scripts/ci-local.sh --hasta 4
 
 ```text
 === 2. Core.Tests ===
-Correctas! - Con error:     0, Superado:   211, Omitido:     0, Total:   211, Duración: 306 ms - FrameworkConcept.Core.Tests.dll (net10.0)
+Correctas! - Con error:     0, Superado:   211, Omitido:     0, Total:   211, Duración: 306 ms - UICascaron.Core.Tests.dll (net10.0)
 === 3. Update.Tests ===
-Correctas! - Con error:     0, Superado:   102, Omitido:     0, Total:   102, Duración: 628 ms - FrameworkConcept.Update.Tests.dll (net10.0)
+Correctas! - Con error:     0, Superado:   102, Omitido:     0, Total:   102, Duración: 628 ms - UICascaron.Update.Tests.dll (net10.0)
 === 4. Gate.Tests (FC_GATE_BASE=salida/compuerta/base) ===
-Correctas! - Con error:     0, Superado:    52, Omitido:     0, Total:    52, Duración: 436 ms - FrameworkConcept.Gate.Tests.dll (net10.0)
+Correctas! - Con error:     0, Superado:    52, Omitido:     0, Total:    52, Duración: 436 ms - UICascaron.Gate.Tests.dll (net10.0)
 ```
 
 *Salida registrada: imagen `fc-demo-build:f327f6144f9b`, copia de la demo fuera de git (base del PR vacía).*
@@ -305,7 +305,7 @@ Correctas! - Con error:     0, Superado:    52, Omitido:     0, Total:    52, Du
 Sin `--hasta`, la compuerta sigue con el publish del contenido y el APK (pasos 5 y 6).
 
 **Qué cambia según dónde lo corras.** El paso 0 arma la «base del PR» con lo publicado en la rama de destino, que por
-omisión es `origin/main` (encabezado de [`ci-local.sh`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/scripts/ci-local.sh) L13–L16):
+omisión es `origin/main` (encabezado de [`ci-local.sh`](Demo/scripts/ci-local.sh) L13–L16):
 
 | Dónde corrés | Qué informa el paso 0 | Qué esperar |
 | --- | --- | --- |
@@ -325,7 +325,7 @@ patch -R -p1 < etapas/M-13-codigo-postal-cinco-digitos.patch
 guía). Es el rojo con que se probará la protección de `main`.
 
 **Pregunta.** ¿Por qué el parche M-12 (cambiar sólo la constante) no serviría? Respuesta en
-[`etapas/README.md`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/etapas/README.md).
+[`etapas/README.md`](Demo/etapas/README.md).
 
 ### Ejercicio 4 — Un aviso que se vuelve error
 
@@ -365,7 +365,7 @@ scripts/guion.sh firmar
 Antes de empezar, en la copia: `scripts/guion.sh limpiar`. Si `salida/` trae un canal de otra corrida, `publicar v1`
 responde «RECHAZADO: P7: ya hay un paquete 1.0.0 distinto en el canal…» y `definicion v1` «ya estaba publicada,
 idéntica» (lo vio el lector sin contexto que recorrió esta guía; ver
-[bitácora 03](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/03-Verificacion-De-La-Guia.md)).
+[bitácora 03](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/03-Verificacion-De-La-Guia.md)).
 
 **Qué tiene que pasar.** Corrida de esta guía (2026-10-27 01:11 UTC, que es el 2026-10-26 22:11 en hora argentina;
 copia de la demo con `salida/` vacía), extracto:
@@ -388,20 +388,20 @@ avisa «cambia los datos que se recogen o comparten»: es el campo de tienda de 
 Editá en `definiciones/encuesta-movilidad/v1.json` el `"maximo": 110` de la edad a `111` y corré:
 
 ```bash
-scripts/contenedor.sh dotnet test tests/FrameworkConcept.Core.Tests -c Release
+scripts/contenedor.sh dotnet test tests/UICascaron.Core.Tests -c Release
 ```
 
 **Qué tiene que pasar.** 2 con error y 209 superadas. Las dos rojas son `V1CoincideConElDominio` y el caso
 «fuera de rango» de `ElValidadorEquivaleAlCasoBase`: NUnit muestra el nombre del caso, no el del método, porque el
 caso se nombra con `SetName("fuera de rango")`
-([`DefinicionTests.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/tests/FrameworkConcept.Core.Tests/DefinicionTests.cs) L64;
+([`DefinicionTests.cs`](Demo/tests/UICascaron.Core.Tests/DefinicionTests.cs) L64;
 recorrido del lector sin contexto, bitácora 03). Volvé el valor a 110. La compuerta de definiciones (`Gate.Tests`) además rechaza editar una pregunta
 publicada sin subir `version` frente a la base del PR (r07 de `rojos-compuerta.md`).
 
 ### Ejercicio 8 — El contenido en un navegador
 
 ```bash
-src/FrameworkConcept.Content/Testing/probar-en-navegador.sh
+src/UICascaron.Content/Testing/probar-en-navegador.sh
 ```
 
 **Qué tiene que pasar.** El contenido corre en Chromium headless con el puente simulado: 76 de 76 comprobaciones en E03
@@ -458,7 +458,7 @@ ingreso con clave», el realm es viejo: pará y volvé a levantar Keycloak para 
 `guion.sh apk` no reenvía esas dos propiedades. Para un modo distinto del de por defecto, el comando completo:
 
 ```bash
-dotnet build src/FrameworkConcept.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk \
+dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk \
   -p:FcCanal=dev -p:FcCanalUrl=<url> -p:FcOidcAutoridad=<emisor> -p:FcModoDeIngreso=Navegador
 ```
 
@@ -479,7 +479,7 @@ pública del túnel:
 - `FC_URL_CANAL=https://<host-publico>` y `FC_RID=android-arm64` al compilar;
 - `-p:FcOidcAutoridad` a juego con ese emisor;
 - el dispositivo, preparado como dice «Preparar el dispositivo» en el
-  [README de la demo](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md) (CA de usuario,
+  [README de la demo](Demo/README.md) (CA de usuario,
   bloqueo de pantalla).
 
 Al terminar: `infra/keycloak/keycloak.sh parar`, `scripts/guion.sh parar` y, si querés, `scripts/guion.sh limpiar`.
@@ -503,7 +503,7 @@ Al terminar: `infra/keycloak/keycloak.sh parar`, `scripts/guion.sh parar` y, si 
 
 | Limitación | Qué significa para vos | Fuente |
 | --- | --- | --- |
-| **TPR del moto g42 por encima del umbral** | El umbral de arranque (≤ 5 000 ms, máximo de 5 corridas) no se cumple: con el APK Release, el TPR medido fue de 6,9 a 7,3 s en régimen y de 9,2 s en el primer arranque. P1 prevé evaluar el modelo de reserva («C-min»). Para medirlo: APK Release (`guion.sh apk` compila en Debug; usá `dotnet build src/FrameworkConcept.Shell -c Release -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk …`) y `scripts/guion.sh tpr -H <host> -P <puerto> -s <serie>`, con la pantalla encendida y sin bloqueo (folio 042). En un teléfono la marca llega porque el cascarón la lee del WebView y la escribe con la etiqueta `FC` (folio 049). Detalle en «Medición del TPR» del [README de la demo](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md). El PO aprobó el dictamen 050: C-min no se adopta y se ensaya el arranque superpuesto. E04 (V1 dejó el régimen en ~4,8–5,2 s, pero el primer arranque siguió en 9,6 s) y V1S (V1 más la semilla firmada servida desde el APK: primer arranque recién instalado de 7,9 a 8,8 s) se midieron en ramas descartables que no se fusionaron (folios 052 y 053); `main` no contiene ninguno. Quedan abiertas para el PO: si la corrida recién instalada cuenta para el umbral, si V1 pasa a `main` y si se revisa el umbral o se mide C-min | E02 §5 H-A; folios 042, 047, 049, 050, 052 y 053 |
+| **TPR del moto g42 por encima del umbral** | El umbral de arranque (≤ 5 000 ms, máximo de 5 corridas) no se cumple: con el APK Release, el TPR medido fue de 6,9 a 7,3 s en régimen y de 9,2 s en el primer arranque. P1 prevé evaluar el modelo de reserva («C-min»). Para medirlo: APK Release (`guion.sh apk` compila en Debug; usá `dotnet build src/UICascaron.Shell -c Release -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk …`) y `scripts/guion.sh tpr -H <host> -P <puerto> -s <serie>`, con la pantalla encendida y sin bloqueo (folio 042). En un teléfono la marca llega porque el cascarón la lee del WebView y la escribe con la etiqueta `FC` (folio 049). Detalle en «Medición del TPR» del [README de la demo](Demo/README.md). El PO aprobó el dictamen 050: C-min no se adopta y se ensaya el arranque superpuesto. E04 (V1 dejó el régimen en ~4,8–5,2 s, pero el primer arranque siguió en 9,6 s) y V1S (V1 más la semilla firmada servida desde el APK: primer arranque recién instalado de 7,9 a 8,8 s) se midieron en ramas descartables que no se fusionaron (folios 052 y 053); `main` no contiene ninguno. Quedan abiertas para el PO: si la corrida recién instalada cuenta para el umbral, si V1 pasa a `main` y si se revisa el umbral o se mide C-min | E02 §5 H-A; folios 042, 047, 049, 050, 052 y 053 |
 | **Apartamiento H-1** | Con PIN o patrón aceptados, enrolar otra huella no invalida la clave del Keystore; contradice el borrador §4 y fue avisado al PO | E03 §5 H-1 |
 | **iOS sólo diseño** | Nada se compiló ni se probó en iOS; los riesgos (WebAssembly ante la 2.5.2, guía 4.7, memoria del runtime WASM en WKWebView) están nombrados, no resueltos | P9, folio 023 |
 | Falta la prueba de un PR en rojo | `main` exige `fw-ok` (estricto y también para administradores; API, 2026-10-29) y la corrida completa del workflow pasó en el runner (run `40847315104`). Todavía no se vio un PR en rojo con M-13 que no se pueda fusionar | Folios 037 y 048 |
@@ -511,7 +511,7 @@ Al terminar: `infra/keycloak/keycloak.sh parar`, `scripts/guion.sh parar` y, si 
 | Experiencia de actualización | El dictamen UX (folio 054) propone un flujo que nunca bloquea, con dos niveles (normal/obligatoria), consulta al ingresar con aplicación diferida y pantallas con avance y leyenda. Es una propuesta: `main` no lo implementa | Folio 054 |
 | `.wasm` ante las tiendas | Ninguna política lo nombra | P1 |
 
-La lista completa está en [`99-Anexos` §6](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#6-pendientes-y-no-verificado).
+La lista completa está en [`99-Anexos` §6](99-Anexos.md#6-pendientes-y-no-verificado).
 
 ## 9. Plataformas verificadas y estado del plan
 
@@ -538,6 +538,6 @@ incremento de red y autenticación, hecho (E03); A4 esta guía; A5 entrega por P
 ## 11. Referencias
 
 - Google, *Device and Network Abuse*: https://support.google.com/googleplay/android-developer/answer/9888379?hl=en (consultada el 2026-10-25).
-- [README de la demo](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md); [DISENO-RED-Y-AUTENTICACION](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/DISENO-RED-Y-AUTENTICACION.md); [MAPA-CASO-BASE](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/MAPA-CASO-BASE.md).
-- Expediente 0001: [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md), [folio 037](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md), [folio 038](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/038-providencia-autenticacion-del-so-y-manejo-de-red-en-la-demo.md).
-- Fuentes completas en [`99-Anexos` §3](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#3-fuentes).
+- [README de la demo](Demo/README.md); [DISENO-RED-Y-AUTENTICACION](Demo/DISENO-RED-Y-AUTENTICACION.md); [MAPA-CASO-BASE](Demo/MAPA-CASO-BASE.md).
+- Expediente 0001: [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md), [folio 037](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md), [folio 038](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/038-providencia-autenticacion-del-so-y-manejo-de-red-en-la-demo.md).
+- Fuentes completas en [`99-Anexos` §3](99-Anexos.md#3-fuentes).

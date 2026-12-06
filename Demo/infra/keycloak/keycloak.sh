@@ -16,7 +16,7 @@
 #              ensayo, Direct Access Grant (grant_type=password) para el login tradicional de la demo
 #              (-p:FcModoDeIngreso=Formulario). Un Keycloak ya levantado con el realm viejo contesta
 #              unauthorized_client: «parar» y «levantar» para reimportarlo, o activarlo en la consola de admin,
-#              redirect com.frameworkconcept.demo://callback (RFC 8252 §7.1),
+#              redirect com.uicascaron.demo://callback (RFC 8252 §7.1),
 #              mapper de audiencia «fc-receptor» (lo exige el receptor, DISENO §5),
 #              access token 5 min, sesión 30 min sin uso / 10 h máximo,
 #              usuarios encuestador / demo-encuestador y supervisora / demo-supervisora (dos dueños para P4)
@@ -44,7 +44,7 @@ TLS=claves/tls
 REALM=fc-demo
 EMISOR="https://$IP:$PUERTO/realms/$REALM"
 CLIENTE=fc-demo-app
-REDIRECT="com.frameworkconcept.demo://callback"
+REDIRECT="com.uicascaron.demo://callback"
 SALIDA=salida/keycloak
 
 paso() { printf '\n== %s\n' "$*"; }

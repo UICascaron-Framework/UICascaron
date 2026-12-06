@@ -1,0 +1,15 @@
+{
+  "solution": {
+    "path": "UICascaron.Demo.sln",
+    "projects": [
+      "src/UICascaron.Core/UICascaron.Core.csproj",
+      "src/UICascaron.Content/UICascaron.Content.csproj",
+      "tools/UICascaron.Tools/UICascaron.Tools.csproj",
+      "tools/UICascaron.Receptor/UICascaron.Receptor.csproj",
+      "tools/UICascaron.Shell.Diseno/UICascaron.Shell.Diseno.csproj",
+      "tests/UICascaron.Core.Tests/UICascaron.Core.Tests.csproj",
+      "tests/UICascaron.Update.Tests/UICascaron.Update.Tests.csproj",
+      "tests/UICascaron.Gate.Tests/UICascaron.Gate.Tests.csproj"
+    ]
+  }
+}

@@ -5,7 +5,7 @@ title: Marco de referencia — escenarios, contextos y actores del framework
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-GUIA-INDICE, FC-TEM-01, FC-TEM-02, FC-TEM-03, FC-TEM-04, FC-TEM-05, FC-TEM-06, FC-TEM-07, FC-TEM-08, FC-ANEXO-99]
@@ -32,7 +32,7 @@ identificador estable (`ESC-n`, `CTX-n`, `ACT-nn`); el resto de la guía los cit
 escenarios son los que fijó el dictamen de la mesa para la guía (P10 del folio 035 del expediente 0001).
 
 El hilo conductor es la demo de
-[`Demo/`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md): una app Android que se instala
+[`Demo/`](Demo/README.md): una app Android que se instala
 una vez y cuyas pantallas y encuestas se actualizan desde un servidor propio. Cuando un escenario no se ejecutó en la
 demo, se dice.
 
@@ -66,7 +66,7 @@ contenido.
 PR (r07).
 
 **Un caso.** La v2 de `encuesta-movilidad` agrega una pregunta de texto libre; una respuesta tomada con la v1 sin red
-se envía después con `versionDefinicion: 1` ([`definiciones/encuesta-movilidad/`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/definiciones/encuesta-movilidad/v1.json), E02 §4.2).
+se envía después con `versionDefinicion: 1` ([`definiciones/encuesta-movilidad/`](Demo/definiciones/encuesta-movilidad/v1.json), E02 §4.2).
 
 **Canal.** Una carpeta estática del servidor con un índice firmado por canal (`dev`, `beta`, `prod`) y por mayor del
 puente.
@@ -86,7 +86,7 @@ verifica o si venció.
 (`Developer-Guide` §6, ejercicio 3).
 
 El resto del vocabulario está en el glosario
-([`FC-ANEXO-99` §1](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#1-glosario)), que es de **orientación**: una línea por término, sin operación ni
+([`FC-ANEXO-99` §1](99-Anexos.md#1-glosario)), que es de **orientación**: una línea por término, sin operación ni
 escena; la operación y la escena de cada uno están en el tema que la cita.
 
 ## 3. Escenarios
@@ -98,7 +98,7 @@ escena; la operación y la escena de cada uno están en el tema que la cita.
 tiempo, en segundo plano, consulta el canal.
 
 **En la demo.** Paso 1 del recorrido: «activada la semilla 1.0.0+5d5c2b4» y `Listo(1.0.0)`
-([E02, §4.2](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md)).
+([E02, §4.2](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md)).
 
 ### `ESC-2` Actualización con fallo y rollback
 
@@ -209,34 +209,34 @@ flowchart LR
 
 | Estoy en… | Leo primero | Y la parte de la demo |
 | --- | --- | --- |
-| `ESC-1` | [`FC-TEM-01`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/01-Actualizacion-Sin-Tienda.md) | `semilla/`, `scripts/guion.sh semilla` |
-| `ESC-2` | [`FC-TEM-01`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/01-Actualizacion-Sin-Tienda.md) | `src/FrameworkConcept.Core/Update/Actualizador.cs` |
-| `ESC-3` | [`FC-TEM-02`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md) | `src/FrameworkConcept.Core/Update/PredicadoDeCompatibilidad.cs` |
-| `ESC-4` | [`FC-TEM-02`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md), [`FC-TEM-07`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/07-Red-Y-Autenticacion.md) | `definiciones/encuesta-movilidad/`, `Shell/Sync/` |
-| `ESC-5` | [`FC-TEM-03`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/03-Integracion-Y-Versionado.md), [`FC-TEM-04`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/04-Estrategia-De-Pruebas.md), [`FC-TEM-06`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md) | `scripts/ci-local.sh`, `etapas/` |
-| `ESC-6` | [`FC-TEM-07`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/07-Red-Y-Autenticacion.md) | `Shell/Auth/`, `infra/keycloak/` |
-| `ESC-7` | [`FC-TEM-01`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/01-Actualizacion-Sin-Tienda.md) | `Contracts/ParametrosDeProducto.cs` |
+| `ESC-1` | [`FC-TEM-01`](01-Actualizacion-Sin-Tienda.md) | `semilla/`, `scripts/guion.sh semilla` |
+| `ESC-2` | [`FC-TEM-01`](01-Actualizacion-Sin-Tienda.md) | `src/UICascaron.Core/Update/Actualizador.cs` |
+| `ESC-3` | [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md) | `src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs` |
+| `ESC-4` | [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md), [`FC-TEM-07`](07-Red-Y-Autenticacion.md) | `definiciones/encuesta-movilidad/`, `Shell/Sync/` |
+| `ESC-5` | [`FC-TEM-03`](03-Integracion-Y-Versionado.md), [`FC-TEM-04`](04-Estrategia-De-Pruebas.md), [`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md) | `scripts/ci-local.sh`, `etapas/` |
+| `ESC-6` | [`FC-TEM-07`](07-Red-Y-Autenticacion.md) | `Shell/Auth/`, `infra/keycloak/` |
+| `ESC-7` | [`FC-TEM-01`](01-Actualizacion-Sin-Tienda.md) | `Contracts/ParametrosDeProducto.cs` |
 
 ### 6.2 Por contexto
 
 | Contexto | Qué aplico |
 | --- | --- |
-| `CTX-1` | Todo el recorrido del [Developer-Guide](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Developer-Guide.md) |
+| `CTX-1` | Todo el recorrido del [Developer-Guide](Developer-Guide.md) |
 | `CTX-2` | `scripts/guion.sh dispositivo` antes de instalar; si da < 94, actualizar el WebView del sistema |
-| `CTX-3` | Leer las limitaciones de iOS en [`FC-TEM-02`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md); nada se compila |
-| `CTX-4` | Recorrido v1 → v2 del [Developer-Guide](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Developer-Guide.md) |
-| `CTX-5` | [`FC-TEM-07`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/07-Red-Y-Autenticacion.md), con el emisor de ensayo |
-| `CTX-6` | La política de acciones de [`FC-TEM-07`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/07-Red-Y-Autenticacion.md) |
+| `CTX-3` | Leer las limitaciones de iOS en [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md); nada se compila |
+| `CTX-4` | Recorrido v1 → v2 del [Developer-Guide](Developer-Guide.md) |
+| `CTX-5` | [`FC-TEM-07`](07-Red-Y-Autenticacion.md), con el emisor de ensayo |
+| `CTX-6` | La política de acciones de [`FC-TEM-07`](07-Red-Y-Autenticacion.md) |
 
 ### 6.3 Por artefacto
 
 | Voy a tocar… | Línea de versión que sube | Documento |
 | --- | --- | --- |
-| Una página Razor | Contenido (`versionado/contenido.json`) | [`FC-TEM-01`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/01-Actualizacion-Sin-Tienda.md) |
-| Una pregunta de la encuesta | Definición (`version` del JSON) | [`FC-TEM-02`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md) |
-| Un método del puente | Puente (`versionado/puente.json` y `contrato.json`) | [`FC-TEM-02`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md) |
-| El cascarón (permisos, XAML, SDK) | Cascarón (`versionado/version-cascaron.props`), por tienda | [`FC-TEM-06`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md) |
-| El workflow o una prueba | Ninguna; lo cuida `fw-ok` | [`FC-TEM-04`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/04-Estrategia-De-Pruebas.md) |
+| Una página Razor | Contenido (`versionado/contenido.json`) | [`FC-TEM-01`](01-Actualizacion-Sin-Tienda.md) |
+| Una pregunta de la encuesta | Definición (`version` del JSON) | [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md) |
+| Un método del puente | Puente (`versionado/puente.json` y `contrato.json`) | [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md) |
+| El cascarón (permisos, XAML, SDK) | Cascarón (`versionado/version-cascaron.props`), por tienda | [`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md) |
+| El workflow o una prueba | Ninguna; lo cuida `fw-ok` | [`FC-TEM-04`](04-Estrategia-De-Pruebas.md) |
 
 ## 7. Observaciones
 
@@ -245,13 +245,13 @@ flowchart LR
   teléfono de medida.
 - **Hecho.** En el moto g42, con el APK Release, el TPR fue de 6,9 a 7,3 s en régimen y 9,2 s en el primer arranque
   (folio 049): no cumple el umbral de 5 s. La cifra completa está en el
-  [anexo de pendientes](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md) (§6).
+  [anexo de pendientes](99-Anexos.md) (§6).
 - **Interpretación (criterio de esta guía).** Los actores `ACT-04` a `ACT-07` separan roles que en un equipo chico
   puede cumplir la misma persona; se separan para que quede claro qué decide cada pieza.
 
 ## 8. Referencias
 
-- Dictamen P1–P13: [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md) (consultado el 2026-10-26).
-- Plan de aplicación: [folio 037](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md).
-- Incremento de red y autenticación: [folio 038](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/038-providencia-autenticacion-del-so-y-manejo-de-red-en-la-demo.md).
-- Ensayos: [E01](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E01-WASM-Descargado-En-WebView/INFORME.md), [E02](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md), [E03](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md).
+- Dictamen P1–P13: [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md) (consultado el 2026-10-26).
+- Plan de aplicación: [folio 037](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md).
+- Incremento de red y autenticación: [folio 038](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/038-providencia-autenticacion-del-so-y-manejo-de-red-en-la-demo.md).
+- Ensayos: [E01](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E01-WASM-Descargado-En-WebView/INFORME.md), [E02](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md), [E03](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md).

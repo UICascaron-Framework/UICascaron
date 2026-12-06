@@ -5,7 +5,7 @@ title: Integración, PR y versionado del producto — conceptos y alternativas
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-04, FC-TEM-06, FC-TEM-08, FC-ANEXO-99]
@@ -25,16 +25,16 @@ traces: [FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-04, FC-TEM-06, FC-TEM
 8. [Observaciones](#8-observaciones)
 9. [Referencias](#9-referencias)
 
-Viene de: [`FC-TEM-02`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md) ·
-Sigue en: [`FC-TEM-04`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/04-Estrategia-De-Pruebas.md) · El
+Viene de: [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md) ·
+Sigue en: [`FC-TEM-04`](04-Estrategia-De-Pruebas.md) · El
 procedimiento paso a paso está en
-[`FC-TEM-06`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md).
+[`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md).
 
 ## 1. Resumen ejecutivo
 
 El pedido nace de un problema concreto: «al introducir un PR sobre una rama estable, al no dispararse pruebas
 automatizadas puede romper funcionalidades que ya funcionaban»
-([prompt](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/Crear-Framework-Concept.md),
+([prompt](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/01-Crear-Framework-Concept.md),
 «Contexto»). Este documento explica los conceptos que lo resuelven: una sola rama estable (`main`) a la que se entra
 sólo por PR; un check obligatorio que agrega toda la compuerta y no admite omisiones silenciosas; y versiones separadas
 para cada cosa que se publica por un camino distinto (tienda, canal de contenido, contrato, encuesta). También compara
@@ -98,7 +98,7 @@ PR podría fusionarse sin correr nada. Por eso `fw-ok` es un **agregador** que c
           exit 1
 ```
 
-*Fuente: [`.github/workflows/framework-concept-demo.yml`](/LAB/Lab-Documentos/Lab-Documentos/.github/workflows/framework-concept-demo.yml) L198–L204, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` 928f181a00dd del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`.github/workflows/framework-concept-demo.yml`](https://github.com/hdcm-dev/Lab-Documentos/blob/19fa5b9b4edd788e3c94485f5fa160e2df16af5d/.github/workflows/framework-concept-demo.yml) L198–L204, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` 928f181a00dd del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 La protección se puede configurar porque `hdcm-dev/Lab-Documentos` es público: en un repositorio privado de una
 organización Free la API devuelve 403 (N3 §4.2, [C1]–[C4] y la medición previa [L5]). Al 2026-10-25 `main` tenía
@@ -173,7 +173,7 @@ Las **cuatro líneas visibles** en la pantalla de diagnóstico, para atribuir un
 **Qué demuestra.** Que la compuerta clasifica el cambio contra la base del PR.
 **Precondición.** `FC_GATE_BASE` armada a mano con el `contrato.json` 1.0.0 de A3.
 **Resultado.** `LaVersionSubeSegunLaClasificacionFrenteALaBase` en verde: todo el incremento fue MENOR
-([DISENO §6](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional)).
+([DISENO §6](Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional)).
 
 ### 4.2 Un PR que no toca la demo
 
@@ -233,4 +233,4 @@ Ficha de decisión de versionado para un PR (criterio de esta guía):
 - GitHub, *About protected branches*: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches (consultada el 2026-10-25, N3).
 - GitHub, *Troubleshooting required status checks*: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks (consultada el 2026-10-25, N3).
 - Preston-Werner, *Semantic Versioning 2.0.0*: https://semver.org/ (consultada el 2026-10-25, N3).
-- Dossier [N3](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N3-PR-Integracion-Y-Versionado.md); dictamen P6, P7 del [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md); [folio 023](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/023-providencia-respuesta-del-po-al-lote-de-la-ronda-1.md).
+- Dossier [N3](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N3-PR-Integracion-Y-Versionado.md); dictamen P6, P7 del [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md); [folio 023](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/023-providencia-respuesta-del-po-al-lote-de-la-ronda-1.md).

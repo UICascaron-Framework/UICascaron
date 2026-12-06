@@ -1,4 +1,4 @@
-<!-- P7 — Fuente única de la versión del cascarón. La importa FrameworkConcept.Shell.csproj.
+<!-- P7 — Fuente única de la versión del cascarón. La importa UICascaron.Shell.csproj.
      ApplicationDisplayVersion: MAYOR.MENOR.PARCHE sin sufijo. ApplicationVersion: entero monótono
      (cada build que llega a un teléfono lleva uno mayor que el anterior). -->
 <Project>

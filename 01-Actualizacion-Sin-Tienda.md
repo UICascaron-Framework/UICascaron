@@ -5,7 +5,7 @@ title: Actualización dinámica sin tienda — contenido descargable, canal firm
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-02, FC-TEM-03, FC-TEM-04, FC-TEM-08, FC-ANEXO-99]
@@ -25,8 +25,8 @@ traces: [FC-MARCO-REFERENCIA, FC-TEM-02, FC-TEM-03, FC-TEM-04, FC-TEM-08, FC-ANE
 8. [Observaciones](#8-observaciones)
 9. [Referencias](#9-referencias)
 
-Viene de: [`FC-MARCO-REFERENCIA`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/00-Marco.md) · Sigue en:
-[`FC-TEM-02`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md)
+Viene de: [`FC-MARCO-REFERENCIA`](00-Marco.md) · Sigue en:
+[`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md)
 
 ## 1. Resumen ejecutivo
 
@@ -53,7 +53,7 @@ segundo plano y la muestra en el arranque en frío siguiente.
 ### 2.2 Qué problema resuelve
 
 El borrador del PO lo dice así: «Si cambio esas pantallas, la app **se autoactualiza al arrancar**, sin pasar por la
-tienda» (`Framework-APP.md` §1, insumo del PO fuera del conjunto: ver [`FC-ANEXO-99` §8](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#8-insumos-fuera-del-conjunto-y-apartamientos-declarados)). El
+tienda» (`Framework-APP.md` §1, insumo del PO fuera del conjunto: ver [`FC-ANEXO-99` §8](99-Anexos.md#8-insumos-fuera-del-conjunto-y-apartamientos-declarados)). El
 ciclo de revisión de una tienda tarda; una corrección de texto en una encuesta no debería esperar ese ciclo.
 
 ### 2.3 Qué NO es
@@ -84,7 +84,7 @@ Apple, *App Review Guidelines* 2.5.2 (versión del 16 de octubre de 2026, N1 §4
 
 **Qué implica.** Un contenido que cambie el propósito declarado en la ficha de la tienda tiene que salir también por
 tienda. En este repositorio esa pregunta es un campo obligatorio de la plantilla de PR (ver
-[`FC-TEM-06`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md)).
+[`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md)).
 Ninguna de las dos políticas nombra WebAssembly: si un `.wasm` interpretado cuenta como «código interpretado» es
 **NO VERIFICADO** ante Apple y ante Play (P1, folio 035).
 
@@ -97,7 +97,7 @@ El código que materializa esas dos lecturas está en el proyecto del contenido,
     <RunAOTCompilation>false</RunAOTCompilation>
 ```
 
-*Fuente: [`Demo/src/FrameworkConcept.Content/FrameworkConcept.Content.csproj`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Content/FrameworkConcept.Content.csproj) L15–L18, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` e6fae0db58a1 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/src/UICascaron.Content/UICascaron.Content.csproj`](Demo/src/UICascaron.Content/UICascaron.Content.csproj) L15–L18, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` e6fae0db58a1 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 ### 2.5 Las piezas del canal
 
@@ -122,7 +122,7 @@ El orden en que el teléfono verifica un índice está escrito como función pur
 ///   5. canal y mayor del puente                — un índice de otro canal u otro mayor no es para este cascarón
 ```
 
-*Fuente: [`Demo/src/FrameworkConcept.Core/Update/VerificacionDelIndice.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Core/Update/VerificacionDelIndice.cs) L18–L22, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` c4222327cef3 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/src/UICascaron.Core/Update/VerificacionDelIndice.cs`](Demo/src/UICascaron.Core/Update/VerificacionDelIndice.cs) L18–L22, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` c4222327cef3 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 La consecuencia didáctica está en la línea 50 del mismo archivo: «nada de lo que dice un índice sin firma válida se
 usa». Primero se verifica, después se lee.
@@ -147,7 +147,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | `ESC-1` Primer arranque | La semilla da contenido sin red desde el primer segundo | `CTX-2`: con WebView < 94 la semilla tampoco arranca; aparece «WebView viejo» |
 | `ESC-2` Fallo y rollback | Marca pendiente + `Listo` + lista de fallidas | Igual en `CTX-4` y `CTX-5` |
-| `ESC-3` Incompatible | El predicado se evalúa **antes** de activar (detalle en [`FC-TEM-02`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md)) | `CTX-3`: en iOS el motor mínimo es 16.4, diseño sin ensayo |
+| `ESC-3` Incompatible | El predicado se evalúa **antes** de activar (detalle en [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md)) | `CTX-3`: en iOS el motor mínimo es 16.4, diseño sin ensayo |
 | `ESC-4` Sin red | No aplica a la activación: sin red no se baja nada y se sigue con lo instalado | `CTX-6`: la consulta da `SinRed` sin bloquear |
 | `ESC-5` PR y release | Sólo se publica lo construido desde una etiqueta alcanzable desde `main` (P6.7) | Producción: diseño, no implantado |
 | `ESC-6` Al iniciar sesión | El ingreso con cuenta es uno de los tres disparadores de la consulta | `CTX-4`: no hay ingreso; quedan arranque en frío y reanudación |
@@ -188,7 +188,7 @@ Listo; queda como fallida», «vuelve a previous 1.1.0». El fragmento que lo de
             }
 ```
 
-*Fuente: [`Demo/src/FrameworkConcept.Core/Update/Actualizador.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Core/Update/Actualizador.cs) L97–L106, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` fc9cc0056217 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/src/UICascaron.Core/Update/Actualizador.cs`](Demo/src/UICascaron.Core/Update/Actualizador.cs) L97–L106, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` fc9cc0056217 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 `CargasSinListoParaFallar = 2` (línea 39) es criterio de la demo, no un valor de producto (README de la demo,
 «Cuándo una versión cuenta como fallida»).
@@ -259,4 +259,4 @@ Plantilla para registrar una publicación de contenido (criterio de esta guía):
 - Apple, *App Review Guidelines*, 2.5.2 (2026-10-16): https://developer.apple.com/app-store/review/guidelines/ (consultada el 2026-10-25, N1).
 - Google, *Device and Network Abuse*: https://support.google.com/googleplay/android-developer/answer/9888379?hl=en (consultada el 2026-10-25, N1).
 - Microsoft, *ASP.NET Core Blazor WebAssembly build tools and AOT compilation*: https://learn.microsoft.com/en-us/aspnet/core/blazor/webassembly-build-tools-and-aot?view=aspnetcore-10.0 (consultada el 2026-10-25, N1).
-- Dossier [N1](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N1-Actualizacion-Dinamica-Sin-Tienda.md); ensayo [E01](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E01-WASM-Descargado-En-WebView/INFORME.md); [E02](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md); dictamen P1, P2 del [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).
+- Dossier [N1](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N1-Actualizacion-Dinamica-Sin-Tienda.md); ensayo [E01](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E01-WASM-Descargado-En-WebView/INFORME.md); [E02](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md); dictamen P1, P2 del [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).

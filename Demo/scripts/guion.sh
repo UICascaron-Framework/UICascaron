@@ -8,7 +8,7 @@
 #   claves [--forzar]       par ECDSA P-256 de demostración (claves/privada-demo.pem NO se versiona). En un clon
 #                           nuevo falta la privada y hace falta --forzar: el par nuevo pisa claves/publica-demo.pem,
 #                           así que después hay que rehacer publicar v1, definicion v1, firmar y semilla
-#   build                   compila todo menos el cascarón (FrameworkConcept.Demo.SinMaui.slnf), avisos como error
+#   build                   compila todo menos el cascarón (UICascaron.Demo.SinMaui.slnf), avisos como error
 #   test                    corre las tres suites (Core, Update, Gate)
 #   publicar v1|v2|sin-listo  dotnet publish del contenido (v1 = versionado/contenido.json; v2 = el menor siguiente;
 #                           sin-listo = el menor después de v2, defectuoso a propósito: no avisa «Listo») y lo
@@ -17,7 +17,7 @@
 #   firmar [opciones]       arma y firma el índice (renueva expires: P2, «la renueva el guion»)
 #   verificar               comprueba lo publicado como lo haría el teléfono
 #   firma-invalida          altera el índice sin volver a firmarlo (demo de rechazo); «firmar» lo arregla
-#   retirar <opciones>      ver «FrameworkConcept.Tools retirar»; después, «firmar»
+#   retirar <opciones>      ver «UICascaron.Tools retirar»; después, «firmar»
 #   semilla                 copia la carpeta del canal (sólo lo que ofrece el índice) a semilla/, que embebe el APK
 #   tls [--forzar]          CA y certificado HTTPS de demostración para el receptor (claves/tls/, NO se versiona).
 #                           Con él, «servir» escucha en HTTPS y el APK de Debug confía en esa CA (P2: sólo HTTPS)
@@ -34,7 +34,7 @@
 #                           manual), v1 → v2 de contenido y definición, firma inválida y contenido sin «Listo».
 #                           Exige FC_URL_CANAL (sin túnel)
 #   tpr         [-H h -P p -s serie]   P1: $FC_CORRIDAS (5) arranques en frío medidos con la pantalla encendida y
-#                           sin bloqueo (si no, no mide); el TPR de cada uno sale del logcat («FrameworkConcept.Tools tpr»)
+#                           sin bloqueo (si no, no mide); el TPR de cada uno sale del logcat («UICascaron.Tools tpr»)
 #   humo                    prueba de humo de las herramientas y del receptor, sin teléfono
 #   limpiar                 borra salida/, bin/ y obj/ (no toca claves/ ni semilla/)
 #
@@ -73,21 +73,21 @@ DATOS=salida/receptor                                # donde el receptor guarda 
 RECEPTOR=fc-demo-receptor                            # nombre del contenedor del receptor
 PUENTE_MAYOR="$(sed -n 's/.*"version" *: *"\([0-9]*\)\..*/\1/p' versionado/puente.json | head -1)"
 CARPETA="$RAIZ/$CANAL/puente-$PUENTE_MAYOR"
-PAQUETE_APP=com.frameworkconcept.demo
+PAQUETE_APP=com.uicascaron.demo
 RID="${FC_RID:-android-arm64}"                      # android-arm64 = teléfono; android-x64 = emulador
-APK=src/FrameworkConcept.Shell/bin/Debug/net10.0-android/$RID/$PAQUETE_APP-Signed.apk
-TOOLS_DLL=tools/FrameworkConcept.Tools/bin/Release/net10.0/FrameworkConcept.Tools.dll
-RECEPTOR_DLL=tools/FrameworkConcept.Receptor/bin/Release/net10.0/FrameworkConcept.Receptor.dll
+APK=src/UICascaron.Shell/bin/Debug/net10.0-android/$RID/$PAQUETE_APP-Signed.apk
+TOOLS_DLL=tools/UICascaron.Tools/bin/Release/net10.0/UICascaron.Tools.dll
+RECEPTOR_DLL=tools/UICascaron.Receptor/bin/Release/net10.0/UICascaron.Receptor.dll
 IMAGEN_TUNEL=cloudflare/cloudflared:2024.8.2
 TLS=claves/tls                                       # CA y certificado HTTPS de demostración (no se versionan)
-LOCK="${FC_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/frameworkconcept-adb.lock}"
+LOCK="${FC_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/uicascaron-adb.lock}"
 
 paso() { printf '\n== %s\n' "$*"; }
 falla() { echo "guion: $*" >&2; exit 1; }
 
 # ---------- .NET dentro del contenedor ----------
 
-# Corre FrameworkConcept.Tools con las opciones del canal de este guion.
+# Corre UICascaron.Tools con las opciones del canal de este guion.
 herramienta() {
   local comando="$1"; shift
   local opciones=()
@@ -95,7 +95,7 @@ herramienta() {
   if [ "${FC_SIN_BUILD:-}" = 1 ] && [ -f "$TOOLS_DLL" ]; then
     "$C" dotnet "$TOOLS_DLL" "$comando" "${opciones[@]}" "$@"
   else
-    "$C" bash -c 'dotnet build tools/FrameworkConcept.Tools -c Release -v q -nologo >/tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }
+    "$C" bash -c 'dotnet build tools/UICascaron.Tools -c Release -v q -nologo >/tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }
                   exec dotnet "$0" "$@"' "$TOOLS_DLL" "$comando" "${opciones[@]}" "$@"
   fi
 }
@@ -116,14 +116,14 @@ cmd_claves() { herramienta claves "$@"; }
 
 cmd_build() {
   paso "build: todo menos el cascarón MAUI, avisos como error (P8)"
-  "$C" env CI=true dotnet build FrameworkConcept.Demo.SinMaui.slnf -c Release
+  "$C" env CI=true dotnet build UICascaron.Demo.SinMaui.slnf -c Release
 }
 
 cmd_test() {
   paso "test: Core, Update y Gate"
   local s
   for s in Core Update Gate; do
-    "$C" dotnet test "tests/FrameworkConcept.$s.Tests" -c Release
+    "$C" dotnet test "tests/UICascaron.$s.Tests" -c Release
   done
 }
 
@@ -133,7 +133,7 @@ cmd_publicar() {
   # P2 — «sin-listo» es un contenido defectuoso a propósito: se dibuja y nunca avisa «Listo» (demo del rollback).
   [ "$variante" = sin-listo ] && sin_listo=true
   paso "publicar $variante: contenido $version+$commit, sin AOT (P1), archivos planos (C-4)"
-  "$C" dotnet publish src/FrameworkConcept.Content -c Release \
+  "$C" dotnet publish src/UICascaron.Content -c Release \
     -p:ContenidoVersion="$version" -p:ContenidoCommit="$commit" -p:ContenidoSinListo="$sin_listo" \
     -o "salida/publicacion/contenido-$version"
   # RYD, invariante 1: un paquete se construye UNA vez. Si ya hay uno distinto con esta versión, empaquetar lo rechaza.
@@ -173,7 +173,7 @@ cmd_semilla() {
 # P2 — «Transporte: sólo HTTPS». Sin túnel público (P11), el receptor necesita su propio certificado. Esta CA de
 # demostración vale 30 días, se genera en la máquina de quien corre la demo y NO se versiona. El APK la acepta sólo
 # porque es una compilación depurable: va en los «debug-overrides» de la configuración de red de Android, que un APK
-# de Release ignora (src/FrameworkConcept.Shell/Platforms/Android/Red/).
+# de Release ignora (src/UICascaron.Shell/Platforms/Android/Red/).
 cmd_tls() {
   if [ -f "$TLS/receptor.crt" ] && [ "${1:-}" != --forzar ]; then
     echo "tls: ya existe $TLS/receptor.crt (--forzar para regenerarlo)"; return 0
@@ -184,7 +184,7 @@ cmd_tls() {
   mkdir -p "$TLS"
   "$C" bash -c 'set -e; d="$0"; san="$1"
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 \
-      -subj "/CN=FrameworkConcept CA de demostracion (solo pruebas)" \
+      -subj "/CN=UICascaron CA de demostracion (solo pruebas)" \
       -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
       -keyout "$d/ca_demo_tls.key" -out "$d/ca_demo_tls.crt" 2>/dev/null
     openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=receptor-didactico" \
@@ -198,7 +198,7 @@ cmd_tls() {
 }
 
 cmd_servir() {
-  [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "$C" dotnet build tools/FrameworkConcept.Receptor -c Release -v q -nologo
+  [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "$C" dotnet build tools/UICascaron.Receptor -c Release -v q -nologo
   docker rm -f "$RECEPTOR" >/dev/null 2>&1 || true
   local esquema=http opciones="" curl_tls=()
   if [ -f "$TLS/receptor.crt" ]; then
@@ -275,7 +275,7 @@ cmd_apk() {
   paso "apk: cascarón $RID con el canal en $url"
   # XDG_DATA_HOME lleva la carpeta de datos (donde el SDK de Android guarda debug.keystore) al volumen.
   FC_DOCKER="-v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "$C" \
-    dotnet build src/FrameworkConcept.Shell -c Debug -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
+    dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
     -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" ${FC_OIDC_EMISOR:+-p:FcOidcAutoridad="$FC_OIDC_EMISOR"}
   ls -l "$APK"
 }
@@ -300,7 +300,7 @@ leer_adb() {
 }
 
 # Un tramo corto de adb dentro del candado del teléfono compartido: despierta la pantalla, hace lo suyo y, al
-# terminar, detiene la app de la demo. Sólo toca el paquete com.frameworkconcept.demo.
+# terminar, detiene la app de la demo. Sólo toca el paquete com.uicascaron.demo.
 tramo() {  # tramo <argumentos de adb>…
   local adb; adb="$(printf '%q ' "${ADB[@]}")"
   flock "$LOCK" bash -c "
@@ -313,7 +313,7 @@ tramo() {  # tramo <argumentos de adb>…
 cmd_dispositivo() {
   leer_adb "$@"
   paso "dispositivo: modelo, Android y WebView del proveedor activo (P3: adb shell dumpsys webviewupdate)"
-  tramo shell 'getprop ro.product.model; getprop ro.build.version.release; dumpsys webviewupdate | grep -E "Current WebView package"; pm list packages com.frameworkconcept'
+  tramo shell 'getprop ro.product.model; getprop ro.build.version.release; dumpsys webviewupdate | grep -E "Current WebView package"; pm list packages com.uicascaron'
 }
 
 cmd_instalar() {
@@ -389,7 +389,7 @@ cmd_demo() {
   paso "demo: recorrido v1 → v2 (P11)"
   # Un clon nuevo no trae la privada: se genera un par nuevo, y la semilla y el APK se rehacen más abajo con él.
   if [ -f claves/privada-demo.pem ]; then cmd_claves; else cmd_claves --forzar; fi
-  "$C" dotnet build tools/FrameworkConcept.Tools -c Release -v q -nologo
+  "$C" dotnet build tools/UICascaron.Tools -c Release -v q -nologo
   cmd_publicar v1
   cmd_definicion v1
   cmd_firmar
@@ -446,7 +446,7 @@ cmd_humo() {
   TLS=salida/humo/sin-tls   # el humo prueba el receptor en HTTP, aunque la demo tenga su certificado
   rm -rf salida/humo && mkdir -p salida/humo
   export FC_SIN_BUILD=1
-  "$C" bash -c 'dotnet build tools/FrameworkConcept.Tools -c Release -v q -nologo && dotnet build tools/FrameworkConcept.Receptor -c Release -v q -nologo'
+  "$C" bash -c 'dotnet build tools/UICascaron.Tools -c Release -v q -nologo && dotnet build tools/UICascaron.Receptor -c Release -v q -nologo'
   local ok=0 malo=0
   espera() {  # $1 = código esperado, $2 = descripción, resto = comando
     local esperado="$1" que="$2"; shift 2

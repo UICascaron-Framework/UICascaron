@@ -5,7 +5,7 @@ title: Red y autenticación con el sistema operativo — estado de red, polític
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-02, FC-TEM-04, FC-TEM-06, FC-TEM-08, FC-ANEXO-99]
@@ -25,8 +25,8 @@ traces: [FC-MARCO-REFERENCIA, FC-TEM-02, FC-TEM-04, FC-TEM-06, FC-TEM-08, FC-ANE
 8. [Observaciones](#8-observaciones)
 9. [Referencias](#9-referencias)
 
-Viene de: [`FC-TEM-06`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md) ·
-Sigue en: [`FC-TEM-08`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/08-Cohesion-Global.md)
+Viene de: [`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md) ·
+Sigue en: [`FC-TEM-08`](08-Cohesion-Global.md)
 
 ## 1. Resumen ejecutivo
 
@@ -48,7 +48,7 @@ emulador (E03).
 
 **Estado de red combinado.** La conclusión del cascarón sobre si puede hablar con su servidor, a partir de
 `Connectivity` del sistema y de `GET /salud` con timeout de 3 s y caché de 10 s
-([DISENO §2](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/DISENO-RED-Y-AUTENTICACION.md#2-red-combinada)).
+([DISENO §2](Demo/DISENO-RED-Y-AUTENTICACION.md#2-red-combinada)).
 
 **Cómo se aplica.** Tu página no consulta la red: escucha `network.changed` y muestra lo que llega.
 
@@ -83,7 +83,7 @@ ingreso y desbloqueo son XAML del cascarón (DISENO §3.7).
 
 El PO lo pidió así: «manejo de autentificación usando los mecanismos configurados en el sistema operativo, manejo de red
 (detección de corte de internet, notificación al usuario que no hay red, y reconexión automatica) con bloqueo de
-acciones que requieren internet» ([folio 038](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/038-providencia-autenticacion-del-so-y-manejo-de-red-en-la-demo.md),
+acciones que requieren internet» ([folio 038](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/038-providencia-autenticacion-del-so-y-manejo-de-red-en-la-demo.md),
 testimonio literal).
 
 ### 2.3 Qué NO es
@@ -116,7 +116,7 @@ Tab en Android) y vuelve a la app por un esquema propio con un `code` que sólo 
             ("prompt", ParametrosDeSesion.PromptDelIngreso)
 ```
 
-*Fuente: [`Demo/src/FrameworkConcept.Core/Auth/Oidc.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Core/Auth/Oidc.cs) L74–L79, commit 5b7c230.*
+*Fuente: [`Demo/src/UICascaron.Core/Auth/Oidc.cs`](Demo/src/UICascaron.Core/Auth/Oidc.cs) L74–L79, commit 5b7c230.*
 
 El modo Formulario arma otro cuerpo, y el comentario dice por qué es sólo de ensayo:
 
@@ -139,7 +139,7 @@ El modo Formulario arma otro cuerpo, y el comentario dice por qué es sólo de e
     ];
 ```
 
-*Fuente: [`Demo/src/FrameworkConcept.Core/Auth/Oidc.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Core/Auth/Oidc.cs) L100–L115, commit 5b7c230.*
+*Fuente: [`Demo/src/UICascaron.Core/Auth/Oidc.cs`](Demo/src/UICascaron.Core/Auth/Oidc.cs) L100–L115, commit 5b7c230.*
 
 ### 2.4.1 Ensayo y producción
 
@@ -165,8 +165,8 @@ Dos propiedades de compilación del cascarón eligen cómo se ve y cómo se hace
 
 El puente 1.2.0 suma `auth.signInWithPassword` y `auth.lock`, con `auth.session` 1.1.0. El Direct Access Grant que usa
 el modo Formulario sólo está habilitado en el emisor de ensayo: con un emisor real hay que cambiar el canje (tabla de
-§2.4.1) o compilar con `Navegador`. Detalle en [DISENO §3.7](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/DISENO-RED-Y-AUTENTICACION.md#37-contenido-la-puerta-de-la-sesión-p4-038) y
-[DISENO §6](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional).
+§2.4.1) o compilar con `Navegador`. Detalle en [DISENO §3.7](Demo/DISENO-RED-Y-AUTENTICACION.md#37-contenido-la-puerta-de-la-sesión-p4-038) y
+[DISENO §6](Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional).
 
 ### 2.5 Las dos máquinas de estado
 
@@ -202,7 +202,7 @@ stateDiagram-v2
 ```
 
 Las dos son funciones puras en `Core` (`TransicionesDeRed.Siguiente`, `TransicionesDeSesion.Siguiente`), probadas en
-`tests/FrameworkConcept.Core.Tests/Red/` y `Auth/`.
+`tests/UICascaron.Core.Tests/Red/` y `Auth/`.
 
 ### 2.6 La política de la demo
 
@@ -220,7 +220,7 @@ Las dos son funciones puras en `Core` (`TransicionesDeRed.Siguiente`, `Transicio
     ];
 ```
 
-*Fuente: [`Demo/src/FrameworkConcept.Core/Red/PoliticaDeAcciones.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Core/Red/PoliticaDeAcciones.cs) L41–L51 (Ingresar en L49–L50), commit 5b7c230.*
+*Fuente: [`Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs`](Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs) L41–L51 (Ingresar en L49–L50), commit 5b7c230.*
 
 | Clase | Permitida si | Queda pendiente si |
 | --- | --- | --- |
@@ -304,7 +304,7 @@ new("<area>.<accion>",                 // ¿El id es estable y en el formato de 
   rostro, PIN o patrón) y lo dejó como **apartamiento declarado del borrador §4**, avisado al PO (E03 §5 H-1; DISENO
   §3.4 y §12). Se conserva la invalidación al quitar el bloqueo de pantalla.
 - **Hecho.** El comentario de
-  [`Shell/Auth/CofreDeSesion.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Shell/Auth/CofreDeSesion.cs)
+  [`Shell/Auth/CofreDeSesion.cs`](Demo/src/UICascaron.Shell/Auth/CofreDeSesion.cs)
   L128 dice «Una huella nueva invalida la clave (borrador §4)», y la línea siguiente llama a
   `SetInvalidatedByBiometricEnrollment(true)`; según H-1, con `DeviceCredential` esa llamada no produce ese efecto. El
   comentario contradice lo medido.
@@ -322,4 +322,4 @@ new("<area>.<accion>",                 // ¿El id es estable y en el formato de 
 
 - Denniss y Bradley (2017), *RFC 8252: OAuth 2.0 for Native Apps*: https://www.rfc-editor.org/rfc/rfc8252 (consultada el 2026-10-25, N2).
 - Sakimura y otros (2015), *RFC 7636: PKCE*: https://www.rfc-editor.org/rfc/rfc7636 (citada a través de N2; el texto propio no se leyó).
-- [DISENO-RED-Y-AUTENTICACION](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/DISENO-RED-Y-AUTENTICACION.md); ensayo [E03](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md) y sus [correcciones](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/correcciones.md); dictamen P4, P5 del [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).
+- [DISENO-RED-Y-AUTENTICACION](Demo/DISENO-RED-Y-AUTENTICACION.md); ensayo [E03](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md) y sus [correcciones](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/correcciones.md); dictamen P4, P5 del [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).

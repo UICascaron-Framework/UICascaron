@@ -3,7 +3,7 @@
 # repositorio Lab-Documentos). Corre los MISMOS pasos, en el MISMO orden:
 #
 #   0. base del PR      copia de la demo en la rama de destino (lo publicado), para comparar contrato y definiciones
-#   1. build            FrameworkConcept.Demo.SinMaui.slnf, avisos como error (CI=true)
+#   1. build            UICascaron.Demo.SinMaui.slnf, avisos como error (CI=true)
 #   2. Core.Tests       dominio, reglas portadas y contrato
 #   3. Update.Tests     actualizador
 #   4. Gate.Tests       instantánea del contrato, definiciones, catálogo frente al manifiesto, contenido sin AOT
@@ -47,32 +47,32 @@ pasos() {
   dotnet --version
 
   titulo "1. Build sin el cascarón MAUI, avisos como error"
-  dotnet build FrameworkConcept.Demo.SinMaui.slnf -c Release
+  dotnet build UICascaron.Demo.SinMaui.slnf -c Release
 
   titulo "2. Core.Tests"
-  dotnet test tests/FrameworkConcept.Core.Tests -c Release --no-build
+  dotnet test tests/UICascaron.Core.Tests -c Release --no-build
 
   titulo "3. Update.Tests"
-  dotnet test tests/FrameworkConcept.Update.Tests -c Release --no-build
+  dotnet test tests/UICascaron.Update.Tests -c Release --no-build
 
   titulo "4. Gate.Tests (FC_GATE_BASE=${FC_GATE_BASE:-})"
-  dotnet test tests/FrameworkConcept.Gate.Tests -c Release --no-build
+  dotnet test tests/UICascaron.Gate.Tests -c Release --no-build
   [ "$HASTA" -le 4 ] && return 0
 
   titulo "5. Publish del contenido y empaquetado"
   rm -rf "$SALIDA_REL/publicado" "$SALIDA_REL/canal"
-  dotnet publish src/FrameworkConcept.Content -c Release -o "$SALIDA_REL/publicado"
+  dotnet publish src/UICascaron.Content -c Release -o "$SALIDA_REL/publicado"
   local version commit
   version="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' versionado/contenido.json | head -n 1)"
   commit="${FC_COMMIT:-local}"
-  dotnet run --project tools/FrameworkConcept.Tools -c Release --no-build -- empaquetar \
+  dotnet run --project tools/UICascaron.Tools -c Release --no-build -- empaquetar \
     --raiz "$SALIDA_REL/canal" --publicado "$SALIDA_REL/publicado" --version "$version" --commit "$commit"
   [ "$HASTA" -le 5 ] && return 0
 
   titulo "6. APK del cascarón (android-arm64)"
   # Como el workflow: CI=true también rige acá, así que un aviso del cascarón es un error.
-  dotnet build src/FrameworkConcept.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk
-  ls -l src/FrameworkConcept.Shell/bin/Debug/net10.0-android/android-arm64/*-Signed.apk
+  dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk
+  ls -l src/UICascaron.Shell/bin/Debug/net10.0-android/android-arm64/*-Signed.apk
 }
 
 if [ "${MODO_PASOS:-0}" = 1 ]; then

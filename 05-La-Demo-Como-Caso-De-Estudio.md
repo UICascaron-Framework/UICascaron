@@ -5,7 +5,7 @@ title: La demo como caso de estudio — del caso base a una app autoactualizable
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-GUIA-INDICE, FC-TEM-01, FC-TEM-02, FC-TEM-04, FC-TEM-06, FC-TEM-08, FC-ANEXO-99]
@@ -25,8 +25,8 @@ traces: [FC-MARCO-REFERENCIA, FC-GUIA-INDICE, FC-TEM-01, FC-TEM-02, FC-TEM-04, F
 8. [Observaciones](#8-observaciones)
 9. [Referencias](#9-referencias)
 
-Viene de: [`FC-TEM-04`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/04-Estrategia-De-Pruebas.md) ·
-Sigue en: [`FC-TEM-06`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/06-Procedimientos-PR-Integracion-Versionado.md)
+Viene de: [`FC-TEM-04`](04-Estrategia-De-Pruebas.md) ·
+Sigue en: [`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md)
 
 ## 1. Resumen ejecutivo
 
@@ -42,19 +42,19 @@ el lector la use como laboratorio y como modelo de un proyecto propio.
 ### 2.1 Qué es
 
 **Demo.** La carpeta
-[`Concepts/Framework-Concept/Demo/`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md)
-del repositorio Lab-Documentos: una solución .NET 10 de ocho proyectos, sus definiciones de encuesta, su versionado,
+[`Demo/`](Demo/README.md)
+de este repositorio: una solución .NET 10 de ocho proyectos, sus definiciones de encuesta, su versionado,
 sus scripts y sus parches de rojo provocado.
 
 **Cómo se aplica.** La usás para ver funcionando lo que la guía explica: cada tema remite a un archivo de la demo.
 
-**Un caso.** Para entender el rollback, leés [`FC-TEM-01` §4.3](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/01-Actualizacion-Sin-Tienda.md#43-contenido-que-no-avisa-listo-corrida-real)
+**Un caso.** Para entender el rollback, leés [`FC-TEM-01` §4.3](01-Actualizacion-Sin-Tienda.md#43-contenido-que-no-avisa-listo-corrida-real)
 y después corrés `scripts/guion.sh publicar sin-listo`.
 
 **Caso base.** La app de la que se portaron dominio, reglas y pruebas: `MovilidadUrbana.MAUI`, commit `8fb4c3a` de
-Lab-E2E.WebBlazor ([`MAPA-CASO-BASE.md`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/MAPA-CASO-BASE.md)).
+Lab-E2E.WebBlazor ([`MAPA-CASO-BASE.md`](Demo/MAPA-CASO-BASE.md)).
 
-**Cómo se aplica.** Para saber de dónde salió un archivo de `src/FrameworkConcept.Core/`, buscás su fila en el mapa: dice
+**Cómo se aplica.** Para saber de dónde salió un archivo de `src/UICascaron.Core/`, buscás su fila en el mapa: dice
 el blob original y si se copió «tal cual» o «adaptado».
 
 **Un caso.** `Domain/Entities/RespuestaDeEncuesta.cs` (blob `dc1a0205`) está «Adaptado»: suma `EncuestaId` y
@@ -79,16 +79,16 @@ cada paso (pantalla, logcat, salida de prueba) y permite provocar las fallas que
 
 ```mermaid
 flowchart LR
-    subgraph Core["src/FrameworkConcept.Core (net10.0)"]
+    subgraph Core["src/UICascaron.Core (net10.0)"]
         Dom[Domain + Application<br/>portados del caso base]
         Con[Contracts: canal, puente,<br/>contenido, encuestas]
         Upd[Update: actualizador]
         RA[Red + Auth: funciones puras]
     end
-    Shell["src/FrameworkConcept.Shell<br/>MAUI Android"] --> Core
-    Content["src/FrameworkConcept.Content<br/>Blazor WASM sin AOT"] --> Core
-    Tools["tools/FrameworkConcept.Tools<br/>claves · empaquetar · firmar · retirar · contrato"] --> Core
-    Rec["tools/FrameworkConcept.Receptor<br/>canal + /respuestas"] --> Core
+    Shell["src/UICascaron.Shell<br/>MAUI Android"] --> Core
+    Content["src/UICascaron.Content<br/>Blazor WASM sin AOT"] --> Core
+    Tools["tools/UICascaron.Tools<br/>claves · empaquetar · firmar · retirar · contrato"] --> Core
+    Rec["tools/UICascaron.Receptor<br/>canal + /respuestas"] --> Core
     T1[tests/Core.Tests] --> Core
     T2[tests/Update.Tests] --> Core
     T3[tests/Gate.Tests] -.lee.-> Shell & Content
@@ -181,7 +181,7 @@ Fila del mapa para un archivo portado (formato de `MAPA-CASO-BASE.md`):
 | Archivo | Blob | Cómo | Por qué |
 | --- | --- | --- | --- |
 | `Domain/…/X.cs` | `abcd1234` | Tal cual / **Adaptado** | … |
-<!-- Archivo: ruta relativa bajo src/FrameworkConcept.Core/ -->
+<!-- Archivo: ruta relativa bajo src/UICascaron.Core/ -->
 <!-- Blob: git rev-parse --short=8 <commit>:<ruta> del caso base; permite recuperar el original exacto -->
 <!-- Cómo: «Tal cual» si sólo cambió el espacio de nombres -->
 <!-- Por qué: la decisión (P13.2, R1 §14.x) que justifica la adaptación -->
@@ -200,5 +200,5 @@ Fila del mapa para un archivo portado (formato de `MAPA-CASO-BASE.md`):
 
 ## 9. Referencias
 
-- [README de la demo](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md); [MAPA-CASO-BASE](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/MAPA-CASO-BASE.md); [`etapas/README.md`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/etapas/README.md).
-- Relevamiento [R1](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Relevamientos/R1-MovilidadUrbana-MAUI.md) (caso base) y [R2](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Relevamientos/R2-Entorno-De-Compilacion-Y-Ensayo.md) (entorno); dossier [N5](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N5-Guia-Didactica-Y-Demo.md); dictamen P10, P11 del [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).
+- [README de la demo](Demo/README.md); [MAPA-CASO-BASE](Demo/MAPA-CASO-BASE.md); [`etapas/README.md`](Demo/etapas/README.md).
+- Relevamiento [R1](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Relevamientos/R1-MovilidadUrbana-MAUI.md) (caso base) y [R2](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Relevamientos/R2-Entorno-De-Compilacion-Y-Ensayo.md) (entorno); dossier [N5](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N5-Guia-Didactica-Y-Demo.md); dictamen P10, P11 del [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).

@@ -5,7 +5,7 @@ title: Estrategia de pruebas — qué se prueba en cada capa y qué es compuerta
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-03, FC-TEM-06, FC-TEM-08, FC-ANEXO-99]
@@ -25,8 +25,8 @@ traces: [FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-03, FC-TEM-06, FC-TEM
 8. [Observaciones](#8-observaciones)
 9. [Referencias](#9-referencias)
 
-Viene de: [`FC-TEM-03`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/03-Integracion-Y-Versionado.md) ·
-Sigue en: [`FC-TEM-05`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/05-La-Demo-Como-Caso-De-Estudio.md)
+Viene de: [`FC-TEM-03`](03-Integracion-Y-Versionado.md) ·
+Sigue en: [`FC-TEM-05`](05-La-Demo-Como-Caso-De-Estudio.md)
 
 ## 1. Resumen ejecutivo
 
@@ -114,8 +114,8 @@ flowchart TB
 | Capa (P8) | Dónde | Rojo provocado | Medido |
 | --- | --- | --- | --- |
 | Build sin MAUI, avisos como error | `ci-local.sh` paso 1 | `etapas/aviso-promovido-a-error.patch` | Sí: CS0219, `rc=1` (esta guía, 2026-10-26) |
-| Unitarias de dominio | `tests/FrameworkConcept.Core.Tests` | `etapas/M-13-codigo-postal-cinco-digitos.patch` | Sí: 6 fallas de 211, `rc=1` (esta guía) |
-| Unitarias del actualizador | `tests/FrameworkConcept.Update.Tests` | Cada caso visto en rojo contra el código de E01 | En E02 (`rojos-actualizador.md`) |
+| Unitarias de dominio | `tests/UICascaron.Core.Tests` | `etapas/M-13-codigo-postal-cinco-digitos.patch` | Sí: 6 fallas de 211, `rc=1` (esta guía) |
+| Unitarias del actualizador | `tests/UICascaron.Update.Tests` | Cada caso visto en rojo contra el código de E01 | En E02 (`rojos-actualizador.md`) |
 | Instantánea del contrato | `Gate.Tests/Contrato/InstantaneaDelContratoTests.cs` | Cambiar la forma de un método sin subir el puente | En E02 (`rojos-compuerta.md`) |
 | Definiciones | `Gate.Tests/Definiciones/` | Editar una pregunta sin subir `version` | En E02 (`rojos-compuerta.md`) |
 | Catálogo frente al manifiesto | `Gate.Tests/Catalogo/CatalogoFrenteAlManifiestoTests.cs` | Una capacidad sin su permiso | En E02 (`rojos-compuerta.md`) |
@@ -123,7 +123,7 @@ flowchart TB
 | APK del cascarón | `ci-local.sh` paso 6 | `etapas/error-de-compilacion-en-el-cascaron.patch` (CS0029) | En E02 (`correcciones.md`); no repetido acá |
 
 Los rojos de la compuerta que no tienen parche en `etapas/` «se provocan desde las propias pruebas o con
-`guion.sh humo`» ([`etapas/README.md`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/etapas/README.md)).
+`guion.sh humo`» ([`etapas/README.md`](Demo/etapas/README.md)).
 
 ### 4.2 El rojo de M-13 (corrida de esta guía)
 
@@ -133,7 +133,7 @@ Los rojos de la compuerta que no tienen parche en `etapas/` «se provocan desde 
 
 ```text
 === 2. Core.Tests ===
-Con error! - Con error:     6, Superado:   205, Omitido:     0, Total:   211, Duración: 331 ms - FrameworkConcept.Core.Tests.dll (net10.0)
+Con error! - Con error:     6, Superado:   205, Omitido:     0, Total:   211, Duración: 331 ms - UICascaron.Core.Tests.dll (net10.0)
 rc=1
 ```
 
@@ -178,11 +178,11 @@ Registro de un rojo provocado (criterio de esta guía):
   siguiente» (P8): entran cuando se publique el primer contenido fuera de la demo o se declare la fase `candidata`.
 - **Hecho.** La prueba de UI del caso base con Appium no se portó: localiza `resource-id` nativos y el contenido es DOM
   dentro de un WebView (MAPA-CASO-BASE, «Lo que no se copió»).
-- **Hecho.** El contenido se prueba en Chromium headless con `src/FrameworkConcept.Content/Testing/probar-en-navegador.sh`
+- **Hecho.** El contenido se prueba en Chromium headless con `src/UICascaron.Content/Testing/probar-en-navegador.sh`
   (76 de 76 en E03). No se corrió en esta guía.
 
 ## 9. Referencias
 
 - Vocke, H. (2018). *The Practical Test Pyramid*: https://martinfowler.com/articles/practical-test-pyramid.html (consultada el 2026-10-25, N4).
 - Luo, Q. y otros (2014). *An empirical analysis of flaky tests*, FSE 2014: https://doi.org/10.1145/2635868.2635920 (consultada el 2026-10-25, N4).
-- Dossier [N4](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N4-Estrategia-De-Pruebas.md); [E02 `rojos-compuerta.md`](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-compuerta.md), [`rojos-actualizador.md`](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-actualizador.md); dictamen P8 del [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).
+- Dossier [N4](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N4-Estrategia-De-Pruebas.md); [E02 `rojos-compuerta.md`](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-compuerta.md), [`rojos-actualizador.md`](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-actualizador.md); dictamen P8 del [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).

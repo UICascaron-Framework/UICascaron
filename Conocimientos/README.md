@@ -1,4 +1,4 @@
-# Conocimientos de Framework-Concept
+# Conocimientos de UICascaron
 
 Conocimientos reutilizables destilados de la guía [`MAUI-Framework-Developer-Guide.md`](../MAUI-Framework-Developer-Guide.md)
 y de la demo [`Demo/`](../Demo/). Un conocimiento no repite el libro: lo condensa en decisiones, criterios y

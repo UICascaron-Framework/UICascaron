@@ -3,7 +3,7 @@
 # igual a mano en una Mac con Xcode).
 #
 # Instala el .app, abre la app, espera la marca «FC-MARCA primer-render» en el registro unificado (subsistema
-# com.frameworkconcept.demo) y deja como evidencia: la bitácora FC, la captura de pantalla, el video del arranque y
+# com.uicascaron.demo) y deja como evidencia: la bitácora FC, la captura de pantalla, el video del arranque y
 # el TPR. Sale con error si la marca no aparece en el plazo: eso es lo que prueba que el contenido web arrancó.
 #
 # No hay toques en pantalla: el contenido es web (HybridWebView) y la marca la escribe el propio contenido.
@@ -15,7 +15,7 @@ APP="$1"
 UDID="$2"
 SALIDA="$3"
 PLAZO="${4:-180}"
-BUNDLE="com.frameworkconcept.demo"
+BUNDLE="com.uicascaron.demo"
 
 mkdir -p "$SALIDA"
 SALIDA="$(cd "$SALIDA" && pwd)"
@@ -59,8 +59,8 @@ wait "$LOG_PID" 2>/dev/null || true
 
 # Registro completo de la app, por si la marca no llegó (incluye lo que no es de la bitácora FC).
 xcrun simctl spawn "$UDID" log show --last 10m --info --style compact \
-  --predicate "process == \"FrameworkConcept.Shell\"" > "$SALIDA/registro-proceso.txt" 2>&1 || true
-find "$HOME/Library/Logs/DiagnosticReports" -name "FrameworkConcept*" -mmin -30 -exec cp {} "$SALIDA/" \; 2>/dev/null || true
+  --predicate "process == \"UICascaron.Shell\"" > "$SALIDA/registro-proceso.txt" 2>&1 || true
+find "$HOME/Library/Logs/DiagnosticReports" -name "UICascaron*" -mmin -30 -exec cp {} "$SALIDA/" \; 2>/dev/null || true
 
 echo "== Bitácora FC"
 cat "$SALIDA/bitacora-fc.txt"

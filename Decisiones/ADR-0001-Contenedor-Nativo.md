@@ -6,7 +6,7 @@ description: Decisión de nombrar «contenedor nativo» (native shell) a lo que 
 status: vigente
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-11-02
 audience: [humano, agente]
 traces: [FC-DECISIONES, FC-GUIA-LIBRO, FC-ANEXO-99, GUIA-PORTADA]
@@ -56,7 +56,7 @@ remoto» (el contenido se sirve desde el disco del teléfono) y «sitio empaquet
 
 - `MAUI-Framework-Developer-Guide.md` (el libro).
 - `Conocimientos/Knowledge-App-Hibrida-OTA-Offline-First.md` y `Conocimientos/README.md`.
-- `README.md` de Framework-Concept.
+- `README.md` de la carpeta (hoy, la portada del repositorio UICascaron).
 - Los `.md` de `Demo/`: `README.md`, `DISENO-RED-Y-AUTENTICACION.md`, `MAPA-CASO-BASE.md` y `etapas/README.md`.
 
 **No se toca, y por qué:**
@@ -67,7 +67,7 @@ remoto» (el contenido se sirve desde el disco del teléfono) y «sitio empaquet
 | `99-Anexos.md`, salvo la mención «App Shell model» de su glosario | Mismo motivo que los capítulos fuente; el acta pide quitar el falso amigo y sólo eso. |
 | `Framework-APP.md` | Es el borrador original del PO: se conserva como documento de origen. |
 | El código (`.cs`, `.razor`, `.js`, `.csproj`, `.props`, `.json`, `.patch`, `.sh`) | El acta excluye el código; renombrarlo es otra decisión, con pruebas y versionado propios. |
-| Nombres de archivos, carpetas e identificadores (`02-Cascaron-Puente-Y-Capacidades.md`, `PuenteDelCascaron`, `version-cascaron.props`, `error-de-compilacion-en-el-cascaron.patch`, `FrameworkConcept.Shell`…) | Cambiarlos rompe enlaces, citas por ruta, el build y la CI. |
+| Nombres de archivos, carpetas e identificadores (`02-Cascaron-Puente-Y-Capacidades.md`, `PuenteDelCascaron`, `version-cascaron.props`, `error-de-compilacion-en-el-cascaron.patch`, `UICascaron.Shell`…) | Cambiarlos rompe enlaces, citas por ruta, el build y la CI. |
 | Citas literales (texto entre «…» que transcribe una fuente, bloques que copian código o comentarios) | Una cita transcribe la fuente tal como está. |
 | Bitácoras | Son registro histórico. |
 | Dos evidencias selladas de DocsAsCode del expediente 0003 que copian «cascarón» | Están selladas y son territorio de DocsAsCode; copian el comentario de `01-Actualizacion-Sin-Tienda.md:235`, que tampoco se toca. |
@@ -86,7 +86,7 @@ DocsAsCode en curso. Antes de ese PR se quita «App Shell model» del `README.md
 
 ## 5. Riesgo
 
-`FrameworkConcept.Shell` no se renombra, y *native shell* puede confundirse con `Microsoft.Maui.Controls.Shell`,
+`UICascaron.Shell` no se renombra, y *native shell* puede confundirse con `Microsoft.Maui.Controls.Shell`,
 el componente de navegación de .NET MAUI. Son cosas distintas: el contenedor nativo es la app entera; el *Shell*
 de MAUI es una plantilla de navegación que esta demo no usa para las pantallas de negocio.
 

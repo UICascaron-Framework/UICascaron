@@ -1,5 +1,5 @@
---- a/src/FrameworkConcept.Core/Domain/Rules/LocalidadRules.cs
-+++ b/src/FrameworkConcept.Core/Domain/Rules/LocalidadRules.cs
+--- a/src/UICascaron.Core/Domain/Rules/LocalidadRules.cs
++++ b/src/UICascaron.Core/Domain/Rules/LocalidadRules.cs
 @@ -18,7 +18,11 @@
      public static bool NombreValido(string? nombre) =>
          (nombre ?? string.Empty).Trim().Length >= LargoMinimoDelNombre;

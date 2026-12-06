@@ -30,13 +30,13 @@ corre la demo y en qué estado está.
 Todo corre dentro del contenedor, con `scripts/contenedor.sh`, desde esta carpeta:
 
 ```bash
-scripts/contenedor.sh dotnet build FrameworkConcept.Demo.SinMaui.slnf -c Release   # todo menos el contenedor nativo MAUI
-scripts/contenedor.sh dotnet test tests/FrameworkConcept.Core.Tests -c Release      # dominio y contrato
-scripts/contenedor.sh dotnet build src/FrameworkConcept.Shell -c Debug \
+scripts/contenedor.sh dotnet build UICascaron.Demo.SinMaui.slnf -c Release   # todo menos el contenedor nativo MAUI
+scripts/contenedor.sh dotnet test tests/UICascaron.Core.Tests -c Release      # dominio y contrato
+scripts/contenedor.sh dotnet build src/UICascaron.Shell -c Debug \
   -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk                   # el APK del contenedor nativo
 ```
 
-`FrameworkConcept.Demo.SinMaui.slnf` es la parte que se compila sin el workload de Android: la que corre en la
+`UICascaron.Demo.SinMaui.slnf` es la parte que se compila sin el workload de Android: la que corre en la
 compuerta rápida del PR. Con `CI=true` los avisos se tratan como errores (`Directory.Build.props`).
 
 Al terminar, `bin/` y `obj/` se pueden borrar sin perder nada; `.gitignore` los excluye.
@@ -101,12 +101,12 @@ Al terminar: `scripts/guion.sh parar` y, si se quiere, `scripts/guion.sh limpiar
 **Por qué hay una CA de demostración.** P2 pide «sólo HTTPS» y P11 excluye el túnel público. El receptor escucha en
 HTTPS con un certificado firmado por una CA que genera `guion.sh tls` en la máquina de quien corre la demo. El APK de
 **Debug** confía en esa CA porque va en los `debug-overrides` de la configuración de red de Android
-(`src/FrameworkConcept.Shell/Platforms/Android/Red/ConCaDeDemo/`). Un APK de Release ignora ese bloque, y sin
+(`src/UICascaron.Shell/Platforms/Android/Red/ConCaDeDemo/`). Un APK de Release ignora ese bloque, y sin
 `claves/tls/` el APK sale con `Red/SinCa/` (sólo las autoridades del sistema).
 
 `scripts/guion.sh humo` prueba las herramientas y el receptor sin dispositivo (47 comprobaciones, con claves propias
 en `salida/humo/claves/`: no toca `claves/` ni `semilla/`), y
-`src/FrameworkConcept.Content/Testing/probar-en-navegador.sh` prueba el contenido en Chromium headless con el puente
+`src/UICascaron.Content/Testing/probar-en-navegador.sh` prueba el contenido en Chromium headless con el puente
 simulado (40 comprobaciones).
 
 ## El contenedor nativo en iOS
@@ -127,11 +127,11 @@ ver la tabla de abajo).
 **Cómo se compila.** Sólo en una Mac con Xcode y el workload `ios` (no hay compilación de iOS fuera de macOS). Las versiones (Xcode, runtime del simulador, SDK y workloads) son las de la receta `ci/receta/ios/versiones.env`, que usan igual el workflow de entrega, la VM y el escenario; `ci/receta/ios/verificar.sh` compara lo instalado contra ella. Los workloads se fijan por archivo de reversión (manifiestos de la banda 10.0.100) porque ningún workload set de la banda 10.0.400 trae iOS 26.0: los sets traen un `ios` más nuevo, que exige otro Xcode. Con eso se compila con el destino de siempre:
 
 ```bash
-dotnet build src/FrameworkConcept.Shell -c Debug -f net10.0-ios -p:RuntimeIdentifier=iossimulator-arm64
-xcrun simctl install booted src/FrameworkConcept.Shell/bin/Debug/net10.0-ios/iossimulator-arm64/FrameworkConcept.Shell.app
-xcrun simctl launch booted com.frameworkconcept.demo
+dotnet build src/UICascaron.Shell -c Debug -f net10.0-ios -p:RuntimeIdentifier=iossimulator-arm64
+xcrun simctl install booted src/UICascaron.Shell/bin/Debug/net10.0-ios/iossimulator-arm64/UICascaron.Shell.app
+xcrun simctl launch booted com.uicascaron.demo
 xcrun simctl spawn booted log show --last 2m --info --style compact \
-  --predicate 'subsystem == "com.frameworkconcept.demo"'         # la bitácora «FC» (en Android, adb logcat -s FC)
+  --predicate 'subsystem == "com.uicascaron.demo"'         # la bitácora «FC» (en Android, adb logcat -s FC)
 ```
 
 **Para probar el ingreso con cuenta hace falta un receptor.** La pantalla de ingreso sólo se habilita con el servidor
@@ -175,7 +175,7 @@ iOS no deja generar código en ejecución, y el contenedor nativo se compila ent
 el modelo de la base y traduce cada consulta LINQ al vuelo, así que en iOS no puede: el Release abortaba al abrir
 («Model building is not supported when publishing with NativeAOT»). El Debug no lo muestra porque corre con
 intérprete. La solución es que EF no tenga nada que armar: el modelo y las consultas salen compilados de antemano
-en `src/FrameworkConcept.Shell/Data/Compilado/`, que se versiona, y `DbSqlite` los usa en las dos plataformas
+en `src/UICascaron.Shell/Data/Compilado/`, que se versiona, y `DbSqlite` los usa en las dos plataformas
 (`UseModel`; los interceptores de las consultas los toma el compilador, `InterceptorsNamespaces` en el `.csproj`).
 Crear la base tampoco puede pasar por `EnsureCreated`, que arma el SQL con el modelo de diseño («Design-time
 DbContext operations are not supported when publishing with NativeAOT», visto en el Release del simulador): el
@@ -193,7 +193,7 @@ scripts/modelo-compilado.sh
 
 El script corre `dotnet ef dbcontext optimize --precompile-queries --nativeaot` en el contenedor, con `dotnet-ef`
 como herramienta local (`.config/dotnet-tools.json`, misma versión que EF Core en `Directory.Build.props`). La
-herramienta no puede cargar un proyecto MAUI, así que trabaja sobre `tools/FrameworkConcept.Shell.Diseno`, un
+herramienta no puede cargar un proyecto MAUI, así que trabaja sobre `tools/UICascaron.Shell.Diseno`, un
 proyecto `net10.0` que enlaza los archivos de datos del contenedor nativo (los mismos archivos, no copias).
 
 La precompilación de consultas de EF 10 es experimental (EF9100), y en 10.0.11 tiene límites que condicionan el
@@ -212,12 +212,12 @@ Medido en el simulador (Release, sin intérprete, 2026-11-02): TPR 3,2 s el prim
 
 | Carpeta | Qué es |
 | --- | --- |
-| `src/FrameworkConcept.Core/` | Núcleo sin MAUI. `Domain/` y `Application/` portados del caso base (ver `MAPA-CASO-BASE.md`); `Contracts/` con los tipos del contrato; `Update/` con las interfaces del actualizador |
-| `src/FrameworkConcept.Shell/` | El contenedor nativo: app MAUI para Android con sus pantallas XAML, el actualizador, el servidor de contenido y el puente |
-| `src/FrameworkConcept.Content/` | El contenido: Blazor WebAssembly **sin AOT** |
-| `tools/FrameworkConcept.Tools/` | Herramientas: claves de demostración, empaquetar, firmar el índice, publicar una definición, retirar, regenerar `contrato.json` |
-| `tools/FrameworkConcept.Receptor/` | «Receptor didáctico»: un doble de prueba que sirve el canal y recibe las respuestas |
-| `tools/FrameworkConcept.Shell.Diseno/` | Proyecto de diseño de la base del contenedor nativo: sólo para regenerar `Data/Compilado/` (no viaja en la app) |
+| `src/UICascaron.Core/` | Núcleo sin MAUI. `Domain/` y `Application/` portados del caso base (ver `MAPA-CASO-BASE.md`); `Contracts/` con los tipos del contrato; `Update/` con las interfaces del actualizador |
+| `src/UICascaron.Shell/` | El contenedor nativo: app MAUI para Android con sus pantallas XAML, el actualizador, el servidor de contenido y el puente |
+| `src/UICascaron.Content/` | El contenido: Blazor WebAssembly **sin AOT** |
+| `tools/UICascaron.Tools/` | Herramientas: claves de demostración, empaquetar, firmar el índice, publicar una definición, retirar, regenerar `contrato.json` |
+| `tools/UICascaron.Receptor/` | «Receptor didáctico»: un doble de prueba que sirve el canal y recibe las respuestas |
+| `tools/UICascaron.Shell.Diseno/` | Proyecto de diseño de la base del contenedor nativo: sólo para regenerar `Data/Compilado/` (no viaja en la app) |
 | `definiciones/encuesta-movilidad/` | La encuesta de tres pasos del caso base como datos: `v1.json`, `v2.json` y su `esquema.json` |
 | `versionado/` | Fuentes únicas de versión: contenedor nativo, puente, contenido, y la fase (`diseño`) |
 | `semilla/` | Contenido y definición que el contenedor nativo trae embebidos (los genera el guion) |
@@ -235,7 +235,7 @@ puntos de entrada:
 
 | Decisión | Dónde mirar |
 | --- | --- |
-| P1 — pantallas sin AOT; encuestas como datos | `src/FrameworkConcept.Content/FrameworkConcept.Content.csproj`; `Contracts/Encuestas/DefinicionEncuesta.cs`; `definiciones/` |
+| P1 — pantallas sin AOT; encuestas como datos | `src/UICascaron.Content/UICascaron.Content.csproj`; `Contracts/Encuestas/DefinicionEncuesta.cs`; `definiciones/` |
 | P2 — índice firmado por canal y mayor; expires; retiradas; claves | `Contracts/Canal/`; `Update/` |
 | P3 — puente `Call(sobre)`; contrato = tabla + catálogo + transporte; rango con techo | `Contracts/Puente/`; `Contracts/RangoDeVersion.cs`; `Contracts/contrato.json` |
 | P7 — líneas de versión | `versionado/`; `Contracts/VersionSemantica.cs` |
@@ -251,7 +251,7 @@ puntos de entrada:
 **Hecho.**
 
 - Layout completo: los ocho proyectos (`Core`, `Shell`, `Content`, `Tools`, `Receptor` y las tres suites),
-  `FrameworkConcept.Demo.sln` (formato `.sln`) y `FrameworkConcept.Demo.SinMaui.slnf` (todo menos `Shell`),
+  `UICascaron.Demo.sln` (formato `.sln`) y `UICascaron.Demo.SinMaui.slnf` (todo menos `Shell`),
   `global.json` (SDK 10.0.400, `rollForward: latestPatch`; sin `workloadVersion`, ver abajo),
   `Directory.Build.props` (`LangVersion`, `Nullable`, avisos como error con `CI=true`, `MauiVersion` 10.0.20,
   versiones de paquetes como propiedades `$(VersionXxx)`), `versionado/`, `.gitignore`.
@@ -259,7 +259,7 @@ puntos de entrada:
   archivos adaptados por P13.2 o por comentarios; el resto, tal cual.
 - `Core/Contracts`: sobre JSON-RPC 2.0 + `v`, tabla de métodos (11 métodos, 2 eventos), catálogo (`device.info`,
   `network.status`, con versión por entrada), transporte, instantánea `contrato.json` (generada con
-  `FrameworkConcept.Tools contrato`), índice del canal (`expires`, `retiradas`, `keyId`, entradas `contenido` y
+  `UICascaron.Tools contrato`), índice del canal (`expires`, `retiradas`, `keyId`, entradas `contenido` y
   `definicion` con `size` y `sha256`, retiros de definiciones con su aviso), firma ES256 y claves, manifiesto del
   contenido (`compatibleConPuente`, `capabilities {requires, optional}` con rango, motor mínimo), definición de
   encuesta y envío de respuesta, `VersionSemantica` (SemVer 2.0.0) y `RangoDeVersion` (forma canónica con techo).
@@ -267,7 +267,7 @@ puntos de entrada:
   `IVerificadorDeFirma`, `IEntornoDelCascaron`, `IPredicadoDeCompatibilidad`, `IAlmacenDeDefiniciones`).
 - `definiciones/encuesta-movilidad/`: `v1.json` (la encuesta del caso base), `v2.json` (corrige una etiqueta y suma
   una pregunta opcional) y `esquema.json` (JSON Schema 2020-12).
-- `tests/FrameworkConcept.Core.Tests`: 65 casos, adaptados del caso base y nuevos.
+- `tests/UICascaron.Core.Tests`: 65 casos, adaptados del caso base y nuevos.
 - `Shell`, `Content`, `Tools`, `Receptor`, `Update.Tests` y `Gate.Tests`: esqueletos que compilan, para que el tramo
   A2 los complete.
 - `scripts/contenedor.sh`.
@@ -275,20 +275,20 @@ puntos de entrada:
 **Verificado** (en contenedor `lab-e2e-maui-dev:net10`, SDK 10.0.400, el 2026-10-25):
 
 ```text
-$ scripts/contenedor.sh env CI=true dotnet build FrameworkConcept.Demo.SinMaui.slnf -c Release
+$ scripts/contenedor.sh env CI=true dotnet build UICascaron.Demo.SinMaui.slnf -c Release
 Compilación correcta.
     0 Advertencia(s)
     0 Errores
 
-$ scripts/contenedor.sh dotnet test tests/FrameworkConcept.Core.Tests -c Release
-Correctas! - Con error: 0, Superado: 65, Omitido: 0, Total: 65, Duración: 364 ms - FrameworkConcept.Core.Tests.dll (net10.0)
+$ scripts/contenedor.sh dotnet test tests/UICascaron.Core.Tests -c Release
+Correctas! - Con error: 0, Superado: 65, Omitido: 0, Total: 65, Duración: 364 ms - UICascaron.Core.Tests.dll (net10.0)
 
 Rojo provocado: v1.json con "maximo": 111 en la edad
 Con error! - Con error: 2, Superado: 63, Omitido: 0, Total: 65   (V1CoincideConElDominio, ElValidadorEquivaleAlCasoBase)
 
-$ scripts/contenedor.sh dotnet build src/FrameworkConcept.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk
-Se ha restaurado /work/src/FrameworkConcept.Shell/FrameworkConcept.Shell.csproj (en 3,02 s).
-Compilación correcta.  0 Advertencia(s)  0 Errores   → com.frameworkconcept.demo-Signed.apk
+$ scripts/contenedor.sh dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk
+Se ha restaurado /work/src/UICascaron.Shell/UICascaron.Shell.csproj (en 3,02 s).
+Compilación correcta.  0 Advertencia(s)  0 Errores   → com.uicascaron.demo-Signed.apk
 ```
 
 `v1.json` y `v2.json` validan contra `esquema.json` (jsonschema de Python, Draft 2020-12, en contenedor
@@ -319,7 +319,7 @@ workflow). Los detalles y sus rojos provocados están en el expediente (E02-Demo
 
 **Hecho.**
 
-- Solución completa (`FrameworkConcept.Demo.sln`, Debug, `CI=true`): 0 avisos, 0 errores.
+- Solución completa (`UICascaron.Demo.sln`, Debug, `CI=true`): 0 avisos, 0 errores.
 - `scripts/ci-local.sh` en verde: Core.Tests 65/65, Update.Tests 96/96, Gate.Tests 46/46, contenido empaquetado,
   APK arm64 con 0 avisos.
 - `scripts/guion.sh humo`: 46 OK, 0 MAL. Contenido en Chromium headless con el puente simulado: 40 de 40.
@@ -443,7 +443,7 @@ Al terminar: `infra/keycloak/keycloak.sh parar` (el realm se reimporta al levant
 
 El APK se compila con `-p:FcModoDeIngreso=Formulario` (es el valor por defecto; `Navegador` vuelve a la Custom Tab). Con `-p:FcPantallasDeSesion=Cascaron` las pantallas XAML ingresan siempre por navegador.
 `guion.sh apk` no pasa `FcModoDeIngreso` ni `FcPantallasDeSesion`; para otro modo, el comando completo:
-`dotnet build src/FrameworkConcept.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk -p:FcCanal=dev -p:FcCanalUrl=<url> -p:FcOidcAutoridad=<emisor> -p:FcModoDeIngreso=Navegador`.
+`dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk -p:FcCanal=dev -p:FcCanalUrl=<url> -p:FcOidcAutoridad=<emisor> -p:FcModoDeIngreso=Navegador`.
 La app arranca con «Cargando…» y muestra su propio formulario: usuario **`encuestador`**, clave
 **`demo-encuestador`**, «Ingresar». Después:
 
@@ -461,7 +461,7 @@ esta app.»: `infra/keycloak/keycloak.sh parar` y `levantar` para reimportarlo.
 1. Abrir la app → «Ingresar con tu cuenta» → formulario de Keycloak en el navegador del sistema → vuelve a la app
    como `encuestador` y pregunta «¿Usar la seguridad del teléfono para entrar?» → «Sí, usarla» → diálogo del sistema
    (huella o PIN).
-2. Cerrar la app (`adb shell am force-stop com.frameworkconcept.demo`) y abrirla: aparece la pantalla «Desbloquear»
+2. Cerrar la app (`adb shell am force-stop com.uicascaron.demo`) y abrirla: aparece la pantalla «Desbloquear»
    con el diálogo del sistema.
    - Con huella: `adb emu finger touch 1`. Ese comando va a la consola del emulador; si el servidor adb es remoto,
      se corre en la máquina del emulador.
@@ -514,8 +514,8 @@ Qué cambió:
 
 - `scripts/guion.sh tpr` despierta la pantalla antes de cada arranque, no mide si el dispositivo está bloqueado, deja
   `LaunchState` de cada corrida en `salida/evidencia/tpr-am-start.txt` y calcula el TPR con
-  `FrameworkConcept.Tools tpr`.
-- `FrameworkConcept.Tools tpr --logcat <archivo>` calcula el TPR por proceso: de la hora de la primera línea `FC` menos
+  `UICascaron.Tools tpr`.
+- `UICascaron.Tools tpr --logcat <archivo>` calcula el TPR por proceso: de la hora de la primera línea `FC` menos
   su `t=`, que es el inicio del proceso, a la línea de consola `FC-MARCA primer-render`. Una corrida sin marca dice si
   el WebView llegó a pedir el contenido.
 - El contenedor nativo deja escrito a los 10 s si el WebView no pidió el contenido (`ContenidoPage`).

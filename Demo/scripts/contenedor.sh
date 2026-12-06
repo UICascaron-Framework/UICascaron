@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Corre un comando dentro del contenedor de compilación de la demo, con la demo montada en /work.
 #
-#   scripts/contenedor.sh dotnet build FrameworkConcept.Demo.SinMaui.slnf
-#   scripts/contenedor.sh dotnet test tests/FrameworkConcept.Core.Tests
+#   scripts/contenedor.sh dotnet build UICascaron.Demo.SinMaui.slnf
+#   scripts/contenedor.sh dotnet test tests/UICascaron.Core.Tests
 #
 # Por qué un contenedor: la máquina de quien corre la demo no necesita tener .NET ni el workload de
 # Android. La imagen sale de la receta versionada contenedor/Dockerfile (P11, «cómo se corre»: SDK 10.0.400,
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 if [ "$#" -eq 0 ]; then
-  echo "uso: $0 <comando> [argumentos]   (ej.: $0 dotnet build FrameworkConcept.Demo.SinMaui.slnf)" >&2
+  echo "uso: $0 <comando> [argumentos]   (ej.: $0 dotnet build UICascaron.Demo.SinMaui.slnf)" >&2
   exit 2
 fi
 
