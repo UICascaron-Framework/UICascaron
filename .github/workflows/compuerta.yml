@@ -1,0 +1,34 @@
+# Compuerta de los PR de UICascaron: los pasos 0 a 4 de Demo/scripts/ci-local.sh (base del PR, build sin MAUI con
+# avisos como error, Core.Tests, Update.Tests y Gate.Tests contra la base). El APK y el contenido no van acá todavía:
+# el CI completo del framework es la T1-7.
+# Mientras el repo sea privado corre en el runner propio de la organización (etiqueta ci-hdcm). Si pasa a público,
+# vuelve a los runners de GitHub (runs-on: ubuntu-latest), con GITHUB_TOKEN en sólo lectura.
+name: Compuerta
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compuerta-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compuerta:
+    runs-on: [self-hosted, ci-hdcm]
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      FC_BASE_REF: ${{ github.base_ref || 'main' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pasos 0 a 4 de ci-local.sh
+        run: bash Demo/scripts/ci-local.sh --hasta 4
