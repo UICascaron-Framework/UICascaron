@@ -171,8 +171,8 @@ Enlaces a los folios y ensayos citados:
 | E02 | [INFORME](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md), [correcciones](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/correcciones.md), [rojos de la compuerta](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-compuerta.md), [rojos del actualizador](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-actualizador.md) |
 | E03 | [INFORME](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md), [correcciones](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/correcciones.md), [TPR en emulador](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/P1-TPR-EN-EMULADOR.md) |
 
-Los folios y ensayos viven en el repositorio de documentación del laboratorio, no en el de la guía: desde el
-repositorio publicado de la guía, estos enlaces se resuelven contra el espacio de trabajo completo.
+Los folios y ensayos viven en el repositorio de documentación del laboratorio (Lab-Documentos.Documentacion, público), no
+en el de la guía: estos enlaces son URL fijas de GitHub, atadas a un commit, y no dependen del espacio de trabajo.
 
 ## 5. Mapa guía ↔ demo
 
@@ -227,7 +227,8 @@ Marcada el 2026-10-26 con la revisión de §9.
 - [x] Cada escenario `ESC-1`…`ESC-7` aparece en la tabla de aplicación de cada tema, o se dice por qué no aplica.
 - [x] Cada fragmento de código de la demo lleva su línea `*Fuente: … L<a>–L<b>*` con el `sha256` del archivo.
 - [x] Cada NO VERIFICADO lleva su motivo.
-- [x] Ningún enlace es relativo al repositorio; todos parten de la raíz del espacio de trabajo.
+- [x] Los enlaces internos son relativos al repositorio y los externos son URL fijas de GitHub; ninguno parte de la raíz
+  del espacio de trabajo (desde el renombre a UICascaron, T1-3).
 - [x] Ninguna clave privada ni nombre de repositorio privado en los documentos del conjunto (`Framework-APP.md` queda
   fuera, §8). Los nombres de runner y emulador se mantienen: están en el workflow publicado.
 - [x] `Framework-APP.md` no se editó.
@@ -240,7 +241,7 @@ Marcada el 2026-10-26 con la revisión de §9.
 | X-1 | `Framework-APP.md` | Borrador del PO en la misma carpeta. **No forma parte del conjunto**: no tiene frontmatter, tiene un enlace a un archivo que no existe y nombra un repositorio privado. No se edita (es del PO) ni se enlaza desde la guía; la decisión de dejarlo, renombrar lo privado o sacarlo es del PO |
 | X-2 | Variante de `FC-TEM-06` | Agrega §8 «Procedimientos» después de los siete apartados comunes; Observaciones y Referencias pasan a §9 y §10 |
 | X-3 | Estructura plana | El marco y los anexos son un archivo cada uno (`00-Marco.md`, `99-Anexos.md`), no carpetas `00-Marco-de-Referencia/` y `99-Anexos/` (OB-EST-03, OB-EST-07, OB-LAB-01, OB-LAB-02). P10 no exige carpetas y el conjunto es chico |
-| X-4 | Enlaces desde la raíz del espacio de trabajo | OB-MD-08 pide rutas relativas; rige la regla del despacho de enlazar desde la raíz, porque los clones viven en rutas distintas. Precedencia: la regla del despacho sobre OB-MD-08 |
+| X-4 | Enlaces desde la raíz del espacio de trabajo (**retirado**) | Rigió mientras la guía vivía en Lab-Documentos: OB-MD-08 pide rutas relativas y la regla del despacho pedía enlazar desde la raíz. Desde el renombre a UICascaron (T1-3) la guía cumple OB-MD-08: enlaces relativos al repo y URL fijas para lo externo |
 | X-5 | Glosario sin operación ni escena | Rotulado como orientación (§1); operación y escena en `00-Marco` §2 y en los temas |
 
 ## 9. Revisión de consistencia

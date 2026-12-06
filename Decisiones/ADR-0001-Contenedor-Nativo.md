@@ -56,7 +56,7 @@ remoto» (el contenido se sirve desde el disco del teléfono) y «sitio empaquet
 
 - `MAUI-Framework-Developer-Guide.md` (el libro).
 - `Conocimientos/Knowledge-App-Hibrida-OTA-Offline-First.md` y `Conocimientos/README.md`.
-- `README.md` de Framework-Concept.
+- `README.md` de la carpeta (hoy, la portada del repositorio UICascaron).
 - Los `.md` de `Demo/`: `README.md`, `DISENO-RED-Y-AUTENTICACION.md`, `MAPA-CASO-BASE.md` y `etapas/README.md`.
 
 **No se toca, y por qué:**
