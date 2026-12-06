@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Equivalente local de la compuerta del PR: .github/workflows/framework-concept-demo.yml (en la raíz del
-# repositorio Lab-Documentos). Corre los MISMOS pasos, en el MISMO orden:
+# Equivalente local de la compuerta del PR. En este repo, .github/workflows/compuerta.yml corre los pasos 0 a 4
+# (--hasta 4); el workflow completo de la demo, con publish y APK, es framework-concept-demo.yml de
+# hdcm-dev/Lab-Documentos. Corre los MISMOS pasos, en el MISMO orden:
 #
 #   0. base del PR      copia de la demo en la rama de destino (lo publicado), para comparar contrato y definiciones
 #   1. build            UICascaron.Demo.SinMaui.slnf, avisos como error (CI=true)

@@ -1,8 +1,9 @@
 # Compuerta de los PR de UICascaron: los pasos 0 a 4 de Demo/scripts/ci-local.sh (base del PR, build sin MAUI con
 # avisos como error, Core.Tests, Update.Tests y Gate.Tests contra la base). El APK y el contenido no van acá todavía:
 # el CI completo del framework es la T1-7.
-# Mientras el repo sea privado corre en el runner propio de la organización (etiqueta ci-hdcm). Si pasa a público,
-# vuelve a los runners de GitHub (runs-on: ubuntu-latest), con GITHUB_TOKEN en sólo lectura.
+# El repo es público (desde el 2026-12-06): corre en runners de GitHub, nunca en el runner propio, porque un PR desde
+# un fork ejecutaría código en la máquina. GITHUB_TOKEN en sólo lectura, sin secretos y sin credenciales persistidas.
+# El SDK sale de Demo/global.json (setup-dotnet).
 name: Compuerta
 
 on:
@@ -19,7 +20,7 @@ concurrency:
 
 jobs:
   compuerta:
-    runs-on: [self-hosted, ci-hdcm]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       CI: "true"
@@ -30,5 +31,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: Demo/global.json
       - name: Pasos 0 a 4 de ci-local.sh
         run: bash Demo/scripts/ci-local.sh --hasta 4
