@@ -230,7 +230,7 @@ flowchart LR
 Todos con `runs-on: [self-hosted, i7infra-dev]`, `permissions: contents: read`, `persist-credentials: false` y ningún
 secreto. `concurrency` cancela la corrida anterior del mismo PR.
 
-> **En un repositorio público, los workflows de PR van en runners de GitHub** (`runs-on: ubuntu-latest`), nunca en un runner propio: cualquiera puede abrir un PR desde un fork, y ese código correría en la máquina. Lo de arriba describe la demo en `hdcm-dev/Lab-Documentos`. UICascaron es público desde el 2026-12-06, y su compuerta (`.github/workflows/compuerta.yml`) corre en `ubuntu-latest` con `permissions: contents: read`.
+> **En un repositorio público, los workflows de PR van en runners de GitHub** (por ejemplo, `runs-on: ubuntu-24.04`), nunca en un runner propio: cualquiera puede abrir un PR desde un fork, y ese código correría en la máquina. Lo de arriba describe la demo en `hdcm-dev/Lab-Documentos`. UICascaron es público desde el 2026-12-06, y su compuerta (`.github/workflows/compuerta.yml`) corre en `ubuntu-24.04`, con `permissions: contents: read` y sin credenciales persistidas.
 
 #### Entradas — 8.2
 
