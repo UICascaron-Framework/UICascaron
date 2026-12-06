@@ -710,7 +710,7 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
             UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_EncuestaId_Set(instance) = dataReader.GetString(5);
             UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Entidad_Set(instance) = dataReader.GetString(6);
             UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_EnviadaEn_Set(instance) = (dataReader.IsDBNull(7) ? default(long? ) : ((long? )(dataReader.GetInt64(7))));
-            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Estado_Set(instance) = ((EnumToNumberConverter<EstadoDeFila, int>)(((IReadOnlyProperty)estadoProperty).GetTypeMapping().Converter)).ConvertFromProviderTyped(dataReader.GetInt32(8));
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Estado_Set(instance) = ((ValueConverter<EstadoDeFila, int>)(((IReadOnlyProperty)estadoProperty).GetTypeMapping().Converter)).ConvertFromProviderTyped(dataReader.GetInt32(8));
             UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Intentos_Set(instance) = dataReader.GetInt32(9);
             UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Payload_Set(instance) = dataReader.GetString(10);
             UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_ProximoIntentoEn_Set(instance) = dataReader.GetInt64(11);

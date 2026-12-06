@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace UICascaron.Shell.Data;
 
@@ -19,7 +20,11 @@ public sealed class ContextoDelCascaron(DbContextOptions<ContextoDelCascaron> op
             t.HasKey(f => f.Id);
             t.HasIndex(f => f.ClaveIdempotencia).IsUnique();     // P5 — clave de idempotencia única
             t.HasIndex(f => new { f.Estado, f.ProximoIntentoEn });
-            t.Property(f => f.Estado).HasConversion<int>();
+            // T1-4 (línea de base con E02) — El conversor va explícito y del tipo base. Con HasConversion<int>() EF elige
+            // EnumToNumberConverter, la consulta precompilada (--precompile-queries) castea el conversor a ese tipo, y el
+            // modelo compilado lo emite como ValueConverter<EstadoDeFila, int>: con una fila en el outbox, el cast
+            // fallaba (InvalidCastException en el sincronizador) y nada salía. Lo vigila Gate.Tests (ModeloCompiladoTests).
+            t.Property(f => f.Estado).HasConversion(new ValueConverter<EstadoDeFila, int>(v => (int)v, v => (EstadoDeFila)v));
         });
 
         modelo.Entity<FilaDeDocumento>(t =>

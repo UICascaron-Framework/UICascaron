@@ -349,8 +349,7 @@ namespace UICascaron.Shell.Data.Compilado
                 "Estado",
                 typeof(EstadoDeFila),
                 propertyInfo: typeof(FilaDeOutbox).GetProperty("Estado", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
-                fieldInfo: typeof(FilaDeOutbox).GetField("<Estado>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
-                providerPropertyType: typeof(int));
+                fieldInfo: typeof(FilaDeOutbox).GetField("<Estado>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly));
             estado.SetGetter(
                 EstadoDeFila (FilaDeOutbox instance) => FilaDeOutboxUnsafeAccessors.Estado(instance),
                 bool (FilaDeOutbox instance) => object.Equals(((object)(FilaDeOutboxUnsafeAccessors.Estado(instance))), ((object)(EstadoDeFila.Pendiente))));
@@ -393,13 +392,13 @@ namespace UICascaron.Shell.Data.Compilado
                 mappingInfo: new RelationalTypeMappingInfo(
                     storeTypeName: "INTEGER"),
                 converter: new ValueConverter<EstadoDeFila, int>(
-                    int (EstadoDeFila value) => ((int)value),
-                    EstadoDeFila (int value) => ((EstadoDeFila)value)),
+                    int (EstadoDeFila v) => ((int)v),
+                    EstadoDeFila (int v) => ((EstadoDeFila)v)),
                 jsonValueReaderWriter: new JsonConvertedValueReaderWriter<EstadoDeFila, int>(
                     JsonInt32ReaderWriter.Instance,
                     new ValueConverter<EstadoDeFila, int>(
-                        int (EstadoDeFila value) => ((int)value),
-                        EstadoDeFila (int value) => ((EstadoDeFila)value))));
+                        int (EstadoDeFila v) => ((int)v),
+                        EstadoDeFila (int v) => ((EstadoDeFila)v))));
             estado.SetSentinelFromProviderValue(0);
 
             var intentos = runtimeEntityType.AddProperty(
