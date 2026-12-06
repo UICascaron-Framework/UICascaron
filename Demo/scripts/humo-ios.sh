@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Recorrido de humo del cascarón en el simulador de iOS (lo usa .github/workflows/framework-concept-ios.yml; corre
+# Recorrido de humo del cascarón en el simulador de iOS (lo usa .github/workflows/framework-concept-ios.yml de hdcm-dev/Lab-Documentos; corre
 # igual a mano en una Mac con Xcode).
 #
 # Instala el .app, abre la app, espera la marca «FC-MARCA primer-render» en el registro unificado (subsistema

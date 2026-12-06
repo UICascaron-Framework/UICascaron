@@ -248,7 +248,7 @@ desde el 2026-10-30. Para repetir E03 tal cual: `-p:FcModoDeIngreso=Navegador`.
 
 `scripts/ci-local.sh` corre los mismos pasos, en el mismo orden, que el workflow
 [`framework-concept-demo.yml`](https://github.com/hdcm-dev/Lab-Documentos/blob/19fa5b9b4edd788e3c94485f5fa160e2df16af5d/.github/workflows/framework-concept-demo.yml) en el
-runner `[self-hosted, i7infra-dev]`. Los parches de `etapas/` provocan rojos. Se explica en
+runner `[self-hosted, i7infra-dev]` de esa demo; la compuerta de este repo, que es público, corre en runners de GitHub (ver [`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md)). Los parches de `etapas/` provocan rojos. Se explica en
 [`FC-TEM-04`](04-Estrategia-De-Pruebas.md) y
 [`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md).
 
