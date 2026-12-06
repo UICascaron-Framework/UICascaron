@@ -26,7 +26,9 @@ jobs:
       CI: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      FC_BASE_REF: ${{ github.base_ref || 'main' }}
+      # En el checkout de un PR sólo existe la rama remota (origin/<base>): con «main» a secas el paso 0 no encontraba
+      # la base y comparaba contra una base vacía.
+      FC_BASE_REF: origin/${{ github.base_ref || 'main' }}
     steps:
       - uses: actions/checkout@v4
         with:
