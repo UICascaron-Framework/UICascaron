@@ -1,6 +1,7 @@
 using UICascaron.Shell.Data;
 using UICascaron.Shell.Data.Compilado;
 using Microsoft.EntityFrameworkCore;
+using UICascaron.Gate.Tests.Infraestructura;
 
 namespace UICascaron.Gate.Tests.Modelo;
 
@@ -22,6 +23,32 @@ public class ModeloCompiladoTests
 
         Assert.That(Normalizar(SqlDeCreacion.Script), Is.EqualTo(Normalizar(contexto.Database.GenerateCreateScript())),
             "Data/Compilado/ quedó atrás del modelo: correr scripts/modelo-compilado.sh y versionar el resultado.");
+    }
+
+    /// <summary>
+    /// T1-4 (línea de base con E02) — Las consultas precompiladas castean el conversor de cada propiedad convertida al
+    /// tipo que tenía en el modelo de diseño (p. ej. <c>EnumToNumberConverter&lt;EstadoDeFila, int&gt;</c>), pero el
+    /// modelo compilado lo emite como <c>new ValueConverter&lt;…&gt;</c>. Si los tipos no coinciden, el cascarón compila
+    /// y falla en el teléfono al leer la primera fila (InvalidCastException): así quedó el outbox sin enviar. Esta
+    /// prueba lee los dos textos generados, porque las suites no corren el cascarón.
+    /// </summary>
+    [Test]
+    public void Cada_conversor_que_castean_las_consultas_precompiladas_es_el_del_modelo_compilado()
+    {
+        var compilado = Repositorio.Ruta("src/UICascaron.Shell/Data/Compilado");
+        var interceptores = File.ReadAllText(Path.Combine(compilado, "DbSqlite.EFInterceptors.ContextoDelCascaron.cs"));
+        var modelo = string.Concat(Directory.GetFiles(compilado, "*EntityType.cs").Select(File.ReadAllText));
+
+        var casteados = System.Text.RegularExpressions.Regex
+            .Matches(interceptores, @"\(\((\w+Converter<[^()]*>)\)\(")
+            .Select(m => m.Groups[1].Value)
+            .Distinct()
+            .ToList();
+        var faltan = casteados.Where(tipo => !modelo.Contains($"converter: new {tipo}(", StringComparison.Ordinal)).ToList();
+
+        Assert.That(faltan, Is.Empty,
+            "Las consultas precompiladas castean conversores que el modelo compilado no crea: declarar el conversor " +
+            "explícito en ContextoDelCascaron (HasConversion(new ValueConverter<…>(…))) y correr scripts/modelo-compilado.sh.");
     }
 
     /// <summary>Lo que el script de regeneración cambia de forma: renglones vacíos, sangría y fin de línea.</summary>
