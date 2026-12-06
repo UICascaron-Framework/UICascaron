@@ -2656,7 +2656,7 @@ Las referencias de los cinco bloques se unificaron por URL: una misma fuente tie
 
 ### Anexo C. Folios y ensayos citados
 
-Los folios pertenecen al expediente 0001, que vive en un repositorio privado de documentación. Se citan por número, sin enlace. Las descripciones usan roles neutros.
+Los folios pertenecen al [expediente 0001](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/tree/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable), que vive en `hdcm-dev/Lab-Documentos.Documentacion`, un repositorio público. Acá se citan por número; los enlaces fijos a cada actuación están en `99-Anexos.md`. Las descripciones usan roles neutros.
 
 Tabla C.1. Folios del expediente.
 
@@ -2717,7 +2717,7 @@ Tabla D.1. Sección del libro → archivos de la demo.
 | 8 | `Demo/tests/`; `Demo/etapas/` |
 | 9.6 | `Demo/src/UICascaron.Shell/Platforms/Android/` (manifiesto y configuración de red) |
 | 10 | `Demo/README.md`; `Demo/scripts/guion.sh`; `Demo/scripts/contenedor.sh`; `Demo/contenedor/Dockerfile` |
-| 11.5 | `.github/workflows/docs-enlaces-semanal.yml` (raíz del repo) |
+| 11.5 | `.github/workflows/docs-enlaces-semanal.yml` (raíz de `hdcm-dev/Lab-Documentos`) |
 
 ### Anexo E. Marcas de estado
 

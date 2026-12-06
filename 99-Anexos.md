@@ -215,7 +215,7 @@ en el de la guía: estos enlaces son URL fijas de GitHub, atadas a un commit, y 
 | Registro en la ia-db de `Lab-Documentos.Documentacion` (OB-IDX-02) — pendiente | Se hace con la entrega por PR | Tramo A5, folio 037 |
 | Fragmentos citados sin commit — pendiente | `Demo/` no tiene commit; cada `*Fuente:*` fija la versión con el `sha256` del archivo hasta que la entrega por PR dé un commit | Tramo A5 |
 | Paso 0 de la compuerta en un clon donde `Demo/` no está en `origin/main` — NO VERIFICADO | Esta guía corrió sobre una copia fuera de git | `Developer-Guide` §6, ejercicio 2 |
-| `Framework-APP.md` nombra un repositorio privado — decisión del PO | Es su borrador y no se edita; la guía no lo enlaza (§8) | Bitácora 03 |
+| `Framework-APP.md` nombra un repositorio privado — decisión del PO | Es su borrador y no se edita; la guía no lo enlaza (§8). Al publicar UICascaron (2026-12-06) se revisó: hoy no nombra ningún repositorio privado | Bitácora 03 |
 | Valores provisorios (vigencia 30 d, renovación 7 d, reanudación 15 min, aviso de retiro 30 d) | Criterio del jurado, confirmados por el PO en el folio 036 como valores de producto | `ParametrosDeProducto.cs` |
 
 ## 7. Lista de verificación de la guía
@@ -238,7 +238,7 @@ Marcada el 2026-10-26 con la revisión de §9.
 
 | Id | Qué | Declaración |
 | --- | --- | --- |
-| X-1 | `Framework-APP.md` | Borrador del PO en la misma carpeta. **No forma parte del conjunto**: no tiene frontmatter, tiene un enlace a un archivo que no existe y nombra un repositorio privado. No se edita (es del PO) ni se enlaza desde la guía; la decisión de dejarlo, renombrar lo privado o sacarlo es del PO |
+| X-1 | `Framework-APP.md` | Borrador del PO en la misma carpeta. **No forma parte del conjunto**: no tiene frontmatter, tiene un enlace a un archivo que no existe y nombraba un repositorio privado (al 2026-12-06 ya no nombra ninguno). No se edita (es del PO) ni se enlaza desde la guía; la decisión de dejarlo, renombrar lo privado o sacarlo es del PO |
 | X-2 | Variante de `FC-TEM-06` | Agrega §8 «Procedimientos» después de los siete apartados comunes; Observaciones y Referencias pasan a §9 y §10 |
 | X-3 | Estructura plana | El marco y los anexos son un archivo cada uno (`00-Marco.md`, `99-Anexos.md`), no carpetas `00-Marco-de-Referencia/` y `99-Anexos/` (OB-EST-03, OB-EST-07, OB-LAB-01, OB-LAB-02). P10 no exige carpetas y el conjunto es chico |
 | X-4 | Enlaces desde la raíz del espacio de trabajo (**retirado**) | Rigió mientras la guía vivía en Lab-Documentos: OB-MD-08 pide rutas relativas y la regla del despacho pedía enlazar desde la raíz. Desde el renombre a UICascaron (T1-3) la guía cumple OB-MD-08: enlaces relativos al repo y URL fijas para lo externo |

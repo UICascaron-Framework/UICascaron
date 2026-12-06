@@ -42,7 +42,7 @@ compuerta rápida del PR. Con `CI=true` los avisos se tratan como errores (`Dire
 Al terminar, `bin/` y `obj/` se pueden borrar sin perder nada; `.gitignore` los excluye.
 
 El equivalente local de la compuerta del PR es `scripts/ci-local.sh` (mismos pasos y orden que
-`.github/workflows/framework-concept-demo.yml`): build sin MAUI con avisos como error, las tres suites, publish y
+`.github/workflows/framework-concept-demo.yml` de `hdcm-dev/Lab-Documentos`): build sin MAUI con avisos como error, las tres suites, publish y
 empaquetado del contenido, y el APK.
 
 ## Cómo se corre la demo
