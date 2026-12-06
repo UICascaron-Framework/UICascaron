@@ -216,7 +216,7 @@ cambia.
    Essentials). Abre Custom Tabs si el navegador lo ofrece (por eso el `<queries>` del catálogo, §7) o el navegador por
    `ACTION_VIEW`; en iOS, ASWebAuthenticationSession efímera. **Nunca** un WebView embebido (RFC 8252 §8.12). **Corrector E03:** la URL lleva `prompt=login`
    (OIDC Core §3.1.2.1): cada ingreso interactivo pide la clave aunque el emisor tenga una sesión SSO viva (§12, P0).
-4. **Vuelta:** `com.frameworkconcept.demo://callback?code=…&state=…` llega a `Shell/Auth/CallbackDeAutenticacion.cs`
+4. **Vuelta:** `com.uicascaron.demo://callback?code=…&state=…` llega a `Shell/Auth/CallbackDeAutenticacion.cs`
    (ya declarada con su `[IntentFilter]`). Se compara `state`.
 5. **Canje:** `POST token_endpoint` con `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id` y
    `code_verifier`, por un `HttpClient` del contenedor nativo **sin** `ManejadorDeSesion` (no hay token todavía) y con
@@ -427,7 +427,7 @@ cuatro acciones. Una `Encolable` pendiente se ejecuta igual y la página dice «
 
 ## 5. El receptor valida el token **[P4; arq]**
 
-`tools/FrameworkConcept.Receptor/AutenticacionDelReceptor.cs` (gancho ya cableado en `Program.cs`; sin
+`tools/UICascaron.Receptor/AutenticacionDelReceptor.cs` (gancho ya cableado en `Program.cs`; sin
 `--oidc-emisor` no hace nada):
 
 - `Microsoft.AspNetCore.Authentication.JwtBearer` `$(VersionAspNetCore)`; `Authority = --oidc-emisor`;
@@ -501,8 +501,8 @@ tipos y valores del dominio en español.
 
 ### 6.5 Fuentes de la versión (las tres dicen 1.2.0 desde el login tradicional)
 
-`ContratoDelPuente.Version`, `versionado/puente.json` y `src/FrameworkConcept.Core/Contracts/contrato.json`
-(regenerado con `FrameworkConcept.Tools contrato`). El contenido declara `compatibleConPuente: ">=1.1.0 <2.0.0"`
+`ContratoDelPuente.Version`, `versionado/puente.json` y `src/UICascaron.Core/Contracts/contrato.json`
+(regenerado con `UICascaron.Tools contrato`). El contenido declara `compatibleConPuente: ">=1.1.0 <2.0.0"`
 (`declaracion-del-contenido.json`): un contenido que llama a `actions.policy` no debe activarse sobre un contenedor nativo
 1.0 (el actualizador lo frena por el predicado de P3).
 
@@ -533,15 +533,15 @@ Ya hecho por el arquitecto y **compartido** (no se toca sin avisar a la presiden
 
 | Archivo | Qué quedó |
 | --- | --- |
-| `src/FrameworkConcept.Core/Contracts/**`, `contrato.json`, `versionado/puente.json` | Contrato 1.1.0 congelado |
-| `src/FrameworkConcept.Shell/Platforms/Android/AndroidManifest.xml` | Permiso y `<queries>` |
-| `tests/FrameworkConcept.Gate.Tests/Catalogo/…`, `Contrato/SinTokensEnElPuenteTests.cs` | Compuerta |
+| `src/UICascaron.Core/Contracts/**`, `contrato.json`, `versionado/puente.json` | Contrato 1.1.0 congelado |
+| `src/UICascaron.Shell/Platforms/Android/AndroidManifest.xml` | Permiso y `<queries>` |
+| `tests/UICascaron.Gate.Tests/Catalogo/…`, `Contrato/SinTokensEnElPuenteTests.cs` | Compuerta |
 | `Shell/Bridge/DespachadorDelPuente.cs` | Enrutado a `AtencionDeRed`/`AtencionDeSesion`, guardia antes de ejecutar, dueño de la fila, conteo por dueño |
 | `Shell/Sync/SincronizadorDelOutbox.cs` | Despierta con red y sesión; filtra por dueño; `PasadaAsync` devuelve `ResultadoDePasada` |
 | `Shell/FabricaHttp.cs`, `Shell/Actualizacion/AdaptadoresDelActualizador.cs` (cliente del canal) | Cadena de `DelegatingHandler` |
 | `Shell/MauiProgram.cs`, `Shell/App.cs`, `Shell/Pages/ArranquePage.xaml.cs` | Registro e inicio de red y sesión; ganchos de segundo plano |
 | `Shell/Data/IDb.cs`, `DbSqlite.cs` | `ContarOutboxDeAsync(dueño)` |
-| `Shell/Catalogo/ImplementacionesDelCatalogo.cs`, `Shell/ConfiguracionDelCascaron.cs`, `FrameworkConcept.Shell.csproj` | Catálogo atendido por servicios; `FcOidcAutoridad`, `FcOidcClienteId` |
+| `Shell/Catalogo/ImplementacionesDelCatalogo.cs`, `Shell/ConfiguracionDelCascaron.cs`, `UICascaron.Shell.csproj` | Catálogo atendido por servicios; `FcOidcAutoridad`, `FcOidcClienteId` |
 | `Content/Bridge/BridgeClient.cs` (partial), `BridgeSession.cs` (`EventoRecibido`), `Program.cs`, `_Imports.razor`, `Layout/MainLayout.razor`, `declaracion-del-contenido.json` | Cableado del contenido |
 | `Content/Testing/puente-simulado.js`, `recorrido.mjs` | Secciones reservadas por constructor |
 | `infra/keycloak/**` | Emisor de ensayo verificado (§9) |
@@ -557,7 +557,7 @@ Ya hecho por el arquitecto y **compartido** (no se toca sin avisar a la presiden
 | `Content/Pages/Localidades.razor`, `Content/Pages/Encuesta.razor`, `Content/Survey/**` | Botones con `BotonDeAccion` |
 | `Content/Layout/MainLayout.razor`, **sólo** el bloque `<footer>` | «Enviar ahora» junto a «Por enviar» |
 | `Content/wwwroot/css/app.css` | Estilos del aviso y del motivo (agregar al final, bloque «red») |
-| `tests/FrameworkConcept.Core.Tests/Red/**` | Pruebas de §10.1 |
+| `tests/UICascaron.Core.Tests/Red/**` | Pruebas de §10.1 |
 | `puente-simulado.js` y `recorrido.mjs`, **sección «red»** | Simulación y comprobaciones |
 
 **Constructor de autenticación** — sólo estos archivos:
@@ -569,10 +569,10 @@ Ya hecho por el arquitecto y **compartido** (no se toca sin avisar a la presiden
 | `Shell/Sync/ClienteDelReceptor.cs`, `Shell/Sync/IdentidadDelDispositivo.cs` | 401 → reintentar y avisar a la sesión |
 | `Content/Auth/**` | `SesionDelContenido`, `PuertaDeSesion.razor`, `BridgeClient.Auth.cs` |
 | `Content/wwwroot/css/app.css` | Estilos de la puerta (agregar al final, bloque «sesión») |
-| `tools/FrameworkConcept.Receptor/**` | JwtBearer, dueño guardado con la respuesta (§5) |
+| `tools/UICascaron.Receptor/**` | JwtBearer, dueño guardado con la respuesta (§5) |
 | `scripts/guion.sh` | Si hace falta: `servir` con `--oidc-*` y `apk` con `FcOidcAutoridad` (bloques nuevos, sin tocar los existentes) |
 | `infra/keycloak/**` | Ajustes del realm si el recorrido lo pide |
-| `tests/FrameworkConcept.Core.Tests/Auth/**` | Pruebas de §10.1 |
+| `tests/UICascaron.Core.Tests/Auth/**` | Pruebas de §10.1 |
 | `puente-simulado.js` y `recorrido.mjs`, **sección «sesión»** | Simulación y comprobaciones |
 
 Interfaces entre los dos (congeladas): `IMonitorDeRed`, `IGuardiaDeAcciones`, `ISesionDelUsuario`, `SesionInformada`,
@@ -593,7 +593,7 @@ simultáneos sobre el mismo `obj/` no son seguros; no se midió acá]**.
 | Contenedor | `fc-keycloak`, `start-dev --import-realm`, sólo HTTPS en `:8443` |
 | Emisor | `https://203.0.113.10:8443/realms/fc-demo` |
 | TLS | `claves/tls/keycloak.{crt,key}` firmados por la CA de demostración existente (`guion.sh tls`); SAN `localhost`, `127.0.0.1`, `203.0.113.10` |
-| Cliente | `fc-demo-app`, público, sólo authorization code, PKCE `S256` obligatorio, redirect `com.frameworkconcept.demo://callback`, mapper de audiencia `fc-receptor` |
+| Cliente | `fc-demo-app`, público, sólo authorization code, PKCE `S256` obligatorio, redirect `com.uicascaron.demo://callback`, mapper de audiencia `fc-receptor` |
 | Tiempos | access 5 min; sesión 30 min sin uso, 10 h máximo (`refresh_expires_in` = 1799 s) |
 | Usuarios | `encuestador` / `demo-encuestador`, `supervisora` / `demo-supervisora` (dos dueños, para P4) |
 | Admin | `admin`, clave aleatoria en `salida/keycloak/admin.txt` (no se versiona) |
@@ -612,7 +612,7 @@ Uso para ensayar el modo Oidc:
 FC_TLS_IPS=203.0.113.10 scripts/guion.sh tls        # si no existe la CA
 infra/keycloak/keycloak.sh levantar
 infra/keycloak/keycloak.sh probar                      # flujo completo por curl
-scripts/contenedor.sh dotnet build src/FrameworkConcept.Shell -c Debug -p:RuntimeIdentifier=android-x64 \
+scripts/contenedor.sh dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-x64 \
   -p:AndroidPackageFormat=apk -p:FcCanalUrl=https://203.0.113.10:8099 \
   -p:FcOidcAutoridad=https://203.0.113.10:8443/realms/fc-demo
 infra/keycloak/keycloak.sh parar
@@ -620,7 +620,7 @@ infra/keycloak/keycloak.sh parar
 
 ## 10. Plan de pruebas
 
-### 10.1 Unitarias de la lógica pura (`tests/FrameworkConcept.Core.Tests/Red/` y `Auth/`)
+### 10.1 Unitarias de la lógica pura (`tests/UICascaron.Core.Tests/Red/` y `Auth/`)
 
 | Suite | Casos |
 | --- | --- |
@@ -649,7 +649,7 @@ deshabilitado con motivo, encuesta pendiente sin red; puerta de sesión en `?ses
 ### 10.4 Recorrido en el emulador `fc-android-emu-hpdev`
 
 `adb` siempre como en `~/fc-work/demo/a3/emulador-hpdev.txt` (`-H 203.0.113.20 -P 5042 -s emulator-5554`,
-por `docker exec adb-contenedor`; nunca `adb connect` ni `kill-server`). Sólo el paquete `com.frameworkconcept.demo`.
+por `docker exec adb-contenedor`; nunca `adb connect` ni `kill-server`). Sólo el paquete `com.uicascaron.demo`.
 Cada paso deja captura (`exec-out screencap -p`) con su `.txt` de tres líneas y el logcat `-s FC`.
 
 | # | Preparación o acción | Qué tiene que pasar |
@@ -673,7 +673,7 @@ Cada paso deja captura (`exec-out screencap -p`) con su `.txt` de tres líneas y
 | A10 | Enrolar otra huella | Al desbloquear: `ClaveInvalidada` → `Revocada`, clave borrada |
 | A11 | `locksettings clear --old 1234` | `DesbloqueoLocal = NoDisponible` con motivo (D-03 = T1) |
 
-Al terminar: `pm clear com.frameworkconcept.demo` o desinstalar, quitar el PIN y la CA de usuario si la presidencia
+Al terminar: `pm clear com.uicascaron.demo` o desinstalar, quitar el PIN y la CA de usuario si la presidencia
 lo pide, `keycloak.sh parar`, `guion.sh parar`, borrar `bin/` y `obj/`.
 
 ## 11. Lo que no entra y lo que no está verificado
@@ -711,7 +711,7 @@ Corrector del incremento, 2026-10-27. Detalle, pruebas y capturas: `OUTPUTs/Ensa
 | P1 — huella nueva no invalida la clave (H-1) | **Mesa: se mantiene P4** (huella, rostro, PIN o patrón). Apartamiento declarado del borrador §4 | §3.4 |
 | P1 — `Vencida`/`Revocada` abrían la entrada sin prueba local | En frío la entrada exige prueba local: `Bloqueada` o `SinCuenta`. `Bloqueada` + `ClaveInvalidada` → `SinCuenta` | `Core/Auth/Sesion.cs`, `SesionDelUsuario.IniciarAsync` |
 | P1 — carrera entre el dueño de la fila y el token | Token por fila bajo el cerrojo de la identidad; nada sale sin token con cuenta; un 401 sólo toca la sesión si el token rechazado es el actual | `Shell/Sync/SincronizadorDelOutbox.cs`, `Shell/Auth/ManejadorDeSesion.cs` |
-| P1 — el receptor dejaba a otra identidad pisar una respuesta | 403 si el `sub` no es el dueño; sin `If-Match: *`; `GET /respuestas*` con token y filtrado por dueño | `tools/FrameworkConcept.Receptor/` |
+| P1 — el receptor dejaba a otra identidad pisar una respuesta | 403 si el `sub` no es el dueño; sin `If-Match: *`; `GET /respuestas*` con token y filtrado por dueño | `tools/UICascaron.Receptor/` |
 
 **Decisión de mesa sobre H-1 (apartamiento declarado del borrador §4).** El borrador §4 pide invalidar la clave al
 enrolar una huella nueva; P4 (folio 035, que manda) pide desbloquear con huella, rostro, PIN **o patrón**. En Android

@@ -13,13 +13,13 @@ se le cambió.
 en otro repositorio (relevamiento R1 §14.5, punto 4). Además el proyecto original es `net10.0-android`: no se puede
 referenciar desde `net10.0` sin el workload de Android.
 
-**Qué cambia siempre.** El espacio de nombres: `MovilidadUrbana.MAUI.` → `FrameworkConcept.Core.`. Nada más, salvo
+**Qué cambia siempre.** El espacio de nombres: `MovilidadUrbana.MAUI.` → `UICascaron.Core.`. Nada más, salvo
 donde la tabla dice «adaptado».
 
-## Dominio y aplicación → `src/FrameworkConcept.Core/`
+## Dominio y aplicación → `src/UICascaron.Core/`
 
 Origen: `src/MovilidadUrbana.MAUI/` en el commit `8fb4c3a`. Destino: la misma ruta relativa bajo
-`src/FrameworkConcept.Core/`.
+`src/UICascaron.Core/`.
 
 | Archivo | Blob | Cómo | Por qué |
 | --- | --- | --- | --- |
@@ -52,12 +52,12 @@ Archivos **nuevos** de la demo en las mismas capas (no salen del caso base):
 
 | Del caso base | Por qué no | Adónde va en la demo |
 | --- | --- | --- |
-| `Infrastructure/` (EF Core sobre SQLite, `SessionSeeder`, repositorios) | La base es del contenedor nativo (P5), con esquema fijo C-1 (folio 023) | `src/FrameworkConcept.Shell/Data/` (tramo A2). Las dos localidades sembradas (`SessionSeeder.cs`, blob `7ea1a0c3`) se repiten en el doble de prueba de `tests/FrameworkConcept.Core.Tests/TestEnvironment.cs` |
-| `Presentation/` (ViewModels con CommunityToolkit.Mvvm) | Las pantallas pasan de XAML a Razor (P1); el filtro de la lista, los estados de lista y la navegación son de la vista | Páginas Razor de `src/FrameworkConcept.Content/` (tramo A2) |
+| `Infrastructure/` (EF Core sobre SQLite, `SessionSeeder`, repositorios) | La base es del contenedor nativo (P5), con esquema fijo C-1 (folio 023) | `src/UICascaron.Shell/Data/` (tramo A2). Las dos localidades sembradas (`SessionSeeder.cs`, blob `7ea1a0c3`) se repiten en el doble de prueba de `tests/UICascaron.Core.Tests/TestEnvironment.cs` |
+| `Presentation/` (ViewModels con CommunityToolkit.Mvvm) | Las pantallas pasan de XAML a Razor (P1); el filtro de la lista, los estados de lista y la navegación son de la vista | Páginas Razor de `src/UICascaron.Content/` (tramo A2) |
 | `Pages/`, `Controls/`, `Services/`, `MauiProgram.cs` | Controles nativos y correcciones de Android que en un WebView no aplican (R1 §14.4) | — |
 | `tests/MovilidadUrbana.MAUI.UITests` (Appium) | Localiza `resource-id` nativos; el contenido es DOM dentro de un WebView | — (R1 §14.4, NO VERIFICADO cómo se prueba la UI Razor en el WebView) |
 
-## Pruebas → `tests/FrameworkConcept.Core.Tests/`
+## Pruebas → `tests/UICascaron.Core.Tests/`
 
 Origen: `tests/MovilidadUrbana.MAUI.Tests/` en el commit `8fb4c3a` (18 casos sobre ViewModels, R1 §12.1). Las pruebas
 de ViewModels no se pueden copiar tal cual, porque los ViewModels no viajan; se **adaptaron** a los servicios de

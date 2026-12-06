@@ -5,7 +5,7 @@ title: Anexos — glosario, fuentes, trazabilidad a folios, mapa guía↔demo y 
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-GUIA-INDICE, FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-03, FC-TEM-04, FC-TEM-05, FC-TEM-06, FC-TEM-07, FC-TEM-08]
@@ -28,7 +28,7 @@ traces: [FC-GUIA-INDICE, FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-03, F
 ## 1. Glosario
 
 Glosario de **orientación**: cada fila da el texto de la definición, sin operación ni escena. La operación y la escena
-de los cinco términos centrales están en [`00-Marco` §2](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/00-Marco.md#2-vocabulario-mínimo);
+de los cinco términos centrales están en [`00-Marco` §2](00-Marco.md#2-vocabulario-mínimo);
 las del resto, en el tema que cita cada fila.
 
 | Término | Definición | Qué NO es | Alias | Fuente |
@@ -70,12 +70,12 @@ las del resto, en el tema que cita cada fila.
 | **Mayor del puente** | Identidad del contrato entre cascarón y contenido | — | *runtime version* (EAS Update) | P3, P7 |
 | **Offline-first + outbox** | Se trabaja local y lo que necesita servidor sale después, desde el outbox | No es un período de gracia | *offline-first* | P5 |
 | **Arranque en frío** | Abrir la app con su proceso cerrado (`am force-stop` y volver a abrir); es cuando se activa lo que quedó en staging | No es volver a la app desde las recientes | — | P2; `guion.sh` L329 |
-| **PO** | El dueño del producto: pidió la guía y decide lo que la mesa le eleva | No es un miembro de la mesa | *product owner* | [Folio 001](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/001-presentacion-pedido-del-po.md) |
+| **PO** | El dueño del producto: pidió la guía y decide lo que la mesa le eleva | No es un miembro de la mesa | *product owner* | [Folio 001](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/001-presentacion-pedido-del-po.md) |
 | **Folio** | Cada actuación numerada del expediente 0001 (informes, providencias, resoluciones) | No es una sección de la guía | actuación | §4 |
-| **P1…P13** | Las trece decisiones de la mesa evaluadora, en la tabla del folio 037 | No son prioridades | decisiones | [Folio 037](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md) |
+| **P1…P13** | Las trece decisiones de la mesa evaluadora, en la tabla del folio 037 | No son prioridades | decisiones | [Folio 037](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md) |
 | **E01, E02, E03** | Los tres ensayos que corrieron la técnica: WASM descargado en WebView, integración de la demo, red y autenticación | No son pruebas automáticas | ensayos | §4 |
-| **r01…r18** | Rojos provocados de la compuerta, numerados en E02 `rojos-compuerta.md` | No son fallas abiertas | — | [`rojos-compuerta.md`](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-compuerta.md) |
-| **M-12, M-13** | Dos cambios del código postal a cinco dígitos: M-12 cambia sólo la constante y queda en verde; M-13 cambia el patrón de `\d{4}` a `\d{5}` y deja `Core.Tests` en rojo, que es el rojo con que se prueba la protección de `main` | No son versiones | — | [`etapas/README.md`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/etapas/README.md) |
+| **r01…r18** | Rojos provocados de la compuerta, numerados en E02 `rojos-compuerta.md` | No son fallas abiertas | — | [`rojos-compuerta.md`](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-compuerta.md) |
+| **M-12, M-13** | Dos cambios del código postal a cinco dígitos: M-12 cambia sólo la constante y queda en verde; M-13 cambia el patrón de `\d{4}` a `\d{5}` y deja `Core.Tests` en rojo, que es el rojo con que se prueba la protección de `main` | No son versiones | — | [`etapas/README.md`](Demo/etapas/README.md) |
 | **PKCE** | `code_verifier` + `code_challenge` S256 que protege el canje del `code` | No es un secreto de cliente | — | RFC 7636 |
 
 ## 2. Equivalencias de nombres del modelo
@@ -119,14 +119,14 @@ Sólo las leídas por la mesa o por esta guía. Fecha = consulta.
 | C-03 | Ídem con `etapas/aviso-promovido-a-error.patch`: `error CS0219`, `rc=1` | 2026-10-26 |
 | C-04 | `scripts/guion.sh humo` sobre la copia: «humo: 47 OK, 0 MAL» | 2026-10-26 |
 
-Las rutas locales: prompt y bitácoras bajo
-[`/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/`](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/Crear-Framework-Concept.md);
-la demo bajo [`/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/README.md).
+Dónde está cada cosa: el prompt y las bitácoras, en el complementario heredado
+[`Lab-Documentos.Documentacion: PROMPTs/Concepts/01-Framework-Concept/`](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/01-Crear-Framework-Concept.md);
+la demo, en [`Demo/`](Demo/README.md).
 
 ## 4. Trazabilidad a folios
 
 Expediente 0001, carpeta
-[`actuaciones/`](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md).
+[`actuaciones/`](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md).
 
 | Decisión | Folio | Documento de la guía |
 | --- | --- | --- |
@@ -150,26 +150,26 @@ Enlaces a los folios y ensayos citados:
 
 | Cita | Documento |
 | --- | --- |
-| Folio 004 | [Señales del PO: actualización al loguear y manifiesto](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/004-providencia-senales-del-po-actualizacion-al-loguear-y-manifiesto.md) |
-| Folio 005 | [Escenario de la encuesta](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/005-providencia-escenario-de-la-encuesta.md) |
-| Folio 006 | [Actualización forzada al iniciar](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/006-providencia-actualizacion-forzada-al-iniciar.md) |
-| Folio 007 | [Delegación del merge](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/007-providencia-delegacion-del-merge.md) |
-| Folio 021 | [Veredicto del jurado, ronda 1](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/021-informe-jurado-veredicto.md) |
-| Folio 023 | [Respuesta del PO al lote de la ronda 1](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/023-providencia-respuesta-del-po-al-lote-de-la-ronda-1.md) |
-| Folio 035 | [Veredicto del jurado, ronda 2](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md) |
-| Folio 036 | [Respuesta del PO al lote de la ronda 2](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/036-providencia-respuesta-del-po-al-lote-de-la-ronda-2.md) |
-| Folio 037 | [Resolución: plan de aplicación y cierre de la mesa](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md) |
-| Folio 038 | [Autenticación del SO y manejo de red en la demo](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/038-providencia-autenticacion-del-so-y-manejo-de-red-en-la-demo.md) |
-| Folio 042 | [Constancia: la marca `primer-render` y la nueva medición del TPR](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/042-constancia-marca-primer-render-y-tpr.md) |
-| Folio 047 | [TPR en el moto g42: la consola del WebView no llega al logcat](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/047-constancia-tpr-en-el-g42.md) |
-| Folio 049 | [TPR del g42 medido por el cascarón](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/049-constancia-tpr-del-g42-medido-por-el-cascaron.md) |
-| Folio 050 | [Dictamen: condición (2) de P1, evaluar C-min](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/050-dictamen-condicion-2-de-p1-evaluar-c-min.md) |
-| Folio 052 | [E04: arranque superpuesto (rama descartable, no fusionada)](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/052-constancia-e04-arranque-superpuesto.md) |
-| Folio 053 | [V1S: semilla del APK (rama descartable, no fusionada)](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/053-constancia-v1s-semilla-del-apk.md) |
-| Folio 054 | [Dictamen UX: arranque, actualización y sin conexión (propuesta)](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/054-dictamen-ux-arranque-actualizacion-y-sin-conexion.md) |
-| E01 | [INFORME](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E01-WASM-Descargado-En-WebView/INFORME.md) |
-| E02 | [INFORME](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md), [correcciones](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/correcciones.md), [rojos de la compuerta](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-compuerta.md), [rojos del actualizador](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-actualizador.md) |
-| E03 | [INFORME](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md), [correcciones](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/correcciones.md), [TPR en emulador](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/P1-TPR-EN-EMULADOR.md) |
+| Folio 004 | [Señales del PO: actualización al loguear y manifiesto](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/004-providencia-senales-del-po-actualizacion-al-loguear-y-manifiesto.md) |
+| Folio 005 | [Escenario de la encuesta](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/005-providencia-escenario-de-la-encuesta.md) |
+| Folio 006 | [Actualización forzada al iniciar](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/006-providencia-actualizacion-forzada-al-iniciar.md) |
+| Folio 007 | [Delegación del merge](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/007-providencia-delegacion-del-merge.md) |
+| Folio 021 | [Veredicto del jurado, ronda 1](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/021-informe-jurado-veredicto.md) |
+| Folio 023 | [Respuesta del PO al lote de la ronda 1](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/023-providencia-respuesta-del-po-al-lote-de-la-ronda-1.md) |
+| Folio 035 | [Veredicto del jurado, ronda 2](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md) |
+| Folio 036 | [Respuesta del PO al lote de la ronda 2](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/036-providencia-respuesta-del-po-al-lote-de-la-ronda-2.md) |
+| Folio 037 | [Resolución: plan de aplicación y cierre de la mesa](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md) |
+| Folio 038 | [Autenticación del SO y manejo de red en la demo](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/038-providencia-autenticacion-del-so-y-manejo-de-red-en-la-demo.md) |
+| Folio 042 | [Constancia: la marca `primer-render` y la nueva medición del TPR](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/042-constancia-marca-primer-render-y-tpr.md) |
+| Folio 047 | [TPR en el moto g42: la consola del WebView no llega al logcat](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/047-constancia-tpr-en-el-g42.md) |
+| Folio 049 | [TPR del g42 medido por el cascarón](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/049-constancia-tpr-del-g42-medido-por-el-cascaron.md) |
+| Folio 050 | [Dictamen: condición (2) de P1, evaluar C-min](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/050-dictamen-condicion-2-de-p1-evaluar-c-min.md) |
+| Folio 052 | [E04: arranque superpuesto (rama descartable, no fusionada)](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/052-constancia-e04-arranque-superpuesto.md) |
+| Folio 053 | [V1S: semilla del APK (rama descartable, no fusionada)](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/053-constancia-v1s-semilla-del-apk.md) |
+| Folio 054 | [Dictamen UX: arranque, actualización y sin conexión (propuesta)](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/054-dictamen-ux-arranque-actualizacion-y-sin-conexion.md) |
+| E01 | [INFORME](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E01-WASM-Descargado-En-WebView/INFORME.md) |
+| E02 | [INFORME](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md), [correcciones](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/correcciones.md), [rojos de la compuerta](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-compuerta.md), [rojos del actualizador](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/rojos-actualizador.md) |
+| E03 | [INFORME](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md), [correcciones](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/correcciones.md), [TPR en emulador](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/P1-TPR-EN-EMULADOR.md) |
 
 Los folios y ensayos viven en el repositorio de documentación del laboratorio, no en el de la guía: desde el
 repositorio publicado de la guía, estos enlaces se resuelven contra el espacio de trabajo completo.
@@ -178,8 +178,8 @@ repositorio publicado de la guía, estos enlaces se resuelven contra el espacio 
 
 | Tema | Archivos de la demo |
 | --- | --- |
-| Actualizador y canal | `src/FrameworkConcept.Core/Update/`, `Contracts/Canal/`, `src/FrameworkConcept.Shell/Actualizacion/` |
-| Servidor de contenido | `src/FrameworkConcept.Shell/Hosting/ServidorDeContenido.cs` |
+| Actualizador y canal | `src/UICascaron.Core/Update/`, `Contracts/Canal/`, `src/UICascaron.Shell/Actualizacion/` |
+| Servidor de contenido | `src/UICascaron.Shell/Hosting/ServidorDeContenido.cs` |
 | Puente | `Contracts/Puente/`, `Contracts/contrato.json`, `Shell/Bridge/`, `Content/wwwroot/js/puente.js` |
 | Capacidades | `Contracts/Puente/CatalogoDeCapacidades.cs`, `Content/declaracion-del-contenido.json` |
 | Encuestas | `definiciones/encuesta-movilidad/`, `Content/Survey/`, `Core/Application/Definiciones/DefinicionValidator.cs` |
@@ -248,7 +248,7 @@ Marcada el 2026-10-26 con la revisión de §9.
 Revisión del 2026-10-26, con tres revisores: obligaciones normativas (R3 y el perfil de guía de estudio), un lector sin
 contexto que corrió los ejercicios 1 a 7 sobre una copia de la demo, y un crítico de coherencia. El cuadro completo
 hallazgo → acción está en la
-[bitácora 03](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/03-Verificacion-De-La-Guia.md). Resultado:
+[bitácora 03](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/03-Verificacion-De-La-Guia.md). Resultado:
 
 | Revisión | P0 | P1 | P2 | Estado |
 | --- | --- | --- | --- | --- |

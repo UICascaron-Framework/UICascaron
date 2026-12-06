@@ -5,7 +5,7 @@ title: Procedimientos de PR, integración y versionado — fw-ok, ramas, protecc
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-03, FC-TEM-04, FC-TEM-05, FC-TEM-08, FC-ANEXO-99]
@@ -28,11 +28,11 @@ traces: [FC-MARCO-REFERENCIA, FC-TEM-03, FC-TEM-04, FC-TEM-05, FC-TEM-08, FC-ANE
 
 **Variante declarada.** Este tema agrega un apartado propio, §8 «Procedimientos», después de los siete apartados
 comunes; por eso Observaciones y Referencias pasan a §9 y §10. Es la única variante del conjunto y está registrada en
-[`FC-ANEXO-99` §8](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/99-Anexos.md#8-insumos-fuera-del-conjunto-y-apartamientos-declarados).
+[`FC-ANEXO-99` §8](99-Anexos.md#8-insumos-fuera-del-conjunto-y-apartamientos-declarados).
 
-Viene de: [`FC-TEM-05`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/05-La-Demo-Como-Caso-De-Estudio.md) ·
-Sigue en: [`FC-TEM-07`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/07-Red-Y-Autenticacion.md) · Los
-conceptos están en [`FC-TEM-03`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/03-Integracion-Y-Versionado.md).
+Viene de: [`FC-TEM-05`](05-La-Demo-Como-Caso-De-Estudio.md) ·
+Sigue en: [`FC-TEM-07`](07-Red-Y-Autenticacion.md) · Los
+conceptos están en [`FC-TEM-03`](03-Integracion-Y-Versionado.md).
 
 ## 1. Resumen ejecutivo
 
@@ -101,7 +101,7 @@ Según el contexto: en `CTX-3` (iOS) no hay job `macos-*` ni compuerta (P9); en 
     timeout-minutes: 5
 ```
 
-*Fuente: [`.github/workflows/framework-concept-demo.yml`](/LAB/Lab-Documentos/Lab-Documentos/.github/workflows/framework-concept-demo.yml) L165–L169, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` 928f181a00dd del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`.github/workflows/framework-concept-demo.yml`](https://github.com/hdcm-dev/Lab-Documentos/blob/19fa5b9b4edd788e3c94485f5fa160e2df16af5d/.github/workflows/framework-concept-demo.yml) L165–L169, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` 928f181a00dd del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 `if: always()` es lo que impide que `fw-ok` quede `skipped` cuando un job anterior falla: GitHub recomienda exactamente
 eso para checks obligatorios con `needs` (N3 §4.2, [F8]).
@@ -153,7 +153,7 @@ cita el tema; no es una decisión de la mesa. Donde una fila repite una decisió
 ## 7. Anexo — Plantilla comentada
 
 La plantilla de PR del repositorio, con las preguntas de cada campo
-([`.github/pull_request_template.md`](/LAB/Lab-Documentos/Lab-Documentos/.github/pull_request_template.md)):
+([`.github/pull_request_template.md`](https://github.com/hdcm-dev/Lab-Documentos/blob/19fa5b9b4edd788e3c94485f5fa160e2df16af5d/.github/pull_request_template.md)):
 
 ```markdown
 ## Unidad declarada
@@ -199,9 +199,9 @@ flowchart LR
 
 ### 8.1 Rama y PR
 
-1. Crear una rama corta desde `main` (GitHub Flow, [`FC-TEM-03` §2.5](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/03-Integracion-Y-Versionado.md#25-métodos-y-marcos-modelos-de-ramas)).
+1. Crear una rama corta desde `main` (GitHub Flow, [`FC-TEM-03` §2.5](03-Integracion-Y-Versionado.md#25-métodos-y-marcos-modelos-de-ramas)).
 2. Hacer el cambio y, si corresponde, subir la línea de versión (8.4).
-3. Correr `Concepts/Framework-Concept/Demo/scripts/ci-local.sh` (o `--hasta 4` para lo rápido).
+3. Correr `Demo/scripts/ci-local.sh` (o `--hasta 4` para lo rápido).
 4. Abrir el PR contra `main` y completar la plantilla.
 5. Esperar `fw-ok`. Si sale rojo, leer su mensaje y el job que falló.
 
@@ -279,7 +279,7 @@ queda bloqueado por un check que nunca corrió.
 | --- | --- | --- | --- |
 | Páginas Razor, CSS, JS del contenido | **Contenido** (SemVer; menor para algo nuevo compatible) | `versionado/contenido.json` | Canal |
 | Una encuesta | **Definición** (`version` + 1) | `definiciones/<encuestaId>/vN.json` nuevo (plantilla: en la demo, `definiciones/encuesta-movilidad/v1.json` y `v2.json`) | Canal, sin contenido nuevo |
-| La tabla de métodos, el catálogo o el transporte | **Puente** (menor o mayor, [`FC-TEM-02` §2.6](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/02-Cascaron-Puente-Y-Capacidades.md#26-cómo-se-clasifica-un-cambio-del-puente)) | `versionado/puente.json` + `FrameworkConcept.Tools contrato` | Tienda (lo implementa el cascarón) |
+| La tabla de métodos, el catálogo o el transporte | **Puente** (menor o mayor, [`FC-TEM-02` §2.6](02-Cascaron-Puente-Y-Capacidades.md#26-cómo-se-clasifica-un-cambio-del-puente)) | `versionado/puente.json` + `UICascaron.Tools contrato` | Tienda (lo implementa el cascarón) |
 | Permisos, XAML, código nativo, SDK, MAUI | **Cascarón** (`ApplicationDisplayVersion` y `ApplicationVersion` + 1) | `versionado/version-cascaron.props` | Tienda |
 
 Estas son las **cuatro líneas** que la pantalla de diagnóstico muestra juntas (folio 023, ítem 4). La instantánea de
@@ -333,7 +333,7 @@ r06 de `rojos-compuerta.md`).
 
 ## 10. Referencias
 
-- [Workflow](/LAB/Lab-Documentos/Lab-Documentos/.github/workflows/framework-concept-demo.yml); [plantilla de PR](/LAB/Lab-Documentos/Lab-Documentos/.github/pull_request_template.md); [`scripts/ci-local.sh`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/scripts/ci-local.sh).
+- [Workflow](https://github.com/hdcm-dev/Lab-Documentos/blob/19fa5b9b4edd788e3c94485f5fa160e2df16af5d/.github/workflows/framework-concept-demo.yml); [plantilla de PR](https://github.com/hdcm-dev/Lab-Documentos/blob/19fa5b9b4edd788e3c94485f5fa160e2df16af5d/.github/pull_request_template.md); [`scripts/ci-local.sh`](Demo/scripts/ci-local.sh).
 - GitHub, *Troubleshooting required status checks*: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks (consultada el 2026-10-25, N3).
 - GitHub, *Secure use reference*: https://docs.github.com/en/actions/reference/security/secure-use (consultada el 2026-10-25, N3).
-- Dictamen P6, P7 del [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md); [folio 023](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/023-providencia-respuesta-del-po-al-lote-de-la-ronda-1.md); [folio 007](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/007-providencia-delegacion-del-merge.md).
+- Dictamen P6, P7 del [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md); [folio 023](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/023-providencia-respuesta-del-po-al-lote-de-la-ronda-1.md); [folio 007](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/007-providencia-delegacion-del-merge.md).

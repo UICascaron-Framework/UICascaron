@@ -1,6 +1,6 @@
 {
   "realm": "fc-demo",
-  "displayName": "Framework Concept — emisor de ensayo (no producción)",
+  "displayName": "UICascaron — emisor de ensayo (no producción)",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
@@ -30,12 +30,12 @@
       "serviceAccountsEnabled": false,
       "frontchannelLogout": false,
       "redirectUris": [
-        "com.frameworkconcept.demo://callback"
+        "com.uicascaron.demo://callback"
       ],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "com.frameworkconcept.demo://callback"
+        "post.logout.redirect.uris": "com.uicascaron.demo://callback"
       },
       "protocolMappers": [
         {

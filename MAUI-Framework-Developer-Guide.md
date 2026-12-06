@@ -5,7 +5,7 @@ title: Guía del desarrollador del framework MAUI híbrido
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-11-01
 audience: [humano, agente]
 traces: [FC-GUIA-INDICE, FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-03, FC-TEM-04, FC-TEM-05, FC-TEM-06, FC-TEM-07, FC-TEM-08, FC-ANEXO-99]
@@ -18,7 +18,7 @@ traces: [FC-GUIA-INDICE, FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-02, FC-TEM-03, F
 > Este libro explica cómo construir una app .NET MAUI cuyas pantallas de negocio se bajan firmadas desde un servidor
 > propio, se activan sin pasar por la tienda y funcionan sin red. Todo lo que afirma remite a la demo que lo
 > acompaña (`Demo/`), a los documentos de la guía o a una fuente pública. Las rutas son relativas a
-> `Concepts/Framework-Concept/`.
+> la raíz del repositorio.
 
 ## Índice general
 
@@ -154,7 +154,7 @@ En la demo, la pantalla que muestra el contenido crea un único `HybridWebView`,
 registra el puente como único objeto invocable:
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/Pages/ContenidoPage.xaml.cs:37-44
+// Demo/src/UICascaron.Shell/Pages/ContenidoPage.xaml.cs:37-44
 // C-1 de E01 — un único HybridWebView; el contenido lo sirve WebResourceRequested desde content/versions/vN.
 // HybridRoot apunta a una página de reserva del APK («hwv»): nunca se usa para el contenido descargado.
 servidor.Raiz = contenido.Directorio;
@@ -166,19 +166,19 @@ vista.SetInvokeJavaScriptTarget(puente);   // P3 — un solo objeto, un solo mé
 ```
 
 El servidor local atiende cada pedido del WebView desde la carpeta de la versión activa y, en Android, corta cualquier pedido a
-otro origen distinto de `https://0.0.0.1/` con un 403 [Demo/src/FrameworkConcept.Shell/Hosting/ServidorDeContenido.cs:16-17,39-45].
-En iOS esos pedidos no llegan al servidor: la única barrera es la CSP del contenido [Demo/src/FrameworkConcept.Shell/Hosting/ServidorDeContenido.cs:71-78].
+otro origen distinto de `https://0.0.0.1/` con un 403 [Demo/src/UICascaron.Shell/Hosting/ServidorDeContenido.cs:16-17,39-45].
+En iOS esos pedidos no llegan al servidor: la única barrera es la CSP del contenido [Demo/src/UICascaron.Shell/Hosting/ServidorDeContenido.cs:71-78].
 `HybridWebView` es el control de .NET MAUI que hospeda contenido web y permite llamadas entre JavaScript y C# [R4].
 
 El **puente** (*bridge*) es la única vía entre contenido y contenedor nativo: un objeto con un solo método, `Call`, que el
 contenido invoca desde JavaScript con `window.HybridWebView.InvokeDotNet('Call', [sobreJson])`, donde el sobre es un
-mensaje JSON-RPC 2.0 con un campo de versión `v` [Demo/src/FrameworkConcept.Shell/Bridge/PuenteDelCascaron.cs:3-7].
+mensaje JSON-RPC 2.0 con un campo de versión `v` [Demo/src/UICascaron.Shell/Bridge/PuenteDelCascaron.cs:3-7].
 Agregar una operación no agrega un método C#: agrega una fila a la tabla de métodos del contrato
-[Demo/src/FrameworkConcept.Shell/Bridge/PuenteDelCascaron.cs:9-10]. El capítulo 4 lo detalla.
+[Demo/src/UICascaron.Shell/Bridge/PuenteDelCascaron.cs:9-10]. El capítulo 4 lo detalla.
 
 Una **capacidad** (*capability*) es algo que el teléfono ofrece al contenido a través del contenedor nativo (cámara, estado de
 red, etc.). El contenido declara cuáles necesita (`requires`) y cuáles aprovecha si están (`optional`) en el manifiesto
-de su paquete [Demo/src/FrameworkConcept.Core/Contracts/Contenido/ManifiestoContenido.cs:15,26-29]. Un **servicio del
+de su paquete [Demo/src/UICascaron.Core/Contracts/Contenido/ManifiestoContenido.cs:15,26-29]. Un **servicio del
 contenedor nativo** es una operación del puente que no depende de hardware (por ejemplo, guardar en la base local); el capítulo
 4.5 trata la diferencia.
 
@@ -208,7 +208,7 @@ Figura 1.1. Anatomía de la app híbrida. Mirá que el contenido sólo toca el c
 > `BlazorWebView`: los componentes se compilan dentro de la DLL de la app y corren en el proceso .NET nativo [R25].
 > Ese código no se puede bajar sin reinstalar. En este framework el contenido es **Blazor WebAssembly** servido por
 > `HybridWebView`: corre dentro del motor del WebView y se reemplaza por el canal [01-Actualizacion-Sin-Tienda.md:63]
-> [Demo/src/FrameworkConcept.Shell/Pages/ContenidoPage.xaml.cs:37-44]. El borrador original habla de «pantallas
+> [Demo/src/UICascaron.Shell/Pages/ContenidoPage.xaml.cs:37-44]. El borrador original habla de «pantallas
 > Blazor Hybrid» [Framework-APP.md:1,27]; el libro usa ese nombre sólo en este recuadro.
 
 Tabla 1.1. Con qué se confunde el modelo y por qué no es lo mismo.
@@ -235,7 +235,7 @@ Dos consecuencias en la demo:
 - El contenido se compila **sin AOT**, para que lo bajado siga siendo IL interpretado:
 
 ```xml
-<!-- Demo/src/FrameworkConcept.Content/FrameworkConcept.Content.csproj:15-18 -->
+<!-- Demo/src/UICascaron.Content/UICascaron.Content.csproj:15-18 -->
 <!-- P1 — SIN AOT. Con AOT el código descargado deja de ser IL interpretado y cambia de clase ante las
      tiendas: habilitarlo es una decisión con su propia revisión, no una optimización. ... -->
 <RunAOTCompilation>false</RunAOTCompilation>
@@ -249,8 +249,8 @@ propósito declarado en la ficha de la tienda tiene que salir por tienda; la pla
 
 Una **actualización OTA** (*over-the-air*, *live update*) reemplaza el contenido web sin reinstalar el binario. En la
 demo, el contenedor nativo consulta el canal en segundo plano, baja a `staging/`, verifica firma y hash, activa en el próximo
-arranque en frío y vuelve atrás si la versión no confirma `Listo` [Demo/src/FrameworkConcept.Shell/Actualizacion/ConsultasDelCanal.cs:5-7]
-[Demo/src/FrameworkConcept.Core/Update/Actualizador.cs:35-39,92-160]. La industria ofrece lo mismo como servicio:
+arranque en frío y vuelve atrás si la versión no confirma `Listo` [Demo/src/UICascaron.Shell/Actualizacion/ConsultasDelCanal.cs:5-7]
+[Demo/src/UICascaron.Core/Update/Actualizador.cs:35-39,92-160]. La industria ofrece lo mismo como servicio:
 Expo EAS Update, Ionic Appflow, Capawesome, CodePush (capítulo 12) [R18] [R19].
 
 ##### 1.3.1 Índice del canal frente a manifiesto del paquete
@@ -262,19 +262,19 @@ confundir:
 - El **índice del canal** (*channel index*) es la lista firmada de lo que se puede bajar. Vive en
   `/{canal}/puente-{mayor}/indice.json`, se firma byte a byte y la firma va al lado, en `indice.json.sig`. Trae canal,
   mayor del puente, clave de firma (`KeyId`), fecha de emisión, vencimiento (`Expires`), entradas de contenido y de
-  definiciones, y versiones retiradas [Demo/src/FrameworkConcept.Core/Contracts/Canal/IndiceDelCanal.cs:3-34].
+  definiciones, y versiones retiradas [Demo/src/UICascaron.Core/Contracts/Canal/IndiceDelCanal.cs:3-34].
 - El **manifiesto del paquete** (*package manifest*) es `manifiesto.json`, que viaja dentro del zip del contenido y
   dice qué versión es, con qué rango del puente es compatible, qué capacidades pide y qué motor web mínimo exige
-  [Demo/src/FrameworkConcept.Core/Contracts/Contenido/ManifiestoContenido.cs:3-24].
+  [Demo/src/UICascaron.Core/Contracts/Contenido/ManifiestoContenido.cs:3-24].
 
 El propio código lo aclara: el índice «NO es el “manifiesto del paquete de contenido” ni el “manifiesto de la app”
 (AndroidManifest.xml / Info.plist, que sólo cambia por tienda)»
-[Demo/src/FrameworkConcept.Core/Contracts/Canal/IndiceDelCanal.cs:10-12]. En este libro nunca se dice «manifiesto» a
+[Demo/src/UICascaron.Core/Contracts/Canal/IndiceDelCanal.cs:10-12]. En este libro nunca se dice «manifiesto» a
 secas.
 
-El índice vale 30 días desde su emisión y se renueva cada 7 [Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:15-19].
+El índice vale 30 días desde su emisión y se renueva cada 7 [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:15-19].
 Si la firma no verifica o venció, el contenedor nativo lo descarta; la demo lo provoca con `scripts/guion.sh firma-invalida`
-[00-Marco.md:72-76]. La firma es ES256 [Demo/src/FrameworkConcept.Core/Update/FirmaEs256.cs]; el capítulo 3 explica
+[00-Marco.md:72-76]. La firma es ES256 [Demo/src/UICascaron.Core/Update/FirmaEs256.cs]; el capítulo 3 explica
 el orden de verificación y su relación con The Update Framework (TUF) [R27].
 
 ##### 1.3.2 Ciclo de vida de una versión
@@ -282,21 +282,21 @@ el orden de verificación y su relación con The Update Framework (TUF) [R27].
 Una versión de contenido pasa por estos estados:
 
 1. **Staging.** La consulta en segundo plano baja el paquete a `staging/` y verifica firma y hash. Nunca activa nada
-   [Demo/src/FrameworkConcept.Shell/Actualizacion/ConsultasDelCanal.cs:5-7].
+   [Demo/src/UICascaron.Shell/Actualizacion/ConsultasDelCanal.cs:5-7].
 2. **Pendiente.** En el próximo arranque en frío, antes de mostrar, el actualizador la activa y la carga
    [00-Marco.md:105-107].
 3. **Current.** Si el contenido llama `Listo(v)`, queda confirmada y la anterior pasa a `previous`. El teléfono guarda
-   dos versiones, `current` y `previous` [Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:30-31].
+   dos versiones, `current` y `previous` [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:30-31].
 4. **Fallida.** Si la versión acumula `CargasSinListoParaFallar` cargas empezadas sin `Listo` (hoy, 2), el contenedor nativo la
-   anota como fallida y vuelve a `previous` [Demo/src/FrameworkConcept.Core/Update/Actualizador.cs:39,92-109]. Sólo
+   anota como fallida y vuelve a `previous` [Demo/src/UICascaron.Core/Update/Actualizador.cs:39,92-109]. Sólo
    cuenta una carga que llegó a pedir `_framework/dotnet.js`, la evidencia de que el contenido empezó a cargar
-   [Demo/src/FrameworkConcept.Shell/Hosting/ServidorDeContenido.cs:19-32]. El criterio es un conteo, no un tiempo; el
+   [Demo/src/UICascaron.Shell/Hosting/ServidorDeContenido.cs:19-32]. El criterio es un conteo, no un tiempo; el
    borrador decía «si no avisa en X segundos» [Framework-APP.md §3].
 
 La **semilla** (*seed*) es el contenido y la definición que el APK trae embebidos, firmados igual que el canal; el
 primer arranque la instala y la muestra mientras consulta el canal [00-Marco.md:96-98]. Una **retirada** es una
 versión que el índice marca como mala: el próximo arranque en frío la trata como fallida
-[Demo/src/FrameworkConcept.Core/Contracts/Canal/IndiceDelCanal.cs:21].
+[Demo/src/UICascaron.Core/Contracts/Canal/IndiceDelCanal.cs:21].
 
 ```mermaid
 stateDiagram-v2
@@ -316,7 +316,7 @@ en staging, el segundo muestra la cabecera azul) y una 1.2.0 «sin Listo» que v
 
 > **Del borrador a la demo.** El borrador consultaba el índice antes de mostrar y activaba en el mismo arranque
 > [Framework-APP.md §3]. La demo consulta siempre en segundo plano y activa en el **próximo** arranque en frío
-> [Demo/src/FrameworkConcept.Shell/Actualizacion/ConsultasDelCanal.cs:5-7]. La razón: nunca hacer esperar al abrir.
+> [Demo/src/UICascaron.Shell/Actualizacion/ConsultasDelCanal.cs:5-7]. La razón: nunca hacer esperar al abrir.
 > El Anexo G trae la tabla completa de equivalencias.
 
 ##### 1.3.3 Disparadores de la consulta
@@ -324,12 +324,12 @@ en staging, el segundo muestra la cabecera azul) y una 1.2.0 «sin Listo» que v
 El diseño prevé tres disparadores: arranque en frío, ingreso exitoso y reanudación [00-Marco.md:141-142]. En el código
 hay dos implementados:
 
-- **Arranque en frío**, después de decidir qué pantalla mostrar [Demo/src/FrameworkConcept.Shell/Pages/ArranquePage.xaml.cs:103,112].
+- **Arranque en frío**, después de decidir qué pantalla mostrar [Demo/src/UICascaron.Shell/Pages/ArranquePage.xaml.cs:103,112].
 - **Reanudación**, al volver desde segundo plano; el actualizador la omite si no pasaron 15 minutos desde la última
-  consulta exitosa [Demo/src/FrameworkConcept.Shell/App.cs:31-32] [Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:21-22].
+  consulta exitosa [Demo/src/UICascaron.Shell/App.cs:31-32] [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:21-22].
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/App.cs:26-34 (comentarios de línea omitidos)
+// Demo/src/UICascaron.Shell/App.cs:26-34 (comentarios de línea omitidos)
 ventana.Resumed += (_, _) =>
 {
     Bitacora.Log("app: reanudada");
@@ -351,7 +351,7 @@ todavía dice que «la demo no tiene login»; quedó desactualizado y se corrige
 
 Una app **offline-first** trabaja siempre contra su base local y trata la red como un recurso que puede faltar. En la
 demo, el contenedor nativo guarda documentos, definiciones y versiones de contenido en SQLite con EF Core
-[Demo/src/FrameworkConcept.Shell/Data/DbSqlite.cs]. El contenido no habla con el servidor: le pide al contenedor nativo que
+[Demo/src/UICascaron.Shell/Data/DbSqlite.cs]. El contenido no habla con el servidor: le pide al contenedor nativo que
 guarde, y el contenedor nativo decide cuándo enviar. El capítulo 5 describe las tablas.
 
 ##### 1.4.2 El outbox
@@ -362,13 +362,13 @@ sincronizador las envía cuando hay red. En la demo hace una pasada cada 30 segu
 (*backoff*) entre 5 segundos y 10 minutos:
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/Sync/SincronizadorDelOutbox.cs:23-25
+// Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:23-25
 private static readonly TimeSpan EsperaEntrePasadas = TimeSpan.FromSeconds(30);
 private static readonly TimeSpan BackoffInicial = TimeSpan.FromSeconds(5);
 private static readonly TimeSpan BackoffMaximo = TimeSpan.FromMinutes(10);
 ```
 
-Al reanudar la app, el contenedor nativo lo despierta [Demo/src/FrameworkConcept.Shell/App.cs:32]. Estos son parámetros de la
+Al reanudar la app, el contenedor nativo lo despierta [Demo/src/UICascaron.Shell/App.cs:32]. Estos son parámetros de la
 demo, no norma; el capítulo 5 cuenta la idempotencia, el dueño de cada fila, «Enviar ahora» y la carta muerta.
 
 ```mermaid
@@ -401,9 +401,9 @@ Tabla 1.2. Temas secundarios: qué son, de quién son y dónde se detallan.
 
 | Tema | Pertenece a | En una frase | Detalle |
 |---|---|---|---|
-| Red | Contenedor nativo | Cuatro estados (`EnLinea`, `EnLineaMedida`, `RedSinServidor`, `SinRed`) deciden qué acción se permite, se encola o se bloquea [Demo/src/FrameworkConcept.Core/Red/EstadoDeRed.cs:8-16] [00-Marco.md:166] | Cap. 6 |
+| Red | Contenedor nativo | Cuatro estados (`EnLinea`, `EnLineaMedida`, `RedSinServidor`, `SinRed`) deciden qué acción se permite, se encola o se bloquea [Demo/src/UICascaron.Core/Red/EstadoDeRed.cs:8-16] [00-Marco.md:166] | Cap. 6 |
 | Autenticación del dispositivo y Keystore | Contenedor nativo | La primera vez se ingresa con la cuenta; después se desbloquea con la seguridad del teléfono y el secreto queda en el almacén seguro del sistema [00-Marco.md:165] | Cap. 6 |
-| Contrato del puente | Borde contenedor nativo ↔ contenido | Una sola función versionada; el contenido pide y el contenedor nativo decide [Demo/src/FrameworkConcept.Shell/Bridge/PuenteDelCascaron.cs:3-10] | Cap. 4 |
+| Contrato del puente | Borde contenedor nativo ↔ contenido | Una sola función versionada; el contenido pide y el contenedor nativo decide [Demo/src/UICascaron.Shell/Bridge/PuenteDelCascaron.cs:3-10] | Cap. 4 |
 | Capacidades | Contenedor nativo | Lo que el teléfono ofrece; una capacidad nueva es un cambio de tienda [00-Marco.md:47-51] | Cap. 4 |
 
 > **Recuadro. Tres responsabilidades distintas.** La biometría abre un secreto, la identidad la da el servidor y el
@@ -510,14 +510,14 @@ Tabla 2.4. Concepto → pieza de la demo.
 
 | Concepto | Pieza | Ruta (relativa a `Demo/`) |
 |---|---|---|
-| Contenedor nativo | Proyecto MAUI | `src/FrameworkConcept.Shell/` |
-| Contenido | Proyecto Blazor WebAssembly sin AOT | `src/FrameworkConcept.Content/` |
-| Contrato e índice | Tipos compartidos | `src/FrameworkConcept.Core/Contracts/` |
-| Actualizador y firma | Núcleo de la OTA | `src/FrameworkConcept.Core/Update/` |
-| Servidor local | `ServidorDeContenido` | `src/FrameworkConcept.Shell/Hosting/` |
-| Puente | `PuenteDelCascaron` y despachador | `src/FrameworkConcept.Shell/Bridge/` |
-| Base local y outbox | `DbSqlite`, `SincronizadorDelOutbox` | `src/FrameworkConcept.Shell/Data/`, `src/FrameworkConcept.Shell/Sync/` |
-| Parámetros de producto | `ParametrosDeProducto` | `src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs` |
+| Contenedor nativo | Proyecto MAUI | `src/UICascaron.Shell/` |
+| Contenido | Proyecto Blazor WebAssembly sin AOT | `src/UICascaron.Content/` |
+| Contrato e índice | Tipos compartidos | `src/UICascaron.Core/Contracts/` |
+| Actualizador y firma | Núcleo de la OTA | `src/UICascaron.Core/Update/` |
+| Servidor local | `ServidorDeContenido` | `src/UICascaron.Shell/Hosting/` |
+| Puente | `PuenteDelCascaron` y despachador | `src/UICascaron.Shell/Bridge/` |
+| Base local y outbox | `DbSqlite`, `SincronizadorDelOutbox` | `src/UICascaron.Shell/Data/`, `src/UICascaron.Shell/Sync/` |
+| Parámetros de producto | `ParametrosDeProducto` | `src/UICascaron.Core/Contracts/ParametrosDeProducto.cs` |
 | Definiciones | Encuestas en JSON | `definiciones/encuesta-movilidad/` |
 | Recorrido y compuerta | Guion y CI local | `scripts/guion.sh`, `scripts/ci-local.sh` |
 | Rojos provocados | Parches | `etapas/` |
@@ -594,7 +594,7 @@ De esas dos lecturas salen tres reglas de diseño:
 
 1. El contenido corre *dentro* del WebView y llega al sistema sólo **indirectamente**, por el puente (capítulo 4).
 2. Un cambio que altera el propósito declarado en la ficha de la tienda sale por tienda, no por el canal.
-3. El contenido se compila **sin AOT**, para que lo que se baja siga siendo código interpretado [Demo/src/FrameworkConcept.Content/FrameworkConcept.Content.csproj:15-18] [R5].
+3. El contenido se compila **sin AOT**, para que lo que se baja siga siendo código interpretado [Demo/src/UICascaron.Content/UICascaron.Content.csproj:15-18] [R5].
 
 Ninguna de las dos políticas nombra WebAssembly. Si un `.wasm` interpretado cuenta como «código interpretado» es **NO VERIFICADO** ante Apple y ante Play [01-Actualizacion-Sin-Tienda.md:88-89] [folio 035].
 
@@ -604,13 +604,13 @@ Tabla 3.1. Términos de la actualización.
 
 | Término | Definición | Dónde está |
 |---|---|---|
-| **Índice del canal** (*channel index*) | JSON firmado que lista lo que se puede bajar: entradas de contenido y de definiciones (versión, `size`, `sha256`), `expires`, `retiradas` y `keyId`. Vive en `/{canal}/puente-{mayor}/indice.json`. | [Demo/src/FrameworkConcept.Core/Contracts/Canal/IndiceDelCanal.cs:3-37] |
+| **Índice del canal** (*channel index*) | JSON firmado que lista lo que se puede bajar: entradas de contenido y de definiciones (versión, `size`, `sha256`), `expires`, `retiradas` y `keyId`. Vive en `/{canal}/puente-{mayor}/indice.json`. | [Demo/src/UICascaron.Core/Contracts/Canal/IndiceDelCanal.cs:3-37] |
 | **Manifiesto del paquete** (*package manifest*) | Declaración que viaja *dentro* del zip: compatibilidad con el puente y capacidades. No es el índice del canal. | [IndiceDelCanal.cs:10-12] |
-| **Firma del índice** | ECDSA P-256 con SHA-256 (ES256) sobre los bytes exactos de `indice.json`, guardada al lado en `indice.json.sig`. | [Demo/src/FrameworkConcept.Core/Update/FirmaEs256.cs:6-17] |
+| **Firma del índice** | ECDSA P-256 con SHA-256 (ES256) sobre los bytes exactos de `indice.json`, guardada al lado en `indice.json.sig`. | [Demo/src/UICascaron.Core/Update/FirmaEs256.cs:6-17] |
 | **Paquete** | Zip de una versión del contenido; el índice fija su tamaño y su `sha256`. | [IndiceDelCanal.cs:44-55] |
 | **Archivos planos** | Los archivos que quedan *adentro* del zip, sin precompresión `.br` ni `.gz`. Lo plano es el contenido, no el transporte. | [IndiceDelCanal.cs:44] |
-| **Staging** | Directorio donde la versión bajada y verificada espera su activación. Hay una sola a la vez. | [Demo/src/FrameworkConcept.Core/Update/AlmacenDeContenidoEnDisco.cs:61-78] |
-| **Puntero** | Archivo con `current`, `previous`, `pendiente` y `CargasSinListo`. Es la única fuente de verdad sobre qué versión se muestra. | [Demo/src/FrameworkConcept.Core/Update/IAlmacenDeContenido.cs:68] |
+| **Staging** | Directorio donde la versión bajada y verificada espera su activación. Hay una sola a la vez. | [Demo/src/UICascaron.Core/Update/AlmacenDeContenidoEnDisco.cs:61-78] |
+| **Puntero** | Archivo con `current`, `previous`, `pendiente` y `CargasSinListo`. Es la única fuente de verdad sobre qué versión se muestra. | [Demo/src/UICascaron.Core/Update/IAlmacenDeContenido.cs:68] |
 | **Marca pendiente** | Estado de una versión recién activada hasta que el contenido confirma `Listo(version)` por el puente. | [Actualizador.cs:293-307] |
 | **Fallida** | Versión que *el teléfono* descarta porque no llegó a `Listo`. Nunca se vuelve a activar. | [Actualizador.cs:97-106] |
 | **Retirada** | Versión que *el servidor* descarta, anunciándola en el índice firmado; el teléfono la trata como fallida. | [Actualizador.cs:113-119] |
@@ -624,10 +624,10 @@ La confianza no depende del servidor ni de TLS: depende de la firma. Un servidor
 
 ##### 3.3.1 El orden de verificación
 
-`VerificacionDelIndice` es una función pura: recibe bytes y devuelve un veredicto, sin red ni archivos, para que cada paso tenga su prueba [Demo/src/FrameworkConcept.Core/Update/VerificacionDelIndice.cs:14-25]. El orden es:
+`VerificacionDelIndice` es una función pura: recibe bytes y devuelve un veredicto, sin red ni archivos, para que cada paso tenga su prueba [Demo/src/UICascaron.Core/Update/VerificacionDelIndice.cs:14-25]. El orden es:
 
 ```csharp
-// Demo/src/FrameworkConcept.Core/Update/VerificacionDelIndice.cs:18-22
+// Demo/src/UICascaron.Core/Update/VerificacionDelIndice.cs:18-22
 ///   1. firma y clave (conocida, no revocada)   — sobre los BYTES recibidos, antes de leer el JSON
 ///   2. el keyId de adentro coincide con el de la firma
 ///   3. formato conocido
@@ -639,7 +639,7 @@ La regla que sostiene todo está en una línea: «Sólo ahora se lee el JSON: na
 
 ##### 3.3.2 Vigencia: `expires`
 
-Un índice firmado y vencido no vale. Sin vencimiento, un atacante que guardó un índice viejo y legítimo podría servirlo para siempre y dejar al teléfono congelado en una versión con un defecto conocido: es el **ataque de congelamiento** (*freeze attack*) que describe The Update Framework (TUF) [R27]. En la demo, `expires` es la fecha de emisión más 30 días, y el índice se renueva cada 7 [Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:15-19].
+Un índice firmado y vencido no vale. Sin vencimiento, un atacante que guardó un índice viejo y legítimo podría servirlo para siempre y dejar al teléfono congelado en una versión con un defecto conocido: es el **ataque de congelamiento** (*freeze attack*) que describe The Update Framework (TUF) [R27]. En la demo, `expires` es la fecha de emisión más 30 días, y el índice se renueva cada 7 [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:15-19].
 
 ##### 3.3.3 Claves: activa, reserva y revocación
 
@@ -696,14 +696,14 @@ Figura 3.2. Consulta, staging y activación. Los disparadores de la consulta son
 
 #### 3.5 Rollback por evidencia
 
-Una versión recién activada puede estar rota: un error de JavaScript, un recurso faltante, una excepción al iniciar Blazor. El contenedor nativo no puede inspeccionar el contenido por dentro, así que exige una prueba positiva: el contenido llama `bridge.ready` con su versión cuando terminó el primer render con el puente sano [Demo/src/FrameworkConcept.Core/Contracts/Puente/TablaDeMetodos.cs:25-28] [Demo/src/FrameworkConcept.Content/Bridge/BridgeSession.cs:112-124].
+Una versión recién activada puede estar rota: un error de JavaScript, un recurso faltante, una excepción al iniciar Blazor. El contenedor nativo no puede inspeccionar el contenido por dentro, así que exige una prueba positiva: el contenido llama `bridge.ready` con su versión cuando terminó el primer render con el puente sano [Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs:25-28] [Demo/src/UICascaron.Content/Bridge/BridgeSession.cs:112-124].
 
 ##### 3.5.1 Qué cuenta como falla
 
-La marca sola no prueba nada: la persona pudo cerrar la app mientras cargaba. Por eso el contenedor nativo anota cada arranque en que el WebView **empezó a cargar** la versión pendiente, detectado cuando pide `_framework/dotnet.js` [Demo/src/FrameworkConcept.Shell/Hosting/ServidorDeContenido.cs:20] [Demo/src/FrameworkConcept.Shell/Pages/ContenidoPage.xaml.cs:118]. Sólo cuando eso pasó `CargasSinListoParaFallar` veces sin `Listo`, el arranque siguiente da la versión por fallida.
+La marca sola no prueba nada: la persona pudo cerrar la app mientras cargaba. Por eso el contenedor nativo anota cada arranque en que el WebView **empezó a cargar** la versión pendiente, detectado cuando pide `_framework/dotnet.js` [Demo/src/UICascaron.Shell/Hosting/ServidorDeContenido.cs:20] [Demo/src/UICascaron.Shell/Pages/ContenidoPage.xaml.cs:118]. Sólo cuando eso pasó `CargasSinListoParaFallar` veces sin `Listo`, el arranque siguiente da la versión por fallida.
 
 ```csharp
-// Demo/src/FrameworkConcept.Core/Update/Actualizador.cs:34-39
+// Demo/src/UICascaron.Core/Update/Actualizador.cs:34-39
 /// P2 — Cuántos arranques con la carga EMPEZADA y sin «Listo» hacen falta para dar una versión por fallida.
 /// Criterio de la demo (corrección de E02), no valor de producto del folio 036: con 1, cerrar la app mientras
 /// carga (el TPR del teléfono de medida pasa de 8 s) dejaba una versión sana como fallida para siempre.
@@ -733,7 +733,7 @@ Cuando eso ocurre, el contenedor nativo deja en su bitácora la nota «rollback:
 El orden de las escrituras es deliberado:
 
 ```csharp
-// Demo/src/FrameworkConcept.Core/Update/Actualizador.cs:97-105
+// Demo/src/UICascaron.Core/Update/Actualizador.cs:97-105
 if (puntero.Pendiente is { } pendiente)
 {
     if (puntero.CargasSinListo >= CargasSinListoParaFallar)
@@ -874,16 +874,16 @@ flowchart LR
 
 Figura 4.1. La frontera. El contenido no toca el sistema: todo lo que necesita del dispositivo pasa por el puente y lo resuelve el contenedor nativo.
 
-Por la misma regla, el contenido no puede usar las API web que piden permisos desde el WebView (geolocalización, `getUserMedia`): la compuerta de pruebas busca esos usos en el código del contenido y los rechaza [Demo/tests/FrameworkConcept.Gate.Tests/Contenido/ContenidoTests.cs:75-79].
+Por la misma regla, el contenido no puede usar las API web que piden permisos desde el WebView (geolocalización, `getUserMedia`): la compuerta de pruebas busca esos usos en el código del contenido y los rechaza [Demo/tests/UICascaron.Gate.Tests/Contenido/ContenidoTests.cs:75-79].
 
 #### 4.2 El puente
 
 ##### 4.2.1 Un solo método
 
-El **puente** (*bridge*) es un único objeto con un único método, `Call(sobre)`, registrado en el `HybridWebView` [Demo/src/FrameworkConcept.Shell/Pages/ContenidoPage.xaml.cs:44]:
+El **puente** (*bridge*) es un único objeto con un único método, `Call(sobre)`, registrado en el `HybridWebView` [Demo/src/UICascaron.Shell/Pages/ContenidoPage.xaml.cs:44]:
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/Bridge/PuenteDelCascaron.cs:14-17
+// Demo/src/UICascaron.Shell/Bridge/PuenteDelCascaron.cs:14-17
 public sealed class PuenteDelCascaron(DespachadorDelPuente despachador)
 {
     public Task<string> Call(string sobre) => despachador.AtenderAsync(sobre);
@@ -894,7 +894,7 @@ Agregar una operación no agrega un método acá: agrega una fila a la tabla de 
 
 ##### 4.2.2 El sobre
 
-Lo que cruza es un **sobre** (*envelope*): un mensaje JSON-RPC 2.0 [R28] con un campo extra, `v`, que dice la versión del puente con la que se escribió el contenido [Demo/src/FrameworkConcept.Core/Contracts/Puente/Sobre.cs:5-19].
+Lo que cruza es un **sobre** (*envelope*): un mensaje JSON-RPC 2.0 [R28] con un campo extra, `v`, que dice la versión del puente con la que se escribió el contenido [Demo/src/UICascaron.Core/Contracts/Puente/Sobre.cs:5-19].
 
 ```json
 { "jsonrpc": "2.0", "v": "1.2.0", "id": "7", "method": "bridge.ready", "params": { "version": "1.1.0" } }
@@ -920,7 +920,7 @@ Tabla 4.1. Códigos de error del puente [Sobre.cs:39-71].
 
 #### 4.3 El transporte
 
-El **transporte** es cómo viaja el sobre entre el WebView y .NET. Lo pone MAUI y forma parte del contrato [Demo/src/FrameworkConcept.Core/Contracts/Puente/TransporteDelPuente.cs:5-31]:
+El **transporte** es cómo viaja el sobre entre el WebView y .NET. Lo pone MAUI y forma parte del contrato [Demo/src/UICascaron.Core/Contracts/Puente/TransporteDelPuente.cs:5-31]:
 
 - el script `_framework/hybridwebview.js`;
 - la ruta `POST /__hwvInvokeDotNet`, que el servidor de contenido acepta sólo desde la página local [PuenteDelCascaron.cs:11-12];
@@ -933,7 +933,7 @@ El transporte es lo que separa este modelo de Blazor Hybrid (recuadro de §1.2.2
 
 #### 4.4 El contrato
 
-El **contrato del puente** son tres piezas: la tabla de métodos, el catálogo (id y versión de cada entrada) y el transporte [Demo/src/FrameworkConcept.Core/Contracts/Puente/ContratoDelPuente.cs:6-7]. Se serializan en un orden fijo en `contrato.json`, que está versionado.
+El **contrato del puente** son tres piezas: la tabla de métodos, el catálogo (id y versión de cada entrada) y el transporte [Demo/src/UICascaron.Core/Contracts/Puente/ContratoDelPuente.cs:6-7]. Se serializan en un orden fijo en `contrato.json`, que está versionado.
 
 ##### 4.4.1 Instantánea y huella
 
@@ -944,23 +944,23 @@ La compuerta compara la instantánea del código con `contrato.json` [ContratoDe
 
 Las descripciones no entran en la instantánea, así que cambiar un comentario no cambia el contrato [ContratoDelPuente.cs:20]. La **huella** sha256 de `contrato.json` se informa en el handshake sólo para diagnóstico: no es una línea de versión [ContratoDelPuente.cs:54-56].
 
-En la versión 1.2.0, `contrato.json` tiene 21 métodos, 4 eventos y 3 entradas de catálogo [Demo/src/FrameworkConcept.Core/Contracts/contrato.json] [bitácora de la reedición 04, núcleo N3].
+En la versión 1.2.0, `contrato.json` tiene 21 métodos, 4 eventos y 3 entradas de catálogo [Demo/src/UICascaron.Core/Contracts/contrato.json] [bitácora de la reedición 04, núcleo N3].
 
 ##### 4.4.2 Qué se comparte y qué cruza
 
-En **ejecución** sólo cruza texto: `Call(string)`. No hay interfaces C# que el contenido invoque. En **compilación**, en cambio, el proyecto del contenido referencia a Core [Demo/src/FrameworkConcept.Content/FrameworkConcept.Content.csproj:80] y comparte los tipos del contrato (records, `CodigosDeError`). Por eso el `v` que manda el contenido es la versión del puente contra la que se compiló [Demo/src/FrameworkConcept.Content/Bridge/BridgeClient.cs:27]. Si algún día llega contenido que no sea .NET, el camino es generar el cliente desde `contrato.json`.
+En **ejecución** sólo cruza texto: `Call(string)`. No hay interfaces C# que el contenido invoque. En **compilación**, en cambio, el proyecto del contenido referencia a Core [Demo/src/UICascaron.Content/UICascaron.Content.csproj:80] y comparte los tipos del contrato (records, `CodigosDeError`). Por eso el `v` que manda el contenido es la versión del puente contra la que se compiló [Demo/src/UICascaron.Content/Bridge/BridgeClient.cs:27]. Si algún día llega contenido que no sea .NET, el camino es generar el cliente desde `contrato.json`.
 
 #### 4.5 Servicios del contenedor nativo y capacidades del dispositivo
 
 No toda fila de la tabla es igual:
 
 - Un **servicio del contenedor nativo** es una operación que el contenedor nativo siempre ofrece, sin permiso del sistema: `documents.*`, `outbox.*`, `bridge.*`. No lleva capacidad.
-- Una **capacidad** (*capability*) es una función del dispositivo con id estable y versión propia, declarada en el catálogo con sus permisos de Android, claves de `Info.plist` y `<queries>` [Demo/src/FrameworkConcept.Core/Contracts/Puente/CatalogoDeCapacidades.cs:28-50].
+- Una **capacidad** (*capability*) es una función del dispositivo con id estable y versión propia, declarada en el catálogo con sus permisos de Android, claves de `Info.plist` y `<queries>` [Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:28-50].
 
 El catálogo de la demo tiene tres entradas, y ninguna exige un permiso de tiempo de ejecución:
 
 ```csharp
-// Demo/src/FrameworkConcept.Core/Contracts/Puente/CatalogoDeCapacidades.cs:37-49
+// Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:37-49
 new("device.info", VersionSemantica.Parse("1.0.0"), [], []),
 new("network.status", VersionSemantica.Parse("1.1.0"), ["android.permission.ACCESS_NETWORK_STATE"], []),
 new("auth.session", VersionSemantica.Parse("1.1.0"), ["android.permission.USE_BIOMETRIC"], ["NSFaceIDUsageDescription"],
@@ -974,7 +974,7 @@ El catálogo vive en Core, y no en el proyecto MAUI, para que la compuerta lo le
 El manifiesto del paquete declara qué necesita:
 
 ```json
-// Demo/src/FrameworkConcept.Content/declaracion-del-contenido.json
+// Demo/src/UICascaron.Content/declaracion-del-contenido.json
 {
   "compatibleConPuente": ">=1.1.0 <2.0.0",
   "capabilities": {
@@ -992,11 +992,11 @@ El manifiesto del paquete declara qué necesita:
 - `requires`: sin esa capacidad, el paquete no se activa.
 - `optional`: el contenido funciona sin ella y oculta lo que dependa de ella. `camera.capture` está a propósito: el catálogo no la tiene, y la demo muestra cómo degradar sin fallar.
 
-Un **rango de versión** tiene siempre la forma `>=A.B.C <(A+1).0.0`. El techo no es opcional: cualquier otro techo se rechaza al leer el rango [Demo/src/FrameworkConcept.Core/Contracts/RangoDeVersion.cs:6-12] [RangoDeVersion.cs:52-55].
+Un **rango de versión** tiene siempre la forma `>=A.B.C <(A+1).0.0`. El techo no es opcional: cualquier otro techo se rechaza al leer el rango [Demo/src/UICascaron.Core/Contracts/RangoDeVersion.cs:6-12] [RangoDeVersion.cs:52-55].
 
 ##### 4.5.2 Detección por versión de entrada
 
-El contenido usa `auth.lock`, que llegó con el puente 1.2, pero declara `>=1.1.0`. No es un error: el contenido detecta la función por la versión de la entrada `auth.session` del catálogo. Con `auth.session` 1.0.0 el botón «Bloquear» no se muestra [Demo/src/FrameworkConcept.Content/Auth/SesionDelContenido.cs:42-46]. El piso bajo amplía los contenedores nativos donde el contenido corre; la detección hace que degrade bien.
+El contenido usa `auth.lock`, que llegó con el puente 1.2, pero declara `>=1.1.0`. No es un error: el contenido detecta la función por la versión de la entrada `auth.session` del catálogo. Con `auth.session` 1.0.0 el botón «Bloquear» no se muestra [Demo/src/UICascaron.Content/Auth/SesionDelContenido.cs:42-46]. El piso bajo amplía los contenedores nativos donde el contenido corre; la detección hace que degrade bien.
 
 #### 4.6 Compatibilidad en tres capas
 
@@ -1021,8 +1021,8 @@ flowchart TB
 
 Figura 4.2. Las tres capas de compatibilidad. Seguí cada flecha «no»: cada capa atrapa un desfase distinto.
 
-1. **Predicado, antes de activar.** Un paquete se activa sólo si el puente está en `compatibleConPuente`, cada `requires` está en el catálogo y en rango, y el WebView alcanza el mínimo (nunca menos de 94). Evalúa las tres dimensiones aunque la primera falle, para que el diagnóstico diga todo lo que falta. `optional` no entra [Demo/src/FrameworkConcept.Core/Update/PredicadoDeCompatibilidad.cs:6-43].
-2. **Despachador, en cada llamada.** Valida el sobre en orden: forma JSON-RPC, mayor de `v`, método en la tabla, capacidad en el catálogo e implementada, parámetros obligatorios y política de acciones [Demo/src/FrameworkConcept.Shell/Bridge/DespachadorDelPuente.cs:21-28] [DespachadorDelPuente.cs:98-114].
+1. **Predicado, antes de activar.** Un paquete se activa sólo si el puente está en `compatibleConPuente`, cada `requires` está en el catálogo y en rango, y el WebView alcanza el mínimo (nunca menos de 94). Evalúa las tres dimensiones aunque la primera falle, para que el diagnóstico diga todo lo que falta. `optional` no entra [Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs:6-43].
+2. **Despachador, en cada llamada.** Valida el sobre en orden: forma JSON-RPC, mayor de `v`, método en la tabla, capacidad en el catálogo e implementada, parámetros obligatorios y política de acciones [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:21-28] [DespachadorDelPuente.cs:98-114].
 3. **Contenido, después del handshake.** Vuelve a comprobar `compatibleConPuente`, porque es barato y porque el contenido pudo abrirse por otro camino (la semilla, una prueba) [BridgeSession.cs:78-84].
 
 #### 4.7 Evolución del contrato
@@ -1060,7 +1060,7 @@ sequenceDiagram
 
 Figura 4.3. Ciclo de un cambio de contrato. La compuerta frena tanto el olvido de subir la versión como una subida sin cambio.
 
-En el ensayo E02 se cambió la forma de un método sin subir la versión y la compuerta lo bloqueó [04-Estrategia-De-Pruebas.md:119]. La comparación «frente a la base» necesita la demo de la rama de destino en `FC_GATE_BASE`, que preparan `scripts/ci-local.sh` o el workflow; en una corrida suelta esa prueba se omite [Demo/tests/FrameworkConcept.Gate.Tests/Infraestructura/Repositorio.cs:48-54].
+En el ensayo E02 se cambió la forma de un método sin subir la versión y la compuerta lo bloqueó [04-Estrategia-De-Pruebas.md:119]. La comparación «frente a la base» necesita la demo de la rama de destino en `FC_GATE_BASE`, que preparan `scripts/ci-local.sh` o el workflow; en una corrida suelta esa prueba se omite [Demo/tests/UICascaron.Gate.Tests/Infraestructura/Repositorio.cs:48-54].
 
 #### 4.8 Cómo se prueba y sus límites
 
@@ -1070,7 +1070,7 @@ En el ensayo E02 se cambió la forma de un método sin subir la versión y la co
 
 Dos límites conviene decirlos:
 
-1. **El puente simulado puede desfasarse.** Para probar el contenido en un navegador, `puente-simulado.js` escribe a mano las versiones del catálogo y la del puente [Demo/src/FrameworkConcept.Content/Testing/puente-simulado.js:32] [puente-simulado.js:47]. Ninguna prueba las ata a `CatalogoDeCapacidades.cs`.
+1. **El puente simulado puede desfasarse.** Para probar el contenido en un navegador, `puente-simulado.js` escribe a mano las versiones del catálogo y la del puente [Demo/src/UICascaron.Content/Testing/puente-simulado.js:32] [puente-simulado.js:47]. Ninguna prueba las ata a `CatalogoDeCapacidades.cs`.
 2. **`requires` no se ejercitó en el dispositivo.** La demo declara `requires: []`; un `requires` faltante se prueba sólo en el predicado y en el navegador, no en un teléfono.
 
 #### 4.9 Plantilla de método nuevo
@@ -1079,7 +1079,7 @@ Dos límites conviene decirlos:
 - [ ] Si lleva capacidad: ¿está en el catálogo con sus permisos, claves de `Info.plist` y `<queries>`? ¿Evita permisos de tiempo de ejecución que no hagan falta?
 - [ ] Clasificación menor o mayor según la Tabla 4.2.
 - [ ] Caso en `DespachadorDelPuente` y códigos de error de la Tabla 4.1.
-- [ ] `contrato.json` regenerado con `FrameworkConcept.Tools contrato` y versión del puente subida.
+- [ ] `contrato.json` regenerado con `UICascaron.Tools contrato` y versión del puente subida.
 - [ ] El contenido detecta la función por la versión de la entrada y degrada si falta.
 - [ ] ¿El piso del rango es el puente mínimo que de verdad usás?
 - [ ] Puente simulado actualizado a mano (límite 1 de §4.8).
@@ -1110,7 +1110,7 @@ Dos límites conviene decirlos:
 
 #### 5.1 Offline-first: definición y por qué
 
-**Offline-first** (*offline-first*) es un criterio de diseño en el que la app guarda primero en el teléfono y sincroniza después. La red mejora la experiencia, pero no es una condición para operar. En la demo esto se ve en la política de acciones: guardar una localidad (`SoloLocal`) y registrar una encuesta (`Encolable`) funcionan sin red [Demo/src/FrameworkConcept.Core/Red/PoliticaDeAcciones.cs:43-46].
+**Offline-first** (*offline-first*) es un criterio de diseño en el que la app guarda primero en el teléfono y sincroniza después. La red mejora la experiencia, pero no es una condición para operar. En la demo esto se ve en la política de acciones: guardar una localidad (`SoloLocal`) y registrar una encuesta (`Encolable`) funcionan sin red [Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:43-46].
 
 Hay tres razones para elegirlo:
 
@@ -1122,12 +1122,12 @@ Que la base local sea la fuente de verdad no significa que el servidor sobre. El
 
 #### 5.2 Las tablas reales
 
-El contenedor nativo es el dueño del esquema. El contenido nunca ejecuta DDL: sólo guarda documentos JSON a través del puente. El esquema funciona como un «sobre fijo» de columnas estables, así que una actualización de contenido nunca necesita migración. Un cambio de esquema exige subir `EsquemaDelCascaron.Version` y sale por tienda [Demo/src/FrameworkConcept.Shell/Data/Tablas.cs:3-5].
+El contenedor nativo es el dueño del esquema. El contenido nunca ejecuta DDL: sólo guarda documentos JSON a través del puente. El esquema funciona como un «sobre fijo» de columnas estables, así que una actualización de contenido nunca necesita migración. Un cambio de esquema exige subir `EsquemaDelCascaron.Version` y sale por tienda [Demo/src/UICascaron.Shell/Data/Tablas.cs:3-5].
 
-La persistencia usa EF Core sobre SQLite, detrás de la interfaz `IDb`. El `DbContext` declara cinco tablas [Demo/src/FrameworkConcept.Shell/Data/ContextoDelCascaron.cs:8-12]:
+La persistencia usa EF Core sobre SQLite, detrás de la interfaz `IDb`. El `DbContext` declara cinco tablas [Demo/src/UICascaron.Shell/Data/ContextoDelCascaron.cs:8-12]:
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/Data/ContextoDelCascaron.cs:8-12
+// Demo/src/UICascaron.Shell/Data/ContextoDelCascaron.cs:8-12
 public DbSet<FilaDeOutbox> Outbox => Set<FilaDeOutbox>();
 public DbSet<FilaDeDocumento> Documentos => Set<FilaDeDocumento>();
 public DbSet<FilaDeDefinicion> Definiciones => Set<FilaDeDefinicion>();
@@ -1147,7 +1147,7 @@ Tabla 5.1. Tablas del contenedor nativo.
 
 Las fechas se guardan como milisegundos Unix (`long`), porque SQLite no compara ni ordena `DateTimeOffset` [Tablas.cs:7].
 
-> **Nota de coherencia.** El diseño previo de `Framework-APP.md` listaba otras tablas (`RegistroRed`, `Sesion`, `ContenidoVersion`, `Config`) y se inclinaba por `sqlite-net-pcl`. La demo implementa las cinco tablas de la Tabla 5.1 con EF Core. El registro de red vive en memoria, en un buffer circular de 200 llamadas [Demo/src/FrameworkConcept.Core/Red/TransicionesDeRed.cs:73-74]. Este libro describe lo implementado [Framework-APP.md:288,292].
+> **Nota de coherencia.** El diseño previo de `Framework-APP.md` listaba otras tablas (`RegistroRed`, `Sesion`, `ContenidoVersion`, `Config`) y se inclinaba por `sqlite-net-pcl`. La demo implementa las cinco tablas de la Tabla 5.1 con EF Core. El registro de red vive en memoria, en un buffer circular de 200 llamadas [Demo/src/UICascaron.Core/Red/TransicionesDeRed.cs:73-74]. Este libro describe lo implementado [Framework-APP.md:288,292].
 
 > **Límite declarado.** La demo no cifra la base local. `Framework-APP.md` recomienda SQLCipher cuando hay datos de personas [Framework-APP.md:290]. Es una decisión de producto (véase §6.8, D-N4-3) [R30][R49].
 
@@ -1158,7 +1158,7 @@ La regla central del outbox es que **el cambio local y la intención de enviarlo
 En la demo, `GuardarYEncolarAsync` resuelve esto con un único `SaveChanges`:
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/Data/DbSqlite.cs:142-172 (recortado)
+// Demo/src/UICascaron.Shell/Data/DbSqlite.cs:142-172 (recortado)
 public async Task<bool> GuardarYEncolarAsync(FilaDeDocumento documento, FilaDeOutbox fila, CancellationToken ct = default)
 {
     using var turno = await TomarTurnoAsync(ct);
@@ -1179,7 +1179,7 @@ public async Task<bool> GuardarYEncolarAsync(FilaDeDocumento documento, FilaDeOu
 
 Las copias a variables locales (`clave`, `corte`) no son un capricho de estilo: en iOS no hay código dinámico, así que
 la consulta sale precompilada de antemano, y el generador de EF sólo la acepta si todo lo que nombra es local
-[Demo/src/FrameworkConcept.Shell/Data/DbSqlite.cs:12-19].
+[Demo/src/UICascaron.Shell/Data/DbSqlite.cs:12-19].
 
 Hay dos detalles que vale la pena mirar. El primero es que, si la clave de idempotencia ya existe, el método devuelve `false` y no duplica nada: reintentar el guardado desde la UI es inofensivo. El segundo es que la clave también tiene un índice único en la base [ContextoDelCascaron.cs:20], de modo que la garantía no depende sólo del código.
 
@@ -1216,7 +1216,7 @@ Cada fila lleva una `ClaveIdempotencia` única y el receptor deduplica por ella,
 
 ##### 5.4.2 Dueño
 
-Cada fila tiene un `Dueno` [Tablas.cs:17-18]. El sincronizador sólo mira las filas cuyo dueño es la identidad presente con sesión válida, y las filtra **antes** de aplicar el orden por entidad, para que una fila ajena no trabe a nadie [Demo/src/FrameworkConcept.Shell/Sync/SincronizadorDelOutbox.cs:128-130]. Justo antes de enviar, vuelve a validar al dueño y toma *su* token, porque la sesión pudo cambiar durante la pasada [SincronizadorDelOutbox.cs:142-153].
+Cada fila tiene un `Dueno` [Tablas.cs:17-18]. El sincronizador sólo mira las filas cuyo dueño es la identidad presente con sesión válida, y las filtra **antes** de aplicar el orden por entidad, para que una fila ajena no trabe a nadie [Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:128-130]. Justo antes de enviar, vuelve a validar al dueño y toma *su* token, porque la sesión pudo cambiar durante la pasada [SincronizadorDelOutbox.cs:142-153].
 
 > **Nota de coherencia.** El comentario de `Dueno` todavía dice «la sesión por dispositivo (no hay login)» [Tablas.cs:17]. Con el modo con cuenta, el dueño es el `sub` de la cuenta; en modo Dispositivo, el id de instalación. La corrección del comentario queda para un PR de código.
 
@@ -1225,7 +1225,7 @@ Cada fila tiene un `Dueno` [Tablas.cs:17-18]. El sincronizador sólo mira las fi
 El orden se respeta **por entidad**, no globalmente. En cada pasada sale como mucho la primera fila pendiente de cada entidad, y si la primera fila de una entidad está en carta muerta, esa entidad queda trabada [SincronizadorDelOutbox.cs:131-136]:
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/Sync/SincronizadorDelOutbox.cs:130-136
+// Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:130-136
 foreach (var fila in sinEnviar.Where(f => sesion.PuedeEnviarFilaDe(f.Dueno)))
 {
     // La primera fila sin enviar de cada entidad decide: si está en carta muerta, la entidad queda trabada;
@@ -1263,9 +1263,9 @@ Figura 5.2. Estados de una fila del outbox. Lo que hay que notar es que de `Rech
 
 #### 5.5 Encuestas y versiones de definición en vuelo
 
-Las encuestas viajan como **datos**, no como código [02-Cascaron-Puente-Y-Capacidades.md:37]. Cada respuesta registra con qué definición se tomó (`EncuestaId` y `VersionDefinicion`) [Tablas.cs:31-35]. Antes de encolar, el despachador comprueba que esa versión de la definición esté en el teléfono [Demo/src/FrameworkConcept.Shell/Bridge/DespachadorDelPuente.cs:214-215].
+Las encuestas viajan como **datos**, no como código [02-Cascaron-Puente-Y-Capacidades.md:37]. Cada respuesta registra con qué definición se tomó (`EncuestaId` y `VersionDefinicion`) [Tablas.cs:31-35]. Antes de encolar, el despachador comprueba que esa versión de la definición esté en el teléfono [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:214-215].
 
-El problema que esto resuelve es el de la **versión de definición en vuelo**: una persona completa una encuesta con la versión 3, sin red, y mientras tanto el servidor publica la versión 4. La respuesta guardada sigue siendo de la 3 y debe interpretarse como tal. Por eso la tabla `Definiciones` conserva las versiones que tienen respuestas sin enviar [Tablas.cs:83], y la carta muerta de Diagnóstico muestra la versión con que se tomó cada fila [Demo/src/FrameworkConcept.Shell/Pages/DiagnosticoPage.xaml.cs:131].
+El problema que esto resuelve es el de la **versión de definición en vuelo**: una persona completa una encuesta con la versión 3, sin red, y mientras tanto el servidor publica la versión 4. La respuesta guardada sigue siendo de la 3 y debe interpretarse como tal. Por eso la tabla `Definiciones` conserva las versiones que tienen respuestas sin enviar [Tablas.cs:83], y la carta muerta de Diagnóstico muestra la versión con que se tomó cada fila [Demo/src/UICascaron.Shell/Pages/DiagnosticoPage.xaml.cs:131].
 
 #### 5.6 Actualizar sin tocar los pendientes
 
@@ -1317,7 +1317,7 @@ Tabla 6.1. Estados de red.
 | `RedSinServidor` | Hay red, pero el servidor no responde | «Hay red pero el servidor no responde. Reintentando…» |
 | `SinRed` | El sistema no tiene conectividad | «Sin conexión. Lo que hagas se guarda y se envía cuando vuelva.» |
 
-Los textos salen de `TransicionesDeRed.MotivoDe` [Demo/src/FrameworkConcept.Core/Red/TransicionesDeRed.cs:44-50].
+Los textos salen de `TransicionesDeRed.MotivoDe` [Demo/src/UICascaron.Core/Red/TransicionesDeRed.cs:44-50].
 
 La máquina de estados es una función pura (estado actual más señal da el estado siguiente), sin MAUI ni reloj, lo que permite probarla sin dispositivo [TransicionesDeRed.cs:3-8,13-37]. Hay una regla de fondo: **sólo un chequeo de salud exitoso saca de `RedSinServidor`** [TransicionesDeRed.cs:25-26].
 
@@ -1341,7 +1341,7 @@ El chequeo de salud es un `GET /salud` con un timeout de 3 s, y su resultado se 
 
 #### 6.2 Política de acciones
 
-La **política de acciones** clasifica cada acción del negocio según lo que necesita de la red [Demo/src/FrameworkConcept.Core/Red/PoliticaDeAcciones.cs:5-19]:
+La **política de acciones** clasifica cada acción del negocio según lo que necesita de la red [Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:5-19]:
 
 - `SoloLocal`: se ejecuta siempre.
 - `Encolable`: se guarda en el outbox y sale cuando haya red y sesión válida.
@@ -1351,7 +1351,7 @@ La **política de acciones** clasifica cada acción del negocio según lo que ne
 En la demo, la política es una constante del contenedor nativo [PoliticaDeAcciones.cs:33-36,41-51]:
 
 ```csharp
-// Demo/src/FrameworkConcept.Core/Red/PoliticaDeAcciones.cs:41-51 (recortado)
+// Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:41-51 (recortado)
 public static IReadOnlyList<AccionDeclarada> Acciones { get; } =
 [
     new("localidades.guardar", ClaseDeAccion.SoloLocal, ["documents.put", "documents.delete"], /* … */),
@@ -1364,7 +1364,7 @@ public static IReadOnlyList<AccionDeclarada> Acciones { get; } =
 La política se aplica en dos lugares, y ninguno reemplaza al otro:
 
 1. **En el contenido**, que consulta la evaluación (`actions.policy`, `actions.check`, evento `actions.changed`) y deshabilita el botón con su motivo [PoliticaDeAcciones.cs:58-69].
-2. **En el despachador del puente**, que evalúa cada método que es una acción del negocio y, si no está permitida, responde con `AccionBloqueada` (-32005) [Demo/src/FrameworkConcept.Shell/Bridge/DespachadorDelPuente.cs:27][Demo/src/FrameworkConcept.Core/Contracts/Puente/Sobre.cs:64].
+2. **En el despachador del puente**, que evalúa cada método que es una acción del negocio y, si no está permitida, responde con `AccionBloqueada` (-32005) [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:27][Demo/src/UICascaron.Core/Contracts/Puente/Sobre.cs:64].
 
 El contenido puede tener un error y el despachador no. Esa es la frontera de confianza del capítulo 4.
 
@@ -1372,7 +1372,7 @@ El contenido puede tener un error y el despachador no. Esa es la frontera de con
 
 #### 6.3 Sesión e identidad
 
-La identidad la da un **emisor OIDC** (*OpenID Provider*), no el teléfono. La sesión pasa por seis estados: `SinCuenta`, `Ingresando`, `Activa`, `Bloqueada`, `Vencida` y `Revocada` [Demo/src/FrameworkConcept.Core/Auth/Sesion.cs:18-32]. `Bloqueada` significa que hay identidad pero el refresh token está sellado en el Keystore y falta el desbloqueo local (§6.4).
+La identidad la da un **emisor OIDC** (*OpenID Provider*), no el teléfono. La sesión pasa por seis estados: `SinCuenta`, `Ingresando`, `Activa`, `Bloqueada`, `Vencida` y `Revocada` [Demo/src/UICascaron.Core/Auth/Sesion.cs:18-32]. `Bloqueada` significa que hay identidad pero el refresh token está sellado en el Keystore y falta el desbloqueo local (§6.4).
 
 El ingreso tiene dos modos, que se eligen al compilar con la propiedad `FcModoDeIngreso` [07-Red-Y-Autenticacion.md:157-164].
 
@@ -1380,7 +1380,7 @@ Tabla 6.2. Modos de ingreso.
 
 | Modo | Método del puente | Canje | Cuándo |
 | --- | --- | --- | --- |
-| `Formulario` (por defecto) | `auth.signInWithPassword` | ROPC (`grant_type=password`) [Demo/src/FrameworkConcept.Core/Auth/Oidc.cs:108-115] | Sólo con el emisor de ensayo |
+| `Formulario` (por defecto) | `auth.signInWithPassword` | ROPC (`grant_type=password`) [Demo/src/UICascaron.Core/Auth/Oidc.cs:108-115] | Sólo con el emisor de ensayo |
 | `Navegador` | `auth.signIn` | Authorization code + PKCE S256 en la Custom Tab (`WebAuthenticator`) [Oidc.cs:70-80,86-93] | Producción |
 
 **Modo Navegador.** Sigue RFC 8252: la app nativa abre el navegador del sistema, nunca una WebView propia, para que la app no vea la clave [R6]. Usa PKCE con `code_challenge_method=S256`, porque la app es un cliente público sin secreto [R7][Oidc.cs:76,86]. Además manda `prompt` en cada ingreso interactivo, para que la sesión SSO viva en el navegador no entre sola después de un cierre de sesión [Oidc.cs:77-79].
@@ -1410,10 +1410,10 @@ Figura 6.2. Ingreso en modo Navegador. Mirá la última flecha: el contenido se 
 
 #### 6.4 Desbloqueo local y Keystore
 
-La seguridad del teléfono (huella, rostro, PIN o patrón) **no es identidad**. Sólo abre un secreto. El refresh token se sella con una clave AES-256-GCM del AndroidKeyStore con alias `fc.sesion.refresh` [Demo/src/FrameworkConcept.Shell/Auth/CofreDeSesion.cs:18-38][R34]. La clave exige autenticación en cada uso (timeout 0) y acepta biometría fuerte o la credencial del dispositivo:
+La seguridad del teléfono (huella, rostro, PIN o patrón) **no es identidad**. Sólo abre un secreto. El refresh token se sella con una clave AES-256-GCM del AndroidKeyStore con alias `fc.sesion.refresh` [Demo/src/UICascaron.Shell/Auth/CofreDeSesion.cs:18-38][R34]. La clave exige autenticación en cada uso (timeout 0) y acepta biometría fuerte o la credencial del dispositivo:
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/Auth/CofreDeSesion.cs:119-130 (recortado)
+// Demo/src/UICascaron.Shell/Auth/CofreDeSesion.cs:119-130 (recortado)
 var especificacion = new KeyGenParameterSpec.Builder(Alias, KeyStorePurpose.Encrypt | KeyStorePurpose.Decrypt)
     .SetBlockModes(KeyProperties.BlockModeGcm)!
     .SetEncryptionPaddings(KeyProperties.EncryptionPaddingNone)!
@@ -1444,10 +1444,10 @@ Figura 6.3. La cadena del secreto. El texto sellado vive en la base y la clave v
 
 #### 6.5 Ningún token cruza el puente
 
-El contenido ve **el estado** de la sesión (quién es, si está activa o bloqueada), pero nunca un token. Esta regla (P3) la hace cumplir una prueba de la compuerta que recorre todos los parámetros, respuestas y eventos del contrato y falla si alguno nombra un token o una credencial [Demo/tests/FrameworkConcept.Gate.Tests/Contrato/SinTokensEnElPuenteTests.cs:8-20]:
+El contenido ve **el estado** de la sesión (quién es, si está activa o bloqueada), pero nunca un token. Esta regla (P3) la hace cumplir una prueba de la compuerta que recorre todos los parámetros, respuestas y eventos del contrato y falla si alguno nombra un token o una credencial [Demo/tests/UICascaron.Gate.Tests/Contrato/SinTokensEnElPuenteTests.cs:8-20]:
 
 ```csharp
-// Demo/tests/FrameworkConcept.Gate.Tests/Contrato/SinTokensEnElPuenteTests.cs:16-17
+// Demo/tests/UICascaron.Gate.Tests/Contrato/SinTokensEnElPuenteTests.cs:16-17
 // «clave» no entra: claveIdempotencia es legítima (P13.6).
 private static readonly string[] Prohibidas = ["token", "secret", "password", "contrasena", "credencial", "verifier", "verificador"];
 ```
@@ -1549,10 +1549,10 @@ Tabla 7.1. Modelos de ramas considerados.
 
 El primer reflejo sería declarar obligatorios todos los jobs. Tiene un problema: GitHub toma un job **omitido** (`skipped`) como éxito a los fines del check obligatorio [R11]. Si un job no corre porque una condición lo saltea, el PR pasa sin que nadie haya probado nada.
 
-La demo lo resuelve con un **check agregador** (*required aggregate check*): un job que corre siempre, no lee el código del PR y sólo mira el resultado de los demás. Se llama `fw-ok` y es el único check obligatorio de `main` [../../.github/workflows/framework-concept-demo.yml:5-6, 164-170].
+La demo lo resuelve con un **check agregador** (*required aggregate check*): un job que corre siempre, no lee el código del PR y sólo mira el resultado de los demás. Se llama `fw-ok` y es el único check obligatorio de `main` [Lab-Documentos: .github/workflows/framework-concept-demo.yml:5-6, 164-170].
 
 ```yaml
-# ../../.github/workflows/framework-concept-demo.yml:166-170
+# Lab-Documentos: .github/workflows/framework-concept-demo.yml:166-170
   fw-ok:
     needs: [alcance, compuerta, apk]
     if: always()
@@ -1561,7 +1561,7 @@ La demo lo resuelve con un **check agregador** (*required aggregate check*): un 
 
 `if: always()` hace que corra aunque algo haya fallado o se haya omitido; `needs` le da acceso a los resultados.
 
-La regla es **estricta**: `skipped` y `cancelled` cuentan como rojo. Hay una sola excepción, la **omisión declarada**: el PR no toca la demo y el job `alcance` lo informa con su motivo [../../.github/workflows/framework-concept-demo.yml:188-196].
+La regla es **estricta**: `skipped` y `cancelled` cuentan como rojo. Hay una sola excepción, la **omisión declarada**: el PR no toca la demo y el job `alcance` lo informa con su motivo [Lab-Documentos: .github/workflows/framework-concept-demo.yml:188-196].
 
 ```mermaid
 flowchart TD
@@ -1575,11 +1575,11 @@ flowchart TD
     T -- "no: failure, skipped o cancelled" --> R3["fw-ok rojo"]
 ```
 
-Figura 7.1. Decisión del agregador `fw-ok`. Fijate que hay un solo camino verde por omisión, y que exige que *ambos* jobs estén omitidos [../../.github/workflows/framework-concept-demo.yml:182-205].
+Figura 7.1. Decisión del agregador `fw-ok`. Fijate que hay un solo camino verde por omisión, y que exige que *ambos* jobs estén omitidos [Lab-Documentos: .github/workflows/framework-concept-demo.yml:182-205].
 
 Dos detalles del job `alcance` completan el cuadro:
 
-- **Sin filtro `paths` en `on:`.** Si el workflow tuviera `paths`, un PR que no toca la demo no dispararía nada y el check obligatorio quedaría esperando. El alcance lo decide un paso con `git diff --name-only "$BASE_SHA...$HEAD_SHA"` [../../.github/workflows/framework-concept-demo.yml:4, 21-24, 68]. Si cambia el propio workflow, corre todo [:70-71].
+- **Sin filtro `paths` en `on:`.** Si el workflow tuviera `paths`, un PR que no toca la demo no dispararía nada y el check obligatorio quedaría esperando. El alcance lo decide un paso con `git diff --name-only "$BASE_SHA...$HEAD_SHA"` [Lab-Documentos: .github/workflows/framework-concept-demo.yml:4, 21-24, 68]. Si cambia el propio workflow, corre todo [:70-71].
 - **Guarda de mismo repositorio.** Un PR desde un *fork* no corre en el runner autoalojado: `alcance` queda omitido y, por la regla estricta, `fw-ok` da rojo [:42, 182-186]. El workflow pide sólo `permissions: contents: read` y no usa secretos [:26-27], como recomienda GitHub para runners propios [R12].
 
 #### 7.3 Compuerta local igual a la remota
@@ -1591,7 +1591,7 @@ Tabla 7.2. Los siete pasos de la compuerta.
 | Paso | Qué hace |
 |---|---|
 | 0. Base del PR | Extrae la demo tal como está en la rama de destino para comparar contrato y definiciones |
-| 1. Build | `FrameworkConcept.Demo.SinMaui.slnf` con avisos como error |
+| 1. Build | `UICascaron.Demo.SinMaui.slnf` con avisos como error |
 | 2. `Core.Tests` | Dominio, reglas portadas y contrato |
 | 3. `Update.Tests` | Actualizador |
 | 4. `Gate.Tests` | Instantánea del contrato, definiciones, catálogo frente al manifiesto, contenido sin AOT |
@@ -1600,7 +1600,7 @@ Tabla 7.2. Los siete pasos de la compuerta.
 
 Fuente: [Demo/scripts/ci-local.sh:5-11].
 
-La **base del PR** merece una definición propia: es la demo tal como está en la rama de destino. El paso 0 la arma con `git archive` y la pasa a las pruebas en la variable `FC_GATE_BASE` [Demo/scripts/ci-local.sh:83-110]. Sin base no hay con qué comparar lo publicado, y por eso `Gate.Tests` falla si corre en integración (`CI=true`) sin ella [Demo/tests/FrameworkConcept.Gate.Tests/Infraestructura/Repositorio.cs:51-56]. En local, las pruebas que la necesitan se omiten y lo informan (véase §8.4).
+La **base del PR** merece una definición propia: es la demo tal como está en la rama de destino. El paso 0 la arma con `git archive` y la pasa a las pruebas en la variable `FC_GATE_BASE` [Demo/scripts/ci-local.sh:83-110]. Sin base no hay con qué comparar lo publicado, y por eso `Gate.Tests` falla si corre en integración (`CI=true`) sin ella [Demo/tests/UICascaron.Gate.Tests/Infraestructura/Repositorio.cs:51-56]. En local, las pruebas que la necesitan se omiten y lo informan (véase §8.4).
 
 **Avisos como error sólo en integración.** La propiedad se activa cuando `CI` vale `true`, que GitHub define en todos sus runners:
 
@@ -1609,7 +1609,7 @@ La **base del PR** merece una definición propia: es la demo tal como está en l
 <TreatWarningsAsErrors Condition="'$(CI)' == 'true'">true</TreatWarningsAsErrors>
 ```
 
-`ci-local.sh` exporta `CI=true`, así que en local el aviso también rompe [Demo/scripts/ci-local.sh:43]. El runner no tiene KVM ni acceso a Docker, así que los pasos corren `dotnet` directo y el dispositivo queda fuera del PR [../../.github/workflows/framework-concept-demo.yml:12-13].
+`ci-local.sh` exporta `CI=true`, así que en local el aviso también rompe [Demo/scripts/ci-local.sh:43]. El runner no tiene KVM ni acceso a Docker, así que los pasos corren `dotnet` directo y el dispositivo queda fuera del PR [Lab-Documentos: .github/workflows/framework-concept-demo.yml:12-13].
 
 #### 7.4 Dos caminos de publicación, cuatro líneas visibles y tres internas
 
@@ -1684,7 +1684,7 @@ Tabla 7.4. Jobs del workflow.
 | `apk` | Ídem | Paso 6 |
 | `fw-ok` | Siempre | Agregador estricto (figura 7.1) |
 
-Fuente: [../../.github/workflows/framework-concept-demo.yml:41-205]. Un `concurrency` con `cancel-in-progress` cancela la corrida anterior del mismo PR cuando llega un commit nuevo [:29-31].
+Fuente: [Lab-Documentos: .github/workflows/framework-concept-demo.yml:41-205]. Un `concurrency` con `cancel-in-progress` cancela la corrida anterior del mismo PR cuando llega un commit nuevo [:29-31].
 
 #### 7.8 Proteger `main` y probar la protección
 
@@ -1772,12 +1772,12 @@ Figura 8.1. La pirámide de la demo, de la punta a la base. Las cantidades de ca
 
 `Gate.Tests` no prueba lógica de dominio: prueba **reglas de arquitectura**. Tres ejemplos:
 
-- `ElContenidoNoUsaAot`: el contenido no se compila con AOT, porque las tiendas sólo permiten actualizar sin revisión código interpretado (capítulo 1) [Demo/tests/FrameworkConcept.Gate.Tests/Contenido/ContenidoTests.cs:53].
-- `SemillaTests`: la semilla que viaja con el contenedor nativo es coherente con lo publicado [Demo/tests/FrameworkConcept.Gate.Tests/Semilla/SemillaTests.cs:17].
+- `ElContenidoNoUsaAot`: el contenido no se compila con AOT, porque las tiendas sólo permiten actualizar sin revisión código interpretado (capítulo 1) [Demo/tests/UICascaron.Gate.Tests/Contenido/ContenidoTests.cs:53].
+- `SemillaTests`: la semilla que viaja con el contenedor nativo es coherente con lo publicado [Demo/tests/UICascaron.Gate.Tests/Semilla/SemillaTests.cs:17].
 - `SinTokensEnElPuenteTests`: ningún campo del contrato nombra un token o una credencial.
 
 ```csharp
-// Demo/tests/FrameworkConcept.Gate.Tests/Contrato/SinTokensEnElPuenteTests.cs:14-20
+// Demo/tests/UICascaron.Gate.Tests/Contrato/SinTokensEnElPuenteTests.cs:14-20
 public class SinTokensEnElPuenteTests
 {
     // «clave» no entra: claveIdempotencia es legítima (P13.6).
@@ -1819,7 +1819,7 @@ Con `CI=true`, el build falla con `error CS0219` en `LocalidadRules.cs` (§7.3).
 
 #### 8.4 Pruebas que atan el texto con el código
 
-Algunas pruebas comparan el código con lo que está **publicado** en la rama de destino: la instantánea del contrato del puente, las definiciones frente a sus versiones anteriores y el catálogo de capacidades frente al manifiesto del paquete. Para eso necesitan la base del PR en `FC_GATE_BASE` [Demo/tests/FrameworkConcept.Gate.Tests/Infraestructura/Repositorio.cs:11, 38].
+Algunas pruebas comparan el código con lo que está **publicado** en la rama de destino: la instantánea del contrato del puente, las definiciones frente a sus versiones anteriores y el catálogo de capacidades frente al manifiesto del paquete. Para eso necesitan la base del PR en `FC_GATE_BASE` [Demo/tests/UICascaron.Gate.Tests/Infraestructura/Repositorio.cs:11, 38].
 
 Tabla 8.1. Comportamiento según `FC_GATE_BASE`.
 
@@ -1829,7 +1829,7 @@ Tabla 8.1. Comportamiento según `FC_GATE_BASE`.
 | `dotnet test` suelto, sin `CI` | Las pruebas que comparan con lo publicado se omiten y lo informan |
 | `CI=true` sin base | Falla con el mensaje «sin la base del PR no se puede comparar con lo publicado» |
 
-Fuente: [Demo/tests/FrameworkConcept.Gate.Tests/Infraestructura/Repositorio.cs:51-57]. Por eso la cantidad de `Gate.Tests` superadas cambia según la variable: no es una contradicción (anexo H).
+Fuente: [Demo/tests/UICascaron.Gate.Tests/Infraestructura/Repositorio.cs:51-57]. Por eso la cantidad de `Gate.Tests` superadas cambia según la variable: no es una contradicción (anexo H).
 
 Una base armada a mano también sirve para provocar rojos de compatibilidad: `FC_GATE_BASE=/ruta/a/otra/demo scripts/ci-local.sh` [Demo/scripts/ci-local.sh:17].
 
@@ -1969,7 +1969,7 @@ El framework ya aplica la misma separación: el dispositivo no crea identidades;
 
 - **Mercado Libre**, según lo observado en el uso (marca **[OBS]** del folio 058, sin documentación técnica consultada), se comporta como *Server Driven UI* (SDUI): el servidor manda la **descripción** de la pantalla y la app la dibuja con componentes **nativos** [folio 058]. Cambia sin tienda, como el framework, pero no es una WebView con HTML. Es probable (**ESPECULACIÓN**) que secciones como ayuda o términos sí sean web embebida.
 - **BNA+:** nativa o multiplataforma compilada (**ESPECULACIÓN**); su actualización mayor fue reemplazar la app [folio 058].
-- **Cómo manejan las páginas web cuando las embeben (ESPECULACIÓN):** WebView con lista blanca de dominios, interceptación de navegación (`shouldOverrideUrlLoading`), puente acotado y, para el login de terceros, **Custom Tabs**, que es lo que recomienda la RFC 8252 para OAuth en apps nativas [R6]. La demo hace eso en su variante de navegador: declara `CustomTabsService` en `<queries>` [Demo/src/FrameworkConcept.Shell/Platforms/Android/AndroidManifest.xml:15-19].
+- **Cómo manejan las páginas web cuando las embeben (ESPECULACIÓN):** WebView con lista blanca de dominios, interceptación de navegación (`shouldOverrideUrlLoading`), puente acotado y, para el login de terceros, **Custom Tabs**, que es lo que recomienda la RFC 8252 para OAuth en apps nativas [R6]. La demo hace eso en su variante de navegador: declara `CustomTabsService` en `<queries>` [Demo/src/UICascaron.Shell/Platforms/Android/AndroidManifest.xml:15-19].
 
 Tabla 9.2. Tres maneras de cambiar la pantalla sin tienda.
 
@@ -1994,10 +1994,10 @@ Tabla 9.3. Estado de la demo por grupo MASVS.
 | PLATFORM | Sin `FLAG_SECURE` | búsqueda sin resultados en `Demo/src` [bitácora de la reedición 04, núcleo N7] |
 | RESILIENCE | Nada: la demo **no implementa RASP** | ídem |
 
-Rutas completas: `Demo/src/FrameworkConcept.Shell/Auth/CofreDeSesion.cs`, `Demo/src/FrameworkConcept.Shell/Platforms/Android/AndroidManifest.xml`, `Demo/src/FrameworkConcept.Shell/Platforms/Android/Red/ConCaDeDemo/network_security_config.xml`.
+Rutas completas: `Demo/src/UICascaron.Shell/Auth/CofreDeSesion.cs`, `Demo/src/UICascaron.Shell/Platforms/Android/AndroidManifest.xml`, `Demo/src/UICascaron.Shell/Platforms/Android/Red/ConCaDeDemo/network_security_config.xml`.
 
 ```csharp
-// Demo/src/FrameworkConcept.Shell/Auth/CofreDeSesion.cs:125-129
+// Demo/src/UICascaron.Shell/Auth/CofreDeSesion.cs:125-129
             .SetUserAuthenticationRequired(true)!
             // P4 — timeout 0: cada uso pide autenticación; vale la biometría fuerte o la credencial del dispositivo.
             .SetUserAuthenticationParameters(0, (int)(KeyPropertiesAuthType.BiometricStrong | KeyPropertiesAuthType.DeviceCredential))!
@@ -2060,11 +2060,11 @@ Tabla 10.1. Carpetas de la demo y su papel [Demo/README.md, «Qué hay en cada c
 
 | Carpeta | Qué es | Capítulo |
 | --- | --- | --- |
-| `src/FrameworkConcept.Core/` | Núcleo sin MAUI: dominio, contrato del puente, índice del canal, firma, interfaces del actualizador, red y sesión | 3, 4, 6 |
-| `src/FrameworkConcept.Shell/` | El contenedor nativo: app MAUI para Android, actualizador, servidor de contenido, puente, base local, cofre de sesión | 3–6 |
-| `src/FrameworkConcept.Content/` | El contenido: Blazor WebAssembly sin AOT | 1, 4 |
-| `tools/FrameworkConcept.Tools/` | Claves de demostración, empaquetar, firmar el índice, publicar definiciones, retirar, regenerar `contrato.json` | 3, 4 |
-| `tools/FrameworkConcept.Receptor/` | Receptor didáctico: un doble de prueba que sirve el canal y recibe las respuestas | 3, 5 |
+| `src/UICascaron.Core/` | Núcleo sin MAUI: dominio, contrato del puente, índice del canal, firma, interfaces del actualizador, red y sesión | 3, 4, 6 |
+| `src/UICascaron.Shell/` | El contenedor nativo: app MAUI para Android, actualizador, servidor de contenido, puente, base local, cofre de sesión | 3–6 |
+| `src/UICascaron.Content/` | El contenido: Blazor WebAssembly sin AOT | 1, 4 |
+| `tools/UICascaron.Tools/` | Claves de demostración, empaquetar, firmar el índice, publicar definiciones, retirar, regenerar `contrato.json` | 3, 4 |
+| `tools/UICascaron.Receptor/` | Receptor didáctico: un doble de prueba que sirve el canal y recibe las respuestas | 3, 5 |
 | `definiciones/encuesta-movilidad/` | La encuesta como datos: `v1.json`, `v2.json` y `esquema.json` | 5 |
 | `versionado/` | Fuentes únicas de versión: contenedor nativo, puente, contenido y fase | 7 |
 | `semilla/` | Contenido y definición embebidos en el APK | 3 |
@@ -2098,18 +2098,18 @@ No hace falta .NET instalado. `scripts/contenedor.sh` corre cada comando dentro 
 
 ##### 10.3.2 La solución sin MAUI
 
-`FrameworkConcept.Demo.SinMaui.slnf` es un filtro de solución que excluye el contenedor nativo: compila y prueba todo lo que no necesita el workload de Android [Demo/README.md:31-35]. Es la parte rápida de la compuerta.
+`UICascaron.Demo.SinMaui.slnf` es un filtro de solución que excluye el contenedor nativo: compila y prueba todo lo que no necesita el workload de Android [Demo/README.md:31-35]. Es la parte rápida de la compuerta.
 
 ```bash
-scripts/contenedor.sh dotnet build FrameworkConcept.Demo.SinMaui.slnf -c Release
-scripts/contenedor.sh dotnet test FrameworkConcept.Demo.SinMaui.slnf -c Release
+scripts/contenedor.sh dotnet build UICascaron.Demo.SinMaui.slnf -c Release
+scripts/contenedor.sh dotnet test UICascaron.Demo.SinMaui.slnf -c Release
 ```
 
 Con `CI=true`, los avisos se tratan como errores [Demo/Directory.Build.props].
 
 Sin la variable `FC_GATE_BASE`, dos pruebas de `Gate.Tests` se omiten a propósito: comparan el contrato y las definiciones con la base del PR, y fuera de la compuerta no hay base. En integración continua, la falta de la variable no se omite: falla.
 
-[Demo/tests/FrameworkConcept.Gate.Tests/Infraestructura/Repositorio.cs:50-60]
+[Demo/tests/UICascaron.Gate.Tests/Infraestructura/Repositorio.cs:50-60]
 
 ```csharp
 var baseDelPr = Base;
@@ -2168,7 +2168,7 @@ FC_RID=android-x64 FC_URL_CANAL=https://$IP:8099 scripts/guion.sh apk
 
 [Demo/README.md, «Cómo se corre la demo»]. La dirección `203.0.113.10` es de documentación (RFC 5737): reemplazala por la tuya.
 
-**Las claves en un clon nuevo.** El clon trae la clave pública y una semilla firmada con su privada, pero no la privada. Si generás un par nuevo con `claves --forzar`, tenés que rehacer `publicar v1`, `definicion v1`, `firmar` y `semilla` antes de compilar el APK; si no, el contenedor nativo descarta la semilla y arranca sin contenido. `SemillaTests` lo frena en la compuerta [Demo/README.md, «Las claves en un clon nuevo»] [Demo/tests/FrameworkConcept.Gate.Tests/Semilla/SemillaTests.cs].
+**Las claves en un clon nuevo.** El clon trae la clave pública y una semilla firmada con su privada, pero no la privada. Si generás un par nuevo con `claves --forzar`, tenés que rehacer `publicar v1`, `definicion v1`, `firmar` y `semilla` antes de compilar el APK; si no, el contenedor nativo descarta la semilla y arranca sin contenido. `SemillaTests` lo frena en la compuerta [Demo/README.md, «Las claves en un clon nuevo»] [Demo/tests/UICascaron.Gate.Tests/Semilla/SemillaTests.cs].
 
 **Por qué hay una CA de demostración.** El canal es sólo HTTPS. El APK de Debug confía en la CA que genera `guion.sh tls` porque va en los `debug-overrides` de la configuración de red de Android; un APK de Release ignora ese bloque [Demo/README.md, «Por qué hay una CA de demostración»].
 
@@ -2203,7 +2203,7 @@ Figura 10.2. Recorrido del guion. Mirá el paso 3: la versión nueva baja pero n
 
 El paso 7 lleva cuatro arranques porque el contenedor nativo sólo da una versión por fallida cuando el WebView **empezó a cargarla** `CargasSinListoParaFallar` veces sin recibir `Listo`; un arranque cortado antes de cargar no cuenta.
 
-[Demo/src/FrameworkConcept.Core/Update/Actualizador.cs:34-39]
+[Demo/src/UICascaron.Core/Update/Actualizador.cs:34-39]
 
 ```csharp
 /// <summary>
@@ -2221,9 +2221,9 @@ Es un parámetro de la demo, no un valor de producto (véase §3.5).
 ##### 10.4.3 Pruebas sin dispositivo
 
 - `scripts/guion.sh humo` prueba las herramientas y el receptor con claves propias en `salida/humo/`, sin tocar `claves/` ni `semilla/` [Demo/scripts/guion.sh:438-440].
-- `src/FrameworkConcept.Content/Testing/probar-en-navegador.sh` prueba el contenido en Chromium headless con el puente simulado [Demo/README.md].
+- `src/UICascaron.Content/Testing/probar-en-navegador.sh` prueba el contenido en Chromium headless con el puente simulado [Demo/README.md].
 
-El dispositivo usado en las mediciones es un **emulador de ensayo** con Android 13 y WebView 155, y un **teléfono de medida** con Android 13 (API 33) [Demo/README.md:19-21] [folio 049]. El contenido Blazor exige Android System WebView 94 o mayor [Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:10].
+El dispositivo usado en las mediciones es un **emulador de ensayo** con Android 13 y WebView 155, y un **teléfono de medida** con Android 13 (API 33) [Demo/README.md:19-21] [folio 049]. El contenido Blazor exige Android System WebView 94 o mayor [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:10].
 
 **Desvío de red declarado.** El camino de red medido es que el dispositivo alcance por IP a la máquina del receptor. Cuando el teléfono de medida no llega por red, el único medio que funcionó fue un túnel efímero (`guion.sh tunel`), que queda como **medio de laboratorio**, no como camino de la demo. El reenvío inverso de puertos de adb sigue **NO VERIFICADO** [Demo/README.md:22-28] [E01].
 
@@ -2239,7 +2239,7 @@ Tabla 10.4. Ejercicios con criterio de logro.
 | E-10.2 | Corré `ci-local.sh --hasta 4` | `rc=0` en los pasos 0 a 4 | 7.3 |
 | E-10.3 | Aplicá `etapas/M-13-codigo-postal-cinco-digitos.patch` y repetí E-10.2; deshacé con `-R` | `Core.Tests` en rojo, `rc=1`; tras deshacer, verde | 8.2 |
 | E-10.4 | Aplicá `etapas/aviso-promovido-a-error.patch` y compilá con y sin `CI=true` | Con `CI=true`, `error CS0219`; sin `CI`, compila con un aviso | 8.2 |
-| E-10.5 | Agregá un método al contrato sin regenerar `contrato.json` | `InstantaneaDelContratoTests` en rojo; tras regenerar con `FrameworkConcept.Tools contrato` y subir el menor del puente, verde | 4.7 |
+| E-10.5 | Agregá un método al contrato sin regenerar `contrato.json` | `InstantaneaDelContratoTests` en rojo; tras regenerar con `UICascaron.Tools contrato` y subir el menor del puente, verde | 4.7 |
 | E-10.6 | Declarale al manifiesto del paquete un `requires` que no figura en el catálogo | `CatalogoFrenteAlManifiestoTests` en rojo | 4.5 |
 | E-10.7 | Corré `guion.sh humo` | El informe termina sin comprobaciones «MAL» | 10.4.3 |
 | E-10.8 | Con un dispositivo, hacé el recorrido de la Tabla 10.3 | Cada paso muestra lo de la columna «Qué tiene que pasar»; en el paso 5, `versionDefinicion: 1` | 3, 5 |
@@ -2276,7 +2276,7 @@ Los parches de `etapas/` y lo que provocan están descritos en [Demo/etapas/READ
 - **Coherencia documental** (*documentation consistency*): cada afirmación verificable del texto tiene una fuente en el repo (archivo:línea) o en el expediente (folio), y esa fuente dice lo mismo hoy.
 - **Dato vivo**: se lee de una fuente única del repo, por ejemplo la versión del puente. El texto no lo copia a mano; apunta a la fuente.
 - **Dato fechado**: es la salida de una corrida (conteos de pruebas, tiempos medidos). Lleva fecha y commit, y vive en un solo lugar: el Anexo H.
-- **Fuente única de verdad** (*single source of truth*): para cada cifra hay un único archivo que la define. El código ya sigue esta idea: el comentario de `ParametrosDeProducto.cs` dice que los valores están juntos «para que nadie los escriba a mano en otro lado» [Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:3-6].
+- **Fuente única de verdad** (*single source of truth*): para cada cifra hay un único archivo que la define. El código ya sigue esta idea: el comentario de `ParametrosDeProducto.cs` dice que los valores están juntos «para que nadie los escriba a mano en otro lado» [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:3-6].
 
 #### 11.2 De dónde sale cada cifra
 
@@ -2285,9 +2285,9 @@ Tabla 11.1. Fuentes únicas y las pruebas que las atan.
 | Dato | Fuente única | Prueba que la ata |
 | --- | --- | --- |
 | Versiones del contenedor nativo, del puente y del contenido | `Demo/versionado/version-cascaron.props`, `puente.json`, `contenido.json` | `InstantaneaDelContratoTests` (puente) |
-| Métodos, eventos y catálogo del puente | `Demo/src/FrameworkConcept.Core/Contracts/contrato.json` | `InstantaneaDelContratoTests` |
+| Métodos, eventos y catálogo del puente | `Demo/src/UICascaron.Core/Contracts/contrato.json` | `InstantaneaDelContratoTests` |
 | Capacidades declaradas por el contenido | Manifiesto del paquete frente al catálogo | `CatalogoFrenteAlManifiestoTests` |
-| Plazos y retenciones (vigencia 30 d, renovación 7 d, reanudación 15 min, 3 paquetes en el servidor, 2 en el teléfono, WebView 94) | [Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:10-34] | Pruebas de `Update.Tests` que los usan |
+| Plazos y retenciones (vigencia 30 d, renovación 7 d, reanudación 15 min, 3 paquetes en el servidor, 2 en el teléfono, WebView 94) | [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:10-34] | Pruebas de `Update.Tests` que los usan |
 | Fase del versionado | `Demo/versionado/fase.json` | — |
 | Conteos de pruebas | Salida de `scripts/ci-local.sh` | Dato fechado: Anexo H |
 
@@ -2314,7 +2314,7 @@ Las bitácoras de tramos de `Demo/README.md` se conservan como **historia**: son
 
 #### 11.4 Caso didáctico: manda lo medido
 
-En el cofre de sesión hay un comentario que dice que «una huella nueva invalida la clave» [Demo/src/FrameworkConcept.Shell/Auth/CofreDeSesion.cs:128]. El ensayo E03 midió lo contrario: con autenticación `BiometricStrong | DeviceCredential`, enrolar una huella nueva **no** invalida la clave [E03 H-1] [07-Red-Y-Autenticacion.md:300-310].
+En el cofre de sesión hay un comentario que dice que «una huella nueva invalida la clave» [Demo/src/UICascaron.Shell/Auth/CofreDeSesion.cs:128]. El ensayo E03 midió lo contrario: con autenticación `BiometricStrong | DeviceCredential`, enrolar una huella nueva **no** invalida la clave [E03 H-1] [07-Red-Y-Autenticacion.md:300-310].
 
 ```mermaid
 flowchart TD
@@ -2342,7 +2342,7 @@ Tabla 11.2. Verificaciones mecánicas.
 | Verificación | Cómo | Qué cuenta como verde |
 | --- | --- | --- |
 | Referencias a archivos | Extraer los nombres entre comillas invertidas con `grep -noE` y buscar cada uno en `find Demo` | Toda referencia existe, salvo artefactos generados y rutas del expediente privado |
-| Enlaces | `docs-enlaces-semanal.yml`: una vez por semana corre `lychee` sobre el árbol y abre o actualiza un único issue con el informe [../../.github/workflows/docs-enlaces-semanal.yml:1-6] | Issue sin enlaces rotos |
+| Enlaces | `docs-enlaces-semanal.yml`: una vez por semana corre `lychee` sobre el árbol y abre o actualiza un único issue con el informe [Lab-Documentos: .github/workflows/docs-enlaces-semanal.yml:1-6] | Issue sin enlaces rotos |
 | Enlaces absolutos | `grep -nE '\]\(/'` sobre el libro (enlaces que empiezan con una ruta absoluta) | Cero coincidencias |
 | Datos de infraestructura | Búsqueda de nombres de hosts, modelos o series de teléfonos, IPs y rutas del home | Cero coincidencias |
 | Cifras | Ninguna cifra de pruebas fuera del Anexo H; toda marca listada en el Anexo E; toda `[Rn]` resuelta en el Anexo B | Las tres listas cierran |
@@ -2399,7 +2399,7 @@ Tabla 12.1. Mapa del mercado. Afirmaciones sobre terceros **NO VERIFICADO** hast
 | .NET Blazor Hybrid [R25] | MAUI con `BlazorWebView` | Razor compilado en la app | No hay | Descartado para el contenido: lo compilado en la app no se puede bajar [01-Actualizacion-Sin-Tienda.md:63] |
 | PWA [R26] | No hay | Web con *service worker* | Propia de la web | Descartada: no da Keystore, biometría ni capacidades con control del contenedor nativo |
 
-La elección del framework es **Blazor WebAssembly servido por `HybridWebView`**, no Blazor Hybrid: el contenido corre dentro del WebView como WASM sin AOT [Demo/src/FrameworkConcept.Content/FrameworkConcept.Content.csproj:18] y llega a Android sólo por el puente [Demo/src/FrameworkConcept.Core/Contracts/Puente/TransporteDelPuente.cs:30]. `HybridWebView` está documentado por Microsoft para .NET MAUI [R4].
+La elección del framework es **Blazor WebAssembly servido por `HybridWebView`**, no Blazor Hybrid: el contenido corre dentro del WebView como WASM sin AOT [Demo/src/UICascaron.Content/UICascaron.Content.csproj:18] y llega a Android sólo por el puente [Demo/src/UICascaron.Core/Contracts/Puente/TransporteDelPuente.cs:30]. `HybridWebView` está documentado por Microsoft para .NET MAUI [R4].
 
 ```mermaid
 flowchart LR
@@ -2428,16 +2428,16 @@ Tabla 12.2. Mecanismos de la demo y su equivalente de la industria. Equivalentes
 | Mecanismo de la demo | Dónde está | Equivalente |
 | --- | --- | --- |
 | Mayor del puente | `Demo/versionado/puente.json`, `contrato.json` | *Runtime version* de EAS Update; versión de plugins en Capacitor |
-| Canal `dev`/`beta`/`prod` con índice firmado | `Demo/src/FrameworkConcept.Core/Contracts/Canal/IndiceDelCanal.cs`; `FirmaEs256.cs` | *Channels* de EAS y Appflow; metadatos firmados con expiración de TUF [R27] |
-| Índice con `expires` (30 días) | [Demo/tools/FrameworkConcept.Tools/Indexador.cs:18]; [ParametrosDeProducto.cs:16] | Expiración de metadatos en TUF |
-| Staging y activación en el próximo arranque en frío | [Demo/src/FrameworkConcept.Core/Update/Actualizador.cs:139-160] | Política «al próximo arranque» de EAS y CodePush |
+| Canal `dev`/`beta`/`prod` con índice firmado | `Demo/src/UICascaron.Core/Contracts/Canal/IndiceDelCanal.cs`; `FirmaEs256.cs` | *Channels* de EAS y Appflow; metadatos firmados con expiración de TUF [R27] |
+| Índice con `expires` (30 días) | [Demo/tools/UICascaron.Tools/Indexador.cs:18]; [ParametrosDeProducto.cs:16] | Expiración de metadatos en TUF |
+| Staging y activación en el próximo arranque en frío | [Demo/src/UICascaron.Core/Update/Actualizador.cs:139-160] | Política «al próximo arranque» de EAS y CodePush |
 | Rollback por cargas sin `Listo` | [Actualizador.cs:34-39] | `notifyAppReady` de los plugins de Capacitor; rollback automático de CodePush |
 | Semilla embebida | `Demo/semilla/` | *Embedded update* de Expo |
 | Retirada en el índice | `IndiceDelCanal.cs` (`retiradas`) | Republicación o rollback de EAS |
-| Contenido sin AOT, interpretado en el WebView | `FrameworkConcept.Content.csproj:18` | Condición de Google Play para código en un WebView [R3] |
+| Contenido sin AOT, interpretado en el WebView | `UICascaron.Content.csproj:18` | Condición de Google Play para código en un WebView [R3] |
 | Índice por mayor (`/canal/puente-N/`) | [Demo/scripts/guion.sh:151] | Separación por *runtime version* |
 
-[Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:15-16]
+[Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:15-16]
 
 ```csharp
 /// <summary>P2 — Vigencia del índice firmado (<c>expires</c> = emitido + 30 días).</summary>
@@ -2448,7 +2448,7 @@ La vigencia acotada es la defensa contra el **ataque de congelamiento** (*freeze
 
 #### 12.4 Lo que permiten las tiendas
 
-- **Google Play.** La política de abuso de dispositivos y redes admite código que corre en una máquina virtual o un intérprete con acceso indirecto a las API de Android, como JavaScript en un WebView [R3] [01-Actualizacion-Sin-Tienda.md:68-74]. La demo lo cumple con tres hechos verificables: el contenido corre en el WebView sin AOT, llega a Android sólo por el puente y va firmado [Demo/src/FrameworkConcept.Content/FrameworkConcept.Content.csproj:18] [Demo/src/FrameworkConcept.Core/Update/FirmaEs256.cs].
+- **Google Play.** La política de abuso de dispositivos y redes admite código que corre en una máquina virtual o un intérprete con acceso indirecto a las API de Android, como JavaScript en un WebView [R3] [01-Actualizacion-Sin-Tienda.md:68-74]. La demo lo cumple con tres hechos verificables: el contenido corre en el WebView sin AOT, llega a Android sólo por el puente y va firmado [Demo/src/UICascaron.Content/UICascaron.Content.csproj:18] [Demo/src/UICascaron.Core/Update/FirmaEs256.cs].
 - **Apple.** Las pautas de revisión (2.5.2, 4.7 y 4.7.2) y el acuerdo de licencia del programa de desarrolladores regulan el código interpretado descargado [R1] [R2]. El inciso exacto del acuerdo vigente queda **NO VERIFICADO**: la guía cita §3.3.1 y versiones anteriores lo numeraban de otra forma [bitácora de la reedición 04, núcleo N8]. El contenedor nativo de iOS es diseño sin ensayo [ParametrosDeProducto.cs:12-13]. La pauta 4.7.2 toca de lleno al puente: «Your app may not extend or expose native platform APIs or technologies to the software without prior permission from Apple» [R1]. El contenido corre en el WebView y el puente le expone capacidades nativas (cámara, estado de red y el resto del catálogo, véase §1.2.1), justo lo que la pauta condiciona a un permiso previo. Cómo aplica App Review esa pauta a un puente con catálogo cerrado como el de la demo queda **NO VERIFICADO**.
 - **WebAssembly como «código interpretado»** ante las tiendas: **NO VERIFICADO** (véase §1.2.3).
 
@@ -2467,7 +2467,7 @@ Tabla 12.3. Estándares y dónde se aplican.
 | JSON-RPC 2.0 [R28] | Formato del sobre del puente | Cap. 4 |
 | Patrón *transactional outbox* [R29] | Escritura local y envío diferido en una transacción | Cap. 5 |
 
-**Qué falta de TUF.** La demo firma el índice con una clave ES256 identificada por `keyId` y le pone `expires`. No implementa la separación de roles ni el umbral de firmas, y la rotación de claves es manual [Demo/src/FrameworkConcept.Core/Update/FirmaEs256.cs] [bitácora de la reedición 04, núcleo N8]. Es un camino de crecimiento, no un defecto del diseño actual.
+**Qué falta de TUF.** La demo firma el índice con una clave ES256 identificada por `keyId` y le pone `expires`. No implementa la separación de roles ni el umbral de firmas, y la rotación de claves es manual [Demo/src/UICascaron.Core/Update/FirmaEs256.cs] [bitácora de la reedición 04, núcleo N8]. Es un camino de crecimiento, no un defecto del diseño actual.
 
 #### 12.6 Tendencias y extensiones
 
@@ -2701,21 +2701,21 @@ Tabla D.1. Sección del libro → archivos de la demo.
 
 | Sección | Archivos |
 | --- | --- |
-| 1.2, 12.2 | `Demo/src/FrameworkConcept.Content/FrameworkConcept.Content.csproj`; `Demo/src/FrameworkConcept.Core/Contracts/Puente/TransporteDelPuente.cs` |
-| 1.3, 3.2 | `Demo/src/FrameworkConcept.Core/Contracts/Canal/IndiceDelCanal.cs`; `Demo/src/FrameworkConcept.Core/Contracts/Contenido/ManifiestoContenido.cs` |
-| 3.3 | `Demo/src/FrameworkConcept.Core/Update/FirmaEs256.cs`; `Demo/tools/FrameworkConcept.Tools/Indexador.cs` |
-| 3.4, 3.5 | `Demo/src/FrameworkConcept.Core/Update/Actualizador.cs` |
-| 3.6 | `Demo/semilla/`; `Demo/claves/`; `Demo/tests/FrameworkConcept.Gate.Tests/Semilla/SemillaTests.cs` |
-| 3.7, 11.2 | `Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs` |
-| 4.2–4.4 | `Demo/src/FrameworkConcept.Core/Contracts/contrato.json`; `Demo/src/FrameworkConcept.Content/wwwroot/js/puente.js` |
-| 4.5, 4.6 | `Demo/src/FrameworkConcept.Core/Contracts/Puente/CatalogoDeCapacidades.cs`; `Demo/src/FrameworkConcept.Core/Contracts/RangoDeVersion.cs` |
-| 5.2–5.4 | `Demo/src/FrameworkConcept.Shell/Data/ContextoDelCascaron.cs`; `Demo/src/FrameworkConcept.Shell/Sync/SincronizadorDelOutbox.cs` |
-| 5.5 | `Demo/definiciones/encuesta-movilidad/`; `Demo/src/FrameworkConcept.Core/Domain/Entities/RespuestaDeEncuesta.cs` |
-| 6.1, 6.2 | `Demo/src/FrameworkConcept.Core/Red/`; `Demo/DISENO-RED-Y-AUTENTICACION.md` |
-| 6.3–6.5 | `Demo/src/FrameworkConcept.Core/Auth/`; `Demo/src/FrameworkConcept.Shell/Auth/CofreDeSesion.cs`; `Demo/tests/FrameworkConcept.Gate.Tests/Contrato/SinTokensEnElPuenteTests.cs`; `Demo/infra/keycloak/` |
-| 7 | `Demo/versionado/`; `Demo/scripts/ci-local.sh`; `.github/workflows/framework-concept-demo.yml` (raíz del repo) |
+| 1.2, 12.2 | `Demo/src/UICascaron.Content/UICascaron.Content.csproj`; `Demo/src/UICascaron.Core/Contracts/Puente/TransporteDelPuente.cs` |
+| 1.3, 3.2 | `Demo/src/UICascaron.Core/Contracts/Canal/IndiceDelCanal.cs`; `Demo/src/UICascaron.Core/Contracts/Contenido/ManifiestoContenido.cs` |
+| 3.3 | `Demo/src/UICascaron.Core/Update/FirmaEs256.cs`; `Demo/tools/UICascaron.Tools/Indexador.cs` |
+| 3.4, 3.5 | `Demo/src/UICascaron.Core/Update/Actualizador.cs` |
+| 3.6 | `Demo/semilla/`; `Demo/claves/`; `Demo/tests/UICascaron.Gate.Tests/Semilla/SemillaTests.cs` |
+| 3.7, 11.2 | `Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs` |
+| 4.2–4.4 | `Demo/src/UICascaron.Core/Contracts/contrato.json`; `Demo/src/UICascaron.Content/wwwroot/js/puente.js` |
+| 4.5, 4.6 | `Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs`; `Demo/src/UICascaron.Core/Contracts/RangoDeVersion.cs` |
+| 5.2–5.4 | `Demo/src/UICascaron.Shell/Data/ContextoDelCascaron.cs`; `Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs` |
+| 5.5 | `Demo/definiciones/encuesta-movilidad/`; `Demo/src/UICascaron.Core/Domain/Entities/RespuestaDeEncuesta.cs` |
+| 6.1, 6.2 | `Demo/src/UICascaron.Core/Red/`; `Demo/DISENO-RED-Y-AUTENTICACION.md` |
+| 6.3–6.5 | `Demo/src/UICascaron.Core/Auth/`; `Demo/src/UICascaron.Shell/Auth/CofreDeSesion.cs`; `Demo/tests/UICascaron.Gate.Tests/Contrato/SinTokensEnElPuenteTests.cs`; `Demo/infra/keycloak/` |
+| 7 | `Demo/versionado/`; `Demo/scripts/ci-local.sh`; `.github/workflows/framework-concept-demo.yml` (raíz de Lab-Documentos) |
 | 8 | `Demo/tests/`; `Demo/etapas/` |
-| 9.6 | `Demo/src/FrameworkConcept.Shell/Platforms/Android/` (manifiesto y configuración de red) |
+| 9.6 | `Demo/src/UICascaron.Shell/Platforms/Android/` (manifiesto y configuración de red) |
 | 10 | `Demo/README.md`; `Demo/scripts/guion.sh`; `Demo/scripts/contenedor.sh`; `Demo/contenedor/Dockerfile` |
 | 11.5 | `.github/workflows/docs-enlaces-semanal.yml` (raíz del repo) |
 
@@ -2835,7 +2835,7 @@ Tabla H.1. Conteos históricos.
 #### H.2 Corrida fechada 2026-11-01
 
 - **Commit:** `9b5b5ad` de la rama `fc/libro-guia-desarrolladores`.
-- **Comando:** `dotnet test FrameworkConcept.Demo.SinMaui.slnf`, desde `Demo/`.
+- **Comando:** `dotnet test UICascaron.Demo.SinMaui.slnf`, desde `Demo/`.
 - **SDK:** 10.0.40x (`global.json` fija 10.0.400 con `rollForward: latestPatch`; la corrida usó el SDK del host).
 
 Tabla H.2. Resultado.
@@ -2846,7 +2846,7 @@ Tabla H.2. Resultado.
 | `Update.Tests` | 102 superadas | 102 superadas |
 | `Gate.Tests` | 56 superadas, 2 omitidas | 58 superadas |
 
-Contrato del puente en la misma fecha: versión 1.2.0, 21 métodos, 4 eventos y 3 entradas de catálogo (`auth.session` 1.1.0, `device.info` 1.0.0, `network.status` 1.1.0) [Demo/src/FrameworkConcept.Core/Contracts/contrato.json].
+Contrato del puente en la misma fecha: versión 1.2.0, 21 métodos, 4 eventos y 3 entradas de catálogo (`auth.session` 1.1.0, `device.info` 1.0.0, `network.status` 1.1.0) [Demo/src/UICascaron.Core/Contracts/contrato.json].
 
 Para repetirla: correr `scripts/ci-local.sh` y reemplazar esta tabla con la nueva fecha y el nuevo commit.
 

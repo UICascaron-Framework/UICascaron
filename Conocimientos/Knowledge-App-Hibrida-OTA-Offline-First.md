@@ -74,7 +74,7 @@ Capawesome) si el equipo no quiere operar el canal, sabiendo que CodePush se ret
 | Id | Principio | Criterio para aplicarlo | Fuente |
 |---|---|---|---|
 | P-1 | **Contenedor nativo y contenido separados.** El binario cambia por tienda; el contenido, por canal. | Si un cambio necesita permiso, plugin o API nueva → tienda. Si sólo cambia UI, reglas o textos → canal. | [Libro §1.2.1] |
-| P-2 | **Un solo método en el puente.** Operaciones nuevas son filas de una tabla, no métodos nuevos. | La superficie expuesta al contenido no crece; la validación queda en un punto. | [../Demo/src/FrameworkConcept.Shell/Bridge/PuenteDelCascaron.cs:9-17] |
+| P-2 | **Un solo método en el puente.** Operaciones nuevas son filas de una tabla, no métodos nuevos. | La superficie expuesta al contenido no crece; la validación queda en un punto. | [../Demo/src/UICascaron.Shell/Bridge/PuenteDelCascaron.cs:9-17] |
 | P-3 | **El contenido pide, el contenedor nativo decide.** | Toda política (red, sesión, permisos) se impone en el despachador, aunque el contenido también la muestre. | [Libro §6.2] |
 | P-4 | **Ningún token cruza el puente.** | El contenido ve el estado de la sesión, nunca el secreto; una prueba de compuerta lo vigila. | [Libro §6.5] |
 | P-5 | **La confianza es la firma, no el servidor.** Verificar antes de leer. | Índice firmado sobre los bytes, con vencimiento; paquete con hash. | [Libro §3.3] |
@@ -125,17 +125,17 @@ flowchart TB
 Figura 1. Arquitectura de referencia. El contenido nunca habla con la red ni ve secretos: todo pasa por el
 despachador. Mapa equivalente en la demo: [Libro §2.3] y [Libro Anexo D].
 
-**Ubicación de cada pieza en la demo:** contrato e índice en `../Demo/src/FrameworkConcept.Core/Contracts/`;
-actualizador en `../Demo/src/FrameworkConcept.Core/Update/`; puente en
-`../Demo/src/FrameworkConcept.Shell/Bridge/`; sincronizador en `../Demo/src/FrameworkConcept.Shell/Sync/`
+**Ubicación de cada pieza en la demo:** contrato e índice en `../Demo/src/UICascaron.Core/Contracts/`;
+actualizador en `../Demo/src/UICascaron.Core/Update/`; puente en
+`../Demo/src/UICascaron.Shell/Bridge/`; sincronizador en `../Demo/src/UICascaron.Shell/Sync/`
 [Libro §2.3]. Regla práctica: **lo que la compuerta debe leer sin compilar la plataforma va en un proyecto sin
 dependencias nativas** (la demo pone el catálogo de capacidades en Core por eso)
-[../Demo/src/FrameworkConcept.Core/Contracts/Puente/CatalogoDeCapacidades.cs:29-30].
+[../Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:29-30].
 
 ## 4. Contrato del puente
 
 **Forma del mensaje.** Sobre JSON-RPC 2.0 con un campo `v` (versión del puente con que se escribió el
-contenido) [R28] [../Demo/src/FrameworkConcept.Core/Contracts/Puente/Sobre.cs:5-19]:
+contenido) [R28] [../Demo/src/UICascaron.Core/Contracts/Puente/Sobre.cs:5-19]:
 
 ```json
 { "jsonrpc": "2.0", "v": "1.2.0", "id": "7", "method": "bridge.ready", "params": { "version": "1.1.0" } }
@@ -160,7 +160,7 @@ que la compuerta compara [Libro §4.4].
 catálogo, no por prueba y error [Libro §4.5.2].
 
 **Seguridad del transporte.** La ruta del puente se acepta sólo desde la página local
-[../Demo/src/FrameworkConcept.Shell/Bridge/PuenteDelCascaron.cs:11-12]; revisar la guía de Android sobre
+[../Demo/src/UICascaron.Shell/Bridge/PuenteDelCascaron.cs:11-12]; revisar la guía de Android sobre
 puentes WebView inseguros [R37].
 
 **Plantilla de método nuevo:** [Libro §4.9] y [Libro Anexo F.1].
@@ -174,9 +174,9 @@ puentes WebView inseguros [R37].
   motor web mínimo. Nunca decir «manifiesto» a secas [Libro §1.3.1].
 - **Orden de verificación**: firma y clave conocida no revocada → `keyId` interno = externo → formato →
   vigencia → canal y mayor; sólo después se lee el JSON; hash y versión estrictamente mayor, por entrada
-  [../Demo/src/FrameworkConcept.Core/Update/VerificacionDelIndice.cs:18-22,50].
+  [../Demo/src/UICascaron.Core/Update/VerificacionDelIndice.cs:18-22,50].
 - **Vencimiento** contra el ataque de congelamiento: en la demo, 30 días de vida y renovación cada 7
-  [../Demo/src/FrameworkConcept.Core/Contracts/ParametrosDeProducto.cs:15-19] [R27].
+  [../Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:15-19] [R27].
 - **Claves**: activa, de reserva y revocadas embebidas en el contenedor nativo [Libro §3.3.3]. Camino de crecimiento: TUF
   (roles, umbral, rotación) [Libro §12.5].
 
@@ -203,7 +203,7 @@ Figura 2. Ciclo de vida de una versión [Libro §1.3.2].
 
 - Contar **cargas empezadas** (evidencia: el WebView pidió el arranque del runtime), no tiempo. En la demo,
   2 cargas sin `Listo` = fallida; con 1, cerrar la app mientras carga marcaba versiones sanas como fallidas
-  [../Demo/src/FrameworkConcept.Core/Update/Actualizador.cs:34-39].
+  [../Demo/src/UICascaron.Core/Update/Actualizador.cs:34-39].
 - **Escrituras idempotentes**: primero anotar la fallida, después mover el puntero [Libro §3.5.3]. Es la idea
   de las ranuras A/B de Android [R45].
 - Retención: 2 versiones en el teléfono, al menos 3 en el servidor por canal y mayor [Libro §3.7].
@@ -249,10 +249,10 @@ Reglas del sincronizador [Libro §5.4]:
 
 **Política de acciones**: cada acción se declara `SoloLocal`, `Encolable`, `SoloEnLinea` o `SoloWiFi`; el
 contenido la muestra y el despachador la impone con `AccionBloqueada`
-[../Demo/src/FrameworkConcept.Core/Red/PoliticaDeAcciones.cs:5-19,41-51].
+[../Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:5-19,41-51].
 
 **Red**: cuatro estados (`EnLinea`, `EnLineaMedida`, `RedSinServidor`, `SinRed`); sólo un chequeo de salud
-confirma que se llega al servidor [../Demo/src/FrameworkConcept.Core/Red/EstadoDeRed.cs:8-16] [Libro §6.1].
+confirma que se llega al servidor [../Demo/src/UICascaron.Core/Red/EstadoDeRed.cs:8-16] [Libro §6.1].
 
 **Actualizar sin tocar pendientes**: la respuesta guarda la versión de definición; el servidor la acepta con
 esa versión aunque haya una nueva [Libro §1.4.3] [Libro §5.6].
@@ -268,7 +268,7 @@ personales [Libro §6.8, D-N4-3] [R49].
   ROPC nunca en producción (RFC 9700) [R6] [R7] [R39] [Libro §6.8, D-N4-1].
 - **Desbloqueo local**: el refresh token se sella con una clave AES-256-GCM del Keystore que exige autenticación
   del usuario (biometría fuerte o credencial) y se usa dentro de `BiometricPrompt`
-  [../Demo/src/FrameworkConcept.Shell/Auth/CofreDeSesion.cs:119-130] [R34] [R35]. El access token vive en
+  [../Demo/src/UICascaron.Shell/Auth/CofreDeSesion.cs:119-130] [R34] [R35]. El access token vive en
   memoria. Bloqueo tras 5 min en segundo plano (demo) [Libro §6.6].
 - **Apartamiento conocido**: con `BIOMETRIC_STRONG | DEVICE_CREDENTIAL`, enrolar una huella nueva no invalida la
   clave; declararlo [Libro §6.4].

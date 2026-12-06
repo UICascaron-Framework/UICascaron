@@ -5,7 +5,7 @@ title: Cascarón y servicios nativos — puente, capacidades, base local y encue
 status: borrador
 origin: ia-generated
 confidence: media
-owner: Lab-Documentos
+owner: UICascaron
 last_review: 2026-10-26
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-03, FC-TEM-04, FC-TEM-07, FC-TEM-08, FC-ANEXO-99]
@@ -25,8 +25,8 @@ traces: [FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-03, FC-TEM-04, FC-TEM-07, FC-TEM
 8. [Observaciones](#8-observaciones)
 9. [Referencias](#9-referencias)
 
-Viene de: [`FC-TEM-01`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/01-Actualizacion-Sin-Tienda.md) ·
-Sigue en: [`FC-TEM-03`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/03-Integracion-Y-Versionado.md)
+Viene de: [`FC-TEM-01`](01-Actualizacion-Sin-Tienda.md) ·
+Sigue en: [`FC-TEM-03`](03-Integracion-Y-Versionado.md)
 
 ## 1. Resumen ejecutivo
 
@@ -54,7 +54,7 @@ versión de cada entrada; con eso decide si muestra o esconde funciones `optiona
 
 **Catálogo de capacidades.** Lista constante en el código del cascarón, una entrada por capacidad del dispositivo, con
 id estable y versión propia (P12). En la demo: `device.info` 1.0.0, `network.status` 1.1.0 y `auth.session` 1.1.0
-([`CatalogoDeCapacidades.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Core/Contracts/Puente/CatalogoDeCapacidades.cs)
+([`CatalogoDeCapacidades.cs`](Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs)
 L37–L49).
 
 **Cómo se aplica.** Si tu contenido necesita una capacidad, la declarás en su manifiesto como `requires` (sin ella no
@@ -109,19 +109,19 @@ desde la carpeta de la versión activa. E01 fijó las condiciones: usar `HybridW
 `HybridRoot`, que sólo ve el APK), incluir `_framework/hybridwebview.js` y `<base href="/">`, WebView ≥ 94 y archivos
 planos (C-1 a C-4).
 
-**Dónde se materializa.** `src/FrameworkConcept.Shell/Hosting/ServidorDeContenido.cs` atiende los pedidos y deja
+**Dónde se materializa.** `src/UICascaron.Shell/Hosting/ServidorDeContenido.cs` atiende los pedidos y deja
 pasar sin atrapar `_framework/hybridwebview.js` y `POST /__hwvInvokeDotNet`, porque son el transporte del puente y su
 dueño es el cascarón (comentario de la L10 y condición de la L53); el transporte figura en el contrato como
 `Script: "_framework/hybridwebview.js"` (`Contracts/Puente/TransporteDelPuente.cs` L22). Un arreglo
 de integración de E02 obligó a mandar el sobre en ASCII con escapes `\uXXXX`, porque en Android `hybridwebview.js` lleva
 el cuerpo en un encabezado HTTP que no admite UTF-8 (en el g42, «¿Qué» llegaba como «�Qu�»;
-`src/FrameworkConcept.Content/wwwroot/js/puente.js`).
+`src/UICascaron.Content/wwwroot/js/puente.js`).
 
 ### 2.5 El predicado de compatibilidad
 
 Antes de activar un contenido, el cascarón negocia con lo que el contenido declara en su manifiesto y, al cargarlo,
 el puente cierra el apretón de manos. El recorrido, según el predicado de abajo y la respuesta del handshake
-([`Handshake.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Core/Contracts/Puente/Handshake.cs) L3–L10: versión del puente, catálogo y huella; `bridge.ready` es el `Listo(version)`):
+([`Handshake.cs`](Demo/src/UICascaron.Core/Contracts/Puente/Handshake.cs) L3–L10: versión del puente, catálogo y huella; `bridge.ready` es el `Listo(version)`):
 
 ```mermaid
 sequenceDiagram
@@ -154,7 +154,7 @@ sequenceDiagram
         }
 ```
 
-*Fuente: [`Demo/src/FrameworkConcept.Core/Update/PredicadoDeCompatibilidad.cs`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/src/FrameworkConcept.Core/Update/PredicadoDeCompatibilidad.cs) L22–L32, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` 62702aac9be5 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs`](Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs) L22–L32, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` 62702aac9be5 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 El predicado evalúa siempre las tres dimensiones (puente, `requires`, motor), aunque la primera falle, para que el
 diagnóstico diga todo lo que falta (comentario de la L13). El motor mínimo nunca baja de
@@ -169,7 +169,7 @@ diagnóstico diga todo lo que falta (comentario de la L13). El motor mínimo nun
 
 El incremento de red y autenticación fue todo menor: 1.0.0 → 1.1.0, con métodos `actions.*`, `outbox.sendNow`,
 `auth.*` y campos opcionales `estado`, `motivo` en `network.status`
-([DISENO §6](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional)).
+([DISENO §6](Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional)).
 El login tradicional sumó otro incremento menor, 1.1.0 → 1.2.0: los métodos `auth.signInWithPassword` y
 `auth.lock`, y `auth.session` 1.1.0 (DISENO §6). El portado a iOS lo llevó a 1.3.0: los eventos se entregan
 evaluando `window.puenteRecibirEvento(texto)` en la página; el receptor no cambió, y la compuerta lo clasifica menor.
@@ -188,7 +188,7 @@ Diez reglas del dictamen, resumidas en las que el desarrollador toca:
    y aflojar restricciones sí. Un cambio destructivo es un `encuestaId` nuevo.
 
 La regla 1 se materializa en el dominio portado del caso base, que suma dos campos a la respuesta
-([`MAPA-CASO-BASE.md`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/MAPA-CASO-BASE.md),
+([`MAPA-CASO-BASE.md`](Demo/MAPA-CASO-BASE.md),
 fila `Domain/Entities/RespuestaDeEncuesta.cs`, «Adaptado»).
 
 ## 3. Aplicación por escenario
@@ -198,7 +198,7 @@ fila `Domain/Entities/RespuestaDeEncuesta.cs`, «Adaptado»).
 | `ESC-1` | El `handshake` le dice al contenido de la semilla qué puede usar | — |
 | `ESC-2` | `Listo(version)` es un método del puente: sin él no hay rollback por marca | — |
 | `ESC-3` | El predicado rechaza antes de activar; `optional` lo resuelve el contenido | `CTX-2`: motor < 94 → pantalla «WebView viejo»; `CTX-3`: iOS expone el catálogo sólo a la semilla (rama iOS de P12, diseño) |
-| `ESC-4` | Outbox con dueño y respuesta atada a su definición | `CTX-5`: sólo sale con la identidad de su dueño (ver [`FC-TEM-07`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/07-Red-Y-Autenticacion.md)) |
+| `ESC-4` | Outbox con dueño y respuesta atada a su definición | `CTX-5`: sólo sale con la identidad de su dueño (ver [`FC-TEM-07`](07-Red-Y-Autenticacion.md)) |
 | `ESC-5` | La instantánea del contrato y la compuerta de definiciones bloquean en `fw-ok` | — |
 | `ESC-6` | `auth.*` del puente 1.2.0 | `CTX-4`: `auth.status` informa `modo: dispositivo` |
 | `ESC-7` | Una obligatoria no descarta ni migra pendientes | No ejecutado en la demo |
@@ -231,7 +231,7 @@ duplica reenvíos.
   "titulo": "Encuesta de uso del transporte",
 ```
 
-*Fuente: [`Demo/definiciones/encuesta-movilidad/v1.json`](/LAB/Lab-Documentos/Lab-Documentos/Concepts/Framework-Concept/Demo/definiciones/encuesta-movilidad/v1.json) L1–L5, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` c4be9234f718 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/definiciones/encuesta-movilidad/v1.json`](Demo/definiciones/encuesta-movilidad/v1.json) L1–L5, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` c4be9234f718 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 `compatibleConContenido` tiene techo (`<2.0.0`): por eso el contenido v2 de la demo es 1.1.0 y no 2.0.0 (comentario del
 `.csproj` del contenido).
@@ -240,7 +240,7 @@ duplica reenvíos.
 
 1. ¿Lo que necesita mi página está en el catálogo? ¿Lo declaro como `requires` u `optional`?
 2. ¿Mi cambio al puente es menor o mayor según la tabla de 2.6?
-3. ¿Regeneré `contrato.json` (`FrameworkConcept.Tools contrato`) y subí `versionado/puente.json`?
+3. ¿Regeneré `contrato.json` (`UICascaron.Tools contrato`) y subí `versionado/puente.json`?
 4. ¿Mi cambio a la encuesta conserva nombre y tipo de cada campo publicado?
 5. ¿La acción que agrego necesita servidor? ¿Va por el outbox?
 6. ¿Algo de mi contenido usa una API web que pida permisos?
@@ -281,4 +281,4 @@ Plantilla para declarar un método nuevo del puente (criterio de esta guía):
 ## 9. Referencias
 
 - Microsoft, *HybridWebView – .NET MAUI* (2026-07-08): https://learn.microsoft.com/en-us/dotnet/maui/user-interface/controls/hybridwebview?view=net-maui-10.0 (consultada el 2026-10-25, N2).
-- Dossier [N2](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N2-Cascaron-Y-Servicios-Nativos.md); [E01 §7](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E01-WASM-Descargado-En-WebView/INFORME.md); [E02](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md); dictamen P3, P5, P12, P13 del [folio 035](/LAB/Lab-Documentos/Lab-Documentos.Documentacion/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).
+- Dossier [N2](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Bitacoras/Nucleos/N2-Cascaron-Y-Servicios-Nativos.md); [E01 §7](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E01-WASM-Descargado-En-WebView/INFORME.md); [E02](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E02-Demo-Integracion/INFORME.md); dictamen P3, P5, P12, P13 del [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).
