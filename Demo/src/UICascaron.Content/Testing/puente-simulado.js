@@ -168,8 +168,8 @@
 
     // Folio 038 (red) — Doble cerrojo, como DespachadorDelPuente: un método que ejecuta una acción no permitida se
     // rechaza con AccionBloqueada (-32005) aunque el contenido no haya deshabilitado el botón.
-    const metodosDeAccion = { 'documents.put': 'localidades.guardar', 'documents.delete': 'localidades.guardar',
-        'encuestas.enqueueRespuesta': 'encuesta.enviar', 'outbox.sendNow': 'outbox.enviarAhora', 'auth.signIn': 'sesion.ingresar',
+    const metodosDeAccion = { 'documents.put': 'documentos.guardar', 'documents.delete': 'documentos.guardar',
+        'encuestas.enqueueRespuesta': 'formulario.enviar', 'outbox.sendNow': 'outbox.enviarAhora', 'auth.signIn': 'sesion.ingresar',
         'auth.signInWithPassword': 'sesion.ingresar' };
     for (const [metodo, accion] of Object.entries(metodosDeAccion)) {
         const ejecutar = metodos[metodo];
@@ -191,8 +191,8 @@
     // Core/Red/PoliticaDeAcciones.cs, copiada a mano: si cambia allá, cambia acá.
     function politica() {
         return [
-            { accion: 'localidades.guardar', clase: 'soloLocal' },
-            { accion: 'encuesta.enviar', clase: 'encolable' },
+            { accion: 'documentos.guardar', clase: 'soloLocal' },
+            { accion: 'formulario.enviar', clase: 'encolable' },
             { accion: 'outbox.enviarAhora', clase: 'soloEnLinea' },
             { accion: 'sesion.ingresar', clase: 'soloEnLinea' }
         ];

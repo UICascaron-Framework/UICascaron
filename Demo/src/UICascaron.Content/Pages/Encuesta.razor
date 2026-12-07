@@ -11,7 +11,7 @@
     P13 — La encuesta en curso se guarda como borrador CON su definición. Si llega otra versión mientras
     tanto, ésta se termina con la suya, y la próxima empieza con la nueva.
 
-    Folio 038 — Registrar es la acción «encuesta.enviar» (Encolable): con o sin red se registra; sin servidor (o sin
+    Folio 038 — Registrar es la acción «formulario.enviar» (Encolable): con o sin red se registra; sin servidor (o sin
     sesión válida) queda pendiente en el outbox y la página lo dice con el motivo del cascarón.
 *@
 
@@ -106,7 +106,7 @@ else
             }
             @if (_encuesta.EsUltimoPaso)
             {
-                <BotonDeAccion Accion="encuesta.enviar" TestId="boton-siguiente" Deshabilitado="_ocupado" OnClick="AvanzarAsync"
+                <BotonDeAccion Accion="formulario.enviar" TestId="boton-siguiente" Deshabilitado="_ocupado" OnClick="AvanzarAsync"
                                Texto="@(_ocupado ? "Registrando…" : "Registrar la encuesta")" />
             }
             else
@@ -189,7 +189,7 @@ else
         // P5, P13 — Se encola en el outbox del cascarón (misma transacción que la respuesta), con
         // {encuestaId, versionDefinicion} y la versión del contenido. Con o sin red: el envío es del cascarón.
         // Folio 038 — Si el cascarón la evalúa «queda pendiente», se dice por qué (sin red, sin servidor, sin sesión).
-        var evaluacion = RedDelContenido.Evaluacion("encuesta.enviar");
+        var evaluacion = RedDelContenido.Evaluacion("formulario.enviar");
         await Puente.EnqueueRespuestaAsync(_encuesta!.ComoEnvio(ContentInfo.Version));
         _pendientePorque = evaluacion is { QuedaPendiente: true } ? evaluacion.Motivo : null;
         await Puente.DeleteDocumentAsync(ColeccionDeBorradores, EncuestaId);

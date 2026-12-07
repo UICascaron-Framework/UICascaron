@@ -6,7 +6,7 @@
     LocalidadService del caso base, sin cambios; esta página sólo muestra sus resultados. Lo único nuevo es
     dónde se guarda: documentos JSON del cascarón, por el puente (Bridge/LocalidadBridgeRepository.cs).
 
-    Folio 038 — Guardar y Eliminar son la acción «localidades.guardar» (SoloLocal): funcionan sin red; sólo se
+    Folio 038 — Guardar y Eliminar son la acción «documentos.guardar» (SoloLocal): funcionan sin red; sólo se
     deshabilitan, con su motivo, si no hay entrada abierta (BotonDeAccion, DISENO §4.4).
 *@
 
@@ -62,7 +62,7 @@
 
     <div class="fc-acciones">
         <button type="button" class="fc-boton fc-boton--secundario" @onclick="Cancelar">Cancelar</button>
-        <BotonDeAccion Accion="localidades.guardar" TestId="boton-guardar" Deshabilitado="_ocupado" OnClick="GuardarAsync">
+        <BotonDeAccion Accion="documentos.guardar" TestId="boton-guardar" Deshabilitado="_ocupado" OnClick="GuardarAsync">
             @(_ocupado ? "Guardando…" : _modelo.IsEdit ? "Actualizar" : "Guardar")
         </BotonDeAccion>
     </div>
@@ -95,7 +95,7 @@
                         <td class="fc-num">@localidad.Habitantes.ToString("N0")</td>
                         <td class="fc-tabla__acciones">
                             <button type="button" class="fc-boton fc-boton--fila" @onclick="() => Editar(localidad)">Editar</button>
-                            <BotonDeAccion Accion="localidades.guardar" Clase="fc-boton fc-boton--fila fc-boton--peligro" MostrarMotivo="false"
+                            <BotonDeAccion Accion="documentos.guardar" Clase="fc-boton fc-boton--fila fc-boton--peligro" MostrarMotivo="false"
                                            Texto="Eliminar" OnClick="() => BorrarAsync(localidad)" />
                         </td>
                     </tr>

@@ -25,9 +25,9 @@ public class PoliticaDeAccionesTests
     public void NingunMetodoEnDosAcciones() =>
         Assert.That(PoliticaDeAcciones.Acciones.SelectMany(a => a.MetodosDelPuente), Is.Unique);
 
-    [TestCase("localidades.guardar", ClaseDeAccion.SoloLocal, "documents.put")]
-    [TestCase("localidades.guardar", ClaseDeAccion.SoloLocal, "documents.delete")]
-    [TestCase("encuesta.enviar", ClaseDeAccion.Encolable, "encuestas.enqueueRespuesta")]
+    [TestCase("documentos.guardar", ClaseDeAccion.SoloLocal, "documents.put")]
+    [TestCase("documentos.guardar", ClaseDeAccion.SoloLocal, "documents.delete")]
+    [TestCase("formulario.enviar", ClaseDeAccion.Encolable, "encuestas.enqueueRespuesta")]
     [TestCase("outbox.enviarAhora", ClaseDeAccion.SoloEnLinea, "outbox.sendNow")]
     [TestCase("sesion.ingresar", ClaseDeAccion.SoloEnLinea, "auth.signIn")]
     [TestCase("sesion.ingresar", ClaseDeAccion.SoloEnLinea, "auth.signInWithPassword")]

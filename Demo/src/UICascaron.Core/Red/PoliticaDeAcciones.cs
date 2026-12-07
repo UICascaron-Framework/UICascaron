@@ -23,15 +23,16 @@ public enum ClaseDeAccion
 /// acción (DISENO §4): el contenido deshabilita el botón, y el despachador del puente rechaza el método si la
 /// acción no está permitida (CodigosDeError.AccionBloqueada).
 /// </summary>
-/// <param name="Id">Estable; dominio en español («localidades.guardar»).</param>
+/// <param name="Id">Estable; dominio en español («documentos.guardar»).</param>
 /// <param name="Clase">Borrador §7.</param>
 /// <param name="MetodosDelPuente">Qué filas de la tabla de métodos la ejecutan.</param>
 /// <param name="Descripcion">Para quien lee la tabla y para el diagnóstico.</param>
 public sealed record AccionDeclarada(string Id, ClaseDeAccion Clase, IReadOnlyList<string> MetodosDelPuente, string Descripcion);
 
 /// <summary>
-/// La política de la demo: una CONSTANTE del cascarón, como el catálogo (P12). El borrador §7 deja abierto que
-/// venga en el manifiesto del contenido; la demo no lo hace (DISENO §4.2).
+/// La política de la PoC: una CONSTANTE del cascarón, como el catálogo (P12). Los ids son genéricos desde el corte
+/// (T1-5); antes eran los del negocio de la encuesta («localidades.guardar», «encuesta.enviar»). Que cada app
+/// declare sus acciones es el faltante 1 de §6.6 del plan (T1-6), no de esta versión (DISENO §4.2).
 /// </summary>
 public static class PoliticaDeAcciones
 {
@@ -40,10 +41,10 @@ public static class PoliticaDeAcciones
 
     public static IReadOnlyList<AccionDeclarada> Acciones { get; } =
     [
-        new("localidades.guardar", ClaseDeAccion.SoloLocal, ["documents.put", "documents.delete"],
-            "Alta, modificación y baja de localidades: documentos del teléfono."),
-        new("encuesta.enviar", ClaseDeAccion.Encolable, ["encuestas.enqueueRespuesta"],
-            "Registrar una encuesta: se guarda con su fila del outbox y sale cuando haya red y sesión (P5)."),
+        new("documentos.guardar", ClaseDeAccion.SoloLocal, ["documents.put", "documents.delete"],
+            "Alta, modificación y baja de documentos del teléfono: no necesita red."),
+        new("formulario.enviar", ClaseDeAccion.Encolable, ["encuestas.enqueueRespuesta"],
+            "Registrar un formulario: se guarda con su fila del outbox y sale cuando haya red y sesión (P5)."),
         new("outbox.enviarAhora", ClaseDeAccion.SoloEnLinea, ["outbox.sendNow"],
             "«Enviar ahora»: fuerza una pasada del sincronizador. Sin servidor no tiene sentido: se bloquea con motivo."),
         new(Ingresar, ClaseDeAccion.SoloEnLinea, ["auth.signIn", "auth.signInWithPassword"],
