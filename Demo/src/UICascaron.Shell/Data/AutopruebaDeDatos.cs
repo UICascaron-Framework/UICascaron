@@ -69,6 +69,12 @@ public static class AutopruebaDeDatos
             return fila is null ? 0 : (await db.ContarOutboxDeAsync(fila.Dueno, ct)).Pendientes;
         });
         await Probar(nameof(IDb.ListarDefinicionesAsync), async () => (await db.ListarDefinicionesAsync(null, ct)).Count);
+        await Probar(nameof(IDb.ListarDefinicionesAsync) + "(id)", async () =>
+        {
+            // Cada rama de un método con parámetro opcional, por separado: con null, la consulta precompilada fallaba.
+            var primera = (await db.ListarDefinicionesAsync(null, ct)).FirstOrDefault();
+            return primera is null ? 0 : (await db.ListarDefinicionesAsync(primera.EncuestaId, ct)).Count;
+        });
         await Probar(nameof(IDb.ObtenerDefinicionAsync), async () =>
         {
             var primera = (await db.ListarDefinicionesAsync(null, ct)).FirstOrDefault();
@@ -79,7 +85,7 @@ public static class AutopruebaDeDatos
 
         await db.BorrarDocumentoAsync(Coleccion, "fila", ct);
 
-        var total = MetodosCubiertos.Count;
+        var total = MetodosCubiertos.Count + 1; // ListarDefinicionesAsync se prueba con null y con un id
         Bitacora.Log(fallas == 0 && ok == total
             ? $"autoprueba: OK ({ok} de {total} métodos de lectura con filas)"
             : $"autoprueba: FALLA ({ok} de {total} métodos de lectura con filas)");

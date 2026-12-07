@@ -51,6 +51,25 @@ public class ModeloCompiladoTests
             "explícito en ContextoDelCascaron (HasConversion(new ValueConverter<…>(…))) y correr scripts/modelo-compilado.sh.");
     }
 
+    /// <summary>
+    /// T1-5 (autoprueba de datos en el dispositivo) — «param == null || d.X == param» dentro de una consulta: con
+    /// --precompile-queries, EF resolvió la variante del parámetro nulo como «WHERE 0» (siempre falso) en lugar de
+    /// «sin filtro», y ListarDefinicionesAsync(null) devolvía 0 filas sólo en el teléfono. Sin precompilar la consulta
+    /// es correcta, así que ninguna suite lo ve. La regla: un parámetro opcional se resuelve con dos consultas, fuera
+    /// de la expresión. Se lee el texto de DbSqlite.cs.
+    /// </summary>
+    [Test]
+    public void Ninguna_consulta_ramifica_por_un_parametro_nulo_dentro_de_la_expresion()
+    {
+        var fuente = File.ReadAllText(Repositorio.Ruta("src/UICascaron.Shell/Data/DbSqlite.cs"));
+        var ramas = System.Text.RegularExpressions.Regex.Matches(fuente, @"=>[^;]*?\b\w+\s*(==\s*null|is\s+null)\s*\|\|")
+            .Select(m => m.Value.Trim()).ToList();
+
+        Assert.That(ramas, Is.Empty,
+            "Consultas con «param == null || …» dentro de la expresión: la versión precompilada las resuelve mal con null. " +
+            "Separar en dos consultas (if (param is null) … else …) y correr scripts/modelo-compilado.sh.");
+    }
+
     /// <summary>Lo que el script de regeneración cambia de forma: renglones vacíos, sangría y fin de línea.</summary>
     private static string Normalizar(string sql) => string.Join('\n',
         sql.Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
