@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using UICascaron.Core.Application.Definiciones;
+using UICascaron.Core.Definiciones;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Contracts.Encuestas;
 
