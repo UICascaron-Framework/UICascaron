@@ -8,7 +8,7 @@ namespace UICascaron.Gate.Tests.Definiciones;
 public class EvolucionDeDefinicionesTests
 {
     private static DefinicionEncuesta V1 =>
-        DefinicionEncuesta.Leer(File.ReadAllText(Repositorio.Ruta("definiciones/encuesta-movilidad/v1.json")));
+        DefinicionEncuesta.Leer(File.ReadAllText(Repositorio.Ruta("definiciones/poc-formulario/v1.json")));
 
     private static DefinicionEncuesta CambiarPregunta(DefinicionEncuesta d, string id, Func<PreguntaDeEncuesta, PreguntaDeEncuesta?> cambio) =>
         d with

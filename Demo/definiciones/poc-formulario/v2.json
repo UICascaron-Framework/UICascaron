@@ -1,0 +1,113 @@
+{
+  "encuestaId": "poc-formulario",
+  "version": 2,
+  "compatibleConContenido": ">=1.0.0 <2.0.0",
+  "titulo": "Formulario de prueba del framework",
+  "pasos": [
+    {
+      "id": "datos",
+      "titulo": "Datos",
+      "preguntas": [
+        {
+          "id": "nombre",
+          "tipo": "texto",
+          "etiqueta": "Nombre",
+          "requisito": "Al menos 3 caracteres.",
+          "mensajeDeError": "Ingrese un nombre (mínimo 3 caracteres).",
+          "obligatoria": true,
+          "reglas": {
+            "largoMinimo": 3
+          }
+        },
+        {
+          "id": "edad",
+          "tipo": "entero",
+          "etiqueta": "Edad",
+          "requisito": "Entre 0 y 130.",
+          "mensajeDeError": "La edad debe estar entre 0 y 130.",
+          "obligatoria": true,
+          "reglas": {
+            "minimo": 0,
+            "maximo": 130
+          }
+        },
+        {
+          "id": "medida",
+          "tipo": "decimal",
+          "etiqueta": "Medida (en unidades)",
+          "requisito": "Entre 0 y 1000.",
+          "mensajeDeError": "Ingrese una medida entre 0 y 1000.",
+          "obligatoria": true,
+          "reglas": {
+            "minimo": 0,
+            "maximo": 1000
+          }
+        }
+      ]
+    },
+    {
+      "id": "eleccion",
+      "titulo": "Elección",
+      "preguntas": [
+        {
+          "id": "motivo",
+          "tipo": "opcionUnica",
+          "etiqueta": "Motivo",
+          "requisito": "Uno de la lista.",
+          "mensajeDeError": "Seleccione un motivo.",
+          "obligatoria": true,
+          "opciones": [
+            {
+              "clave": "prueba",
+              "etiqueta": "Prueba"
+            },
+            {
+              "clave": "demostracion",
+              "etiqueta": "Demostración"
+            },
+            {
+              "clave": "otro",
+              "etiqueta": "Otro"
+            }
+          ]
+        },
+        {
+          "id": "etiquetas",
+          "tipo": "opcionMultiple",
+          "etiqueta": "Etiquetas",
+          "requisito": "Al menos una.",
+          "mensajeDeError": "Seleccione al menos una etiqueta.",
+          "obligatoria": true,
+          "reglas": {
+            "minimoDeOpciones": 1
+          },
+          "opciones": [
+            {
+              "clave": "a",
+              "etiqueta": "A"
+            },
+            {
+              "clave": "b",
+              "etiqueta": "B"
+            },
+            {
+              "clave": "c",
+              "etiqueta": "C"
+            }
+          ]
+        },
+        {
+          "id": "comentario",
+          "tipo": "texto",
+          "etiqueta": "Comentario (opcional)",
+          "requisito": "Lo que quiera agregar.",
+          "mensajeDeError": "Escriba al menos 3 caracteres o deje el campo vacío.",
+          "obligatoria": false,
+          "reglas": {
+            "largoMinimo": 3
+          }
+        }
+      ]
+    }
+  ]
+}
