@@ -90,7 +90,7 @@
     private string? _errorDefinicion;
     private string? _errorNotas;
     private InformacionDelDispositivo? _dispositivo;
-    private IReadOnlyList<Documento> _notas = [];
+    private IReadOnlyList<UICascaron.Core.Contracts.Puente.Documento> _notas = [];
     private bool _ocupado;
 
     private string Huella => Sesion.Handshake?.HuellaContrato is { Length: >= 12 } h ? h[..12] + "…" : "";

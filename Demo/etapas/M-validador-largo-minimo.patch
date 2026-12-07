@@ -1,0 +1,11 @@
+--- a/src/UICascaron.Core/Definiciones/DefinicionValidator.cs
++++ b/src/UICascaron.Core/Definiciones/DefinicionValidator.cs
+@@ -41,7 +41,7 @@ public static class DefinicionValidator
+         var reglas = pregunta.Reglas ?? new ReglasDePregunta();
+         return pregunta.Tipo switch
+         {
+-            TipoDePregunta.Texto => valor is string texto && texto.Trim().Length >= (reglas.LargoMinimo ?? 0),
++            TipoDePregunta.Texto => valor is string texto && texto.Trim().Length > (reglas.LargoMinimo ?? 0),
+             TipoDePregunta.Entero => valor is int entero && DentroDelRango(entero, reglas),
+             TipoDePregunta.Decimal => valor is double numero && DentroDelRango(numero, reglas),
+             TipoDePregunta.OpcionUnica => valor is string clave && EsOpcionValida(pregunta, clave),

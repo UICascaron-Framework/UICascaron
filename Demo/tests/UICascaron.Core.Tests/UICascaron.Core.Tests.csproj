@@ -24,7 +24,6 @@
 
   <ItemGroup>
     <!-- Las definiciones publicadas se leen tal como están en el repositorio. -->
-    <None Include="../../definiciones/encuesta-movilidad/*.json" LinkBase="definiciones/encuesta-movilidad" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../definiciones/poc-formulario/*.json" LinkBase="definiciones/poc-formulario" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
