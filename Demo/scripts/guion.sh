@@ -185,9 +185,9 @@ cmd_tls() {
   if [ -f "$TLS/receptor.crt" ] && [ "${1:-}" != --forzar ]; then
     echo "tls: ya existe $TLS/receptor.crt (--forzar para regenerarlo)"; return 0
   fi
-  local san="DNS:localhost,IP:127.0.0.1" ip nombre
-  for nombre in ${FC_TLS_DNS//,/ }; do san="$san,DNS:$nombre"; done   # R-0004/regla 10: el host por su nombre (i9dev)
-  for ip in ${FC_TLS_IPS//,/ }; do san="$san,IP:$ip"; done
+  local san="DNS:localhost,IP:127.0.0.1" ip nombre dns="${FC_TLS_DNS:-}" ips="${FC_TLS_IPS:-}"   # set -u: pueden faltar
+  for nombre in ${dns//,/ }; do san="$san,DNS:$nombre"; done   # R-0004/regla 10: el host por su nombre (i9dev)
+  for ip in ${ips//,/ }; do san="$san,IP:$ip"; done
   paso "tls: CA de demostración y certificado del receptor ($san)"
   mkdir -p "$TLS"
   "$C" bash -c 'set -e; d="$0"; san="$1"
@@ -216,9 +216,12 @@ cmd_servir() {
     opciones="$opciones -e ASPNETCORE_Kestrel__Certificates__Default__KeyPath=/work/$TLS/receptor.key"
     curl_tls=(--cacert "$TLS/ca_demo_tls.crt")
   fi
-  # R-0004 — FC_PUBLICAR_EN=<ip> publica el puerto sólo en esa interfaz (por ejemplo, la del tailnet); vacía, en todas.
+  # R-0004 — FC_PUBLICAR_EN=<ip> publica el puerto sólo en esa interfaz (por ejemplo, la del tailnet) y en loopback,
+  # para que la espera de salud, «respuestas» y el túnel sigan hablando con localhost; vacía, en todas las interfaces.
+  local publicar="-p $PUERTO:8099"
+  [ -n "${FC_PUBLICAR_EN:-}" ] && publicar="-p 127.0.0.1:$PUERTO:8099 -p $FC_PUBLICAR_EN:$PUERTO:8099"
   paso "servir: receptor didáctico en $esquema://${FC_PUBLICAR_EN:-0.0.0.0}:$PUERTO (canal en $RAIZ, respuestas en $DATOS)"
-  FC_NOMBRE="$RECEPTOR" FC_DOCKER="-d -p ${FC_PUBLICAR_EN:+$FC_PUBLICAR_EN:}$PUERTO:8099 $opciones" "$C" \
+  FC_NOMBRE="$RECEPTOR" FC_DOCKER="-d $publicar $opciones" "$C" \
     dotnet "$RECEPTOR_DLL" --urls "$esquema://0.0.0.0:8099" --canal "$RAIZ" --datos "$DATOS" ${FC_AHORA:+--ahora "$FC_AHORA"} \
     ${FC_OIDC_EMISOR:+--oidc-emisor "$FC_OIDC_EMISOR" --oidc-ca "$TLS/ca_demo_tls.crt"} >/dev/null
   local i
@@ -469,7 +472,9 @@ cmd_demo() {
 
 cmd_humo() {
   # Usa canal, datos, puerto y contenedor propios, para no pisar la demo ni un receptor que esté corriendo, y
-  # empieza siempre de cero (sin respuestas de una corrida anterior).
+  # empieza siempre de cero (sin respuestas de una corrida anterior). Corre siempre sobre poc-formulario: los valores
+  # de los envíos y la mutación destructiva son los de esa definición (FC_DEFINICION no aplica acá).
+  local DEFINICION=poc-formulario
   local raiz_demo="$RAIZ"
   RAIZ=salida/humo/canal; CARPETA="$RAIZ/$CANAL/puente-$PUENTE_MAYOR"; PUERTO="${FC_PUERTO_HUMO:-8098}"
   DATOS=salida/humo/receptor; RECEPTOR=fc-demo-receptor-humo

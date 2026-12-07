@@ -64,9 +64,15 @@ public static class AutopruebaDeDatos
         await Probar(nameof(IDb.ContarOutboxAsync), async () => (await db.ContarOutboxAsync(ct)).Pendientes);
         await Probar(nameof(IDb.ContarOutboxDeAsync), async () =>
         {
-            // El dueño de la fila pendiente (null en el modo sin cuenta): se cuenta lo suyo.
+            // El dueño de la fila pendiente (en el modo sin cuenta, el id de la instalación). Con null, ContarOutboxDeAsync
+            // delega en ContarOutboxAsync y su propia consulta no corre: eso no cuenta como cubierto.
             var fila = (await db.ListarOutboxSinEnviarAsync(ct)).FirstOrDefault();
-            return fila is null ? 0 : (await db.ContarOutboxDeAsync(fila.Dueno, ct)).Pendientes;
+            if (fila?.Dueno is null)
+            {
+                Bitacora.Log("autoprueba: ContarOutboxDeAsync sin cubrir: hace falta una fila del outbox con dueño");
+                return 0;
+            }
+            return (await db.ContarOutboxDeAsync(fila.Dueno, ct)).Pendientes;
         });
         await Probar(nameof(IDb.ListarDefinicionesAsync), async () => (await db.ListarDefinicionesAsync(null, ct)).Count);
         await Probar(nameof(IDb.ListarDefinicionesAsync) + "(id)", async () =>

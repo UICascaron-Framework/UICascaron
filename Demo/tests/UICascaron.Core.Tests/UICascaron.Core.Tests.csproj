@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Pruebas del dominio y de las reglas portadas del caso base (MovilidadUrbana.MAUI.Tests), adaptadas a la demo, y de los tipos del contrato. Sin MAUI ni teléfono. -->
+  <!-- Pruebas del núcleo del framework: tipos del contrato, validador de definiciones, red y sesión. Sin MAUI ni teléfono. (Las del dominio portado del caso base salieron en el corte T1-5: etiqueta antes-del-corte.) -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>

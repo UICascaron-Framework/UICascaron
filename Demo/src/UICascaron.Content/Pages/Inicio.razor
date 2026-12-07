@@ -107,7 +107,14 @@
         }
 
         // P12 — device.info es opcional: sólo se llama si el cascarón la trae.
-        if (Sesion.Capacidad("device.info").Disponible) _dispositivo = await Puente.DeviceInfoAsync();
+        try
+        {
+            if (Sesion.Capacidad("device.info").Disponible) _dispositivo = await Puente.DeviceInfoAsync();
+        }
+        catch (BridgeException excepcion)
+        {
+            Console.WriteLine("inicio: no se pudo leer device.info: " + excepcion.Message);
+        }
 
         // Login tradicional (D) — Un auth.lock puede llegar a mitad de esta carga: sin la lista, la página no se rompe.
         await CargarNotasAsync();

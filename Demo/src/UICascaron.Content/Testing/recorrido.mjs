@@ -133,7 +133,7 @@ try {
     {
         const p = await abrir(V1, '?reiniciar=1');
         await p.waitForSelector('[data-testid=notas-cantidad]');
-        comprobar((await texto(p, 'notas-cantidad')).includes('0'), 'Notas: arranca sin notas');
+        comprobar(/Notas guardadas:\s*0\b/.test(await texto(p, 'notas-cantidad')), 'Notas: arranca sin notas');
         await p.click('[data-testid=boton-guardar-nota]');
         await p.waitForSelector('[data-testid=notas-cantidad]:has-text("1")');
         const docs = await sim(p, () => Object.keys(window.puenteSimulado.documentos().notas || {}).length);

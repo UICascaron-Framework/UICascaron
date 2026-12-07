@@ -36,7 +36,9 @@ public class DefinicionesTests
 
         foreach (var archivo in Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
-            if (Path.GetFileName(archivo) is NombreDelEsquema or NombreDeTraslados) continue;
+            if (Path.GetFileName(archivo) == NombreDelEsquema) continue;
+            // trasladadas.json se excluye sólo en la raíz de definiciones/: en una subcarpeta sería una definición mal nombrada.
+            if (Path.GetFileName(archivo) == NombreDeTraslados && Path.GetDirectoryName(archivo) == dir) continue;
             yield return Path.GetRelativePath(raiz, archivo).Replace(Path.DirectorySeparatorChar, '/');
         }
     }
