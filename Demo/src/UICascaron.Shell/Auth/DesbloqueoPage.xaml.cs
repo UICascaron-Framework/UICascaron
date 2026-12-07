@@ -12,6 +12,7 @@ public partial class DesbloqueoPage : ContentPage
     public DesbloqueoPage(ISesionDelUsuario sesion)
     {
         InitializeComponent();
+        NombreDeLaApp.Text = AppInfo.Current.Name; // ApplicationTitle del csproj; antes del corte, «Movilidad urbana» fijo
         _sesion = sesion;
     }
 

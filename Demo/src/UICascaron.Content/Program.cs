@@ -3,14 +3,12 @@ using UICascaron.Content;
 using UICascaron.Content.Auth;
 using UICascaron.Content.Bridge;
 using UICascaron.Content.Red;
-using UICascaron.Core.Application.Abstractions;
-using UICascaron.Core.Application.Localidades;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
 // Punto de entrada del contenido. Corre dentro del HybridWebView del cascarón, como Blazor WebAssembly.
 
-// La cultura de la demo es es-AR, como el caso base: números y fechas se muestran así en todas las pantallas.
+// La cultura de la PoC es es-AR: números y fechas se muestran así en todas las pantallas.
 var cultura = CultureInfo.GetCultureInfo("es-AR");
 CultureInfo.DefaultThreadCurrentCulture = cultura;
 CultureInfo.DefaultThreadCurrentUICulture = cultura;
@@ -29,9 +27,7 @@ builder.Services.AddScoped<BridgeSession>();
 builder.Services.AddScoped<EstadoDeRedDelContenido>();
 builder.Services.AddScoped<SesionDelContenido>();
 
-// Casos de uso del caso base, con su repositorio ahora sobre el puente (P5: documentos JSON del cascarón).
-// La encuesta no usa EncuestaService: la valida DefinicionValidator, guiado por la definición (P1).
-builder.Services.AddScoped<ILocalidadRepository, LocalidadBridgeRepository>();
-builder.Services.AddScoped<LocalidadService>();
+// Las pantallas de la PoC no tienen casos de uso propios: guardan documentos y formularios por el puente (P5) y el
+// formulario lo valida DefinicionValidator, guiado por la definición (P1). Una app agrega acá sus servicios.
 
 await builder.Build().RunAsync();

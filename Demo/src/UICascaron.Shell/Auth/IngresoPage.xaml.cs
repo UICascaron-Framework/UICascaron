@@ -13,6 +13,7 @@ public partial class IngresoPage : ContentPage
     public IngresoPage(ISesionDelUsuario sesion, IGuardiaDeAcciones guardia)
     {
         InitializeComponent();
+        NombreDeLaApp.Text = AppInfo.Current.Name; // ApplicationTitle del csproj; antes del corte, «Movilidad urbana» fijo
         _sesion = sesion;
         _guardia = guardia;
     }

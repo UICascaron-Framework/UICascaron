@@ -11,6 +11,12 @@ namespace UICascaron.Content.Bridge;
 public static class ContentInfo
 {
     /// <summary>
+    /// El nombre que muestran la cabecera, la puerta de sesión y los títulos. Antes del corte (T1-5) estaba fijo como
+    /// «Movilidad urbana» en cada pantalla; una app hecha con el framework pone el suyo.
+    /// </summary>
+    public const string NombreDeLaApp = "UICascaron PoC";
+
+    /// <summary>
     /// P7 — SemVer del contenido, con +commit si el empaquetador lo pasó. Sale del .csproj
     /// (versionado/contenido.json o -p:ContenidoVersion).
     /// </summary>

@@ -2,11 +2,16 @@
 @inject BridgeSession Sesion
 @inject BridgeClient Puente
 @*
-    Inicio: qué versión de cada cosa está corriendo. Es lo primero que se mira en la demo v1 → v2, y es
-    la mitad del contenido de la pantalla de diagnóstico del cascarón (P7: atribuir un error a versiones exactas).
+    Inicio de la PoC del framework: qué versión de cada cosa está corriendo (P7: atribuir un error a versiones exactas)
+    y una acción de cada clase que la PoC ejercita:
+      - SoloLocal  «documentos.guardar»: «Guardar una nota» escribe un documento en el teléfono (documents.put), sin red;
+      - Encolable  «formulario.enviar»: la pantalla Formulario;
+      - SoloEnLinea «outbox.enviarAhora»: «Enviar ahora», en la línea de estado del marco.
+    Las pantallas del negocio de la encuesta salieron del framework en el corte (T1-5); están en la etiqueta
+    antes-del-corte y las toma EncuestaMovilidadUrbana.
 *@
 
-<PageTitle>Movilidad urbana — Inicio</PageTitle>
+<PageTitle>@ContentInfo.NombreDeLaApp — Inicio</PageTitle>
 
 <h1>Inicio</h1>
 
@@ -18,7 +23,7 @@
         Esta pantalla llegó con el contenido @ContentInfo.Version, bajado del canal y activado al reabrir la
         app, sin pasar por la tienda. La app instalada es la misma.
     </p>
-    <p>Hoy hay <strong data-testid="novedades-localidades">@_cantidadDeLocalidades</strong> localidades cargadas.</p>
+    <p>Hoy hay <strong data-testid="novedades-notas">@_notas.Count</strong> notas guardadas en el teléfono.</p>
 </section>
 }
 
@@ -28,7 +33,7 @@
         <dt>Contenido (estas pantallas)</dt>
         <dd data-testid="inicio-version-contenido">@ContentInfo.Version</dd>
 
-        <dt>Encuesta «@EncuestaId»</dt>
+        <dt>Formulario «@FormularioId»</dt>
         <dd data-testid="inicio-version-definicion">@(_versionDefinicion is int v ? $"definición v{v}" : _errorDefinicion ?? "…")</dd>
 
         <dt>Puente del cascarón</dt>
@@ -37,6 +42,22 @@
         <dt>Contrato (huella)</dt>
         <dd class="fc-mono" data-testid="inicio-huella">@Huella</dd>
     </dl>
+</section>
+
+<section class="fc-tarjeta">
+    <h2>Notas en el teléfono</h2>
+    <p class="fc-nota">
+        «Guardar una nota» es una acción que funciona sin red: escribe un documento en la base del teléfono.
+    </p>
+    @if (_errorNotas is not null)
+    {
+        <p class="fc-banda fc-banda--error" data-testid="notas-error">@_errorNotas</p>
+    }
+    <p data-testid="notas-cantidad">Notas guardadas: <strong>@_notas.Count</strong></p>
+    <div class="fc-acciones">
+        <BotonDeAccion Accion="documentos.guardar" TestId="boton-guardar-nota" Deshabilitado="_ocupado"
+                       OnClick="GuardarNotaAsync" Texto="@(_ocupado ? "Guardando…" : "Guardar una nota")" />
+    </div>
 </section>
 
 <section class="fc-tarjeta">
@@ -62,14 +83,15 @@
 </section>
 
 @code {
-    private const string EncuestaId = "encuesta-movilidad";
+    private const string FormularioId = "poc-formulario";
+    private const string ColeccionDeNotas = "notas";
 
     private int? _versionDefinicion;
     private string? _errorDefinicion;
+    private string? _errorNotas;
     private InformacionDelDispositivo? _dispositivo;
-    private int _cantidadDeLocalidades;
-
-    [Inject] private LocalidadService Localidades { get; set; } = default!;
+    private IReadOnlyList<Documento> _notas = [];
+    private bool _ocupado;
 
     private string Huella => Sesion.Handshake?.HuellaContrato is { Length: >= 12 } h ? h[..12] + "…" : "";
 
@@ -77,7 +99,7 @@
     {
         try
         {
-            _versionDefinicion = (await Puente.GetDefinicionAsync(EncuestaId)).Version;
+            _versionDefinicion = (await Puente.GetDefinicionAsync(FormularioId)).Version;
         }
         catch (BridgeException excepcion)
         {
@@ -87,15 +109,40 @@
         // P12 — device.info es opcional: sólo se llama si el cascarón la trae.
         if (Sesion.Capacidad("device.info").Disponible) _dispositivo = await Puente.DeviceInfoAsync();
 
-        // Login tradicional (D) — Defensa extra: la puerta ya no monta la página sin sesión, pero un auth.lock puede
-        // llegar a mitad de esta carga. Sin el conteo, la tarjeta de novedades muestra 0 y la página no se rompe.
+        // Login tradicional (D) — Un auth.lock puede llegar a mitad de esta carga: sin la lista, la página no se rompe.
+        await CargarNotasAsync();
+    }
+
+    private async Task CargarNotasAsync()
+    {
         try
         {
-            if (ContentInfo.ConNovedades) _cantidadDeLocalidades = (await Localidades.GetAllAsync()).Count;
+            _notas = await Puente.ListDocumentsAsync(ColeccionDeNotas);
+            _errorNotas = null;
         }
         catch (BridgeException excepcion)
         {
-            Console.WriteLine("inicio: no se pudo contar las localidades: " + excepcion.Message);
+            _errorNotas = "No se pudieron leer las notas: " + excepcion.Message;
+        }
+    }
+
+    private async Task GuardarNotaAsync()
+    {
+        if (_ocupado) return;
+        _ocupado = true;
+        try
+        {
+            var id = Guid.NewGuid().ToString("N");
+            await Puente.PutDocumentAsync(ColeccionDeNotas, id, 1, new { texto = $"Nota {_notas.Count + 1}", creada = DateTimeOffset.UtcNow });
+            await CargarNotasAsync();
+        }
+        catch (BridgeException excepcion)
+        {
+            _errorNotas = "No se pudo guardar la nota: " + excepcion.Message;
+        }
+        finally
+        {
+            _ocupado = false;
         }
     }
 }

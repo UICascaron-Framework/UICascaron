@@ -30,7 +30,7 @@ function servir(raiz, puerto) {
         if (ruta === '/_framework/hybridwebview.js') archivo = process.env.SIM;           // el transporte simulado
         else if (ruta.startsWith('/sim/definiciones/')) archivo = path.join(process.env.DEFINICIONES, ruta.slice('/sim/definiciones/'.length));
         else archivo = path.join(raiz, ruta);
-        // Rutas del router de Blazor (/localidades, /encuesta): se responde index.html.
+        // Rutas del router de Blazor (/formulario): se responde index.html.
         if (!fs.existsSync(archivo) || fs.statSync(archivo).isDirectory()) archivo = path.join(raiz, 'index.html');
         respuesta.writeHead(200, { 'Content-Type': TIPOS[path.extname(archivo)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
         fs.createReadStream(archivo).pipe(respuesta);
@@ -89,26 +89,20 @@ const sim = (pagina, expresion) => pagina.evaluate(expresion);
 const V1 = 'http://127.0.0.1:5101';
 const V2 = 'http://127.0.0.1:5102';
 
+// El formulario genérico de la PoC (definiciones/poc-formulario): dos pasos, un tipo de pregunta de cada clase.
 async function completarPaso1(pagina, nombre) {
     await pagina.fill('#pregunta-nombre', nombre);
     await pagina.fill('#pregunta-edad', '34');
-    await pagina.selectOption('#pregunta-localidad', 'Corrientes');
+    await pagina.fill('#pregunta-medida', '12.5');
     await pagina.click('[data-testid=boton-siguiente]');
     await pagina.waitForSelector('[data-testid=paso-2]');
 }
 
+// El último paso: se completa y el que llama aprieta «Registrar».
 async function completarPaso2(pagina) {
-    await pagina.check('[data-testid=opcion-medios-colectivo]');
-    await pagina.check('[data-testid=opcion-medios-bicicleta]');
-    await pagina.selectOption('#pregunta-frecuencia', 'diaria');
-    await pagina.click('[data-testid=boton-siguiente]');
-    await pagina.waitForSelector('[data-testid=paso-3]');
-}
-
-async function completarPaso3(pagina) {
-    await pagina.fill('#pregunta-distancia', '12.5');
-    await pagina.fill('#pregunta-minutos', '40');
-    await pagina.selectOption('#pregunta-motivo', 'trabajo');
+    await pagina.selectOption('#pregunta-motivo', 'prueba');
+    await pagina.check('[data-testid=opcion-etiquetas-a]');
+    await pagina.check('[data-testid=opcion-etiquetas-c]');
 }
 
 try {
@@ -135,80 +129,69 @@ try {
         await p.context().close();
     }
 
-    // 2. Localidades: siembra, alta, error de validación ---------------------------------------------------
+    // 2. Notas: la acción SoloLocal «documentos.guardar» escribe un documento por el puente -------------------
     {
         const p = await abrir(V1, '?reiniciar=1');
-        await p.click('a[href=localidades]');
-        await p.waitForSelector('[data-testid=fila]');
-        comprobar(await p.locator('[data-testid=fila]').count() === 2, 'Localidades: arranca con las 2 sembradas del caso base');
-        await p.click('[data-testid=boton-guardar]');
-        await p.waitForSelector('[data-testid=error-nombre]');
-        comprobar(await hay(p, 'error-codigoPostal'), 'Localidades: guardar vacío muestra los errores de LocalidadService');
-        await p.fill('#nombre', 'Rosario');
-        await p.selectOption('#provincia', 'Santa Fe');
-        await p.fill('#codigo-postal', '2000');
-        await p.fill('#habitantes', '1348725');
-        await p.click('[data-testid=boton-guardar]');
-        await p.waitForSelector('[data-testid=fila]:nth-child(3)');
-        comprobar((await texto(p, 'aviso')).includes('Se agregó la localidad Rosario'), 'Localidades: alta de Rosario por el puente');
-        const docs = await sim(p, () => Object.keys(window.puenteSimulado.documentos().localidades || {}).length);
-        comprobar(docs === 3, `Localidades: 3 documentos en la colección «localidades» del puente (${docs})`);
-        comprobar(p.csp.length === 0 && p.errores.length === 0, 'Localidades: sin errores de consola ni CSP');
-        await capturar(p, '02-localidades', 'ABM de localidades (caso base) sobre documents.* del puente: las 2 sembradas más Rosario.',
-            'Comprobado: siembra de 2, errores de validación del caso base al guardar vacío, alta guardada como documento JSON (3 en la colección).');
+        await p.waitForSelector('[data-testid=notas-cantidad]');
+        comprobar((await texto(p, 'notas-cantidad')).includes('0'), 'Notas: arranca sin notas');
+        await p.click('[data-testid=boton-guardar-nota]');
+        await p.waitForSelector('[data-testid=notas-cantidad]:has-text("1")');
+        const docs = await sim(p, () => Object.keys(window.puenteSimulado.documentos().notas || {}).length);
+        comprobar(docs === 1, `Notas: 1 documento en la colección «notas» del puente (${docs})`);
+        comprobar(p.csp.length === 0 && p.errores.length === 0, 'Notas: sin errores de consola ni CSP');
+        await capturar(p, '02-notas', 'Inicio de la PoC: «Guardar una nota» (acción SoloLocal) guarda un documento JSON por documents.put.',
+            'Comprobado: la cuenta pasa de 0 a 1 y la colección «notas» del puente tiene 1 documento.');
         await p.context().close();
     }
 
     // 3. Encuesta v1: errores, tres pasos, registro con {encuestaId, versionDefinicion} ---------------------
     {
         const p = await abrir(V1, '?reiniciar=1&definicion=1');
-        await p.click('a[href=encuesta]');
+        await p.click('a[href=formulario]');
         await p.waitForSelector('[data-testid=paso-1]');
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=error-nombre]');
-        comprobar((await texto(p, 'error-edad')).includes('entre 16 y 110'), 'Encuesta: el paso 1 vacío muestra los errores de la definición');
-        await capturar(p, '03-encuesta-errores', 'Encuesta dibujada desde la definición v1 (paso 1): errores al intentar avanzar vacío.',
+        comprobar((await texto(p, 'error-edad')).includes('entre 0 y 130'), 'Formulario: el paso 1 vacío muestra los errores de la definición');
+        await capturar(p, '03-encuesta-errores', 'Formulario dibujado desde la definición v1 (paso 1): errores al intentar avanzar vacío.',
             'Comprobado: el renderizador genérico dibuja el paso 1 y DefinicionValidator da los mensajes de la definición.');
 
         await completarPaso1(p, 'Ana Pérez');
         await completarPaso2(p);
-        comprobar(await hay(p, 'capacidad-camara'), 'Encuesta: capacidad opcional camera.capture explicada en el último paso');
-        await completarPaso3(p);
+        comprobar(await hay(p, 'capacidad-camara'), 'Formulario: capacidad opcional camera.capture explicada en el último paso');
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         const fila = await sim(p, () => window.puenteSimulado.outbox()[0]);
-        comprobar(fila && fila.encuestaId === 'encuesta-movilidad' && fila.versionDefinicion === 1,
-            `Encuesta: encolada con {encuestaId, versionDefinicion} = {${fila?.encuestaId}, ${fila?.versionDefinicion}}`);
-        comprobar(fila && fila.versionContenido === '1.0.0', `Encuesta: lleva versionContenido ${fila?.versionContenido}`);
-        comprobar(fila && JSON.stringify(fila.valores.medios) === '["colectivo","bicicleta"]' && fila.valores.distancia === 12.5,
-            `Encuesta: valores con su tipo (medios ${JSON.stringify(fila?.valores?.medios)}, distancia ${fila?.valores?.distancia})`);
+        comprobar(fila && fila.encuestaId === 'poc-formulario' && fila.versionDefinicion === 1,
+            `Formulario: encolada con {encuestaId, versionDefinicion} = {${fila?.encuestaId}, ${fila?.versionDefinicion}}`);
+        comprobar(fila && fila.versionContenido === '1.0.0', `Formulario: lleva versionContenido ${fila?.versionContenido}`);
+        comprobar(fila && JSON.stringify(fila.valores.etiquetas) === '["a","c"]' && fila.valores.medida === 12.5,
+            `Formulario: valores con su tipo (etiquetas ${JSON.stringify(fila?.valores?.etiquetas)}, medida ${fila?.valores?.medida})`);
         await p.waitForSelector('[data-testid=estado-outbox]:has-text("1")');
-        comprobar(true, 'Encuesta: el evento outbox.changed actualiza «Por enviar: 1»');
+        comprobar(true, 'Formulario: el evento outbox.changed actualiza «Por enviar: 1»');
 
         // Evento network.changed desde el cascarón (simulado).
         await sim(p, () => window.puenteSimulado.cambiarRed(false));
         await p.waitForSelector('[data-testid=estado-red]:has-text("Sin red")');
-        comprobar(true, 'Encuesta: el evento network.changed cambia el estado a «Sin red»');
-        comprobar(p.csp.length === 0 && p.errores.length === 0, 'Encuesta: sin errores de consola ni CSP');
-        await capturar(p, '04-encuesta-registrada', 'Encuesta registrada con la definición v1, encolada por encuestas.enqueueRespuesta; red cortada por evento.',
-            `Comprobado: fila del outbox con encuestaId=encuesta-movilidad, versionDefinicion=1, versionContenido=1.0.0 y clave ${fila?.claveIdempotencia}; eventos outbox.changed y network.changed.`);
+        comprobar(true, 'Formulario: el evento network.changed cambia el estado a «Sin red»');
+        comprobar(p.csp.length === 0 && p.errores.length === 0, 'Formulario: sin errores de consola ni CSP');
+        await capturar(p, '04-encuesta-registrada', 'Formulario registrado con la definición v1, encolada por encuestas.enqueueRespuesta; red cortada por evento.',
+            `Comprobado: fila del outbox con encuestaId=poc-formulario, versionDefinicion=1, versionContenido=1.0.0 y clave ${fila?.claveIdempotencia}; eventos outbox.changed y network.changed.`);
         await p.context().close();
     }
 
     // 4. P13: encuesta empezada con v1, llega v2, se termina con v1; la próxima usa v2 ---------------------
     {
         const p = await abrir(V1, '?reiniciar=1&definicion=1');
-        await p.click('a[href=encuesta]');
+        await p.click('a[href=formulario]');
         await p.waitForSelector('[data-testid=paso-1]');
         await completarPaso1(p, 'Juan Gómez');          // al avanzar se guarda el borrador con su definición
-        await p.goto(`${V1}/encuesta?definicion=2`, { waitUntil: 'load' });   // «llega» la definición v2
+        await p.goto(`${V1}/formulario?definicion=2`, { waitUntil: 'load' });   // «llega» la definición v2
         await p.waitForSelector('[data-testid=aviso-version-nueva]');
         comprobar((await texto(p, 'encuesta-version')).includes('v1'), 'P13: la encuesta en curso sigue con la definición v1');
         comprobar(await hay(p, 'paso-2'), 'P13: se retoma en el paso 2 desde el borrador');
         await capturar(p, '05-encuesta-p13-en-curso', 'P13.2: encuesta empezada con la definición v1; llegó la v2 y la pantalla avisa que ésta termina con la v1.',
             'Comprobado: tras recargar con definición vigente v2, el borrador conserva su definición v1 y el paso.');
         await completarPaso2(p);
-        await completarPaso3(p);
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         const fila = await sim(p, () => window.puenteSimulado.outbox()[0]);
@@ -216,11 +199,10 @@ try {
 
         await p.click('[data-testid=boton-reiniciar]');
         await p.waitForSelector('[data-testid=paso-1]');
-        comprobar((await texto(p, 'encuesta-version')).includes('v2'), 'P13: la próxima encuesta empieza con la definición v2');
+        comprobar((await texto(p, 'encuesta-version')).includes('v2'), 'P13: el próximo formulario empieza con la definición v2');
+        comprobar((await p.locator('label[for=pregunta-medida]').innerText()).includes('unidades'), 'Definición v2: etiqueta corregida de medida');
         await completarPaso1(p, 'Juan Gómez');
-        await completarPaso2(p);
         comprobar(await hay(p, 'campo-comentario'), 'Definición v2: aparece la pregunta nueva «comentario» sin contenido nuevo');
-        comprobar((await p.locator('label[for=pregunta-minutos]').innerText()).includes('por día'), 'Definición v2: etiqueta corregida de minutos');
         await capturar(p, '06-encuesta-v2-paso3', 'La próxima encuesta usa la definición v2: pregunta nueva «Comentario (opcional)» y etiqueta corregida, con el MISMO contenido 1.0.0.',
             'Comprobado: definición v2 dibujada por el renderizador genérico sin publicar contenido nuevo (P1).');
         await p.context().close();
@@ -265,8 +247,8 @@ try {
         const p = await abrir(V2, '?reiniciar=1&definicion=1');
         await p.waitForSelector('[data-testid=novedades]');
         comprobar(await texto(p, 'inicio-version-contenido') === '1.1.0', 'v2: Inicio muestra contenido 1.1.0');
-        await p.waitForSelector('[data-testid=novedades-localidades]:has-text("2")');
-        comprobar(true, 'v2: tarjeta de novedades con la cuenta de localidades (2)');
+        await p.waitForSelector('[data-testid=novedades-notas]');
+        comprobar(true, 'v2: tarjeta de novedades con la cuenta de notas');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         comprobar(await sim(p, () => window.puenteSimulado.listo()) === '1.1.0', 'v2: avisó Listo(1.1.0)');
         comprobar(p.csp.length === 0 && p.errores.length === 0, 'v2: sin errores de consola ni CSP');
@@ -321,12 +303,11 @@ try {
         await p.waitForSelector('[data-testid=aviso-red][data-estado=sinRed]');
         comprobar((await texto(p, 'aviso-red')).includes('Sin conexión'), 'Red: sin red el aviso dice «Sin conexión»');
         comprobar((await texto(p, 'aviso-red-motivo')).includes('se envía cuando vuelva'), 'Red: el aviso lleva el motivo del cascarón');
-        await p.click('a[href=encuesta]');
+        await p.click('a[href=formulario]');
         await p.waitForSelector('[data-testid=paso-1]');
         comprobar(await hay(p, 'aviso-red'), 'Red: el aviso sigue visible al cambiar de página (permanente)');
         await completarPaso1(p, 'Ana Sin Red');
         await completarPaso2(p);
-        await completarPaso3(p);
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         comprobar((await texto(p, 'encuesta-pendiente')).includes('Sin conexión'), 'Red: la encuesta (Encolable) se registra sin red y dice que quedó pendiente');
@@ -369,11 +350,10 @@ try {
         // R6. En línea con un pendiente (encolado ya en línea: el simulador no tiene pasada propia):
         // «Enviar ahora» habilitado, sin motivo, y envía.
         p = await abrirRed('?reiniciar=1&definicion=1&estado=enLinea');
-        await p.click('a[href=encuesta]');
+        await p.click('a[href=formulario]');
         await p.waitForSelector('[data-testid=paso-1]');
         await completarPaso1(p, 'Juan En Línea');
         await completarPaso2(p);
-        await completarPaso3(p);
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         comprobar(!(await hay(p, 'encuesta-pendiente')), 'Red: en línea la encuesta no dice «quedó pendiente»');
@@ -472,11 +452,10 @@ try {
         // S5. Vencida: se sigue trabajando (la encuesta se registra y queda pendiente), con banda de reingreso.
         await sim(p, () => window.puenteSimulado.cambiarSesion({ estado: 'vencida', motivo: 'Tu sesión venció: ingresá para enviar lo pendiente.' }));
         await p.waitForSelector('[data-testid=sesion-reingreso][data-estado=vencida]');
-        await p.click('a[href=encuesta]');
+        await p.click('a[href=formulario]');
         await p.waitForSelector('[data-testid=paso-1]');
         await completarPaso1(p, 'Eva Vencida');
         await completarPaso2(p);
-        await completarPaso3(p);
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         comprobar((await texto(p, 'encuesta-pendiente')).includes('vuelvas a ingresar'), 'Sesión: vencida, la encuesta se registra y queda pendiente hasta reingresar');
