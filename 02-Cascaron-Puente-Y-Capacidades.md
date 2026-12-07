@@ -231,7 +231,7 @@ duplica reenvíos.
   "titulo": "Encuesta de uso del transporte",
 ```
 
-*Fuente: [`Demo/definiciones/encuesta-movilidad/v1.json`](Demo/definiciones/encuesta-movilidad/v1.json) L1–L5, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` c4be9234f718 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/definiciones/encuesta-movilidad/v1.json`](https://github.com/UICascaron-Framework/UICascaron/blob/antes-del-corte/Demo/definiciones/encuesta-movilidad/v1.json) (etiqueta `antes-del-corte`) L1–L5, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` c4be9234f718 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 `compatibleConContenido` tiene techo (`<2.0.0`): por eso el contenido v2 de la demo es 1.1.0 y no 2.0.0 (comentario del
 `.csproj` del contenido).

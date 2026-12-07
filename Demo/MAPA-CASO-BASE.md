@@ -1,5 +1,12 @@
 # Mapa del caso base
 
+> **Desde el corte framework/ejemplo (T1-5, 2026-12-07), lo que mapea este archivo ya no está en el framework.** El
+> dominio (`Core/Domain`, `Core/Application`), las pantallas del negocio (`Content/Pages/Localidades`, `Encuesta`),
+> `LocalidadBridgeRepository`, la encuesta `definiciones/encuesta-movilidad/` y sus pruebas quedaron en la etiqueta
+> [`antes-del-corte`](https://github.com/UICascaron-Framework/UICascaron/blob/antes-del-corte/Demo/MAPA-CASO-BASE.md), y los toma el ejemplo EncuestaMovilidadUrbana. El mapa se
+> conserva como historia de cómo nació la demo; las rutas que nombra se leen en esa etiqueta. La PoC del framework
+> que quedó en `Demo/` usa `definiciones/poc-formulario/`.
+
 La demo no parte de cero: toma el dominio, las reglas y las pruebas de la app **MovilidadUrbana.MAUI** del
 laboratorio Lab-E2E.WebBlazor (P11: «se conservan dominio, reglas y pruebas de ViewModels, copiadas y no
 referidas, con mapa archivo por archivo»). Este archivo dice, para cada archivo copiado, de dónde sale y qué
