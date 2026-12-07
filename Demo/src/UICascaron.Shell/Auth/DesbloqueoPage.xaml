@@ -8,7 +8,7 @@
              Title="Desbloquear">
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="16">
-            <Label Text="Movilidad urbana" FontSize="22" FontAttributes="Bold" />
+            <Label x:Name="NombreDeLaApp" FontSize="22" FontAttributes="Bold" />
             <Label x:Name="Saludo" AutomationId="desbloqueo-usuario" />
             <Label Text="Usá la seguridad del teléfono: huella, rostro, PIN o patrón. No hace falta conexión." />
             <Button AutomationId="desbloqueo-desbloquear" Text="Desbloquear" Clicked="AlDesbloquear" />

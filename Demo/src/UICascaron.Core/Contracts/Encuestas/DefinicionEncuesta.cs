@@ -9,7 +9,7 @@ namespace UICascaron.Core.Contracts.Encuestas;
 ///   8. Dentro de un mismo <see cref="EncuestaId"/>, el id y el tipo de una pregunta publicada no cambian.
 ///      Agregar preguntas, corregir textos y aflojar restricciones, sí. Un cambio destructivo es un
 ///      encuestaId nuevo.
-/// El esquema JSON está en definiciones/encuesta-movilidad/esquema.json.
+/// El esquema JSON está en definiciones/poc-formulario/esquema.json (cada carpeta de definiciones trae su copia).
 /// </summary>
 /// <param name="EncuestaId">Identificador estable, en minúsculas con guiones.</param>
 /// <param name="Version">Entero monótono, desde 1.</param>

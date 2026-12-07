@@ -9,7 +9,7 @@
              Title="Ingresar">
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="16">
-            <Label Text="Movilidad urbana" FontSize="22" FontAttributes="Bold" />
+            <Label x:Name="NombreDeLaApp" FontSize="22" FontAttributes="Bold" />
             <Label x:Name="Explicacion"
                    Text="Ingresá con tu cuenta. Se abre el navegador del teléfono; al terminar, volvés acá." />
             <Button x:Name="BotonIngresar" AutomationId="ingreso-ingresar" Text="Ingresar con tu cuenta" Clicked="AlIngresar" />

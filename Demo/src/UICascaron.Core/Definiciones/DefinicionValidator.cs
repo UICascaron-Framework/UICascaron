@@ -1,13 +1,14 @@
 using System.Collections;
 using UICascaron.Core.Contracts.Encuestas;
 
-namespace UICascaron.Core.Application.Definiciones;
+namespace UICascaron.Core.Definiciones;
 
 /// <summary>
-/// Valida un paso de una encuesta escrita como datos (P1). Es el equivalente, guiado por la definición,
-/// de <see cref="Encuestas.EncuestaService.ValidarPaso"/> del caso base: misma forma de resultado (campo →
-/// mensaje) para que la pantalla no cambie. Con la definición v1, ambos dan los mismos errores
-/// (lo prueba UICascaron.Core.Tests).
+/// Valida un paso de una encuesta escrita como datos (P1), guiado sólo por la definición: no conoce ningún
+/// negocio. El resultado es campo → mensaje. Lo usan el motor de encuestas del contenido (EncuestaEnCurso) y el
+/// receptor (ValidacionDeValores). Nació como equivalente de EncuestaService.ValidarPaso del caso base, que salió
+/// del framework en el corte (T1-5; queda en la etiqueta antes-del-corte); las pruebas por tipo están en
+/// UICascaron.Core.Tests (DefinicionValidatorTests).
 ///
 /// Los valores llegan como los entrega la pantalla:
 ///   texto y opción única → string; entero → int?; decimal → double?; opción múltiple → colección de string.

@@ -39,9 +39,9 @@ public class DefinicionesTests
 
         Assert.That(resultado.Estado, Is.EqualTo(EstadoDeConsulta.Preparado));
         Assert.That(resultado.ContenidoPreparado, Is.Null);
-        Assert.That(resultado.DefinicionesNuevas, Is.EqualTo(new[] { new ReferenciaDeDefinicion("encuesta-movilidad", 2) }));
-        Assert.That((await _banco.Definiciones.ObtenerVigenteAsync("encuesta-movilidad"))!.Version, Is.EqualTo(2), "la próxima encuesta usa la v2");
-        Assert.That(await _banco.Definiciones.ObtenerAsync(new("encuesta-movilidad", 1)), Is.Not.Null, "la encuesta en curso termina con la v1");
+        Assert.That(resultado.DefinicionesNuevas, Is.EqualTo(new[] { new ReferenciaDeDefinicion("poc-formulario", 2) }));
+        Assert.That((await _banco.Definiciones.ObtenerVigenteAsync("poc-formulario"))!.Version, Is.EqualTo(2), "la próxima encuesta usa la v2");
+        Assert.That(await _banco.Definiciones.ObtenerAsync(new("poc-formulario", 1)), Is.Not.Null, "la encuesta en curso termina con la v1");
     }
 
     [Test]
@@ -54,7 +54,7 @@ public class DefinicionesTests
         var resultado = await Consultar();
 
         Assert.That(resultado.Motivo, Is.EqualTo(MotivoDeRechazo.VersionNoMayor));
-        Assert.That((await _banco.Definiciones.ObtenerVigenteAsync("encuesta-movilidad"))!.Version, Is.EqualTo(3));
+        Assert.That((await _banco.Definiciones.ObtenerVigenteAsync("poc-formulario"))!.Version, Is.EqualTo(3));
     }
 
     [Test]
@@ -109,7 +109,7 @@ public class DefinicionesTests
     {
         var hoy = _banco.Reloj.Ahora;
         _banco.Publicar(definiciones: [Definiciones.De(2)],
-            definicionesRetiradas: [new DefinicionRetirada("encuesta-movilidad", 2, hoy.AddDays(-31), hoy.AddDays(-1))]);
+            definicionesRetiradas: [new DefinicionRetirada("poc-formulario", 2, hoy.AddDays(-31), hoy.AddDays(-1))]);
 
         Assert.That((await Consultar()).DefinicionesNuevas, Is.Empty);
     }
@@ -119,9 +119,9 @@ public class DefinicionesTests
     public void RetiroSinPlazoDeAviso_RigeAlCumplirse()
     {
         var anunciada = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        var retiro = new DefinicionRetirada("encuesta-movilidad", 1, anunciada, anunciada.AddDays(5));
+        var retiro = new DefinicionRetirada("poc-formulario", 1, anunciada, anunciada.AddDays(5));
         var indice = IndiceCon(retiro);
-        var referencia = new ReferenciaDeDefinicion("encuesta-movilidad", 1);
+        var referencia = new ReferenciaDeDefinicion("poc-formulario", 1);
 
         Assert.That(PoliticaDeDefiniciones.RigeDesde(retiro), Is.EqualTo(anunciada.AddDays(30)));
         Assert.That(PoliticaDeDefiniciones.EstaRetirada(referencia, indice, anunciada.AddDays(10)), Is.False);
@@ -132,7 +132,7 @@ public class DefinicionesTests
     [Description("P13.3 — Se conserva toda definición con respuestas en curso o pendientes, más la vigente de cada encuesta")]
     public void Conservables_IncluyeLasDePendientes()
     {
-        ReferenciaDeDefinicion R(int v, string id = "encuesta-movilidad") => new(id, v);
+        ReferenciaDeDefinicion R(int v, string id = "poc-formulario") => new(id, v);
         var guardadas = new[] { R(1), R(2), R(3), R(4), R(1, "otra") };
         var conPendientes = new[] { R(1), R(3) };
 

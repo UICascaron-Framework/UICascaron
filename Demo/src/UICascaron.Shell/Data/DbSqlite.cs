@@ -247,8 +247,15 @@ public sealed class DbSqlite : IDb
         using var turno = await TomarTurnoAsync(ct);
         await using var db = NuevoContexto();
         var (deEncuesta, corte) = (encuestaId, ct);
+        // T1-5 (autoprueba de datos, R-0003) — Dos consultas y no «deEncuesta == null || …»: la consulta precompilada
+        // (--precompile-queries) resolvía la rama del parámetro nulo como «WHERE 0» y, con null, no devolvía ninguna
+        // fila (la pantalla de diagnóstico decía 0 definiciones). Lo vigila Gate.Tests (ModeloCompiladoTests).
+        if (deEncuesta is null)
+            return await db.Definiciones.AsNoTracking()
+                .OrderBy(d => d.EncuestaId).ThenBy(d => d.Version)
+                .ToListAsync(corte);
         return await db.Definiciones.AsNoTracking()
-            .Where(d => deEncuesta == null || d.EncuestaId == deEncuesta)
+            .Where(d => d.EncuestaId == deEncuesta)
             .OrderBy(d => d.EncuestaId).ThenBy(d => d.Version)
             .ToListAsync(corte);
     }

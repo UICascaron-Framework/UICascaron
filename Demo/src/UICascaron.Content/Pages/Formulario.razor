@@ -1,21 +1,22 @@
-@page "/encuesta"
+@page "/formulario"
 @inject BridgeClient Puente
 @inject BridgeSession Sesion
-@inject LocalidadService Localidades
 @inject EstadoDeRedDelContenido RedDelContenido
 @*
-    Encuesta de tres pasos. Esta página NO tiene la encuesta compilada: pide la definición al cascarón
+    Formulario de la PoC del framework. Esta página NO tiene el formulario compilado: pide la definición al cascarón
     (encuestas.getDefinicion) y la dibuja con el renderizador genérico (Survey/EncuestaRenderer.razor).
-    Corregir la encuesta es publicar otra definición; no hace falta contenido nuevo (P1).
+    Corregir el formulario es publicar otra definición; no hace falta contenido nuevo (P1). La definición genérica
+    es definiciones/poc-formulario (un tipo de pregunta de cada clase). Desde el corte (T1-5) reemplaza a la
+    encuesta de movilidad, que se llevó EncuestaMovilidadUrbana desde la etiqueta antes-del-corte.
 
     P13 — La encuesta en curso se guarda como borrador CON su definición. Si llega otra versión mientras
     tanto, ésta se termina con la suya, y la próxima empieza con la nueva.
 
-    Folio 038 — Registrar es la acción «encuesta.enviar» (Encolable): con o sin red se registra; sin servidor (o sin
+    Folio 038 — Registrar es la acción «formulario.enviar» (Encolable): con o sin red se registra; sin servidor (o sin
     sesión válida) queda pendiente en el outbox y la página lo dice con el motivo del cascarón.
 *@
 
-<PageTitle>Movilidad urbana — Encuesta</PageTitle>
+<PageTitle>@ContentInfo.NombreDeLaApp — Formulario</PageTitle>
 
 @if (_error is not null)
 {
@@ -24,10 +25,10 @@
 
 @if (_registrada is not null)
 {
-    <h1>Encuesta registrada</h1>
+    <h1>Formulario registrado</h1>
     <section class="fc-tarjeta" data-testid="resumen">
         <p class="fc-banda fc-banda--exito" data-testid="mensaje-envio">
-            Encuesta guardada en el teléfono. Se envía sola cuando haya red.
+            Formulario guardado en el teléfono. Se envía solo cuando haya red.
         </p>
         @if (_pendientePorque is { } motivo)
         {
@@ -45,7 +46,7 @@
             <dd class="fc-mono" data-testid="resumen-clave">@_registrada.ClaveIdempotencia</dd>
         </dl>
         <div class="fc-acciones">
-            <button type="button" class="fc-boton" data-testid="boton-reiniciar" @onclick="EmpezarOtraAsync">Cargar otra encuesta</button>
+            <button type="button" class="fc-boton" data-testid="boton-reiniciar" @onclick="EmpezarOtraAsync">Cargar otro formulario</button>
         </div>
     </section>
 }
@@ -53,7 +54,7 @@ else if (_encuesta is null)
 {
     @if (_error is null)
     {
-        <p class="fc-cargando">Cargando la encuesta…</p>
+        <p class="fc-cargando">Cargando el formulario…</p>
     }
 }
 else
@@ -66,8 +67,8 @@ else
     @if (_vigente is { } vigente && vigente.Version != _encuesta.Definicion.Version)
     {
         <p class="fc-banda fc-banda--info" data-testid="aviso-version-nueva">
-            Llegó la definición v@(vigente.Version). Esta encuesta, que empezó con la v@(_encuesta.Definicion.Version),
-            se termina con su versión; la próxima ya usa la nueva.
+            Llegó la definición v@(vigente.Version). Este formulario, que empezó con la v@(_encuesta.Definicion.Version),
+            se termina con su versión; el próximo ya usa la nueva.
         </p>
     }
 
@@ -83,11 +84,11 @@ else
 
         @if (_encuesta.EsUltimoPaso)
         {
-            @* P12 — «camera.capture» es OPCIONAL en la declaración del contenido. El cascarón de la demo no la
+            @* P12 — «camera.capture» es OPCIONAL en la declaración del contenido. El cascarón de la PoC no la
                trae, así que la función no se ofrece y se explica por qué. *@
             var camara = Sesion.Capacidad("camera.capture");
             <div class="fc-capacidad" data-testid="capacidad-camara">
-                <span class="fc-campo__etiqueta">Foto del recorrido (opcional)</span>
+                <span class="fc-campo__etiqueta">Foto (opcional)</span>
                 @if (camara.Disponible)
                 {
                     <span class="fc-nota">La app permite adjuntar fotos; esta versión del contenido todavía no lo usa.</span>
@@ -106,8 +107,8 @@ else
             }
             @if (_encuesta.EsUltimoPaso)
             {
-                <BotonDeAccion Accion="encuesta.enviar" TestId="boton-siguiente" Deshabilitado="_ocupado" OnClick="AvanzarAsync"
-                               Texto="@(_ocupado ? "Registrando…" : "Registrar la encuesta")" />
+                <BotonDeAccion Accion="formulario.enviar" TestId="boton-siguiente" Deshabilitado="_ocupado" OnClick="AvanzarAsync"
+                               Texto="@(_ocupado ? "Registrando…" : "Registrar el formulario")" />
             }
             else
             {
@@ -118,15 +119,14 @@ else
 }
 
 @code {
-    private const string EncuestaId = "encuesta-movilidad";
+    private const string EncuestaId = "poc-formulario";
 
-    // P13.2 — La encuesta a medio cargar vive en esta colección de documentos, una por encuestaId.
+    // P13.2 — El formulario a medio cargar vive en esta colección de documentos, uno por encuestaId.
     private const string ColeccionDeBorradores = "encuestas-en-curso";
 
     private EncuestaEnCurso? _encuesta;
     private EncuestaEnCurso? _registrada;
     private DefinicionEncuesta? _vigente;
-    private IReadOnlyList<OpcionDePregunta> _localidades = [];
     private string? _error;
     private bool _ocupado;
     private string? _pendientePorque;
@@ -135,8 +135,6 @@ else
     {
         try
         {
-            _localidades = [.. (await Localidades.GetAllAsync())
-                .Select(l => new OpcionDePregunta(l.Nombre, $"{l.Nombre} ({l.Provincia})"))];
             _vigente = await Puente.GetDefinicionAsync(EncuestaId);
 
             var borrador = await Puente.GetDocumentAsync(ColeccionDeBorradores, EncuestaId);
@@ -146,15 +144,15 @@ else
         }
         catch (BridgeException excepcion)
         {
-            _error = $"No se pudo abrir la encuesta: {excepcion.Message}";
+            _error = $"No se pudo abrir el formulario: {excepcion.Message}";
         }
     }
 
-    private IReadOnlyList<OpcionDePregunta> OpcionesDeOrigen(string origen) =>
-        origen == "localidades" ? _localidades : [];
+    // La definición de la PoC sólo tiene opciones fijas. Una app con opciones que vienen de sus datos (un
+    // «origenDeOpciones») las da acá, como hacía la encuesta de movilidad con sus localidades.
+    private IReadOnlyList<OpcionDePregunta> OpcionesDeOrigen(string origen) => [];
 
-    private string EtiquetaDeOrigen(PreguntaDeEncuesta pregunta, string clave) =>
-        _localidades.FirstOrDefault(o => o.Clave == clave)?.Etiqueta ?? clave;
+    private string EtiquetaDeOrigen(PreguntaDeEncuesta pregunta, string clave) => clave;
 
     private void Retroceder() => _encuesta!.Retroceder();
 
@@ -189,7 +187,7 @@ else
         // P5, P13 — Se encola en el outbox del cascarón (misma transacción que la respuesta), con
         // {encuestaId, versionDefinicion} y la versión del contenido. Con o sin red: el envío es del cascarón.
         // Folio 038 — Si el cascarón la evalúa «queda pendiente», se dice por qué (sin red, sin servidor, sin sesión).
-        var evaluacion = RedDelContenido.Evaluacion("encuesta.enviar");
+        var evaluacion = RedDelContenido.Evaluacion("formulario.enviar");
         await Puente.EnqueueRespuestaAsync(_encuesta!.ComoEnvio(ContentInfo.Version));
         _pendientePorque = evaluacion is { QuedaPendiente: true } ? evaluacion.Motivo : null;
         await Puente.DeleteDocumentAsync(ColeccionDeBorradores, EncuestaId);
@@ -200,7 +198,7 @@ else
 
     private async Task EmpezarOtraAsync()
     {
-        // La próxima encuesta empieza con la definición vigente en este momento (P13.2).
+        // El próximo formulario empieza con la definición vigente en este momento (P13.2).
         _vigente = await Puente.GetDefinicionAsync(EncuestaId);
         _encuesta = new EncuestaEnCurso(_vigente);
         _registrada = null;

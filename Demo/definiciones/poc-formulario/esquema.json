@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://uicascaron.demo/definiciones/encuesta-movilidad/esquema.json",
+  "$id": "https://uicascaron.demo/definiciones/poc-formulario/esquema.json",
   "title": "Definición de encuesta",
   "description": "Forma de una definición de encuesta (P1, P13). Lo valida la compuerta del PR (P8) y la publicación. Las reglas de evolución entre versiones (versión estrictamente mayor; id y tipo de una pregunta publicada no cambian) no se pueden expresar en JSON Schema: las prueba UICascaron.Gate.Tests.",
   "type": "object",

@@ -53,7 +53,7 @@ else
                 <div class="fc-puerta__tarjeta" data-testid="puerta-tarjeta">
                     <header class="fc-puerta__encabezado" data-testid="puerta-sincuenta">
                         <span class="fc-puerta__emblema" data-testid="puerta-emblema" aria-hidden="true">@Icono(SvgPin)</span>
-                        <p class="fc-puerta__app">Movilidad urbana</p>
+                        <p class="fc-puerta__app">@ContentInfo.NombreDeLaApp</p>
                         <h1 class="fc-puerta__titulo" id="puerta-titulo">Ingresá con tu cuenta</h1>
                         @if (SesionDelUsuario.UsaFormulario)
                         {
@@ -103,7 +103,7 @@ else
                 <div class="fc-puerta__tarjeta" data-testid="puerta-tarjeta">
                     <header class="fc-puerta__encabezado">
                         <span class="fc-puerta__emblema" data-testid="puerta-emblema" aria-hidden="true">@Icono(SvgCandado)</span>
-                        <p class="fc-puerta__app">Movilidad urbana</p>
+                        <p class="fc-puerta__app">@ContentInfo.NombreDeLaApp</p>
                         <h1 class="fc-puerta__titulo">Desbloqueá la app</h1>
                         @if (Sesion.Usuario is { Length: > 0 } usuario)
                         {

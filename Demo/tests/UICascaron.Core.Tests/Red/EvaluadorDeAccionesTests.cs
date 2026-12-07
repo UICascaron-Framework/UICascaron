@@ -158,7 +158,7 @@ public class EvaluadorDeAccionesTests
     [TestCase(EstadoDeRed.RedSinServidor, "El servidor no responde")]
     public void EncuestaSinServidorQuedaPendienteConMotivo(EstadoDeRed red, string motivo)
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("encuesta.enviar")!, red, SesionInformada.PorDispositivo);
+        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("formulario.enviar")!, red, SesionInformada.PorDispositivo);
         Assert.That((e.Permitida, e.QuedaPendiente), Is.EqualTo((true, true)));
         Assert.That(e.Motivo, Does.StartWith(motivo));
     }
@@ -167,7 +167,7 @@ public class EvaluadorDeAccionesTests
     [Description("P4 — Sesión vencida con red: la encuesta se guarda y espera al reingreso")]
     public void EncuestaConSesionVencidaEsperaAlReingreso()
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("encuesta.enviar")!, EstadoDeRed.EnLinea, Oidc(EstadoDeSesion.Vencida));
+        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("formulario.enviar")!, EstadoDeRed.EnLinea, Oidc(EstadoDeSesion.Vencida));
         Assert.That((e.Permitida, e.QuedaPendiente), Is.EqualTo((true, true)));
         Assert.That(e.Motivo, Does.Contain("ingresar"));
     }
@@ -177,7 +177,7 @@ public class EvaluadorDeAccionesTests
     [TestCase(EstadoDeSesion.Ingresando, "Completá el ingreso en el navegador")]
     public void SinEntradaNadaSeHaceYSeDicePorQue(EstadoDeSesion estado, string motivo)
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("localidades.guardar")!, EstadoDeRed.EnLinea, Oidc(estado));
+        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("documentos.guardar")!, EstadoDeRed.EnLinea, Oidc(estado));
         Assert.That(e.Permitida, Is.False);
         Assert.That(e.Motivo, Is.EqualTo(motivo));
     }

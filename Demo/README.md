@@ -7,6 +7,14 @@ bajándolas de un canal firmado, sin pasar por la tienda.
 La explicación completa está en la guía, `../Developer-Guide.md`. Este archivo sólo dice cómo se compila y se
 corre la demo y en qué estado está.
 
+> **Desde el corte framework/ejemplo (T1-5, 2026-12-07), `Demo/` es la PoC mínima del framework.**
+> - **Qué tiene:** dos pantallas (Inicio y Formulario), una definición genérica (`definiciones/poc-formulario/`), el receptor, el guion y el APK de prueba.
+> - **Qué recorre:** publicar → firmar → servir → instalar → «Listo», con una acción de cada clase: «Guardar una nota» (SoloLocal), el formulario (Encolable) y «Enviar ahora» (SoloEnLinea).
+> - **Qué salió:** el dominio de la encuesta de movilidad, sus pantallas y su definición quedaron en la etiqueta `antes-del-corte` y los toma EncuestaMovilidadUrbana (`definiciones/trasladadas.json`).
+> - **Autoprueba de datos:** `guion.sh autoprueba` ejercita en el teléfono cada lectura de la base del contenedor nativo (R-0003).
+>
+> Lo que sigue más abajo sobre localidades y la encuesta de tres pasos es la historia medida de la demo (E02, tramo A5), anterior al corte.
+
 ## Qué hace falta
 
 - Docker y conexión a internet la primera vez. No hace falta tener .NET instalado: la imagen de compilación sale de
@@ -218,14 +226,14 @@ Medido en el simulador (Release, sin intérprete, 2026-11-02): TPR 3,2 s el prim
 | `tools/UICascaron.Tools/` | Herramientas: claves de demostración, empaquetar, firmar el índice, publicar una definición, retirar, regenerar `contrato.json` |
 | `tools/UICascaron.Receptor/` | «Receptor didáctico»: un doble de prueba que sirve el canal y recibe las respuestas |
 | `tools/UICascaron.Shell.Diseno/` | Proyecto de diseño de la base del contenedor nativo: sólo para regenerar `Data/Compilado/` (no viaja en la app) |
-| `definiciones/encuesta-movilidad/` | La encuesta de tres pasos del caso base como datos: `v1.json`, `v2.json` y su `esquema.json` |
+| `definiciones/poc-formulario/` | El formulario genérico de la PoC como datos: `v1.json` (un tipo de pregunta de cada clase), `v2.json` (evolución compatible) y su `esquema.json`. `trasladadas.json` declara lo que se fue con su producto (encuesta-movilidad, en el corte) |
 | `versionado/` | Fuentes únicas de versión: contenedor nativo, puente, contenido, y la fase (`diseño`) |
 | `semilla/` | Contenido y definición que el contenedor nativo trae embebidos (los genera el guion) |
 | `claves/` | Sólo la clave **pública** de demostración; la privada no se versiona |
 | `tests/` | `Core.Tests` (dominio y contrato), `Update.Tests` (actualizador), `Gate.Tests` (compuerta) |
 | `scripts/` | `contenedor.sh` e `imagen.sh` (el contenedor de compilación), `guion.sh` (el guion único), `ci-local.sh` (la compuerta en local) y `modelo-compilado.sh` (regenera el modelo compilado de la base) |
 | `contenedor/` | La receta del contenedor de compilación (`Dockerfile`) |
-| `etapas/` | Los parches de rojo provocado de P8: M-13, un aviso promovido a error y un error de compilación del contenedor nativo |
+| `etapas/` | Los parches de rojo provocado de P8: M-validador-largo-minimo (reemplaza a M-13 desde el corte), un aviso promovido a error y un error de compilación del contenedor nativo |
 | `infra/keycloak/` | Emisor OIDC de ensayo (Keycloak en contenedor, realm `fc-demo`) para el modo con cuenta del incremento de red y autenticación (folio 038) |
 
 ## Dónde está cada decisión en el código
@@ -362,7 +370,7 @@ workflow). Los detalles y sus rojos provocados están en el expediente (E02-Demo
 - Rollback por marca con evidencia de carga (P2): ver «Cuándo una versión cuenta como fallida».
 - Claves: `claves` no pisa una pública existente sin `--forzar`; `humo` usa sus propias claves; `Gate.Tests`
   verifica la semilla contra la pública versionada.
-- Rojos provocados de P8 versionados en `etapas/` (M-13, aviso promovido a error, error de compilación del contenedor nativo).
+- Rojos provocados de P8 versionados en `etapas/` (M-13 hasta el corte, hoy M-validador-largo-minimo; aviso promovido a error; error de compilación del contenedor nativo).
 - Plantilla de PR del repositorio (`.github/pull_request_template.md`) con los dos campos obligatorios de P6.6.
 - `guion.sh tunel` habla HTTPS con el receptor cuando hay `claves/tls/`; el desvío de P11 con el g42 queda declarado.
 

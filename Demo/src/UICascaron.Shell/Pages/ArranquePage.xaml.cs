@@ -85,6 +85,15 @@ public partial class ArranquePage : ContentPage
         Bitacora.Log($"arranque: {resultado.Estado} {resultado.Version}");
         if (resultado.Version is { } version)
             await _db.AnotarVersionDeContenidoAsync(version.ToString(), "arranque");
+
+        // R-0003 — Si el intent de arranque la pidió, cada método de lectura de la base con filas reales, con el
+        // modelo compilado del dispositivo. No frena el arranque si falla: lo dice la bitácora.
+        if (AutopruebaDeDatos.Pedida)
+        {
+            AutopruebaDeDatos.Pedida = false;
+            try { await AutopruebaDeDatos.CorrerAsync(_db); }
+            catch (Exception ex) { Bitacora.Error("autoprueba", ex); }
+        }
         return resultado;
     }
 

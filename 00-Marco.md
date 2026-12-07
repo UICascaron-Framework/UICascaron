@@ -66,7 +66,7 @@ contenido.
 PR (r07).
 
 **Un caso.** La v2 de `encuesta-movilidad` agrega una pregunta de texto libre; una respuesta tomada con la v1 sin red
-se envía después con `versionDefinicion: 1` ([`definiciones/encuesta-movilidad/`](Demo/definiciones/encuesta-movilidad/v1.json), E02 §4.2).
+se envía después con `versionDefinicion: 1` ([`definiciones/encuesta-movilidad/`](https://github.com/UICascaron-Framework/UICascaron/blob/antes-del-corte/Demo/definiciones/encuesta-movilidad/v1.json) en la etiqueta `antes-del-corte`, E02 §4.2; desde el corte la PoC usa `Demo/definiciones/poc-formulario/`).
 
 **Canal.** Una carpeta estática del servidor con un índice firmado por canal (`dev`, `beta`, `prod`) y por mayor del
 puente.

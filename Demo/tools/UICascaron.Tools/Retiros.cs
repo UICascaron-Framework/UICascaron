@@ -13,7 +13,7 @@ namespace UICascaron.Tools;
 ///     rebajar la versión: no existe el «rollback remoto».
 ///     P13.10 — Retirar una versión de CONTENIDO no rechaza las respuestas tomadas con ella.
 ///
-///   retirar --definicion encuesta-movilidad@1 --retiro-el 2026-12-01
+///   retirar --definicion poc-formulario@1 --retiro-el 2026-12-01
 ///     P13.5 — Un retiro de definición se anuncia en el índice firmado con su fecha, con 30 días de aviso como
 ///     mínimo. Hasta la fecha el receptor la acepta; desde la fecha, lo que llegue con ella va a carta muerta.
 /// </summary>
@@ -42,7 +42,7 @@ internal static class Retiros
         {
             var partes = referencia.Split('@');
             if (partes.Length != 2 || !int.TryParse(partes[1], NumberStyles.None, CultureInfo.InvariantCulture, out var numero))
-                throw new ErrorDeUso("--definicion se escribe encuestaId@version, por ejemplo encuesta-movilidad@1");
+                throw new ErrorDeUso("--definicion se escribe encuestaId@version, por ejemplo poc-formulario@1");
             if (!File.Exists(carpeta.RutaDeLaDefinicion(partes[0], numero)))
                 throw new PublicacionRechazada($"{partes[0]} v{numero} no está publicada en {carpeta.Canal}/puente-{carpeta.PuenteMayor}.");
 

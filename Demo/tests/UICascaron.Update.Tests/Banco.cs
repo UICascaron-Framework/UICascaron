@@ -222,7 +222,7 @@ public static class Paquetes
 public static class Definiciones
 {
     /// <summary>Una definición mínima de prueba (las reales están en definiciones/ y las prueba Core.Tests).</summary>
-    public static DefinicionEncuesta De(int version, string compatibleConContenido = ">=1.0.0 <2.0.0", string encuestaId = "encuesta-movilidad") =>
+    public static DefinicionEncuesta De(int version, string compatibleConContenido = ">=1.0.0 <2.0.0", string encuestaId = "poc-formulario") =>
         new(encuestaId, version, RangoDeVersion.Parse(compatibleConContenido), $"Encuesta v{version}",
         [
             new PasoDeEncuesta("paso-1", "Datos", [new PreguntaDeEncuesta("nombre", TipoDePregunta.Texto, "Nombre", "Obligatorio", "Falta el nombre")])

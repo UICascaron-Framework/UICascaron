@@ -1,22 +1,19 @@
-using UICascaron.Core.Application.Definiciones;
-using UICascaron.Core.Application.Encuestas;
+using UICascaron.Core.Definiciones;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Contracts.Encuestas;
-using UICascaron.Core.Domain;
-using UICascaron.Core.Domain.Rules;
 
 namespace UICascaron.Core.Tests;
 
 /// <summary>
-/// La encuesta de tres pasos del caso base, escrita como datos (P1, P11): definiciones/encuesta-movilidad.
-/// Estas pruebas atan la definición v1 al dominio portado, para que «encuesta como datos» no cambie en
-/// silencio lo que la encuesta pedía.
+/// El formulario genérico de la PoC, escrito como datos (P1, P11): definiciones/poc-formulario. Antes del corte
+/// (T1-5) estas pruebas también ataban la encuesta de movilidad al dominio portado del caso base; eso salió con el
+/// dominio (etiqueta antes-del-corte). Las pruebas por tipo del validador están en DefinicionValidatorTests.
 /// </summary>
 [TestFixture]
 public class DefinicionTests
 {
     private static DefinicionEncuesta Leer(string archivo) =>
-        DefinicionEncuesta.Leer(File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "definiciones", "encuesta-movilidad", archivo)));
+        DefinicionEncuesta.Leer(File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "definiciones", "poc-formulario", archivo)));
 
     private static DefinicionEncuesta V1 => Leer("v1.json");
     private static DefinicionEncuesta V2 => Leer("v2.json");
@@ -24,66 +21,10 @@ public class DefinicionTests
     [Test]
     public void LasDosVersionesSeLeenConElContrato()
     {
-        Assert.That(V1.Referencia, Is.EqualTo(new ReferenciaDeDefinicion("encuesta-movilidad", 1)));
-        Assert.That(V2.Referencia, Is.EqualTo(new ReferenciaDeDefinicion("encuesta-movilidad", 2)));
+        Assert.That(V1.Referencia, Is.EqualTo(new ReferenciaDeDefinicion("poc-formulario", 1)));
+        Assert.That(V2.Referencia, Is.EqualTo(new ReferenciaDeDefinicion("poc-formulario", 2)));
         Assert.That(V1.CompatibleConContenido.Contiene(VersionSemantica.Parse("1.0.0+abc1234")), Is.True);
         Assert.That(V1.CompatibleConContenido.Contiene(VersionSemantica.Parse("2.0.0")), Is.False);
-    }
-
-    [Test]
-    [Description("La v1 dice lo mismo que EncuestaRules y los catálogos del caso base")]
-    public void V1CoincideConElDominio()
-    {
-        var v1 = V1;
-        var pregunta = v1.Preguntas.ToDictionary(p => p.Id);
-
-        Assert.That(v1.Pasos, Has.Count.EqualTo(EncuestaRules.TotalDePasos));
-        Assert.That(pregunta["nombre"].Reglas!.LargoMinimo, Is.EqualTo(EncuestaRules.LargoMinimoDelNombre));
-        Assert.That(pregunta["edad"].Reglas!.Minimo, Is.EqualTo(EncuestaRules.EdadMinima));
-        Assert.That(pregunta["edad"].Reglas!.Maximo, Is.EqualTo(EncuestaRules.EdadMaxima));
-        Assert.That(pregunta["distancia"].Reglas!.Minimo, Is.EqualTo(EncuestaRules.DistanciaMinima));
-        Assert.That(pregunta["distancia"].Reglas!.Maximo, Is.EqualTo(EncuestaRules.DistanciaMaxima));
-        Assert.That(pregunta["minutos"].Reglas!.Minimo, Is.EqualTo(EncuestaRules.MinutosMinimos));
-        Assert.That(pregunta["minutos"].Reglas!.Maximo, Is.EqualTo(EncuestaRules.MinutosMaximos));
-
-        Assert.That(pregunta["medios"].Opciones!.Select(o => (o.Clave, o.Etiqueta)), Is.EqualTo(Catalogos.Medios));
-        Assert.That(pregunta["frecuencia"].Opciones!.Select(o => (o.Clave, o.Etiqueta)), Is.EqualTo(Catalogos.Frecuencias));
-        Assert.That(pregunta["motivo"].Opciones!.Select(o => (o.Clave, o.Etiqueta)), Is.EqualTo(Catalogos.Motivos));
-
-        Assert.That(pregunta["edad"].Requisito, Is.EqualTo(EncuestaPolicy.RequisitoDeLaEdad));
-        Assert.That(pregunta["distancia"].Requisito, Is.EqualTo(EncuestaPolicy.RequisitoDeLaDistancia));
-        Assert.That(pregunta["minutos"].Requisito, Is.EqualTo(EncuestaPolicy.RequisitoDeLosMinutos));
-    }
-
-    private static IEnumerable<TestCaseData> Modelos()
-    {
-        yield return new TestCaseData(new EncuestaModel()).SetName("vacía");
-        yield return new TestCaseData(EncuestasDePrueba.Completa()).SetName("completa");
-        var invalida = EncuestasDePrueba.Completa();
-        invalida.Nombre = "Al"; invalida.Edad = 111; invalida.Distancia = -1; invalida.Minutos = 0;
-        yield return new TestCaseData(invalida).SetName("fuera de rango");
-        var bordes = EncuestasDePrueba.Completa();
-        bordes.Edad = 16; bordes.Distancia = 0; bordes.Minutos = 600; bordes.Nombre = " Ana ";
-        yield return new TestCaseData(bordes).SetName("en los bordes");
-    }
-
-    [TestCaseSource(nameof(Modelos))]
-    [Description("Con la v1, el validador de definiciones da los mismos errores que EncuestaService.ValidarPaso")]
-    public void ElValidadorEquivaleAlCasoBase(EncuestaModel model)
-    {
-        var servicio = new TestEnvironment().Encuestas;
-        var valores = new Dictionary<string, object?>
-        {
-            ["nombre"] = model.Nombre, ["edad"] = model.Edad, ["localidad"] = model.Localidad,
-            ["medios"] = model.Medios, ["frecuencia"] = model.Frecuencia,
-            ["distancia"] = model.Distancia, ["minutos"] = model.Minutos, ["motivo"] = model.Motivo
-        };
-
-        for (var paso = 1; paso <= EncuestaRules.TotalDePasos; paso++)
-        {
-            Assert.That(DefinicionValidator.ValidarPaso(V1, paso, valores),
-                Is.EquivalentTo(servicio.ValidarPaso(paso, model)), $"paso {paso}");
-        }
     }
 
     [Test]

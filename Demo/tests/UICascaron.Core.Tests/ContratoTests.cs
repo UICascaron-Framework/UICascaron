@@ -74,8 +74,8 @@ public class ContratoTests
     {
         var anuncio = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
 
-        Assert.That(new DefinicionRetirada("encuesta-movilidad", 1, anuncio, anuncio.AddDays(29)).RespetaElPlazoDeAviso, Is.False);
-        Assert.That(new DefinicionRetirada("encuesta-movilidad", 1, anuncio, anuncio.AddDays(30)).RespetaElPlazoDeAviso, Is.True);
+        Assert.That(new DefinicionRetirada("poc-formulario", 1, anuncio, anuncio.AddDays(29)).RespetaElPlazoDeAviso, Is.False);
+        Assert.That(new DefinicionRetirada("poc-formulario", 1, anuncio, anuncio.AddDays(30)).RespetaElPlazoDeAviso, Is.True);
     }
 
     [Test]
@@ -87,7 +87,7 @@ public class ContratoTests
             IndiceDelCanal.FormatoActual, Canales.Dev, 1, "demo-2026", emitido, emitido + ParametrosDeProducto.VigenciaDelIndice,
             new EntradasDelIndice(
                 [new EntradaDeContenido(VersionSemantica.Parse("1.0.0+abc1234"), "contenido/1.0.0.zip", 10, "00", Mandatory: true)],
-                [new EntradaDeDefinicion("encuesta-movilidad", 1, "definiciones/encuesta-movilidad/1.json", 5, "11", RangoDeVersion.Parse(">=1.0.0 <2.0.0"))]),
+                [new EntradaDeDefinicion("poc-formulario", 1, "definiciones/poc-formulario/1.json", 5, "11", RangoDeVersion.Parse(">=1.0.0 <2.0.0"))]),
             [VersionSemantica.Parse("0.9.0+old")],
             []);
 
