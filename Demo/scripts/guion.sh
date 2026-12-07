@@ -13,7 +13,7 @@
 #   publicar v1|v2|sin-listo  dotnet publish del contenido (v1 = versionado/contenido.json; v2 = el menor siguiente;
 #                           sin-listo = el menor después de v2, defectuoso a propósito: no avisa «Listo») y lo
 #                           empaqueta en el canal
-#   definicion v1|v2        publica definiciones/encuesta-movilidad/vN.json en el canal
+#   definicion v1|v2        publica definiciones/$FC_DEFINICION/vN.json en el canal (por defecto poc-formulario)
 #   firmar [opciones]       arma y firma el índice (renueva expires: P2, «la renueva el guion»)
 #   verificar               comprueba lo publicado como lo haría el teléfono
 #   firma-invalida          altera el índice sin volver a firmarlo (demo de rechazo); «firmar» lo arregla
@@ -48,6 +48,10 @@
 #   FC_SIN_BUILD=1  no recompila las herramientas antes de usarlas
 #   FC_RID          android-arm64 (teléfono, por defecto) o android-x64 (emulador)
 #   FC_TLS_IPS      IPs extra del certificado del receptor, separadas por coma (además de localhost y 127.0.0.1)
+#   FC_TLS_DNS      nombres extra del certificado (por ejemplo i9dev), separados por coma: por la regla 10, las URLs
+#                   de prueba nombran el host, no su IP
+#   FC_PUBLICAR_EN  IP en la que «servir» publica el puerto (por ejemplo, la del tailnet); vacía = todas (R-0004)
+#   FC_DEFINICION   carpeta de definiciones/ que publican «definicion» y «humo» (por defecto poc-formulario)
 #   FC_OIDC_EMISOR  folio 038: emisor OIDC (p. ej. https://203.0.113.10:8443/realms/fc-demo, infra/keycloak/).
 #                   «servir» exige su token en POST /respuestas y «apk» compila el modo Oidc; vacío = como A3
 #
@@ -68,6 +72,7 @@ cd "$DEMO"
 
 CANAL="${FC_CANAL:-dev}"
 PUERTO="${FC_PUERTO:-8099}"
+DEFINICION="${FC_DEFINICION:-poc-formulario}"     # carpeta de definiciones/ que publican «definicion» y «humo»
 RAIZ=salida/canal                                    # relativo a la demo (= /work dentro del contenedor)
 DATOS=salida/receptor                                # donde el receptor guarda las respuestas recibidas
 RECEPTOR=fc-demo-receptor                            # nombre del contenedor del receptor
@@ -143,9 +148,9 @@ cmd_publicar() {
 
 cmd_definicion() {
   local variante="${1:?definicion v1|v2}"
-  paso "definicion $variante: encuesta-movilidad (P13)"
+  paso "definicion $variante: $DEFINICION (P13)"
   # P6 — v1 empieza a recoger datos y v2 agrega una pregunta de texto libre: las dos cambian lo que se recoge.
-  herramienta publicar-definicion --definicion "definiciones/encuesta-movilidad/$variante.json" --cambia-datos "${FC_CAMBIA_DATOS:-si}"
+  herramienta publicar-definicion --definicion "definiciones/$DEFINICION/$variante.json" --cambia-datos "${FC_CAMBIA_DATOS:-si}"
 }
 
 cmd_firmar() { paso "firmar: índice de $CANAL/puente-$PUENTE_MAYOR (expires = ahora + 30 días)"; herramienta firmar "$@"; }
@@ -178,7 +183,8 @@ cmd_tls() {
   if [ -f "$TLS/receptor.crt" ] && [ "${1:-}" != --forzar ]; then
     echo "tls: ya existe $TLS/receptor.crt (--forzar para regenerarlo)"; return 0
   fi
-  local san="DNS:localhost,IP:127.0.0.1" ip
+  local san="DNS:localhost,IP:127.0.0.1" ip nombre
+  for nombre in ${FC_TLS_DNS//,/ }; do san="$san,DNS:$nombre"; done   # R-0004/regla 10: el host por su nombre (i9dev)
   for ip in ${FC_TLS_IPS//,/ }; do san="$san,IP:$ip"; done
   paso "tls: CA de demostración y certificado del receptor ($san)"
   mkdir -p "$TLS"
@@ -208,8 +214,9 @@ cmd_servir() {
     opciones="$opciones -e ASPNETCORE_Kestrel__Certificates__Default__KeyPath=/work/$TLS/receptor.key"
     curl_tls=(--cacert "$TLS/ca_demo_tls.crt")
   fi
-  paso "servir: receptor didáctico en $esquema://0.0.0.0:$PUERTO (canal en $RAIZ, respuestas en $DATOS)"
-  FC_NOMBRE="$RECEPTOR" FC_DOCKER="-d -p $PUERTO:8099 $opciones" "$C" \
+  # R-0004 — FC_PUBLICAR_EN=<ip> publica el puerto sólo en esa interfaz (por ejemplo, la del tailnet); vacía, en todas.
+  paso "servir: receptor didáctico en $esquema://${FC_PUBLICAR_EN:-0.0.0.0}:$PUERTO (canal en $RAIZ, respuestas en $DATOS)"
+  FC_NOMBRE="$RECEPTOR" FC_DOCKER="-d -p ${FC_PUBLICAR_EN:+$FC_PUBLICAR_EN:}$PUERTO:8099 $opciones" "$C" \
     dotnet "$RECEPTOR_DLL" --urls "$esquema://0.0.0.0:8099" --canal "$RAIZ" --datos "$DATOS" ${FC_AHORA:+--ahora "$FC_AHORA"} \
     ${FC_OIDC_EMISOR:+--oidc-emisor "$FC_OIDC_EMISOR" --oidc-ca "$TLS/ca_demo_tls.crt"} >/dev/null
   local i
@@ -405,7 +412,7 @@ cmd_demo() {
   local espera="${FC_ESPERA:-50}"
   paso "1. primer arranque: la semilla (contenido v1, definición v1)"
   arrancar 1-v1-semilla "$espera"
-  paso "2. PASO MANUAL: con el receptor apagado, tomá una encuesta en el dispositivo (queda «Por enviar: 1»)"
+  paso "2. PASO MANUAL: con el receptor apagado, registrá un formulario en el dispositivo (queda «Por enviar: 1»)"
   cmd_parar
   read -r -p "   Enter cuando la encuesta esté registrada… " _
   paso "3. se publican contenido v2 y definición v2, y vuelve el receptor"
@@ -488,14 +495,14 @@ assert all(len(a["sha256"]) == 64 for a in m["archivos"])' "$CARPETA/paquetes/co
   espera 0 "empaquetar 1.1.0" herramienta empaquetar --publicado salida/humo/publicado --version 1.1.0 --commit humo002
 
   paso "humo 3: definiciones"
-  espera 2 "falta --cambia-datos (P6)" herramienta publicar-definicion --definicion definiciones/encuesta-movilidad/v1.json
-  espera 0 "definición v1" herramienta publicar-definicion --definicion definiciones/encuesta-movilidad/v1.json --cambia-datos si
+  espera 2 "falta --cambia-datos (P6)" herramienta publicar-definicion --definicion definiciones/$DEFINICION/v1.json
+  espera 0 "definición v1" herramienta publicar-definicion --definicion definiciones/$DEFINICION/v1.json --cambia-datos si
   "$C" python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1])); d["pasos"][0]["preguntas"][1]["tipo"] = "texto"; d["version"] = 2
-json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)' definiciones/encuesta-movilidad/v1.json salida/humo/v2-destructiva.json
+json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)' "definiciones/$DEFINICION/v1.json" salida/humo/v2-destructiva.json
   espera 1 "rojo: cambio de tipo de una pregunta publicada (P13.8)" herramienta publicar-definicion --definicion salida/humo/v2-destructiva.json --cambia-datos no
-  espera 0 "definición v2" herramienta publicar-definicion --definicion definiciones/encuesta-movilidad/v2.json --cambia-datos si
+  espera 0 "definición v2" herramienta publicar-definicion --definicion definiciones/$DEFINICION/v2.json --cambia-datos si
   espera 1 "rojo: republicar v2 con otro contenido (P13.9)" herramienta publicar-definicion --definicion salida/humo/v2-destructiva.json --cambia-datos no
 
   paso "humo 4: firmar y verificar"
@@ -509,8 +516,8 @@ json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)' definiciones
   espera 1 "rojo: verificar con la pública versionada de claves/ (otro par: FirmaInvalida)" herramienta verificar --publica claves/publica-demo.pem
 
   paso "humo 5: retiros"
-  espera 1 "rojo: retiro de definición sin 30 días de aviso (P13.5)" herramienta retirar --definicion encuesta-movilidad@1 --retiro-el "$(date -u -d '+10 days' +%F)"
-  espera 0 "retiro de definición v1 con 31 días de aviso" herramienta retirar --definicion encuesta-movilidad@1 --retiro-el "$(date -u -d '+31 days' +%F)"
+  espera 1 "rojo: retiro de definición sin 30 días de aviso (P13.5)" herramienta retirar --definicion "$DEFINICION@1" --retiro-el "$(date -u -d '+10 days' +%F)"
+  espera 0 "retiro de definición v1 con 31 días de aviso" herramienta retirar --definicion "$DEFINICION@1" --retiro-el "$(date -u -d '+31 days' +%F)"
   espera 0 "retirar contenido 1.1.0" herramienta retirar --contenido 1.1.0
   espera 0 "firmar con los retiros" herramienta firmar --clave "$k/privada-demo.pem"
   grep -q '"retiradas": \[' "$CARPETA/indice.json" && sed -n '/"retiradas"/,/^  "cascaron\|^}/p' "$CARPETA/indice.json"
@@ -532,7 +539,7 @@ json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)' definiciones
   curl -sS "$base/$CANAL/puente-$PUENTE_MAYOR/paquetes/contenido-1.0.0.zip" -o salida/humo/bajado.zip
   cmp salida/humo/bajado.zip "$CARPETA/paquetes/contenido-1.0.0.zip" && { ok=$((ok+1)); echo "   OK   el zip servido es idéntico byte a byte"; } || malo=$((malo+1))
 
-  local envio1='{"claveIdempotencia":"humo-0001","encuestaId":"encuesta-movilidad","versionDefinicion":1,"versionContenido":"1.0.0+humo001","registradaEn":"2026-10-25T23:00:00Z","valores":{"nombre":"Ana Pérez","edad":34,"localidad":"1","medios":["colectivo","tren"],"frecuencia":"diaria","distancia":12.5,"minutos":45,"motivo":"trabajo"}}'
+  local envio1='{"claveIdempotencia":"humo-0001","encuestaId":"'"$DEFINICION"'","versionDefinicion":1,"versionContenido":"1.0.0+humo001","registradaEn":"2026-10-25T23:00:00Z","valores":{"nombre":"Ana Pérez","edad":34,"medida":12.5,"motivo":"prueba","etiquetas":["a","c"]}}'
   local j=(-H 'Content-Type: application/json')
   http 201 "POST respuesta nueva (definición v1, publicada)" "${j[@]}" -X POST --data "$envio1" "$base/respuestas"
   cat salida/humo/cuerpo.json; echo
@@ -545,7 +552,7 @@ json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)' definiciones
   http 412 "If-Match sobre una clave que no existe" "${j[@]}" -H 'If-Match: "1"' -X POST --data "${envio1/humo-0001/humo-9999}" "$base/respuestas"
   local envio2="${envio1/humo-0001/humo-0002}"; envio2="${envio2/\"versionDefinicion\":1/\"versionDefinicion\":7}"
   http 422 "POST con definición no publicada → carta muerta" "${j[@]}" -X POST --data "$envio2" "$base/respuestas"
-  local envio3="${envio1/humo-0001/humo-0003}"; envio3="${envio3/\"edad\":34/\"edad\":12}"
+  local envio3="${envio1/humo-0001/humo-0003}"; envio3="${envio3/\"edad\":34/\"edad\":200}"
   http 422 "POST con valores que no cumplen v1 → carta muerta" "${j[@]}" -X POST --data "$envio3" "$base/respuestas"
   local envio4="${envio1/humo-0001/humo-0004}"; envio4="${envio4/1.0.0+humo001/1.1.0+humo002}"
   http 201 "POST tomada con contenido 1.1.0 RETIRADO → se acepta (P13.10)" "${j[@]}" -X POST --data "$envio4" "$base/respuestas"

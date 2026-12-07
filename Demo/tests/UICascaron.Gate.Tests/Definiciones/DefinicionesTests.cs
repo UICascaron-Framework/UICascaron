@@ -11,7 +11,9 @@ namespace UICascaron.Gate.Tests.Definiciones;
 /// P8 — Compuerta de las definiciones de encuesta (carpeta <c>definiciones/</c>):
 ///   1. cada definición valida contra el <c>esquema.json</c> de su carpeta y se lee con el contrato;
 ///   2. dentro del repositorio, las versiones de una misma encuesta evolucionan bien entre sí (P13.8);
-///   3. frente a la base del PR: lo publicado no se borra, y lo que cambió sube su versión (P13.9).
+///   3. frente a la base del PR: lo publicado no se borra, y lo que cambió sube su versión (P13.9). La única
+///      excepción es un traslado declarado en <c>definiciones/trasladadas.json</c> (la definición se fue con su
+///      producto a otro repositorio, como encuesta-movilidad en el corte T1-5).
 /// El rojo que esta suite tiene que dar: «editar una pregunta sin subir version».
 /// </summary>
 [TestFixture]
@@ -19,6 +21,7 @@ public class DefinicionesTests
 {
     private const string Carpeta = "definiciones";
     private const string NombreDelEsquema = "esquema.json";
+    private const string NombreDeTraslados = "trasladadas.json";
 
     /// <summary>Un esquema por carpeta, cargado una sola vez.</summary>
     private static readonly ConcurrentDictionary<string, JsonSchema> Esquemas = new();
@@ -33,7 +36,7 @@ public class DefinicionesTests
 
         foreach (var archivo in Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
-            if (Path.GetFileName(archivo) == NombreDelEsquema) continue;
+            if (Path.GetFileName(archivo) is NombreDelEsquema or NombreDeTraslados) continue;
             yield return Path.GetRelativePath(raiz, archivo).Replace(Path.DirectorySeparatorChar, '/');
         }
     }
@@ -94,16 +97,71 @@ public class DefinicionesTests
         if (publicadas.Count == 0)
             Assert.Pass("La base del PR no tiene definiciones: no hay nada publicado con qué comparar (el PR que crea la demo).");
 
-        var propuestas = Leer(Repositorio.Raiz).ToDictionary(d => d.Ruta, StringComparer.Ordinal);
+        var problemas = Comparar(publicadas, Leer(Repositorio.Raiz), LeerTraslados(Repositorio.Raiz));
+        Assert.That(problemas, Is.Empty, "Definiciones frente a la base del PR:\n  - " + string.Join("\n  - ", problemas));
+    }
+
+    [Test]
+    [Description("Traslados: cada entrada dice qué, a dónde y desde qué etiqueta; y lo trasladado ya no está en el repositorio")]
+    public void LosTrasladosEstanBienDeclarados()
+    {
+        var presentes = Leer(Repositorio.Raiz).Select(d => (d.Definicion.EncuestaId, d.Definicion.Version)).ToHashSet();
+        var problemas = new List<string>();
+        foreach (var t in LeerTraslados(Repositorio.Raiz))
+        {
+            if (string.IsNullOrWhiteSpace(t.EncuestaId) || t.Versiones is not { Count: > 0 } || string.IsNullOrWhiteSpace(t.Destino)
+                || string.IsNullOrWhiteSpace(t.Desde) || string.IsNullOrWhiteSpace(t.Motivo))
+                problemas.Add($"«{t.EncuestaId}»: un traslado necesita encuestaId, versiones, destino, desde y motivo");
+            foreach (var v in t.Versiones ?? [])
+                if (presentes.Contains((t.EncuestaId, v)))
+                    problemas.Add($"«{t.EncuestaId}» v{v} figura como trasladada pero sigue en el repositorio");
+        }
+        Assert.That(problemas, Is.Empty, string.Join("\n", problemas));
+    }
+
+    // Las tres pruebas siguientes fijan la regla de traslado con definiciones de mentira (la v1 de la PoC con
+    // otra ruta), sin depender de lo que tenga la base del PR.
+    private static DefinicionLeida DeMentira(string ruta)
+    {
+        var texto = File.ReadAllText(Repositorio.Ruta("definiciones/poc-formulario/v1.json"));
+        return new DefinicionLeida(ruta, JsonNode.Parse(texto), DefinicionEncuesta.Leer(texto));
+    }
+
+    [Test]
+    [Description("P13.5 — Borrar una definición publicada sin declararla trasladada es un problema")]
+    public void Un_borrado_sin_traslado_declarado_es_un_problema() =>
+        Assert.That(Comparar([DeMentira("definiciones/x/v1.json")], [], []), Has.Count.EqualTo(1).And.Some.Contains("se borró"));
+
+    [Test]
+    [Description("Un borrado declarado en trasladadas.json, con su versión, se acepta")]
+    public void Un_borrado_declarado_como_traslado_se_acepta() =>
+        Assert.That(Comparar([DeMentira("definiciones/x/v1.json")], [],
+            [new Traslado("poc-formulario", [1], "otro/Repo", "una-etiqueta", "se fue con su producto")]), Is.Empty);
+
+    [Test]
+    [Description("El traslado cubre sólo las versiones que nombra")]
+    public void Un_traslado_de_otra_version_no_cubre_el_borrado() =>
+        Assert.That(Comparar([DeMentira("definiciones/x/v1.json")], [],
+            [new Traslado("poc-formulario", [2], "otro/Repo", "una-etiqueta", "se fue con su producto")]), Has.Count.EqualTo(1));
+
+    /// <summary>Lo publicado frente a lo propuesto (P13.5, P13.8, P13.9), con los traslados declarados.</summary>
+    private static List<string> Comparar(IReadOnlyList<DefinicionLeida> publicadas, IReadOnlyList<DefinicionLeida> propuestasLista,
+        IReadOnlyList<Traslado> traslados)
+    {
+        var propuestas = propuestasLista.ToDictionary(d => d.Ruta, StringComparer.Ordinal);
         var problemas = new List<string>();
 
         foreach (var publicada in publicadas)
         {
             if (!propuestas.TryGetValue(publicada.Ruta, out var propuesta))
             {
-                // Retirar una versión es un acto explícito, anunciado en el índice firmado (P13.5), y el
-                // servidor la retiene (P13.4): borrar el archivo no es la manera.
-                problemas.Add($"{publicada.Ruta}: la definición publicada se borró del repositorio (retirarla es un acto explícito, P13.5)");
+                // Retirar una versión es un acto explícito, anunciado en el índice firmado (P13.5), y el servidor la
+                // retiene (P13.4): borrar el archivo no es la manera. Salvo que la definición se haya ido con su
+                // producto a otro repositorio y esté declarada en trasladadas.json.
+                var trasladada = traslados.Any(t => t.EncuestaId == publicada.Definicion.EncuestaId
+                    && (t.Versiones ?? []).Contains(publicada.Definicion.Version));
+                if (!trasladada)
+                    problemas.Add($"{publicada.Ruta}: la definición publicada se borró del repositorio (retirarla es un acto explícito, P13.5; si se trasladó, declararla en {Carpeta}/{NombreDeTraslados})");
                 continue;
             }
             if (JsonNode.DeepEquals(publicada.Json, propuesta.Json)) continue;
@@ -121,7 +179,21 @@ public class DefinicionesTests
                 problemas.Add($"{nueva.Ruta}: versión {nueva.Definicion.Version} nueva, pero «{nueva.Definicion.EncuestaId}» ya publicó la {maxima} (P13.9)");
         }
 
-        Assert.That(problemas, Is.Empty, "Definiciones frente a la base del PR:\n  - " + string.Join("\n  - ", problemas));
+        return problemas;
+    }
+
+    /// <summary>Una definición que se fue con su producto a otro repositorio (definiciones/trasladadas.json).</summary>
+    private sealed record Traslado(string EncuestaId, IReadOnlyList<int>? Versiones, string Destino, string Desde, string Motivo);
+
+    private sealed record ArchivoDeTraslados(IReadOnlyList<Traslado>? Trasladadas);
+
+    private static IReadOnlyList<Traslado> LeerTraslados(string raiz)
+    {
+        var ruta = Path.Combine(raiz, Carpeta, NombreDeTraslados);
+        if (!File.Exists(ruta)) return [];
+        var archivo = JsonSerializer.Deserialize<ArchivoDeTraslados>(File.ReadAllText(ruta),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        return archivo?.Trasladadas ?? [];
     }
 
     private sealed record DefinicionLeida(string Ruta, JsonNode? Json, DefinicionEncuesta Definicion);

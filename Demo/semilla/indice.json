@@ -3,25 +3,25 @@
   "canal": "dev",
   "puenteMayor": 1,
   "keyId": "demo-2026",
-  "emitido": "2026-12-06T12:17:58+00:00",
-  "expires": "2027-01-05T12:17:58+00:00",
+  "emitido": "2026-12-07T12:07:09+00:00",
+  "expires": "2027-01-06T12:07:09+00:00",
   "entradas": {
     "contenido": [
       {
-        "version": "1.0.0+f4de931",
+        "version": "1.0.0+6406e0a",
         "ruta": "paquetes/contenido-1.0.0.zip",
-        "size": 3800577,
-        "sha256": "150a350d89408c5dc1719400da4cf44b765dfad033ba276a3d65a71e239bacec",
+        "size": 3782281,
+        "sha256": "affc6e6a24953bd6045bd4e9d620561ed9f37ab81fdf025b7959ff428ca18f27",
         "mandatory": false
       }
     ],
     "definiciones": [
       {
-        "encuestaId": "encuesta-movilidad",
+        "encuestaId": "poc-formulario",
         "version": 1,
-        "ruta": "definiciones/encuesta-movilidad/v1.json",
-        "size": 4559,
-        "sha256": "c4be9234f71862e92e1c097121c570ba501732342accebbe5d6303a405623998",
+        "ruta": "definiciones/poc-formulario/v1.json",
+        "size": 2523,
+        "sha256": "7b3b3450daf3b8de68937ab7143b1aa40c15b530d0efe11f8dee7486d22c6e16",
         "compatibleConContenido": ">=1.0.0 <2.0.0"
       }
     ]

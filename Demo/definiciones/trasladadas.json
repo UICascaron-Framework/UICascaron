@@ -1,0 +1,12 @@
+{
+  "descripcion": "Definiciones publicadas que se fueron con su producto a otro repositorio. La compuerta (Gate.Tests, DefinicionesTests) acepta que falten del repositorio sólo si figuran acá, con sus versiones. No es un retiro: el servidor de ese producto las sigue aceptando (P13.4, P13.5).",
+  "trasladadas": [
+    {
+      "encuestaId": "encuesta-movilidad",
+      "versiones": [1, 2],
+      "destino": "UICascaron-Framework/EncuestaMovilidadUrbana",
+      "desde": "antes-del-corte",
+      "motivo": "Corte framework/ejemplo (T1-5, paso 3b del plan Creacion-UICascaron 1.3): el cuestionario de movilidad urbana es del negocio de la encuesta, no del framework. La PoC del framework usa definiciones/poc-formulario."
+    }
+  ]
+}
