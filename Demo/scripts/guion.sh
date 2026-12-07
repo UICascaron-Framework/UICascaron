@@ -30,6 +30,8 @@
 #                           (o al túnel). Para un emulador x86_64: FC_RID=android-x64
 #   dispositivo [-H h -P p -s serie]   modelo, Android y versión del WebView del proveedor activo (P3, C-3)
 #   instalar    [-H h -P p -s serie]   instala el APK en el teléfono
+#   autoprueba  [-H h -P p -s serie]   R-0003: arranque con la autoprueba de datos del cascarón (cada lectura de la
+#                                      base, con filas); correrla con algo por enviar en el outbox
 #   demo        [-H h -P p -s serie]   recorrido completo en el dispositivo: semilla, encuesta sin red (paso
 #                           manual), v1 → v2 de contenido y definición, firma inválida y contenido sin «Listo».
 #                           Exige FC_URL_CANAL (sin túnel)
@@ -355,6 +357,27 @@ arrancar() {  # $1 = etiqueta, $2 = segundos de espera
   echo "  evidencia: $ev/captura-$etiqueta.png, $ev/logcat-$etiqueta.txt"
 }
 
+# R-0003 — Autoprueba de datos del cascarón: arranque en frío con «--ez fc_autoprueba true». El cascarón llama a cada
+# método de lectura de la base (Data/AutopruebaDeDatos) y exige filas. Necesita algo por enviar en el outbox: correrla
+# con el receptor apagado y un formulario registrado. Sale con 1 si la bitácora no dice «autoprueba: OK».
+cmd_autoprueba() {
+  leer_adb "$@"
+  local ev=salida/evidencia adb
+  adb="$(printf '%q ' "${ADB[@]}")"
+  mkdir -p "$ev"
+  paso "autoprueba: cada método de lectura de la base del cascarón, con filas (R-0003)"
+  flock "$LOCK" bash -c "
+    $adb shell input keyevent KEYCODE_WAKEUP
+    $adb shell am force-stop $PAQUETE_APP
+    desde=\$($adb shell \"date '+%m-%d %H:%M:%S.000'\" | tr -d '\r')
+    actividad=\$($adb shell cmd package resolve-activity --brief $PAQUETE_APP | tail -1 | tr -d '\r')
+    $adb shell am start -W -n \"\$actividad\" --ez fc_autoprueba true | tr -d '\r' | grep -E 'Status'
+    sleep ${FC_ESPERA_AUTOPRUEBA:-20}
+    $adb logcat -d -v time -T \"\$desde\" | tr -d '\r' | grep -E 'autoprueba' > '$ev/logcat-autoprueba.txt' || true"
+  cat "$ev/logcat-autoprueba.txt"
+  grep -q 'autoprueba: OK' "$ev/logcat-autoprueba.txt" || falla "la autoprueba no dio OK (ver $ev/logcat-autoprueba.txt)"
+}
+
 # P1 — El TPR en el dispositivo (folio 042). En el cierre del expediente 0001 cinco arranques «sin primer-render» eran
 # la pantalla apagada: am start -W devolvía «LaunchState: UNKNOWN» y el WebView no pedía el contenido. Por eso se
 # despierta la pantalla antes de cada arranque y no se mide con el bloqueo puesto. Sólo toca $PAQUETE_APP.
@@ -609,6 +632,7 @@ case "$sub" in
   instalar) cmd_instalar "$@" ;;
   demo) cmd_demo "$@" ;;
   tpr) cmd_tpr "$@" ;;
+  autoprueba) cmd_autoprueba "$@" ;;
   humo) cmd_humo ;;
   limpiar) cmd_limpiar ;;
   *) uso; exit 2 ;;
