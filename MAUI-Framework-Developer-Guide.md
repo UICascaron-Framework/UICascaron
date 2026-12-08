@@ -2155,18 +2155,18 @@ La regla que enseña es la del capítulo 7: **si pasa en local, pasa en el PR**,
 ##### 10.4.1 Preparación
 
 ```bash
-IP=203.0.113.10                       # la IP por la que el dispositivo llega a esta máquina
+HOST=receptor.example.net             # el nombre por el que el dispositivo llega a esta máquina (en Android, el nombre completo: no aplica dominios de búsqueda)
 scripts/guion.sh claves               # par ECDSA de demostración; la privada no se versiona
 scripts/guion.sh publicar v1          # contenido 1.0.0, sin AOT, archivos planos
 scripts/guion.sh definicion v1        # encuesta-movilidad v1
 scripts/guion.sh firmar               # índice firmado, expires = ahora + 30 días
 scripts/guion.sh semilla              # lo que ofrece el índice → semilla/
-FC_TLS_IPS=$IP scripts/guion.sh tls   # CA y certificado HTTPS de demostración
+FC_TLS_DNS=$HOST scripts/guion.sh tls # CA y certificado HTTPS de demostración con ese nombre
 scripts/guion.sh servir               # receptor didáctico por HTTPS
-FC_RID=android-x64 FC_URL_CANAL=https://$IP:8099 scripts/guion.sh apk
+FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 scripts/guion.sh apk
 ```
 
-[Demo/README.md, «Cómo se corre la demo»]. La dirección `203.0.113.10` es de documentación (RFC 5737): reemplazala por la tuya.
+[Demo/README.md, «Cómo se corre la demo»]. El nombre `receptor.example.net` es de documentación (RFC 2606): reemplazalo por el tuyo. Conviene un nombre y no una IP: la URL no cambia si cambia la IP. Si el dispositivo sólo llega por IP, usá `FC_TLS_IPS=<ip>` y `https://<ip>:8099`.
 
 **Las claves en un clon nuevo.** El clon trae la clave pública y una semilla firmada con su privada, pero no la privada. Si generás un par nuevo con `claves --forzar`, tenés que rehacer `publicar v1`, `definicion v1`, `firmar` y `semilla` antes de compilar el APK; si no, el contenedor nativo descarta la semilla y arranca sin contenido. `SemillaTests` lo frena en la compuerta [Demo/README.md, «Las claves en un clon nuevo»] [Demo/tests/UICascaron.Gate.Tests/Semilla/SemillaTests.cs].
 

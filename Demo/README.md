@@ -59,15 +59,15 @@ Todo pasa por el guion único, `scripts/guion.sh` (`scripts/guion.sh` sin argume
 esta carpeta, con `IP` = la IP con la que el dispositivo llega a esta máquina:
 
 ```bash
-IP=203.0.113.10                                  # la IP por la que el dispositivo llega a esta máquina
+HOST=receptor.example.net                        # el nombre por el que el dispositivo llega a esta máquina (en Android, el nombre completo: no aplica dominios de búsqueda)
 scripts/guion.sh claves                             # par ECDSA de demostración (la privada no se versiona); ver abajo
 scripts/guion.sh publicar v1                        # contenido 1.0.0, sin AOT, archivos planos
 scripts/guion.sh definicion v1                      # encuesta-movilidad v1
 scripts/guion.sh firmar                             # índice firmado, expires = ahora + 30 días
 scripts/guion.sh semilla                            # lo que ofrece el índice → semilla/ (va dentro del APK)
-FC_TLS_IPS=$IP scripts/guion.sh tls                 # CA y certificado HTTPS de demostración (claves/tls/, no se versiona)
+FC_TLS_DNS=$HOST scripts/guion.sh tls               # CA y certificado HTTPS de demostración con ese nombre (claves/tls/, no se versiona); FC_TLS_IPS=<ip> sólo si llega por IP
 scripts/guion.sh servir                             # receptor didáctico en https://0.0.0.0:8099
-FC_RID=android-x64 FC_URL_CANAL=https://$IP:8099 scripts/guion.sh apk   # android-arm64 para un teléfono
+FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 scripts/guion.sh apk   # android-arm64 para un teléfono
 export FC_ADB_CONTENEDOR=adb-contenedor           # sólo si adb vive en un contenedor
 scripts/guion.sh dispositivo -H <host> -P <puerto> -s <serie>   # comprueba WebView ≥ 94
 scripts/guion.sh instalar    -H <host> -P <puerto> -s <serie>

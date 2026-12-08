@@ -409,7 +409,7 @@ src/UICascaron.Content/Testing/probar-en-navegador.sh
 
 ### Ejercicio 9 — El recorrido v1 → v2 en un dispositivo
 
-Precondición: dispositivo con WebView ≥ 94 que llegue por IP a tu máquina. Reemplazá `<IP>` por esa IP.
+Precondición: dispositivo con WebView ≥ 94 que llegue a tu máquina. Reemplazá `<HOST>` por el nombre con que la alcanza; en Android, el nombre completo, porque no aplica dominios de búsqueda. Si sólo llega por IP, usá `FC_TLS_IPS=<IP>` y `https://<IP>:8099`.
 
 ```bash
 scripts/guion.sh claves --forzar        # sólo si en ESTA carpeta no hay claves/privada (la del ejercicio 6 quedó en la copia)
@@ -417,9 +417,9 @@ scripts/guion.sh publicar v1
 scripts/guion.sh definicion v1
 scripts/guion.sh firmar
 scripts/guion.sh semilla
-FC_TLS_IPS=<IP> scripts/guion.sh tls
+FC_TLS_DNS=<HOST> scripts/guion.sh tls
 scripts/guion.sh servir
-FC_RID=android-x64 FC_URL_CANAL=https://<IP>:8099 scripts/guion.sh apk   # android-arm64 para un teléfono
+FC_RID=android-x64 FC_URL_CANAL=https://<HOST>:8099 scripts/guion.sh apk   # android-arm64 para un teléfono
 scripts/guion.sh dispositivo -H <host> -P <puerto> -s <serie>
 scripts/guion.sh instalar    -H <host> -P <puerto> -s <serie>
 ```
