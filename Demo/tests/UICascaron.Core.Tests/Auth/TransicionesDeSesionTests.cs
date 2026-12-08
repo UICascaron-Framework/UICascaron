@@ -101,7 +101,7 @@ public class TransicionesDeSesionTests
 
     private static bool EvaluadorDeAccionesAbre(EstadoDeSesion estado) =>
         UICascaron.Core.Red.EvaluadorDeAcciones.Evaluar(
-            UICascaron.Core.Red.PoliticaDeAcciones.Buscar("documentos.guardar")!,
+            new UICascaron.Core.Red.PoliticaDeAcciones([]).Buscar("documentos.guardar")!,
             UICascaron.Core.Red.EstadoDeRed.SinRed,
             new SesionInformada(ModoDeSesion.Oidc, estado, null, DesbloqueoLocal.Disponible)).Permitida;
 

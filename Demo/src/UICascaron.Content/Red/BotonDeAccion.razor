@@ -29,7 +29,7 @@
 </span>
 
 @code {
-    /// <summary>Id de la acción en PoliticaDeAcciones («outbox.enviarAhora»…).</summary>
+    /// <summary>Id de la acción declarada (AccionesDelFramework o la app) («outbox.enviarAhora»…).</summary>
     [Parameter, EditorRequired] public string Accion { get; set; } = "";
 
     [Parameter] public string? Texto { get; set; }

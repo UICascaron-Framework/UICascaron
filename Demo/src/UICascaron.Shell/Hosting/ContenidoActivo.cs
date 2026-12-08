@@ -20,5 +20,9 @@ public sealed class ContenidoActivo
         Version = version;
         Directorio = directorio;
         NotasDelArranque = notas;
+        Fijado?.Invoke();
     }
+
+    /// <summary>T1-6 — Se fijó el contenido: la guardia de acciones aplica los endurecimientos de su manifiesto.</summary>
+    public event Action? Fijado;
 }

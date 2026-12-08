@@ -37,7 +37,9 @@ internal static class Empaquetador
         ComprobarSinApiConPermisos(publicado);
 
         var declaracion = LeerDeclaracion(a);
-        var manifiesto = new ManifiestoContenido(version, declaracion.CompatibleConPuente, declaracion.Capabilities, MotorMinimo.DelProducto);
+        ComprobarEndurecimientos(declaracion.Acciones);
+        var manifiesto = new ManifiestoContenido(version, declaracion.CompatibleConPuente, declaracion.Capabilities, MotorMinimo.DelProducto,
+            declaracion.Acciones is { Count: > 0 } acciones ? acciones : null);
         AvisarCapacidadesFueraDelCatalogo(manifiesto.Capabilities);
 
         var archivos = ArchivosPlanos(publicado);
@@ -138,7 +140,8 @@ internal static class Empaquetador
     /// funciones opcionales muestra. Las opciones --puente-piso, --requires y --optional lo reemplazan (para
     /// armar paquetes de prueba, por ejemplo uno que pide una capacidad que el cascarón no tiene).
     /// </summary>
-    private sealed record Declaracion(RangoDeVersion CompatibleConPuente, CapacidadesDelContenido Capabilities);
+    private sealed record Declaracion(RangoDeVersion CompatibleConPuente, CapacidadesDelContenido Capabilities,
+        IReadOnlyDictionary<string, UICascaron.Core.Red.ClaseDeAccion>? Acciones = null);
 
     private static Declaracion LeerDeclaracion(Argumentos a)
     {
@@ -150,7 +153,25 @@ internal static class Empaquetador
         var rango = a.Opcion("puente-piso") is { } piso ? RangoDeVersion.Desde(VersionSemantica.Parse(piso)) : desdeArchivo.CompatibleConPuente;
         var requires = a.Todas("requires").Count > 0 ? LeerCapacidades(a.Todas("requires")) : desdeArchivo.Capabilities.Requires;
         var optional = a.Todas("optional").Count > 0 ? LeerCapacidades(a.Todas("optional")) : desdeArchivo.Capabilities.Optional;
-        return new Declaracion(rango, new CapacidadesDelContenido(requires, optional));
+        return new Declaracion(rango, new CapacidadesDelContenido(requires, optional), desdeArchivo.Acciones);
+    }
+
+    /// <summary>
+    /// T1-6 — Lo que el empaquetador puede rechazar sin conocer la app: un pase a EncolableConDatosVigentes (la clase
+    /// necesita saber qué datos vigilar, y eso sólo lo declara la acción) o relajar una acción del framework. Relajar
+    /// una acción de la app lo detecta el cascarón, que la conoce, y lo deja en la bitácora sin aplicarlo.
+    /// </summary>
+    private static void ComprobarEndurecimientos(IReadOnlyDictionary<string, UICascaron.Core.Red.ClaseDeAccion>? acciones)
+    {
+        if (acciones is null) return;
+        foreach (var (id, clase) in acciones)
+        {
+            if (clase == UICascaron.Core.Red.ClaseDeAccion.EncolableConDatosVigentes)
+                throw new PublicacionRechazada($"acciones: «{id}» no se puede pasar a encolableConDatosVigentes desde el manifiesto");
+            if (UICascaron.Core.Red.AccionesDelFramework.Todas.FirstOrDefault(a => a.Id == id) is { } delFramework
+                && UICascaron.Core.Red.PoliticaDeAcciones.Rigor(clase) < UICascaron.Core.Red.PoliticaDeAcciones.Rigor(delFramework.Clase))
+                throw new PublicacionRechazada($"acciones: «{id}» {delFramework.Clase} → {clase} relaja la clase; el manifiesto sólo puede endurecer");
+        }
     }
 
     /// <summary>«device.info@1.0.0» → id device.info, rango canónico &gt;=1.0.0 &lt;2.0.0 (P3, P12).</summary>

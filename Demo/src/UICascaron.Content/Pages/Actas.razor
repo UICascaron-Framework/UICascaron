@@ -1,0 +1,159 @@
+@page "/actas"
+@using System.Text.Json
+@using UICascaron.Core.Contracts.Puente
+@using UICascaron.Core.Red
+@inject BridgeClient Puente
+@*
+    T1-6, §6.6 del plan — El caso del acta, en chico, para ensayar el evaluador de acciones:
+    - consultar las actas es leer documentos: no es una acción, nunca se bloquea;
+    - «actas.alta» es SoloEnLinea: sin servidor, el botón se deshabilita con su motivo;
+    - «actas.altaConPlan» es EncolableConDatosVigentes: sin red se encola si el plan del día está vigente;
+    - «jornada.terminar» es SoloEnLinea y además exige el outbox vacío;
+    - el cartel «Sin conexión: sólo consulta» aparece cuando las tres de escritura quedan bloqueadas.
+    Las acciones las declara la app (Shell/Hosting/AccionesDeLaPoc.cs); el contenido sólo muestra lo que evaluó el cascarón.
+*@
+
+<PageTitle>UICascaron PoC — Actas</PageTitle>
+
+<h1>Actas</h1>
+<p>Consultar es local. Dar de alta necesita el servidor, salvo con el plan del día vigente: entonces se guarda y se envía después.</p>
+
+<CartelSoloConsulta Acciones="@AccionesDeEscritura" />
+
+@if (_mensaje is not null)
+{
+    <p class="fc-banda @(_error ? "fc-banda--error" : "fc-banda--info")" role="status" data-testid="actas-mensaje">@_mensaje</p>
+}
+
+<section class="fc-tarjeta" aria-labelledby="titulo-plan">
+    <h2 id="titulo-plan">Plan del día</h2>
+    <p data-testid="plan-estado">
+        @if (_plan is null)
+        {
+            <span>Sin bajar.</span>
+        }
+        else
+        {
+            <span>Versión @_plan.Version, bajado a las @_plan.BajadoEl.ToLocalTime().ToString("HH:mm").</span>
+        }
+    </p>
+    <BotonDeAccion Accion="@AccionesDelFramework.ActualizarReferencias" Texto="Bajar el plan" TestId="plan-bajar"
+                   Ocupado="@_ocupado" Deshabilitado="@_ocupado" OnClick="BajarPlanAsync" />
+</section>
+
+<section class="fc-tarjeta" aria-labelledby="titulo-nueva">
+    <h2 id="titulo-nueva">Nueva acta</h2>
+    <label class="fc-campo">
+        <span class="fc-campo__etiqueta">Dominio</span>
+        <input class="fc-input" @bind="_dominio" data-testid="acta-dominio" maxlength="10" />
+    </label>
+    <div class="fc-acciones">
+        <BotonDeAccion Accion="actas.alta" Texto="Dar de alta" TestId="acta-alta"
+                       Ocupado="@_ocupado" Deshabilitado="@(_ocupado || string.IsNullOrWhiteSpace(_dominio))" OnClick="() => AltaAsync(AltaDeActa)" />
+        <BotonDeAccion Accion="actas.altaConPlan" Texto="Dar de alta según el plan" TestId="acta-alta-plan" Clase="fc-boton fc-boton--secundario"
+                       Ocupado="@_ocupado" Deshabilitado="@(_ocupado || string.IsNullOrWhiteSpace(_dominio))" OnClick="() => AltaAsync(AltaDeActaConPlan)" />
+    </div>
+</section>
+
+<section class="fc-tarjeta" aria-labelledby="titulo-lista">
+    <h2 id="titulo-lista">Actas del teléfono</h2>
+    <p data-testid="actas-cantidad">Actas: <strong>@_actas.Count</strong></p>
+    @if (_actas.Count > 0)
+    {
+        <ul class="fc-lista" data-testid="actas-lista">
+            @foreach (var acta in _actas)
+            {
+                <li>@Dominio(acta) <span class="fc-chip">@Estado(acta)</span></li>
+            }
+        </ul>
+    }
+</section>
+
+<section class="fc-tarjeta" aria-labelledby="titulo-jornada">
+    <h2 id="titulo-jornada">Jornada</h2>
+    <BotonDeAccion Accion="jornada.terminar" Texto="Terminé la jornada" TestId="jornada-terminar"
+                   Ocupado="@_ocupado" Deshabilitado="@_ocupado" OnClick="TerminarAsync" />
+</section>
+
+@code {
+    private const string AltaDeActa = "actas.alta";
+    private const string AltaDeActaConPlan = "actas.altaConPlan";
+    private const string ColeccionDeActas = "actas";
+
+    private static readonly IReadOnlyList<string> AccionesDeEscritura = [AltaDeActa, AltaDeActaConPlan, "jornada.terminar"];
+
+    private IReadOnlyList<Documento> _actas = [];
+    private ConjuntoDeReferencia? _plan;
+    private string _dominio = "";
+    private string? _mensaje;
+    private bool _error;
+    private bool _ocupado;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        try
+        {
+            _actas = await Puente.ListDocumentsAsync(ColeccionDeActas);
+            _plan = await Puente.ObtenerReferenciaAsync("plan");
+        }
+        catch (BridgeException excepcion)
+        {
+            Avisar(excepcion.Message, error: true);
+        }
+    }
+
+    private async Task BajarPlanAsync() => await HacerAsync(async () =>
+    {
+        var r = await Puente.ActualizarReferenciaAsync("plan");
+        if (r.Conjunto is null) Avisar(r.Motivo ?? "No se pudo bajar el plan.", error: true);
+        else Avisar($"Plan versión {r.Conjunto.Version} bajado.");
+    });
+
+    private async Task AltaAsync(string accion) => await HacerAsync(async () =>
+    {
+        var id = Guid.NewGuid().ToString();
+        var r = await Puente.EjecutarAccionAsync(accion, ColeccionDeActas, id, new { dominio = _dominio.Trim().ToUpperInvariant(), tomadaEl = DateTimeOffset.UtcNow });
+        if (r.Encolada) Avisar($"Acta guardada: se envía cuando haya conexión{ConPlan(r)}.");
+        else if (r.Aceptada) Avisar($"Acta dada de alta{ConPlan(r)}.");
+        else Avisar(r.Motivo ?? "No se pudo dar de alta.", error: true);
+        if (r.Encolada || r.Aceptada) _dominio = "";
+    });
+
+    private async Task TerminarAsync() => await HacerAsync(async () =>
+    {
+        var r = await Puente.EjecutarAccionAsync("jornada.terminar", "jornadas", Guid.NewGuid().ToString(), new { terminadaEl = DateTimeOffset.UtcNow });
+        Avisar(r.Aceptada ? "Jornada terminada." : r.Motivo ?? "No se pudo terminar la jornada.", error: !r.Aceptada);
+    });
+
+    private async Task HacerAsync(Func<Task> accion)
+    {
+        _ocupado = true;
+        try
+        {
+            await accion();
+        }
+        catch (BridgeException excepcion)
+        {
+            // AccionBloqueada: el botón ya debería estar deshabilitado; si el estado cambió en el medio, el cascarón la frena igual.
+            Avisar(excepcion.Message, error: true);
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+        await CargarAsync();
+    }
+
+    private void Avisar(string mensaje, bool error = false) => (_mensaje, _error) = (mensaje, error);
+
+    private static string ConPlan(ResultadoDeAccion r) =>
+        r.VersionesDeReferencia.TryGetValue("plan", out var v) ? $" (con el plan versión {v})" : "";
+
+    private static string Dominio(Documento d) =>
+        d.Json.ValueKind == JsonValueKind.Object && d.Json.TryGetProperty("dominio", out var v) ? v.GetString() ?? "?" : "?";
+
+    // El documento local de un acta encolada existe desde que se guardó; el estado de envío está en el outbox.
+    private static string Estado(Documento d) => "en el teléfono";
+}

@@ -55,7 +55,13 @@ public static class MauiProgram
 
         // Folio 038, borrador §6–§7 — Red combinada y política de acciones (Shell/Red/, DISENO §2 y §4).
         s.AddSingleton<IMonitorDeRed, MonitorDeRed>();
+        // T1-6 — Las acciones del negocio las declara la app (acá, las de la PoC) y los datos de referencia los guarda
+        // el cascarón. Una app hecha con la plantilla cambia AccionesDeLaPoc.Declarar() por las suyas.
+        s.AddSingleton(TimeProvider.System);
+        s.AddSingleton(AccionesDeLaPoc.Declarar());
+        s.AddSingleton<AlmacenDeReferencias>();
         s.AddSingleton<IGuardiaDeAcciones, GuardiaDeAcciones>();
+        s.AddSingleton<AtencionDeAcciones>();
         s.AddSingleton<AtencionDeRed>();
 
         // Folio 038, P4 — Sesión: OIDC + PKCE y desbloqueo con la seguridad del teléfono (Shell/Auth/, DISENO §3).

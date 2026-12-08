@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "datos": {
+    "fecha": "2026-12-08",
+    "descripcion": "Plan del día de la PoC: los dominios que se controlan hoy.",
+    "dominios": ["AB123CD", "AC456EF", "AD789GH"]
+  }
+}

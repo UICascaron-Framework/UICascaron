@@ -30,7 +30,10 @@ public interface IMonitorDeRed
 /// </summary>
 public interface IGuardiaDeAcciones
 {
-    /// <summary>Todas las acciones de <see cref="PoliticaDeAcciones"/>, evaluadas ahora.</summary>
+    /// <summary>T1-6 — La política vigente: la de la app, con los endurecimientos del manifiesto del contenido activo.</summary>
+    PoliticaDeAcciones Politica { get; }
+
+    /// <summary>Todas las acciones de <see cref="Politica"/>, evaluadas ahora.</summary>
     IReadOnlyList<EvaluacionDeAccion> EvaluarTodas();
 
     /// <summary>Una acción por id. Lanza KeyNotFoundException si no está declarada.</summary>

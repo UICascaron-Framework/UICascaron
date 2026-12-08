@@ -1,0 +1,46 @@
+@using UICascaron.Core.Red
+@implements IDisposable
+@inject EstadoDeRedDelContenido RedDelContenido
+@*
+    T1-6, faltante 5 de §6.6 — «Sin conexión: sólo consulta». La granularidad es por acción, no por pantalla: la
+    pantalla dice cuáles son sus acciones de escritura y el cartel aparece cuando TODAS quedaron bloqueadas. Se deriva
+    de la evaluación del cascarón (actions.policy / actions.changed); el contenido no decide.
+    Mientras no llegó ninguna evaluación, no se muestra: el cascarón igual evalúa cada acción al recibirla.
+*@
+@if (SoloConsulta)
+{
+    <div class="fc-aviso fc-aviso--solo-consulta" role="status" data-testid="cartel-solo-consulta">
+        <strong>@Titulo</strong>
+        @if (Motivos.Count > 0)
+        {
+            <span class="fc-aviso__detalle">@string.Join(" · ", Motivos)</span>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Las acciones de escritura de la pantalla (ids declarados por el framework o por la app).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Acciones { get; set; } = [];
+
+    /// <summary>El texto del cartel. Por defecto el de §6.6.</summary>
+    [Parameter] public string Titulo { get; set; } = "Sin conexión: sólo consulta";
+
+    private IReadOnlyList<EvaluacionDeAccion> Evaluadas =>
+        [.. Acciones.Select(RedDelContenido.Evaluacion).OfType<EvaluacionDeAccion>()];
+
+    /// <summary>Todas las de escritura llegaron evaluadas y ninguna está permitida.</summary>
+    private bool SoloConsulta => Acciones.Count > 0 && Evaluadas.Count == Acciones.Count && Evaluadas.All(e => !e.Permitida);
+
+    private IReadOnlyList<string> Motivos =>
+        [.. Evaluadas.Select(e => e.Motivo).OfType<string>().Distinct(StringComparer.Ordinal)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        RedDelContenido.Cambio += AlCambiar;
+        await RedDelContenido.IniciarAsync();
+    }
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => RedDelContenido.Cambio -= AlCambiar;
+}
