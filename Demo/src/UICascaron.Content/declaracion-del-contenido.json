@@ -1,5 +1,5 @@
 {
-  "compatibleConPuente": ">=1.1.0 <2.0.0",
+  "compatibleConPuente": ">=1.4.0 <2.0.0",
   "capabilities": {
     "requires": [],
     "optional": [

@@ -131,24 +131,32 @@
             return { conjunto: c };
         },
         'referencias.get': p => ({ conjunto: datos.referencias[p.conjunto] || null }),
+        // Como AtencionDeAcciones: las encolables SIEMPRE van al outbox (con servidor, el «sincronizador» las manda
+        // enseguida); SoloEnLinea responde aceptada. La clave es de la ejecución (la del contenido o una nueva).
         'acciones.ejecutar': p => {
             const a = politica().find(x => x.accion === p.accion);
             if (!a || !a.deLaApp) throw new ErrorDelPuente(-32602, '«' + p.accion + '» no es una acción declarada por la app.');
+            if (String(p.coleccion).startsWith('_')) throw new ErrorDelPuente(-32602, 'La colección «' + p.coleccion + '» es del cascarón.');
             const e = evaluar(a);
             if (!e.permitida) throw new ErrorDelPuente(-32005, e.motivo);
+            const clave = p.claveIdempotencia || crypto.randomUUID();
             const versiones = {};
             for (const v of (a.vigencias || [])) if (datos.referencias[v.conjunto]) versiones[v.conjunto] = datos.referencias[v.conjunto].version;
-            coleccion(p.coleccion)[p.id] = { coleccion: p.coleccion, id: p.id, versionDeForma: 1, version: 1, json: p.datos };
-            const encolable = a.clase === 'encolable' || a.clase === 'encolableConDatosVigentes';
-            if (encolable && e.quedaPendiente) {
-                datos.outbox.push({ claveIdempotencia: p.id, accion: p.accion, versionesDeReferencia: versiones });
+            const resultado = (encolada, aceptada, motivo) => ({ resultado: Object.assign(
+                { accion: p.accion, claveIdempotencia: clave, encolada: encolada, aceptada: aceptada, versionesDeReferencia: versiones }, motivo ? { motivo: motivo } : {}) });
+            if (a.clase === 'encolable' || a.clase === 'encolableConDatosVigentes') {
+                if (datos.outbox.some(f => f.claveIdempotencia === clave)) return resultado(false, false, 'Ya había un envío con esa clave: no se encoló otra vez');
+                coleccion(p.coleccion)[p.id] = { coleccion: p.coleccion, id: p.id, versionDeForma: 1, version: 1, json: p.datos };
+                datos.outbox.push({ claveIdempotencia: clave, accion: p.accion, versionesDeReferencia: versiones });
                 guardar();
                 emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: 0 });
+                if (!e.quedaPendiente) setTimeout(vaciarOutbox, 300);   // con servidor y sesión, sale enseguida
                 emitirAcciones();
-                return { resultado: { accion: p.accion, claveIdempotencia: p.id, encolada: true, aceptada: false, versionesDeReferencia: versiones } };
+                return resultado(true, false);
             }
+            coleccion(p.coleccion)[p.id] = { coleccion: p.coleccion, id: p.id, versionDeForma: 1, version: 1, json: p.datos };
             guardar();
-            return { resultado: { accion: p.accion, claveIdempotencia: p.id, encolada: false, aceptada: true, versionesDeReferencia: versiones } };
+            return resultado(false, true);
         },
 
         // --- Folio 038: sesión (sección del constructor de autenticación) -----------------------------------
@@ -204,7 +212,17 @@
     // rechaza con AccionBloqueada (-32005) aunque el contenido no haya deshabilitado el botón.
     const metodosDeAccion = { 'documents.put': 'documentos.guardar', 'documents.delete': 'documentos.guardar',
         'encuestas.enqueueRespuesta': 'formulario.enviar', 'outbox.sendNow': 'outbox.enviarAhora', 'auth.signIn': 'sesion.ingresar',
-        'auth.signInWithPassword': 'sesion.ingresar' };
+        'auth.signInWithPassword': 'sesion.ingresar', 'referencias.actualizar': 'referencias.actualizar' };
+    // T1-6 — Las colecciones que empiezan con «_» son del cascarón (como DespachadorDelPuente).
+    for (const metodo of ['documents.put', 'documents.delete']) {
+        const ejecutar = metodos[metodo];
+        metodos[metodo] = p => {
+            if (String(p.coleccion).startsWith('_')) throw new ErrorDelPuente(-32602, 'La colección «' + p.coleccion + '» es del cascarón: el contenido no la escribe.');
+            return ejecutar(p);
+        };
+    }
+    // T1-6 — Como la guardia: una vez por minuto se reevalúa, para que una vigencia que vence se note sola.
+    setInterval(() => emitirAcciones(), 60000);
     for (const [metodo, accion] of Object.entries(metodosDeAccion)) {
         const ejecutar = metodos[metodo];
         metodos[metodo] = p => {
@@ -248,8 +266,10 @@
         const sinServidor = red === 'sinRed' ? 'Sin conexión' : 'El servidor no responde';
         const sinEntrada = s.estado === 'bloqueada' ? 'Desbloqueá la app'
             : s.estado === 'ingresando' ? 'Completá el ingreso en el navegador' : 'Ingresá con tu cuenta';
+        // En el puente, encolableConDatosVigentes se informa como encolable (compatibilidad con contenidos < 1.4).
+        const clase = a.clase === 'encolableConDatosVigentes' ? 'encolable' : a.clase;
         const r = (permitida, quedaPendiente, motivo) =>
-            Object.assign({ accion: a.accion, clase: a.clase, permitida: permitida, quedaPendiente: quedaPendiente }, motivo ? { motivo: motivo } : {});
+            Object.assign({ accion: a.accion, clase: clase, permitida: permitida, quedaPendiente: quedaPendiente }, motivo ? { motivo: motivo } : {});
 
         if (a.accion === 'sesion.ingresar') {
             if (dispositivo) return r(false, false, 'Esta app no usa cuenta');
@@ -262,6 +282,7 @@
         for (const v of (a.vigencias || [])) {
             const c = datos.referencias[v.conjunto];
             if (!c) return r(false, false, 'Faltan los datos de «' + v.conjunto + '»: bajalos con conexión');
+            if (Date.parse(c.bajadoEl) - Date.now() > 60000) return r(false, false, 'La hora del teléfono cambió: actualizá los datos con conexión');
             if (Date.now() - Date.parse(c.bajadoEl) > v.minutos * 60000) return r(false, false, 'Los datos de «' + v.conjunto + '» vencieron: actualizalos con conexión');
         }
         if (a.outboxVacio && datos.outbox.length > 0)

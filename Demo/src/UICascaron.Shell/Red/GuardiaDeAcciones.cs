@@ -16,10 +16,16 @@ namespace UICascaron.Shell.Red;
 ///
 /// T1-6 (§6.6 del plan):
 /// - la política es la de ESTA app (<see cref="AccionesDeLaApp"/>), con los endurecimientos del manifiesto del
-///   contenido activo; lo que el manifiesto pide y no se puede aplicar (relajar, por ejemplo) queda en la bitácora;
-/// - el evaluador recibe además los conjuntos de referencia bajados y los envíos pendientes del usuario. Esos datos
-///   se leen de la base y se guardan acá: se refrescan cuando se baja un conjunto, cuando cambia el conteo del
-///   outbox, cuando se fija el contenido y una vez por minuto (para que una vigencia que vence se note sola).
+///   contenido activo; lo que el manifiesto pide y no se puede aplicar (relajar, una clase desconocida) queda en la bitácora;
+/// - el evaluador recibe además los conjuntos de referencia bajados y los envíos pendientes del usuario. Se leen de la
+///   base y se guardan acá: se refrescan al bajar un conjunto, al encolar, cuando cambia el conteo del outbox o la
+///   sesión, y una vez por minuto (así una vigencia que vence se nota sola). Mientras no se contaron los pendientes,
+///   una acción con OutboxVacio queda bloqueada;
+/// - antes de EJECUTAR una acción con OutboxVacio, los pendientes se vuelven a contar en la base
+///   (<see cref="EvaluarAlEjecutarAsync"/>): el doble cerrojo no decide con un conteo viejo.
+///
+/// Los avisos se serializan (<c>_emision</c>): calcular, comparar con lo último emitido y emitir van juntos, para que
+/// una evaluación vieja nunca salga después de una nueva.
 ///
 /// La regla vive en la función pura <see cref="EvaluadorDeAcciones.Evaluar(AccionDeclarada, EstadoDeRed, SesionInformada, ContextoDeAcciones)"/>
 /// (Core, probada en Core.Tests/Red); esta clase sólo le pasa el estado del momento y avisa cuando algo cambió.
@@ -27,6 +33,7 @@ namespace UICascaron.Shell.Red;
 public sealed class GuardiaDeAcciones : IGuardiaDeAcciones, IDisposable
 {
     private readonly Lock _cerrojo = new();
+    private readonly Lock _emision = new();
     private readonly PoliticaDeAcciones _deLaApp;
     private readonly AlmacenDeReferencias _referencias;
     private readonly IDb _db;
@@ -34,7 +41,7 @@ public sealed class GuardiaDeAcciones : IGuardiaDeAcciones, IDisposable
     private readonly ITimer _cadaMinuto;
     private PoliticaDeAcciones _politica;
     private IReadOnlyDictionary<string, EstadoDeConjunto> _conjuntos = new Dictionary<string, EstadoDeConjunto>();
-    private int _pendientes;
+    private int? _pendientes;   // null = todavía no se contaron
     private IReadOnlyList<EvaluacionDeAccion> _ultima = [];
 
     public GuardiaDeAcciones(
@@ -53,20 +60,21 @@ public sealed class GuardiaDeAcciones : IGuardiaDeAcciones, IDisposable
         _reloj = reloj;
         _ultima = EvaluarTodas();
 
-        // Cambia la red o la sesión: se reevalúa todo y, si algo cambió, se avisa (al contenido, por actions.changed).
+        // Cambia la red o la sesión: se reevalúa ya y, si algo cambió, se avisa (al contenido, por actions.changed).
         red.Cambio += _ => Avisar();
-        sesion.Cambio += s => RefrescarEnSegundoPlano();   // el dueño visible cambia los pendientes que cuentan
-        referencias.Cambio += c => RefrescarEnSegundoPlano();
+        sesion.Cambio += _ => { Avisar(); RefrescarEnSegundoPlano(); };   // el dueño visible cambia qué pendientes cuentan
+        referencias.Cambio += _ => RefrescarEnSegundoPlano();
         sincronizador.ConteoCambiado += (pendientes, _) => { lock (_cerrojo) _pendientes = pendientes; Avisar(); };
         contenido.Fijado += AplicarManifiesto;
         if (contenido.Directorio is not null) AplicarManifiesto();
-        _cadaMinuto = reloj.CreateTimer(_ => Avisar(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        // Cada minuto: relee la base (si una lectura anterior falló, se recupera) y reevalúa las vigencias.
+        _cadaMinuto = reloj.CreateTimer(_ => RefrescarEnSegundoPlano(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         RefrescarEnSegundoPlano();
 
         void AplicarManifiesto()
         {
             var manifiesto = LeerManifiesto(contenido.Directorio);
-            var (endurecida, ignoradosDelManifiesto) = _deLaApp.Endurecer(manifiesto?.Acciones);
+            var (endurecida, ignoradosDelManifiesto) = _deLaApp.EndurecerDesdeTexto(manifiesto?.Acciones);
             foreach (var i in ignoradosDelManifiesto) Bitacora.Log("acciones: el manifiesto pidió y no se aplicó — " + i);
             lock (_cerrojo) _politica = endurecida;
             Avisar();
@@ -98,24 +106,41 @@ public sealed class GuardiaDeAcciones : IGuardiaDeAcciones, IDisposable
             Red.Actual.Estado, Sesion.Actual, contexto);
     }
 
+    public async Task<EvaluacionDeAccion> EvaluarAlEjecutarAsync(string accion)
+    {
+        var (politica, contexto) = Instantanea();
+        var declarada = politica.Buscar(accion) ?? throw new KeyNotFoundException($"La acción «{accion}» no está declarada.");
+        if (declarada.Requisitos.OutboxVacio)
+        {
+            var (pendientes, _) = await _db.ContarOutboxDeAsync(Sesion.DuenoVisible);
+            lock (_cerrojo) _pendientes = pendientes;
+            contexto = contexto with { PendientesDelOutbox = pendientes };
+        }
+        return EvaluadorDeAcciones.Evaluar(declarada, Red.Actual.Estado, Sesion.Actual, contexto);
+    }
+
     /// <summary>Lee de la base los conjuntos de referencia y los pendientes del usuario, y reevalúa.</summary>
     public async Task RefrescarAsync()
     {
         try
         {
             var conjuntos = await _referencias.EstadosAsync();
-            var (pendientes, _) = await _db.ContarOutboxDeAsync(Sesion.DuenoVisible);
-            lock (_cerrojo)
-            {
-                _conjuntos = conjuntos;
-                _pendientes = pendientes;
-            }
-            Avisar();
+            lock (_cerrojo) _conjuntos = conjuntos;
         }
         catch (Exception ex)
         {
-            Bitacora.Error("acciones: refrescar el contexto", ex);
+            Bitacora.Error("acciones: leer los conjuntos de referencia", ex);
         }
+        try
+        {
+            var (pendientes, _) = await _db.ContarOutboxDeAsync(Sesion.DuenoVisible);
+            lock (_cerrojo) _pendientes = pendientes;
+        }
+        catch (Exception ex)
+        {
+            Bitacora.Error("acciones: contar los pendientes", ex);
+        }
+        Avisar();
     }
 
     public void Dispose() => _cadaMinuto.Dispose();
@@ -130,15 +155,17 @@ public sealed class GuardiaDeAcciones : IGuardiaDeAcciones, IDisposable
 
     private void Avisar()
     {
-        var ahora = EvaluarTodas();
-        lock (_cerrojo)
+        // Calcular, comparar y emitir bajo el mismo cerrojo de emisión: el orden de lo emitido es el de lo calculado.
+        // Emitir sólo encola en el hilo principal, así que sostener el cerrojo es corto.
+        lock (_emision)
         {
+            var ahora = EvaluarTodas();
             if (ahora.SequenceEqual(_ultima)) return;   // records: compara por valor
             _ultima = ahora;
+            Bitacora.Log("acciones: " + string.Join(", ", ahora.Select(e => $"{e.Accion}={(e.Permitida ? e.QuedaPendiente ? "pendiente" : "sí" : "no")}")));
+            Cambio?.Invoke(ahora);
+            Emisor.Emitir("actions.changed", new { acciones = ahora });
         }
-        Bitacora.Log("acciones: " + string.Join(", ", ahora.Select(e => $"{e.Accion}={(e.Permitida ? e.QuedaPendiente ? "pendiente" : "sí" : "no")}")));
-        Cambio?.Invoke(ahora);
-        Emisor.Emitir("actions.changed", new { acciones = ahora });
     }
 
     private static ManifiestoContenido? LeerManifiesto(string? directorio)

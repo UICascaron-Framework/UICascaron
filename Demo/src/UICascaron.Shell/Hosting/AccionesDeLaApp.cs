@@ -40,7 +40,7 @@ public static class AccionesDeLaPoc
             "Dar de alta un acta según el plan del día: sin red se encola si el plan está vigente.",
             new RequisitosDeAccion([new VigenciaRequerida("plan", VigenciaDelPlan)])),
         new(TerminarJornada, ClaseDeAccion.SoloEnLinea, [],
-            "«Terminé»: sólo con conexión y con todo lo propio ya enviado.",
+            "«Terminé»: sólo con conexión y sin envíos propios pendientes (las cartas muertas se ven aparte y no lo frenan).",
             new RequisitosDeAccion(OutboxVacio: true))
     ]);
 }

@@ -96,8 +96,8 @@ public static class TablaDeMetodos
 
         // --- Acciones de la app y datos de referencia (T1-6, §6.6 del plan; puente 1.4) ---
         new("acciones.ejecutar",
-            "Ejecuta una acción que declaró la app («actas.alta»…). El cascarón la evalúa: si no está permitida, AccionBloqueada. Encolable (y EncolableConDatosVigentes) guarda el documento y su fila del outbox en la misma transacción; SoloEnLinea y SoloWiFi la envían ya y guardan el documento si el servidor la acepta. Lo que se envía lleva las versiones de los datos de referencia que la acción declara.",
-            [C("accion", "string"), C("coleccion", "string"), C("id", "string"), C("datos", "json")],
+            "Ejecuta una acción que declaró la app («actas.alta»…). El cascarón la evalúa: si no está permitida, AccionBloqueada. Encolable (y EncolableConDatosVigentes) guarda el documento y su fila del outbox en la misma transacción; SoloEnLinea y SoloWiFi la envían ya y guardan el documento si el servidor la acepta. Lo que se envía lleva las versiones de los datos de referencia que la acción declara. «claveIdempotencia»: si falta, la genera el cascarón y la devuelve; para reintentar una SoloEnLinea que no se pudo confirmar, el contenido la vuelve a mandar y el servidor no duplica.",
+            [C("accion", "string"), C("coleccion", "string"), C("id", "string"), C("datos", "json"), C("claveIdempotencia", "string", opcional: true)],
             [C("resultado", "ResultadoDeAccion")]),
 
         new("referencias.actualizar",

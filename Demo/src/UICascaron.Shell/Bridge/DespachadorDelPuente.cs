@@ -75,7 +75,7 @@ public sealed class DespachadorDelPuente(
                     ? deLaApp
                     : throw new ArgumentException($"«{Texto(parametros, "accion")}» no es una acción declarada por la app.")
                 : guardia.Politica.DelMetodo(pedido.Method);
-            if (accion is not null && guardia.Evaluar(accion.Id) is { Permitida: false } evaluacion)
+            if (accion is not null && await guardia.EvaluarAlEjecutarAsync(accion.Id) is { Permitida: false } evaluacion)
                 return Responder(Bloqueada(id, evaluacion));
 
             var resultado = await ResolverAsync(pedido.Method, parametros);
@@ -253,7 +253,11 @@ public sealed class DespachadorDelPuente(
 
         var encolada = await db.GuardarYEncolarAsync(documento, fila);
         Bitacora.Log($"outbox: {(encolada ? "encolada" : "ya estaba")} {envio.ClaveIdempotencia} ({envio.EncuestaId} v{envio.VersionDefinicion})");
-        if (encolada) sincronizador.Despertar();
+        if (encolada)
+        {
+            sincronizador.Despertar();
+            await guardia.RefrescarAsync();   // T1-6: un «terminé» no puede pasar con esta fila recién encolada
+        }
         return new { claveIdempotencia = envio.ClaveIdempotencia, encolada };
     }
 

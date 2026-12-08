@@ -77,7 +77,9 @@ public class EvaluadorDeAccionesTests
         foreach (var (accion, red, _, sesion) in Matriz())
         {
             var e = EvaluadorDeAcciones.Evaluar(accion, red, sesion);
-            Assert.That((e.Accion, e.Clase), Is.EqualTo((accion.Id, accion.Clase)));
+            // T1-6 — EncolableConDatosVigentes viaja como Encolable (compatibilidad del puente con contenidos < 1.4).
+            var informada = accion.Clase == ClaseDeAccion.EncolableConDatosVigentes ? ClaseDeAccion.Encolable : accion.Clase;
+            Assert.That((e.Accion, e.Clase), Is.EqualTo((accion.Id, informada)));
         }
     }
 

@@ -30,6 +30,11 @@
           "nombre": "datos",
           "tipo": "json",
           "opcional": false
+        },
+        {
+          "nombre": "claveIdempotencia",
+          "tipo": "string",
+          "opcional": true
         }
       ],
       "respuesta": [

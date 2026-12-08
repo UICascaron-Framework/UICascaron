@@ -9,8 +9,10 @@ public sealed partial class BridgeClient
     /// acciones.ejecutar — Una acción que declaró la app. Si el cascarón no la permite ahora, BridgeException con
     /// AccionBloqueada (el botón ya debería estar deshabilitado: es el doble cerrojo).
     /// </summary>
-    public async Task<ResultadoDeAccion> EjecutarAccionAsync(string accion, string coleccion, string id, object datos) =>
-        (await CallAsync<ResultadoDeEjecutar>("acciones.ejecutar", new { accion, coleccion, id, datos })).Resultado;
+    /// <param name="clave">De idempotencia. Null: la genera el cascarón y la devuelve en el resultado. Para reintentar una
+    /// SoloEnLinea que no se pudo confirmar, se manda la misma: el servidor no la duplica.</param>
+    public async Task<ResultadoDeAccion> EjecutarAccionAsync(string accion, string coleccion, string id, object datos, string? clave = null) =>
+        (await CallAsync<ResultadoDeEjecutar>("acciones.ejecutar", clave is null ? new { accion, coleccion, id, datos } : (object)new { accion, coleccion, id, datos, claveIdempotencia = clave })).Resultado;
 
     /// <summary>referencias.actualizar — Baja un conjunto (SoloEnLinea). Conjunto null y Motivo si el servidor no lo dio.</summary>
     public Task<ConjuntoActualizado> ActualizarReferenciaAsync(string conjunto) =>

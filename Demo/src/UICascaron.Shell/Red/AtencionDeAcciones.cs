@@ -42,26 +42,34 @@ public sealed class AtencionDeAcciones(
     /// la manda cuando haya red y sesión. SoloEnLinea y SoloWiFi: se manda ya; el documento se guarda sólo si el
     /// servidor la acepta. SoloLocal: sólo se guarda. En todos los casos lo enviado lleva las versiones de los datos de
     /// referencia que la acción declara (faltante 3).
+    ///
+    /// La clave de idempotencia es de cada EJECUCIÓN, no del documento: dos acciones sobre la misma acta (alta y
+    /// anulación) son dos filas. Si el contenido no la manda, la genera el cascarón y la devuelve. Para reintentar una
+    /// SoloEnLinea que no se pudo confirmar (el servidor pudo haberla recibido), el contenido manda la misma clave y el
+    /// servidor responde «repetida» sin duplicar.
     /// </summary>
     private async Task<object> EjecutarAsync(JsonElement p, CancellationToken ct)
     {
         var id = Texto(p, "accion");
         var coleccion = Texto(p, "coleccion");
-        var clave = Texto(p, "id");
+        var idDelDocumento = Texto(p, "id");
+        var clave = p.TryGetProperty("claveIdempotencia", out var c) && c.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(c.GetString())
+            ? c.GetString()!
+            : Guid.NewGuid().ToString();
         var datos = p.GetProperty("datos");
         if (AlmacenDeReferencias.EsReservada(coleccion))
             throw new ArgumentException($"La colección «{coleccion}» es del cascarón.");
 
         var accion = guardia.Politica.Buscar(id) ?? throw new KeyNotFoundException($"La acción «{id}» no está declarada.");
         var versiones = await VersionesAsync(accion, ct);
-        var envio = new EnvioDeAccion(id, coleccion, clave, contenido.Version?.ToString() ?? "", versiones, datos);
+        var envio = new EnvioDeAccion(id, coleccion, idDelDocumento, clave, contenido.Version?.ToString() ?? "", versiones, datos);
         var payload = JsonDelContrato.Escribir(envio);
-        var documento = new FilaDeDocumento { Coleccion = coleccion, Id = clave, VersionDeForma = 1, Json = datos.GetRawText() };
+        var documento = new FilaDeDocumento { Coleccion = coleccion, Id = idDelDocumento, VersionDeForma = 1, Json = datos.GetRawText() };
 
         switch (accion.Clase)
         {
             case ClaseDeAccion.SoloLocal:
-                await db.GuardarDocumentoAsync(coleccion, clave, 1, documento.Json, null, ct);
+                await db.GuardarDocumentoAsync(coleccion, idDelDocumento, 1, documento.Json, null, ct);
                 return new { resultado = new ResultadoDeAccion(id, clave, false, true, versiones) };
 
             case ClaseDeAccion.Encolable:
@@ -72,7 +80,7 @@ public sealed class AtencionDeAcciones(
                     ClaveIdempotencia = clave,
                     Dueno = await sesion.ObtenerDuenoAsync(),   // P4
                     Accion = ClienteDelReceptor.PrefijoDeAccion + id,
-                    Entidad = $"{coleccion}/{clave}",
+                    Entidad = $"{coleccion}/{idDelDocumento}",   // P5: el orden es por documento
                     VersionPayload = 1,
                     VersionContenido = envio.VersionContenido,
                     Payload = payload,
@@ -80,7 +88,10 @@ public sealed class AtencionDeAcciones(
                 };
                 var encolada = await db.GuardarYEncolarAsync(documento, fila, ct);
                 Bitacora.Log($"acciones: {id} {(encolada ? "encolada" : "ya estaba")} {clave} ({Versiones(versiones)})");
-                if (encolada) sincronizador.Despertar();
+                if (!encolada)
+                    return new { resultado = new ResultadoDeAccion(id, clave, false, false, versiones, "Ya había un envío con esa clave: no se encoló otra vez") };
+                sincronizador.Despertar();
+                await guardia.RefrescarAsync();   // un «terminé» no puede pasar con esta fila recién encolada
                 return new { resultado = new ResultadoDeAccion(id, clave, true, false, versiones) };
             }
 
@@ -93,7 +104,7 @@ public sealed class AtencionDeAcciones(
                 if (resultado != ResultadoDeEnvio.Aceptada)
                     return new { resultado = new ResultadoDeAccion(id, clave, false, false, versiones,
                         resultado == ResultadoDeEnvio.Rechazada ? "El servidor la rechazó: " + detalle : "No se pudo enviar: " + detalle) };
-                await db.GuardarDocumentoAsync(coleccion, clave, 1, documento.Json, null, ct);
+                await db.GuardarDocumentoAsync(coleccion, idDelDocumento, 1, documento.Json, null, ct);
                 return new { resultado = new ResultadoDeAccion(id, clave, false, true, versiones) };
             }
         }

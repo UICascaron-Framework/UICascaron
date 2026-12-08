@@ -24,11 +24,14 @@ public sealed record ConjuntoDelServidor(int Version, JsonElement Datos);
 /// <c>versionDefinicion</c>: además de la versión de contenido, lleva las versiones de los datos de referencia que la
 /// acción declara, para que el servidor decida con ellas si la acepta, la acepta con observación o la rechaza.
 /// </summary>
-/// <param name="ClaveIdempotencia">El receptor deduplica por ella (P13.6). Es también el id del documento local.</param>
+/// <param name="ClaveIdempotencia">De cada ejecución: el receptor deduplica por ella (P13.6).</param>
+/// <param name="IdDelDocumento">El documento local que la acción crea o cambia (dos acciones sobre la misma acta llevan
+/// el mismo id y claves distintas).</param>
 /// <param name="VersionesDeReferencia">Conjunto → versión con que se tomó. Vacío si la acción no declara datos.</param>
 public sealed record EnvioDeAccion(
     string Accion,
     string Coleccion,
+    string IdDelDocumento,
     string ClaveIdempotencia,
     string VersionContenido,
     IReadOnlyDictionary<string, int> VersionesDeReferencia,

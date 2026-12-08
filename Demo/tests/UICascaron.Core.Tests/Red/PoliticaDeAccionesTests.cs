@@ -23,7 +23,7 @@ public class PoliticaDeAccionesTests
 
     private static readonly AccionDeclarada Terminar = DeLaApp("jornada.terminar", ClaseDeAccion.SoloEnLinea, new RequisitosDeAccion(OutboxVacio: true));
 
-    private static ContextoDeAcciones Contexto(TimeSpan? planBajadoHace = null, int pendientes = 0) =>
+    private static ContextoDeAcciones Contexto(TimeSpan? planBajadoHace = null, int? pendientes = 0) =>
         new(Ahora,
             planBajadoHace is { } hace
                 ? new Dictionary<string, EstadoDeConjunto> { ["plan"] = new("plan", 3, Ahora - hace) }
@@ -134,6 +134,21 @@ public class PoliticaDeAccionesTests
     }
 
     [Test]
+    [Description("El manifiesto trae texto: una clase que este cascarón no conoce no rompe nada; se ignora y se dice")]
+    public void ElManifiestoConUnaClaseDesconocidaSeIgnoraSinRomper()
+    {
+        var (politica, ignorados) = DelFramework.EndurecerDesdeTexto(new Dictionary<string, string>
+        {
+            [AccionesDelFramework.EnviarFormulario] = "soloEnLinea",
+            [AccionesDelFramework.GuardarDocumentos] = "soloConSatelite",
+            [AccionesDelFramework.EnviarAhora] = "3"
+        });
+        Assert.That(politica.Buscar(AccionesDelFramework.EnviarFormulario)!.Clase, Is.EqualTo(ClaseDeAccion.SoloEnLinea));
+        Assert.That(politica.Buscar(AccionesDelFramework.GuardarDocumentos)!.Clase, Is.EqualTo(ClaseDeAccion.SoloLocal));
+        Assert.That(ignorados, Has.Count.EqualTo(2));
+    }
+
+    [Test]
     public void ElRigorVaDeLocalAWiFi()
     {
         var orden = new[] { ClaseDeAccion.SoloLocal, ClaseDeAccion.Encolable, ClaseDeAccion.EncolableConDatosVigentes, ClaseDeAccion.SoloEnLinea, ClaseDeAccion.SoloWiFi };
@@ -174,7 +189,30 @@ public class PoliticaDeAccionesTests
     [Test]
     public void ConElPlanVigenteYRedSePermite() =>
         Assert.That(EvaluadorDeAcciones.Evaluar(ConPlan, EstadoDeRed.EnLinea, SesionInformada.PorDispositivo, Contexto(TimeSpan.FromMinutes(1))),
-            Is.EqualTo(new EvaluacionDeAccion("actas.altaConPlan", ClaseDeAccion.EncolableConDatosVigentes, true, false)));
+            Is.EqualTo(new EvaluacionDeAccion("actas.altaConPlan", ClaseDeAccion.Encolable, true, false)));
+
+    [Test]
+    [Description("Compatibilidad: un contenido anterior a la 1.4 no conoce la clase nueva; en el puente viaja como Encolable")]
+    public void LaClaseNuevaViajaComoEncolable()
+    {
+        foreach (var red in Enum.GetValues<EstadoDeRed>())
+            foreach (var hace in new TimeSpan?[] { null, TimeSpan.FromMinutes(1), TimeSpan.FromHours(1) })
+                Assert.That(EvaluadorDeAcciones.Evaluar(ConPlan, red, SesionInformada.PorDispositivo, Contexto(hace)).Clase,
+                    Is.EqualTo(ClaseDeAccion.Encolable), $"{red} / {hace}");
+    }
+
+    [Test]
+    [Description("Un reloj atrasado después de bajar daría una edad negativa, que nunca vence")]
+    public void ConLaHoraDelTelefonoAtrasadaElPlanSeTomaPorVencido()
+    {
+        var e = EvaluadorDeAcciones.Evaluar(ConPlan, EstadoDeRed.SinRed, SesionInformada.PorDispositivo, Contexto(TimeSpan.FromHours(-2)));
+        Assert.That(e.Permitida, Is.False);
+        Assert.That(e.Motivo, Does.Contain("hora del teléfono"));
+    }
+
+    [Test]
+    public void UnaDiferenciaDeRelojChicaSeTolera() =>
+        Assert.That(EvaluadorDeAcciones.Evaluar(ConPlan, EstadoDeRed.SinRed, SesionInformada.PorDispositivo, Contexto(TimeSpan.FromSeconds(-30))).Permitida, Is.True);
 
     // --- Faltante 4: condición sobre el outbox ------------------------------------------------------------
 
@@ -185,6 +223,15 @@ public class PoliticaDeAccionesTests
         var e = EvaluadorDeAcciones.Evaluar(Terminar, EstadoDeRed.EnLinea, SesionInformada.PorDispositivo, Contexto(pendientes: pendientes));
         Assert.That(e.Permitida, Is.False);
         Assert.That(e.Motivo, Is.EqualTo(motivo));
+    }
+
+    [Test]
+    [Description("Mientras no se contaron los pendientes, el «terminé» falla cerrado")]
+    public void SinConteoTodaviaTerminarSeBloquea()
+    {
+        var e = EvaluadorDeAcciones.Evaluar(Terminar, EstadoDeRed.EnLinea, SesionInformada.PorDispositivo, Contexto(pendientes: null));
+        Assert.That(e.Permitida, Is.False);
+        Assert.That(e.Motivo, Does.StartWith("Contando"));
     }
 
     [Test]

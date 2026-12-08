@@ -37,7 +37,7 @@ internal static class Empaquetador
         ComprobarSinApiConPermisos(publicado);
 
         var declaracion = LeerDeclaracion(a);
-        ComprobarEndurecimientos(declaracion.Acciones);
+        ComprobarEndurecimientos(declaracion.Acciones, declaracion.CompatibleConPuente);
         var manifiesto = new ManifiestoContenido(version, declaracion.CompatibleConPuente, declaracion.Capabilities, MotorMinimo.DelProducto,
             declaracion.Acciones is { Count: > 0 } acciones ? acciones : null);
         AvisarCapacidadesFueraDelCatalogo(manifiesto.Capabilities);
@@ -141,7 +141,7 @@ internal static class Empaquetador
     /// armar paquetes de prueba, por ejemplo uno que pide una capacidad que el cascarón no tiene).
     /// </summary>
     private sealed record Declaracion(RangoDeVersion CompatibleConPuente, CapacidadesDelContenido Capabilities,
-        IReadOnlyDictionary<string, UICascaron.Core.Red.ClaseDeAccion>? Acciones = null);
+        IReadOnlyDictionary<string, string>? Acciones = null);
 
     private static Declaracion LeerDeclaracion(Argumentos a)
     {
@@ -161,11 +161,16 @@ internal static class Empaquetador
     /// necesita saber qué datos vigilar, y eso sólo lo declara la acción) o relajar una acción del framework. Relajar
     /// una acción de la app lo detecta el cascarón, que la conoce, y lo deja en la bitácora sin aplicarlo.
     /// </summary>
-    private static void ComprobarEndurecimientos(IReadOnlyDictionary<string, UICascaron.Core.Red.ClaseDeAccion>? acciones)
+    private static void ComprobarEndurecimientos(IReadOnlyDictionary<string, string>? acciones, RangoDeVersion compatibleConPuente)
     {
-        if (acciones is null) return;
-        foreach (var (id, clase) in acciones)
+        if (acciones is null || acciones.Count == 0) return;
+        // Un cascarón anterior a la 1.4 ignora el campo en silencio: si el contenido lo necesita, tiene que pedir 1.4.
+        if (!compatibleConPuente.Contiene(VersionSemantica.Crear(1, 4, 0)) || compatibleConPuente.Contiene(VersionSemantica.Crear(1, 3, 99)))
+            throw new PublicacionRechazada("acciones: un manifiesto con endurecimientos necesita compatibleConPuente >=1.4.0");
+        foreach (var (id, texto) in acciones)
         {
+            if (!Enum.TryParse<UICascaron.Core.Red.ClaseDeAccion>(texto, ignoreCase: true, out var clase) || !Enum.IsDefined(clase) || int.TryParse(texto, out _))
+                throw new PublicacionRechazada($"acciones: «{id}»: «{texto}» no es una clase de acción");
             if (clase == UICascaron.Core.Red.ClaseDeAccion.EncolableConDatosVigentes)
                 throw new PublicacionRechazada($"acciones: «{id}» no se puede pasar a encolableConDatosVigentes desde el manifiesto");
             if (UICascaron.Core.Red.AccionesDelFramework.Todas.FirstOrDefault(a => a.Id == id) is { } delFramework

@@ -46,15 +46,28 @@ internal static partial class RecepcionDeAcciones
             if (envio is null || string.IsNullOrWhiteSpace(envio.ClaveIdempotencia) || envio.Accion != accion)
                 return Results.Json(new { status = 400, detalle = "falta claveIdempotencia o la acción no coincide con la ruta" }, statusCode: 400);
 
+            var dueno = http.User.FindFirst("sub")?.Value;
             var observacion = Observar(envio, carpetaDeReferencias);
-            var (nueva, recibida) = almacen.Recibir(envio, http.User.FindFirst("sub")?.Value, observacion, reloj.Ahora);
+            var (nueva, recibida) = almacen.Recibir(envio, dueno, observacion, reloj.Ahora);
+            // Corrector E03, como POST /respuestas: una clave de otra identidad es 403 y la misma clave con otro cuerpo,
+            // 428. Sólo un reenvío idéntico del mismo dueño es «repetida» (200), y nunca se devuelve lo de otro.
+            if (!nueva && recibida.Dueno != dueno)
+                return Results.Json(new { status = 403, detalle = "la clave pertenece a otra identidad" }, statusCode: 403);
+            if (!nueva && !MismoEnvio(recibida.Envio, envio))
+                return Results.Json(new { status = 428, detalle = "la clave ya se usó con otro envío" }, statusCode: 428);
             log.LogInformation("acción {Accion} {Clave} {Estado} (referencias: {Versiones}){Observacion}", accion, envio.ClaveIdempotencia,
                 nueva ? "nueva" : "repetida", string.Join(", ", envio.VersionesDeReferencia.Select(kv => $"{kv.Key} v{kv.Value}")),
                 observacion is null ? "" : " — " + observacion);
             return Results.Json(recibida, JsonDelContrato.Opciones, statusCode: nueva ? 201 : 200);
         });
 
-        var listado = app.MapGet("/acciones", () => Results.Json(almacen.Todas(), JsonDelContrato.Opciones));
+        // Con autenticación, cada identidad ve sólo lo suyo (corrector E03).
+        var listado = app.MapGet("/acciones", (HttpContext http) =>
+        {
+            var sub = http.User.FindFirst("sub")?.Value;
+            var todas = almacen.Todas();
+            return Results.Json(conAutenticacion ? [.. todas.Where(a => a.Dueno == sub)] : todas, JsonDelContrato.Opciones);
+        });
 
         if (conAutenticacion)
         {
@@ -64,7 +77,14 @@ internal static partial class RecepcionDeAcciones
         }
     }
 
-    /// <summary>Si alguna versión de referencia del envío es más vieja que la vigente acá, lo dice.</summary>
+    private static bool MismoEnvio(EnvioDeAccion a, EnvioDeAccion b) =>
+        JsonDelContrato.Escribir(a) == JsonDelContrato.Escribir(b);
+
+    /// <summary>
+    /// Si alguna versión de referencia del envío es más vieja que la vigente acá, lo dice. Compara con la vigente al
+    /// LLEGAR, no al tomarse: una acción tomada sin red con el plan vigente y enviada después de una actualización
+    /// también queda observada. Un servidor real compararía con la versión que regía al tomarla.
+    /// </summary>
     private static string? Observar(EnvioDeAccion envio, string carpetaDeReferencias)
     {
         var viejas = new List<string>();

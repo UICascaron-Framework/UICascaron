@@ -411,6 +411,19 @@ clase, en el orden `SoloLocal` < `Encolable` < `EncolableConDatosVigentes` < `So
 empiezan con «_». Lo que envía una acción de la app (`EnvioDeAccion`, `POST {receptor}/acciones/{id}`) lleva las
 versiones de los conjuntos que declara: el servidor decide con ellas si la acepta, la acepta con observación o la rechaza.
 
+**Clave de idempotencia de cada ejecución.** La clave no es el id del documento: dos acciones sobre la misma acta (alta
+y anulación) son dos envíos. Si el contenido no la manda, el cascarón la genera y la devuelve. Para reintentar una
+`SoloEnLinea` que no se pudo confirmar (el servidor pudo haberla recibido antes de que se cortara), el contenido manda
+la misma clave: el servidor responde «repetida» y no duplica. Una `Encolable` con una clave que ya está en el outbox no
+se encola otra vez y lo dice.
+
+**Límites conocidos:**
+- Endurecer una acción del framework que se ejecuta por su propio método (`formulario.enviar` → `SoloEnLinea`) cambia la
+  compuerta, no la forma de ejecutar: la respuesta igual se encola.
+- Las versiones de referencia que se registran son las del teléfono al ejecutar, no las que el contenido tenía en
+  memoria al armar los datos.
+- `OutboxVacio` cuenta los pendientes, no las cartas muertas, que se ven aparte.
+
 ### 4.3 Reglas del evaluador **[§7, P4]**
 
 Definiciones: **entrada abierta** = modo Dispositivo, o sesión `Activa`, `Vencida` o `Revocada`. **Sesión válida**
@@ -426,8 +439,12 @@ Definiciones: **entrada abierta** = modo Dispositivo, o sesión `Activa`, `Venci
 
 **Requisitos (T1-6), para cualquier clase**, después de la entrada abierta y antes de la red: cada conjunto de
 `DatosVigentes` tiene que estar bajado y vigente; con `OutboxVacio`, ningún envío pendiente del usuario («Queda 1 envío
-pendiente» / «Quedan N envíos pendientes»). La guardia refresca esos datos cuando se baja un conjunto, cuando cambia el
-conteo del outbox, cuando se fija el contenido y una vez por minuto, para que una vigencia que vence se note sola.
+pendiente» / «Quedan N envíos pendientes»; mientras no se contaron, «Contando los envíos pendientes…»). Si la hora del
+teléfono quedó más de un minuto antes de la hora de bajada (reloj atrasado), el conjunto se toma por vencido: «La hora
+del teléfono cambió». La guardia relee conjuntos y pendientes al bajar un conjunto, al encolar, cuando cambia el conteo
+del outbox o la sesión, y una vez por minuto, para que una vigencia que vence se note sola. Antes de ejecutar una acción
+con `OutboxVacio`, el despachador vuelve a contar en la base: el doble cerrojo no decide con un conteo viejo. Los avisos
+(`actions.changed`) se emiten en orden: calcular, comparar y emitir van bajo el mismo cerrojo.
 
 `sesion.ingresar` es especial (es la puerta de la entrada): **permitida** si el modo es Oidc, la sesión es `SinCuenta`,
 `Vencida` o `Revocada`, y hay servidor. En modo Dispositivo: no permitida, «Esta app no usa cuenta». En `Activa`: no
@@ -454,7 +471,8 @@ y muestra el motivo debajo (`data-testid="motivo-{accion}"`). Las páginas lo us
 cuatro acciones. Una `Encolable` pendiente se ejecuta igual y la página dice «quedó pendiente» con el motivo.
 
 **Cartel «Sin conexión: sólo consulta»** (T1-6, `Content/Red/CartelSoloConsulta.razor`): la pantalla le pasa sus
-acciones de escritura y el cartel aparece cuando **todas** quedaron bloqueadas, con sus motivos. La granularidad sigue
+acciones de escritura y el cartel aparece cuando **todas** quedaron bloqueadas, con sus motivos. Sin servidor dice
+«Sin conexión: sólo consulta»; con servidor (las bloquea otra cosa, por ejemplo datos vencidos), «Sólo consulta». La granularidad sigue
 siendo por acción: consultar no es una acción y nunca se bloquea.
 
 ## 5. El receptor valida el token **[P4; arq]**
@@ -540,6 +558,22 @@ tipos y valores del dominio en español.
 
 **El contrato queda congelado para el incremento.** Si un constructor necesita otro campo, lo pide: cada cambio
 vuelve a subir la versión y regenerar la instantánea, y eso no se hace en paralelo.
+
+### 6.6 Puente 1.4.0 (T1-6: acciones de la app y datos de referencia)
+
+- **Métodos nuevos (MENOR):**
+  - `acciones.ejecutar` (`accion`, `coleccion`, `id`, `datos`, `claveIdempotencia` opcional) → `ResultadoDeAccion`;
+  - `referencias.actualizar` (`conjunto`) → `conjunto` o `motivo`;
+  - `referencias.get` (`conjunto`) → `conjunto` o null.
+- **La clase nueva no viaja.** `EncolableConDatosVigentes` existe en el cascarón, pero en `EvaluacionDeAccion.clase`
+  (actions.policy, actions.check, actions.changed) se informa como `encolable`: un contenido anterior a la 1.4 tiene el
+  enum estricto y no la podría leer. Permitida, pendiente y motivo ya dicen todo lo que la pantalla necesita.
+- **El contenido de la PoC pide `>=1.4.0 <2.0.0`,** porque usa los métodos nuevos (pantalla Actas). Sobre un cascarón
+  anterior, el actualizador no lo activa (predicado de P3) y sigue el contenido anterior.
+- **Manifiesto:** el campo opcional `acciones` va como texto (id → nombre de clase). Un nombre que el cascarón no conoce
+  se ignora con una línea en la bitácora y no rompe la lectura del manifiesto. El empaquetador exige `>=1.4.0` si el campo
+  viene, porque un cascarón anterior lo ignoraría en silencio.
+- **Fuentes de la versión:** las tres dicen 1.4.0.
 
 ## 7. Catálogo y manifiesto **[P12]**
 

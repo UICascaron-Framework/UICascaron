@@ -10,7 +10,7 @@
 @if (SoloConsulta)
 {
     <div class="fc-aviso fc-aviso--solo-consulta" role="status" data-testid="cartel-solo-consulta">
-        <strong>@Titulo</strong>
+        <strong>@TituloSegunLaRed</strong>
         @if (Motivos.Count > 0)
         {
             <span class="fc-aviso__detalle">@string.Join(" · ", Motivos)</span>
@@ -22,8 +22,12 @@
     /// <summary>Las acciones de escritura de la pantalla (ids declarados por el framework o por la app).</summary>
     [Parameter, EditorRequired] public IReadOnlyList<string> Acciones { get; set; } = [];
 
-    /// <summary>El texto del cartel. Por defecto el de §6.6.</summary>
+    /// <summary>El texto del cartel sin servidor. Por defecto el de §6.6.</summary>
     [Parameter] public string Titulo { get; set; } = "Sin conexión: sólo consulta";
+
+    // Con servidor, las acciones pueden estar bloqueadas por otra cosa (datos vencidos, pendientes, sesión): el cartel
+    // no dice «Sin conexión» si hay conexión.
+    private string TituloSegunLaRed => RedDelContenido.Estado is EstadoDeRed.SinRed or EstadoDeRed.RedSinServidor or null ? Titulo : "Sólo consulta";
 
     private IReadOnlyList<EvaluacionDeAccion> Evaluadas =>
         [.. Acciones.Select(RedDelContenido.Evaluacion).OfType<EvaluacionDeAccion>()];

@@ -16,13 +16,14 @@ namespace UICascaron.Core.Contracts.Contenido;
 /// <param name="Motor">C-3 de E01 — Motor web mínimo.</param>
 /// <param name="Acciones">T1-6, faltante 1 de §6.6 — Endurecimientos de la política de acciones: id → clase más
 /// estricta («formulario.enviar»: «soloEnLinea»). El cascarón aplica sólo los que endurecen; relajar se ignora y queda
-/// en la bitácora. Opcional: un manifiesto anterior a la T1-6 no lo trae.</param>
+/// en la bitácora. Va como texto: una clase que el cascarón no conoce no rompe la lectura del manifiesto. Opcional: un
+/// manifiesto anterior a la T1-6 no lo trae; el empaquetador exige puente &gt;= 1.4.0 si viene.</param>
 public sealed record ManifiestoContenido(
     VersionSemantica Version,
     RangoDeVersion CompatibleConPuente,
     CapacidadesDelContenido Capabilities,
     MotorMinimo Motor,
-    IReadOnlyDictionary<string, UICascaron.Core.Red.ClaseDeAccion>? Acciones = null)
+    IReadOnlyDictionary<string, string>? Acciones = null)
 {
     public const string NombreDeArchivo = "manifiesto.json";
 }

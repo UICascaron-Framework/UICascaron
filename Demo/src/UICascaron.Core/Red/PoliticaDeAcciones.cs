@@ -167,6 +167,26 @@ public sealed class PoliticaDeAcciones
     };
 
     /// <summary>
+    /// Endurecimientos escritos como texto (el campo «acciones» del manifiesto): un nombre de clase que este cascarón no
+    /// conoce no rompe la lectura del manifiesto; se ignora y queda en los ignorados.
+    /// </summary>
+    public (PoliticaDeAcciones Politica, IReadOnlyList<string> Ignorados) EndurecerDesdeTexto(IReadOnlyDictionary<string, string>? pedidos)
+    {
+        if (pedidos is null || pedidos.Count == 0) return (this, []);
+        var reconocidos = new Dictionary<string, ClaseDeAccion>(StringComparer.Ordinal);
+        var desconocidos = new List<string>();
+        foreach (var (id, texto) in pedidos)
+        {
+            if (Enum.TryParse<ClaseDeAccion>(texto, ignoreCase: true, out var clase) && Enum.IsDefined(clase) && !int.TryParse(texto, out _))
+                reconocidos[id] = clase;
+            else
+                desconocidos.Add($"{id}: «{texto}» no es una clase que este cascarón conozca");
+        }
+        var (politica, ignorados) = Endurecer(reconocidos);
+        return (politica, [.. desconocidos, .. ignorados]);
+    }
+
+    /// <summary>
     /// Aplica endurecimientos (de la app o del manifiesto del contenido). Devuelve la política nueva y lo que no se
     /// aplicó, con el motivo: una acción que no existe, una relajación, o un pase a EncolableConDatosVigentes (no se
     /// puede: la clase necesita saber qué datos vigilar, y eso sólo lo declara la acción).
@@ -214,7 +234,9 @@ public sealed record EstadoDeConjunto(string Id, int Version, DateTimeOffset Baj
 /// T1-6 — Lo que el evaluador necesita además de la red y la sesión: la hora, los conjuntos de referencia bajados y
 /// cuántos envíos del usuario quedan pendientes.
 /// </summary>
-public sealed record ContextoDeAcciones(DateTimeOffset Ahora, IReadOnlyDictionary<string, EstadoDeConjunto> Conjuntos, int PendientesDelOutbox)
+/// <param name="PendientesDelOutbox">Envíos pendientes del usuario; null mientras no se contaron (una acción con OutboxVacio
+/// queda bloqueada hasta saberlo).</param>
+public sealed record ContextoDeAcciones(DateTimeOffset Ahora, IReadOnlyDictionary<string, EstadoDeConjunto> Conjuntos, int? PendientesDelOutbox)
 {
     /// <summary>Sin conjuntos bajados ni pendientes: una acción que exige datos vigentes queda bloqueada.</summary>
     public static ContextoDeAcciones Vacio { get; } = new(DateTimeOffset.UnixEpoch, new Dictionary<string, EstadoDeConjunto>(), 0);
@@ -237,9 +259,12 @@ public static class EvaluadorDeAcciones
         var sesionValida = dispositivo || sesion.Estado == EstadoDeSesion.Activa;
         var conServidor = red is EstadoDeRed.EnLinea or EstadoDeRed.EnLineaMedida;
 
-        EvaluacionDeAccion Permitida() => new(accion.Id, accion.Clase, true, false);
-        EvaluacionDeAccion Pendiente(string motivo) => new(accion.Id, accion.Clase, true, true, motivo);
-        EvaluacionDeAccion Bloqueada(string motivo) => new(accion.Id, accion.Clase, false, false, motivo);
+        // Compatibilidad del puente: EncolableConDatosVigentes es de la 1.4 y un contenido anterior no la puede leer
+        // (enum estricto). En la evaluación viaja como Encolable: permitida, pendiente y motivo ya dicen todo lo demás.
+        var clase = accion.Clase == ClaseDeAccion.EncolableConDatosVigentes ? ClaseDeAccion.Encolable : accion.Clase;
+        EvaluacionDeAccion Permitida() => new(accion.Id, clase, true, false);
+        EvaluacionDeAccion Pendiente(string motivo) => new(accion.Id, clase, true, true, motivo);
+        EvaluacionDeAccion Bloqueada(string motivo) => new(accion.Id, clase, false, false, motivo);
 
         // Ingresar es la puerta de la entrada: sus reglas son al revés (sólo sin sesión válida).
         if (accion.Id == AccionesDelFramework.Ingresar)
@@ -258,11 +283,18 @@ public static class EvaluadorDeAcciones
         {
             if (!contexto.Conjuntos.TryGetValue(v.Conjunto, out var conjunto))
                 return Bloqueada($"Faltan los datos de «{v.Conjunto}»: bajalos con conexión");
+            // Un reloj atrasado después de bajar daría una edad negativa, que nunca vence: se toma por vencido.
+            if (conjunto.BajadoEl - contexto.Ahora > ToleranciaDelReloj)
+                return Bloqueada("La hora del teléfono cambió: actualizá los datos con conexión");
             if (contexto.Ahora - conjunto.BajadoEl > v.Maxima)
                 return Bloqueada($"Los datos de «{v.Conjunto}» vencieron: actualizalos con conexión");
         }
-        if (accion.Requisitos.OutboxVacio && contexto.PendientesDelOutbox > 0)
-            return Bloqueada(contexto.PendientesDelOutbox == 1 ? "Queda 1 envío pendiente" : $"Quedan {contexto.PendientesDelOutbox} envíos pendientes");
+        if (accion.Requisitos.OutboxVacio)
+        {
+            // Sin conteo todavía, no se sabe: se bloquea (falla cerrado, como los datos sin bajar).
+            if (contexto.PendientesDelOutbox is not { } pendientes) return Bloqueada("Contando los envíos pendientes…");
+            if (pendientes > 0) return Bloqueada(pendientes == 1 ? "Queda 1 envío pendiente" : $"Quedan {pendientes} envíos pendientes");
+        }
 
         switch (accion.Clase)
         {
@@ -284,6 +316,9 @@ public static class EvaluadorDeAcciones
                 return Permitida();
         }
     }
+
+    /// <summary>Cuánto puede estar la hora de bajada en el futuro sin que se tome como un cambio de reloj.</summary>
+    public static readonly TimeSpan ToleranciaDelReloj = TimeSpan.FromMinutes(1);
 
     private static string MotivoSinServidor(EstadoDeRed red) =>
         red == EstadoDeRed.SinRed ? "Sin conexión" : "El servidor no responde";

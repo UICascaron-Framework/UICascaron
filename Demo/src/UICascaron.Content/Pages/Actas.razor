@@ -45,7 +45,7 @@
     <h2 id="titulo-nueva">Nueva acta</h2>
     <label class="fc-campo">
         <span class="fc-campo__etiqueta">Dominio</span>
-        <input class="fc-input" @bind="_dominio" data-testid="acta-dominio" maxlength="10" />
+        <input class="fc-input" @bind="_dominio" @bind:event="oninput" data-testid="acta-dominio" maxlength="10" />
     </label>
     <div class="fc-acciones">
         <BotonDeAccion Accion="actas.alta" Texto="Dar de alta" TestId="acta-alta"
@@ -89,6 +89,10 @@
     private bool _error;
     private bool _ocupado;
 
+    // La clave de idempotencia del alta en curso: se conserva hasta que el alta queda confirmada o encolada, para que un
+    // reintento después de «No se pudo enviar» no duplique en el servidor.
+    private (string Accion, string Dominio, string Id, string Clave)? _enCurso;
+
     protected override async Task OnInitializedAsync() => await CargarAsync();
 
     private async Task CargarAsync()
@@ -113,12 +117,17 @@
 
     private async Task AltaAsync(string accion) => await HacerAsync(async () =>
     {
-        var id = Guid.NewGuid().ToString();
-        var r = await Puente.EjecutarAccionAsync(accion, ColeccionDeActas, id, new { dominio = _dominio.Trim().ToUpperInvariant(), tomadaEl = DateTimeOffset.UtcNow });
+        var dominio = _dominio.Trim().ToUpperInvariant();
+        // Mismo alta que no se pudo confirmar: misma acta y misma clave. Otra acta u otra acción: todo nuevo.
+        var (id, clave) = _enCurso is { } previo && previo.Accion == accion && previo.Dominio == dominio
+            ? (previo.Id, previo.Clave)
+            : (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        _enCurso = (accion, dominio, id, clave);
+        var r = await Puente.EjecutarAccionAsync(accion, ColeccionDeActas, id, new { dominio }, clave);
         if (r.Encolada) Avisar($"Acta guardada: se envía cuando haya conexión{ConPlan(r)}.");
         else if (r.Aceptada) Avisar($"Acta dada de alta{ConPlan(r)}.");
-        else Avisar(r.Motivo ?? "No se pudo dar de alta.", error: true);
-        if (r.Encolada || r.Aceptada) _dominio = "";
+        else Avisar((r.Motivo ?? "No se pudo dar de alta.") + " Si reintentás, no se duplica.", error: true);
+        if (r.Encolada || r.Aceptada) (_dominio, _enCurso) = ("", null);
     });
 
     private async Task TerminarAsync() => await HacerAsync(async () =>
