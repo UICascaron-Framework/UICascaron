@@ -179,7 +179,10 @@ Registro de un rojo provocado (criterio de esta guía):
 - **Hecho.** La prueba de UI del caso base con Appium no se portó: localiza `resource-id` nativos y el contenido es DOM
   dentro de un WebView (MAPA-CASO-BASE, «Lo que no se copió»).
 - **Hecho.** El contenido se prueba en Chromium headless con `src/UICascaron.Content/Testing/probar-en-navegador.sh`
-  (76 de 76 en E03). No se corrió en esta guía.
+  (76 de 76 en E03). Desde el 2026-12-08 corre en la CI de GitHub, en cada PR y en cada push a main (workflow
+  «Navegador», runner de GitHub, playwright-core con versión exacta y sin scripts de instalación). Suma la pantalla
+  Actas (acciones sin red), y en su primera corrida encontró que la puerta mostraba «Bloquear» sin el desbloqueo
+  activado.
 
 ## 9. Referencias
 
