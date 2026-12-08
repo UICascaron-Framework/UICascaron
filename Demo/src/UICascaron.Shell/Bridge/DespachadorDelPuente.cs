@@ -39,7 +39,8 @@ public sealed class DespachadorDelPuente(
     ISesionDelUsuario sesion,
     IGuardiaDeAcciones guardia,
     AtencionDeRed atencionDeRed,
-    AtencionDeSesion atencionDeSesion)
+    AtencionDeSesion atencionDeSesion,
+    AtencionDeAcciones atencionDeAcciones)
 {
     /// <summary>Colección de documentos donde quedan las respuestas de encuesta, junto a su fila del outbox.</summary>
     public const string ColeccionDeRespuestas = "respuestas";
@@ -65,11 +66,18 @@ public sealed class DespachadorDelPuente(
             var error = Validar(pedido);
             if (error is not null) return Responder(error);
 
+            var parametros = pedido.Params is { ValueKind: JsonValueKind.Object } p ? p : default;
+
             // Borrador §7 — La acción del negocio que ejecuta este método, si lo es, se evalúa ANTES de ejecutarla.
-            if (PoliticaDeAcciones.DelMetodo(pedido.Method) is { } accion && guardia.Evaluar(accion.Id) is { Permitida: false } evaluacion)
+            // T1-6 — Las acciones de la app van por acciones.ejecutar, que dice su id en «accion».
+            var accion = pedido.Method == AccionesDelFramework.MetodoEjecutar
+                ? guardia.Politica.Buscar(Texto(parametros, "accion")) is { } deLaApp && !EsDelFramework(deLaApp.Id)
+                    ? deLaApp
+                    : throw new ArgumentException($"«{Texto(parametros, "accion")}» no es una acción declarada por la app.")
+                : guardia.Politica.DelMetodo(pedido.Method);
+            if (accion is not null && await guardia.EvaluarAlEjecutarAsync(accion.Id) is { Permitida: false } evaluacion)
                 return Responder(Bloqueada(id, evaluacion));
 
-            var parametros = pedido.Params is { ValueKind: JsonValueKind.Object } p ? p : default;
             var resultado = await ResolverAsync(pedido.Method, parametros);
             return Responder(SobreRespuesta.Exito(VersionDelPuente, id, JsonSerializer.SerializeToElement(resultado, JsonDelContrato.Opciones)));
         }
@@ -128,6 +136,7 @@ public sealed class DespachadorDelPuente(
     {
         // Folio 038 — Red, acciones y sesión viven en sus carpetas (DISENO §6).
         if (AtencionDeRed.Atiende(metodo)) return await atencionDeRed.ResolverAsync(metodo, p, CancellationToken.None);
+        if (AtencionDeAcciones.Atiende(metodo)) return await atencionDeAcciones.ResolverAsync(metodo, p, CancellationToken.None);
         if (AtencionDeSesion.Atiende(metodo)) return await atencionDeSesion.ResolverAsync(metodo, p, CancellationToken.None);
 
         switch (metodo)
@@ -162,6 +171,7 @@ public sealed class DespachadorDelPuente(
 
             case "documents.put":
             {
+                ColeccionDelContenido(Texto(p, "coleccion"));
                 int? esperada = p.TryGetProperty("versionEsperada", out var e) && e.ValueKind == JsonValueKind.Number ? e.GetInt32() : null;
                 var version = await db.GuardarDocumentoAsync(
                     Texto(p, "coleccion"), Texto(p, "id"), p.GetProperty("versionDeForma").GetInt32(),
@@ -170,6 +180,7 @@ public sealed class DespachadorDelPuente(
             }
 
             case "documents.delete":
+                ColeccionDelContenido(Texto(p, "coleccion"));
                 return new { borrado = await db.BorrarDocumentoAsync(Texto(p, "coleccion"), Texto(p, "id")) };
 
             // --- Encuestas (P1, P13) ---
@@ -242,7 +253,11 @@ public sealed class DespachadorDelPuente(
 
         var encolada = await db.GuardarYEncolarAsync(documento, fila);
         Bitacora.Log($"outbox: {(encolada ? "encolada" : "ya estaba")} {envio.ClaveIdempotencia} ({envio.EncuestaId} v{envio.VersionDefinicion})");
-        if (encolada) sincronizador.Despertar();
+        if (encolada)
+        {
+            sincronizador.Despertar();
+            await guardia.RefrescarAsync();   // T1-6: un «terminé» no puede pasar con esta fila recién encolada
+        }
         return new { claveIdempotencia = envio.ClaveIdempotencia, encolada };
     }
 
@@ -251,6 +266,16 @@ public sealed class DespachadorDelPuente(
         using var json = JsonDocument.Parse(f.Json);
         return new Documento(f.Coleccion, f.Id, f.VersionDeForma, f.Version, json.RootElement.Clone());
     }
+
+    /// <summary>T1-6 — Las colecciones que empiezan con «_» son del cascarón (los datos de referencia): el contenido no las escribe.</summary>
+    private static void ColeccionDelContenido(string coleccion)
+    {
+        if (AlmacenDeReferencias.EsReservada(coleccion))
+            throw new ArgumentException($"La colección «{coleccion}» es del cascarón: el contenido no la escribe.");
+    }
+
+    private static bool EsDelFramework(string accion) =>
+        AccionesDelFramework.Todas.Any(a => string.Equals(a.Id, accion, StringComparison.Ordinal));
 
     private static string Texto(JsonElement p, string nombre) =>
         p.GetProperty(nombre).GetString() ?? throw new ArgumentException($"«{nombre}» vacío.");

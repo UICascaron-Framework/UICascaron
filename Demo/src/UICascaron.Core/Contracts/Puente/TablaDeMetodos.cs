@@ -2,7 +2,8 @@ namespace UICascaron.Core.Contracts.Puente;
 
 /// <summary>
 /// La tabla de métodos del puente, versión 1 del contrato (1.1: red combinada, política de acciones y sesión,
-/// folio 038; 1.2: login tradicional, auth.signInWithPassword y auth.lock; ver DISENO-RED-Y-AUTENTICACION.md §6).
+/// folio 038; 1.2: login tradicional, auth.signInWithPassword y auth.lock; ver DISENO-RED-Y-AUTENTICACION.md §6;
+/// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;
@@ -92,6 +93,22 @@ public static class TablaDeMetodos
             "«Enviar ahora»: una pasada del sincronizador ya. Acción outbox.enviarAhora (SoloEnLinea): sin servidor, AccionBloqueada.",
             [],
             [C("enviadas", "int"), C("pendientes", "int"), C("rechazadas", "int")]),
+
+        // --- Acciones de la app y datos de referencia (T1-6, §6.6 del plan; puente 1.4) ---
+        new("acciones.ejecutar",
+            "Ejecuta una acción que declaró la app («actas.alta»…). El cascarón la evalúa: si no está permitida, AccionBloqueada. Encolable (y EncolableConDatosVigentes) guarda el documento y su fila del outbox en la misma transacción; SoloEnLinea y SoloWiFi la envían ya y guardan el documento si el servidor la acepta. Lo que se envía lleva las versiones de los datos de referencia que la acción declara. «claveIdempotencia»: si falta, la genera el cascarón y la devuelve; para reintentar una SoloEnLinea que no se pudo confirmar, el contenido la vuelve a mandar y el servidor no duplica.",
+            [C("accion", "string"), C("coleccion", "string"), C("id", "string"), C("datos", "json"), C("claveIdempotencia", "string", opcional: true)],
+            [C("resultado", "ResultadoDeAccion")]),
+
+        new("referencias.actualizar",
+            "Baja del servidor un conjunto de datos de referencia («plan», «zonas»…) y lo guarda con su versión y la hora de bajada. Acción referencias.actualizar (SoloEnLinea). Si el servidor no lo da, «conjunto» va null y «motivo» dice por qué; lo que ya estaba bajado no se toca.",
+            [C("conjunto", "string")],
+            [C("conjunto", "ConjuntoDeReferencia", opcional: true), C("motivo", "string", opcional: true)]),
+
+        new("referencias.get",
+            "Un conjunto de datos de referencia tal como está en el teléfono, con su versión y cuándo se bajó; null si nunca se bajó.",
+            [C("conjunto", "string")],
+            [C("conjunto", "ConjuntoDeReferencia", opcional: true)]),
 
         // --- Sesión (P4; puente 1.1). El refresh token nunca cruza el puente (P3): sólo SesionInformada. ---
         new("auth.status",

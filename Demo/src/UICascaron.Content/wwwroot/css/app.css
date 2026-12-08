@@ -329,3 +329,12 @@ html, body { height: 100%; overflow: hidden; }
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__emblema { width: 44px; height: 44px; margin-bottom: 0; }
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__emblema svg { width: 24px; height: 24px; }
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__leyenda { padding: var(--e-2) var(--e-3); font-size: 13px; }
+
+/* T1-6 — «Sin conexión: sólo consulta» (CartelSoloConsulta.razor): todas las acciones de escritura de la pantalla bloqueadas. */
+.fc-aviso--solo-consulta {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: var(--e-2) var(--e-3); margin: 0 0 var(--e-3);
+    border-radius: var(--radio); font-size: 14px;
+    background: var(--color-error-fondo); color: var(--color-error);
+}
+.fc-aviso--solo-consulta .fc-aviso__detalle { font-size: 13px; }

@@ -37,7 +37,7 @@ public class EvaluadorDeAccionesTests
     private static bool ConServidor(EstadoDeRed r) => r is EstadoDeRed.EnLinea or EstadoDeRed.EnLineaMedida;
 
     private static IEnumerable<(AccionDeclarada Accion, EstadoDeRed Red, string NombreDeSesion, SesionInformada Sesion)> Matriz() =>
-        from accion in PoliticaDeAcciones.Acciones.Concat(Enum.GetValues<ClaseDeAccion>().Select(DeClase))
+        from accion in new PoliticaDeAcciones([]).Acciones.Concat(Enum.GetValues<ClaseDeAccion>().Select(DeClase))
         from red in Redes
         from s in Sesiones
         select (accion, red, s.Nombre, s.Sesion);
@@ -56,14 +56,15 @@ public class EvaluadorDeAccionesTests
     }
 
     [Test]
-    [Description("Queda pendiente sólo una Encolable permitida; y una pendiente dice por qué")]
+    [Description("Queda pendiente sólo una Encolable (o EncolableConDatosVigentes) permitida; y una pendiente dice por qué")]
     public void SoloLasEncolablesQuedanPendientes()
     {
         foreach (var (accion, red, nombre, sesion) in Matriz())
         {
             var e = EvaluadorDeAcciones.Evaluar(accion, red, sesion);
             if (!e.QuedaPendiente) continue;
-            Assert.That(accion.Clase, Is.EqualTo(ClaseDeAccion.Encolable), $"{accion.Id} / {red} / {nombre}");
+            // T1-6 — EncolableConDatosVigentes, con sus datos vigentes, se comporta como Encolable.
+            Assert.That(accion.Clase, Is.AnyOf(ClaseDeAccion.Encolable, ClaseDeAccion.EncolableConDatosVigentes), $"{accion.Id} / {red} / {nombre}");
             Assert.That(e.Permitida, Is.True, $"{accion.Id} / {red} / {nombre}");
             Assert.That(e.Motivo, Is.Not.Null.And.Not.Empty, $"{accion.Id} / {red} / {nombre}");
         }
@@ -76,7 +77,9 @@ public class EvaluadorDeAccionesTests
         foreach (var (accion, red, _, sesion) in Matriz())
         {
             var e = EvaluadorDeAcciones.Evaluar(accion, red, sesion);
-            Assert.That((e.Accion, e.Clase), Is.EqualTo((accion.Id, accion.Clase)));
+            // T1-6 — EncolableConDatosVigentes viaja como Encolable (compatibilidad del puente con contenidos < 1.4).
+            var informada = accion.Clase == ClaseDeAccion.EncolableConDatosVigentes ? ClaseDeAccion.Encolable : accion.Clase;
+            Assert.That((e.Accion, e.Clase), Is.EqualTo((accion.Id, informada)));
         }
     }
 
@@ -149,7 +152,7 @@ public class EvaluadorDeAccionesTests
     [TestCase(EstadoDeRed.RedSinServidor, "El servidor no responde")]
     public void EnviarAhoraSinServidorDicePorQue(EstadoDeRed red, string motivo)
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("outbox.enviarAhora")!, red, SesionInformada.PorDispositivo);
+        var e = EvaluadorDeAcciones.Evaluar(new PoliticaDeAcciones([]).Buscar("outbox.enviarAhora")!, red, SesionInformada.PorDispositivo);
         Assert.That(e.Permitida, Is.False);
         Assert.That(e.Motivo, Does.StartWith(motivo));
     }
@@ -158,7 +161,7 @@ public class EvaluadorDeAccionesTests
     [TestCase(EstadoDeRed.RedSinServidor, "El servidor no responde")]
     public void EncuestaSinServidorQuedaPendienteConMotivo(EstadoDeRed red, string motivo)
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("formulario.enviar")!, red, SesionInformada.PorDispositivo);
+        var e = EvaluadorDeAcciones.Evaluar(new PoliticaDeAcciones([]).Buscar("formulario.enviar")!, red, SesionInformada.PorDispositivo);
         Assert.That((e.Permitida, e.QuedaPendiente), Is.EqualTo((true, true)));
         Assert.That(e.Motivo, Does.StartWith(motivo));
     }
@@ -167,7 +170,7 @@ public class EvaluadorDeAccionesTests
     [Description("P4 — Sesión vencida con red: la encuesta se guarda y espera al reingreso")]
     public void EncuestaConSesionVencidaEsperaAlReingreso()
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("formulario.enviar")!, EstadoDeRed.EnLinea, Oidc(EstadoDeSesion.Vencida));
+        var e = EvaluadorDeAcciones.Evaluar(new PoliticaDeAcciones([]).Buscar("formulario.enviar")!, EstadoDeRed.EnLinea, Oidc(EstadoDeSesion.Vencida));
         Assert.That((e.Permitida, e.QuedaPendiente), Is.EqualTo((true, true)));
         Assert.That(e.Motivo, Does.Contain("ingresar"));
     }
@@ -177,7 +180,7 @@ public class EvaluadorDeAccionesTests
     [TestCase(EstadoDeSesion.Ingresando, "Completá el ingreso en el navegador")]
     public void SinEntradaNadaSeHaceYSeDicePorQue(EstadoDeSesion estado, string motivo)
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("documentos.guardar")!, EstadoDeRed.EnLinea, Oidc(estado));
+        var e = EvaluadorDeAcciones.Evaluar(new PoliticaDeAcciones([]).Buscar("documentos.guardar")!, EstadoDeRed.EnLinea, Oidc(estado));
         Assert.That(e.Permitida, Is.False);
         Assert.That(e.Motivo, Is.EqualTo(motivo));
     }
@@ -185,7 +188,7 @@ public class EvaluadorDeAccionesTests
     [Test]
     public void EnviarAhoraConSesionVencidaPideReingreso()
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar("outbox.enviarAhora")!, EstadoDeRed.EnLinea, Oidc(EstadoDeSesion.Vencida));
+        var e = EvaluadorDeAcciones.Evaluar(new PoliticaDeAcciones([]).Buscar("outbox.enviarAhora")!, EstadoDeRed.EnLinea, Oidc(EstadoDeSesion.Vencida));
         Assert.That(e.Permitida, Is.False);
         Assert.That(e.Motivo, Does.Contain("ingresá de nuevo"));
     }
@@ -197,7 +200,7 @@ public class EvaluadorDeAccionesTests
     [TestCase(EstadoDeSesion.Revocada)]
     public void IngresarSePermiteSinSesionValidaYConServidor(EstadoDeSesion estado)
     {
-        var ingresar = PoliticaDeAcciones.Buscar(PoliticaDeAcciones.Ingresar)!;
+        var ingresar = new PoliticaDeAcciones([]).Buscar(AccionesDelFramework.Ingresar)!;
         Assert.That(EvaluadorDeAcciones.Evaluar(ingresar, EstadoDeRed.EnLinea, Oidc(estado)).Permitida, Is.True);
         Assert.That(EvaluadorDeAcciones.Evaluar(ingresar, EstadoDeRed.EnLineaMedida, Oidc(estado)).Permitida, Is.True);
 
@@ -210,14 +213,14 @@ public class EvaluadorDeAccionesTests
     [Test]
     public void IngresarEnModoDispositivoNoSeOfrece()
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar(PoliticaDeAcciones.Ingresar)!, EstadoDeRed.EnLinea, SesionInformada.PorDispositivo);
+        var e = EvaluadorDeAcciones.Evaluar(new PoliticaDeAcciones([]).Buscar(AccionesDelFramework.Ingresar)!, EstadoDeRed.EnLinea, SesionInformada.PorDispositivo);
         Assert.That((e.Permitida, e.Motivo), Is.EqualTo((false, "Esta app no usa cuenta")));
     }
 
     [Test]
     public void IngresarConSesionActivaNoHaceFalta()
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar(PoliticaDeAcciones.Ingresar)!, EstadoDeRed.EnLinea, Oidc(EstadoDeSesion.Activa));
+        var e = EvaluadorDeAcciones.Evaluar(new PoliticaDeAcciones([]).Buscar(AccionesDelFramework.Ingresar)!, EstadoDeRed.EnLinea, Oidc(EstadoDeSesion.Activa));
         Assert.That((e.Permitida, e.Motivo), Is.EqualTo((false, "Ya ingresaste")));
     }
 
@@ -225,7 +228,7 @@ public class EvaluadorDeAccionesTests
     [TestCase(EstadoDeSesion.Ingresando)]
     public void IngresarBloqueadaOIngresandoNoSePermite(EstadoDeSesion estado)
     {
-        var e = EvaluadorDeAcciones.Evaluar(PoliticaDeAcciones.Buscar(PoliticaDeAcciones.Ingresar)!, EstadoDeRed.EnLinea, Oidc(estado));
+        var e = EvaluadorDeAcciones.Evaluar(new PoliticaDeAcciones([]).Buscar(AccionesDelFramework.Ingresar)!, EstadoDeRed.EnLinea, Oidc(estado));
         Assert.That(e.Permitida, Is.False);
         Assert.That(e.Motivo, Is.Not.Null.And.Not.Empty);
     }

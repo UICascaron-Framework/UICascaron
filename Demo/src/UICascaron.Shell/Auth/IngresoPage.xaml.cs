@@ -44,7 +44,7 @@ public partial class IngresoPage : ContentPage
     {
         var sesion = _sesion.Actual;
         var ingresando = sesion.Estado == EstadoDeSesion.Ingresando;
-        var evaluacion = _guardia.Evaluar(PoliticaDeAcciones.Ingresar);
+        var evaluacion = _guardia.Evaluar(AccionesDelFramework.Ingresar);
 
         Explicacion.Text = ingresando
             ? "Completá el ingreso en el navegador…"

@@ -10,7 +10,7 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=1.3.0          versión del puente que informa el handshake
+//   ?puente=1.4.0          versión del puente que informa el handshake
 //   ?catalogo=a,b          ids del catálogo (por defecto device.info,network.status,auth.session; «ninguno» = vacío)
 //   ?red=0|1               conectividad que informa network.status
 //   ?estado=enLinea        estado combinado de red (folio 038): sinRed, redSinServidor, enLinea, enLineaMedida
@@ -19,6 +19,7 @@
 //   ?ingreso=formulario   modo de ingreso que informa auth.status (login tradicional): formulario o navegador
 //   ?sinpuente=1           no define window.HybridWebView (el contenido abierto fuera del cascarón)
 //   ?reiniciar=1           borra los datos guardados
+//   ?plan=vencido|no       T1-6: el plan del día bajado hace una hora (vencido) o sin bajar
 // Y expone window.puenteSimulado para que la prueba mire y provoque cosas (eventos, outbox, llamadas).
 (function () {
     'use strict';
@@ -29,7 +30,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '1.3.0', ingreso: 'formulario', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '' },
+        { definicion: '1', puente: '1.4.0', ingreso: 'formulario', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -39,6 +40,9 @@
 
     // --- Datos (documentos y outbox), en localStorage para sobrevivir a una recarga -----------------------
     const datos = JSON.parse(localStorage.getItem(CLAVE_DATOS) || '{"documentos":{},"outbox":[]}');
+    datos.referencias = datos.referencias || {};   // T1-6: conjuntos de referencia bajados
+    if (consulta.get('plan') === 'vencido') datos.referencias.plan = { id: 'plan', version: 1, bajadoEl: new Date(Date.now() - 3600000).toISOString(), datos: { simulado: true } };
+    if (consulta.get('plan') === 'no') delete datos.referencias.plan;
     const guardar = () => localStorage.setItem(CLAVE_DATOS, JSON.stringify(datos));
     const llamadas = [];       // cada sobre recibido, para que la prueba lo mire
     let listo = null;          // la versión que avisó bridge.ready
@@ -117,6 +121,44 @@
         // «Enviar ahora»: la guardia (más abajo) ya la dejó pasar; «envía» todo lo pendiente.
         'outbox.sendNow': () => ({ enviadas: vaciarOutbox(), pendientes: datos.outbox.length, rechazadas: 0 }),
 
+        // --- T1-6 (puente 1.4): acciones de la app y datos de referencia ------------------------------------
+        // referencias.actualizar: el simulador inventa el conjunto (versión 1, bajado ahora). Con ?plan=vencido arranca
+        // con el plan bajado hace una hora; con ?plan=no, sin bajar.
+        'referencias.actualizar': p => {
+            const c = { id: p.conjunto, version: 1, bajadoEl: new Date().toISOString(), datos: { simulado: true } };
+            datos.referencias[p.conjunto] = c; guardar();
+            emitirAcciones();
+            return { conjunto: c };
+        },
+        'referencias.get': p => ({ conjunto: datos.referencias[p.conjunto] || null }),
+        // Como AtencionDeAcciones: las encolables SIEMPRE van al outbox (con servidor, el «sincronizador» las manda
+        // enseguida); SoloEnLinea responde aceptada. La clave es de la ejecución (la del contenido o una nueva).
+        'acciones.ejecutar': p => {
+            const a = politica().find(x => x.accion === p.accion);
+            if (!a || !a.deLaApp) throw new ErrorDelPuente(-32602, '«' + p.accion + '» no es una acción declarada por la app.');
+            if (String(p.coleccion).startsWith('_')) throw new ErrorDelPuente(-32602, 'La colección «' + p.coleccion + '» es del cascarón.');
+            const e = evaluar(a);
+            if (!e.permitida) throw new ErrorDelPuente(-32005, e.motivo);
+            const clave = p.claveIdempotencia || crypto.randomUUID();
+            const versiones = {};
+            for (const v of (a.vigencias || [])) if (datos.referencias[v.conjunto]) versiones[v.conjunto] = datos.referencias[v.conjunto].version;
+            const resultado = (encolada, aceptada, motivo) => ({ resultado: Object.assign(
+                { accion: p.accion, claveIdempotencia: clave, encolada: encolada, aceptada: aceptada, versionesDeReferencia: versiones }, motivo ? { motivo: motivo } : {}) });
+            if (a.clase === 'encolable' || a.clase === 'encolableConDatosVigentes') {
+                if (datos.outbox.some(f => f.claveIdempotencia === clave)) return resultado(false, false, 'Ya había un envío con esa clave: no se encoló otra vez');
+                coleccion(p.coleccion)[p.id] = { coleccion: p.coleccion, id: p.id, versionDeForma: 1, version: 1, json: p.datos };
+                datos.outbox.push({ claveIdempotencia: clave, accion: p.accion, versionesDeReferencia: versiones });
+                guardar();
+                emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: 0 });
+                if (!e.quedaPendiente) setTimeout(vaciarOutbox, 300);   // con servidor y sesión, sale enseguida
+                emitirAcciones();
+                return resultado(true, false);
+            }
+            coleccion(p.coleccion)[p.id] = { coleccion: p.coleccion, id: p.id, versionDeForma: 1, version: 1, json: p.datos };
+            guardar();
+            return resultado(false, true);
+        },
+
         // --- Folio 038: sesión (sección del constructor de autenticación) -----------------------------------
         // Simulación mínima del arquitecto: modo dispositivo, activa. Nunca devuelve tokens (P3).
         // Como Shell/Auth/SesionDelUsuario: el navegador del sistema y el diálogo del sistema no existen acá; el ingreso
@@ -170,7 +212,17 @@
     // rechaza con AccionBloqueada (-32005) aunque el contenido no haya deshabilitado el botón.
     const metodosDeAccion = { 'documents.put': 'documentos.guardar', 'documents.delete': 'documentos.guardar',
         'encuestas.enqueueRespuesta': 'formulario.enviar', 'outbox.sendNow': 'outbox.enviarAhora', 'auth.signIn': 'sesion.ingresar',
-        'auth.signInWithPassword': 'sesion.ingresar' };
+        'auth.signInWithPassword': 'sesion.ingresar', 'referencias.actualizar': 'referencias.actualizar' };
+    // T1-6 — Las colecciones que empiezan con «_» son del cascarón (como DespachadorDelPuente).
+    for (const metodo of ['documents.put', 'documents.delete']) {
+        const ejecutar = metodos[metodo];
+        metodos[metodo] = p => {
+            if (String(p.coleccion).startsWith('_')) throw new ErrorDelPuente(-32602, 'La colección «' + p.coleccion + '» es del cascarón: el contenido no la escribe.');
+            return ejecutar(p);
+        };
+    }
+    // T1-6 — Como la guardia: una vez por minuto se reevalúa, para que una vigencia que vence se note sola.
+    setInterval(() => emitirAcciones(), 60000);
     for (const [metodo, accion] of Object.entries(metodosDeAccion)) {
         const ejecutar = metodos[metodo];
         metodos[metodo] = p => {
@@ -188,15 +240,21 @@
             redSinServidor: 'Hay red pero el servidor no responde. Reintentando…', enLineaMedida: 'Datos móviles' }[estadoDeRed()];
     }
 
-    // Core/Red/PoliticaDeAcciones.cs, copiada a mano: si cambia allá, cambia acá.
+    // Core/Red/PoliticaDeAcciones.cs (AccionesDelFramework) y Shell/Hosting/AccionesDeLaApp.cs (AccionesDeLaPoc),
+    // copiadas a mano: si cambian allá, cambian acá. T1-6: la vigencia del plan es de 5 minutos, como en la PoC.
     function politica() {
         return [
             { accion: 'documentos.guardar', clase: 'soloLocal' },
             { accion: 'formulario.enviar', clase: 'encolable' },
             { accion: 'outbox.enviarAhora', clase: 'soloEnLinea' },
-            { accion: 'sesion.ingresar', clase: 'soloEnLinea' }
+            { accion: 'sesion.ingresar', clase: 'soloEnLinea' },
+            { accion: 'referencias.actualizar', clase: 'soloEnLinea' },
+            { accion: 'actas.alta', clase: 'soloEnLinea', deLaApp: true },
+            { accion: 'actas.altaConPlan', clase: 'encolableConDatosVigentes', deLaApp: true, vigencias: [{ conjunto: 'plan', minutos: 5 }] },
+            { accion: 'jornada.terminar', clase: 'soloEnLinea', deLaApp: true, outboxVacio: true }
         ];
     }
+    function emitirAcciones() { emitir('actions.changed', { acciones: politica().map(evaluar) }); }
     // Core/Red/PoliticaDeAcciones.cs → EvaluadorDeAcciones.Evaluar, copiado a mano (DISENO §4.3).
     function evaluar(a) {
         const red = estadoDeRed();
@@ -208,8 +266,10 @@
         const sinServidor = red === 'sinRed' ? 'Sin conexión' : 'El servidor no responde';
         const sinEntrada = s.estado === 'bloqueada' ? 'Desbloqueá la app'
             : s.estado === 'ingresando' ? 'Completá el ingreso en el navegador' : 'Ingresá con tu cuenta';
+        // En el puente, encolableConDatosVigentes se informa como encolable (compatibilidad con contenidos < 1.4).
+        const clase = a.clase === 'encolableConDatosVigentes' ? 'encolable' : a.clase;
         const r = (permitida, quedaPendiente, motivo) =>
-            Object.assign({ accion: a.accion, clase: a.clase, permitida: permitida, quedaPendiente: quedaPendiente }, motivo ? { motivo: motivo } : {});
+            Object.assign({ accion: a.accion, clase: clase, permitida: permitida, quedaPendiente: quedaPendiente }, motivo ? { motivo: motivo } : {});
 
         if (a.accion === 'sesion.ingresar') {
             if (dispositivo) return r(false, false, 'Esta app no usa cuenta');
@@ -218,8 +278,17 @@
             return conServidor ? r(true, false) : r(false, false, sinServidor);
         }
         if (!entradaAbierta) return r(false, false, sinEntrada);
+        // T1-6 — Requisitos: datos de referencia vigentes y outbox vacío (EvaluadorDeAcciones).
+        for (const v of (a.vigencias || [])) {
+            const c = datos.referencias[v.conjunto];
+            if (!c) return r(false, false, 'Faltan los datos de «' + v.conjunto + '»: bajalos con conexión');
+            if (Date.parse(c.bajadoEl) - Date.now() > 60000) return r(false, false, 'La hora del teléfono cambió: actualizá los datos con conexión');
+            if (Date.now() - Date.parse(c.bajadoEl) > v.minutos * 60000) return r(false, false, 'Los datos de «' + v.conjunto + '» vencieron: actualizalos con conexión');
+        }
+        if (a.outboxVacio && datos.outbox.length > 0)
+            return r(false, false, datos.outbox.length === 1 ? 'Queda 1 envío pendiente' : 'Quedan ' + datos.outbox.length + ' envíos pendientes');
         if (a.clase === 'soloLocal') return r(true, false);
-        if (a.clase === 'encolable') {
+        if (a.clase === 'encolable' || a.clase === 'encolableConDatosVigentes') {
             if (red === 'sinRed') return r(true, true, 'Sin conexión: se guarda y se envía cuando vuelva');
             if (red === 'redSinServidor') return r(true, true, 'El servidor no responde: se guarda y se envía cuando responda');
             if (!sesionValida) return r(true, true, 'Se guarda; se envía cuando vuelvas a ingresar');
@@ -236,7 +305,7 @@
         const salieron = datos.outbox.length;
         datos.outbox.length = 0;
         guardar();
-        if (salieron > 0) emitir('outbox.changed', { pendientes: 0, rechazadas: 0 });
+        if (salieron > 0) { emitir('outbox.changed', { pendientes: 0, rechazadas: 0 }); emitirAcciones(); }
         return salieron;
     }
 

@@ -30,11 +30,21 @@ public interface IMonitorDeRed
 /// </summary>
 public interface IGuardiaDeAcciones
 {
-    /// <summary>Todas las acciones de <see cref="PoliticaDeAcciones"/>, evaluadas ahora.</summary>
+    /// <summary>T1-6 — La política vigente: la de la app, con los endurecimientos del manifiesto del contenido activo.</summary>
+    PoliticaDeAcciones Politica { get; }
+
+    /// <summary>Todas las acciones de <see cref="Politica"/>, evaluadas ahora.</summary>
     IReadOnlyList<EvaluacionDeAccion> EvaluarTodas();
 
     /// <summary>Una acción por id. Lanza KeyNotFoundException si no está declarada.</summary>
     EvaluacionDeAccion Evaluar(string accion);
+
+    /// <summary>T1-6 — Como <see cref="Evaluar"/>, pero para EJECUTARLA: si la acción exige el outbox vacío, antes vuelve
+    /// a contar los pendientes en la base (el doble cerrojo no decide con un conteo viejo).</summary>
+    Task<EvaluacionDeAccion> EvaluarAlEjecutarAsync(string accion);
+
+    /// <summary>T1-6 — Relee los conjuntos de referencia y los pendientes, y avisa si algo cambió (después de encolar).</summary>
+    Task RefrescarAsync();
 
     /// <summary>Cambió alguna evaluación (por la red o por la sesión). El puente emite actions.changed.</summary>
     event Action<IReadOnlyList<EvaluacionDeAccion>>? Cambio;

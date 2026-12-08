@@ -77,7 +77,7 @@ else
                     }
                     else
                     {
-                        <BotonDeAccion Accion="@PoliticaDeAcciones.Ingresar" TestId="puerta-ingresar" Texto="Ingresar con tu cuenta"
+                        <BotonDeAccion Accion="@AccionesDelFramework.Ingresar" TestId="puerta-ingresar" Texto="Ingresar con tu cuenta"
                                        Clase="fc-boton fc-boton--bloque" Ocupado="SesionDelUsuario.Ocupada"
                                        Deshabilitado="SesionDelUsuario.Ocupada" OnClick="SesionDelUsuario.IngresarAsync" />
                     }
@@ -171,7 +171,7 @@ else
                     }
                     else
                     {
-                        <BotonDeAccion Accion="@PoliticaDeAcciones.Ingresar" TestId="puerta-reingresar" Texto="Ingresar de nuevo"
+                        <BotonDeAccion Accion="@AccionesDelFramework.Ingresar" TestId="puerta-reingresar" Texto="Ingresar de nuevo"
                                        Clase="fc-boton fc-boton--secundario" Deshabilitado="SesionDelUsuario.Ocupada"
                                        OnClick="SesionDelUsuario.IngresarAsync" />
                     }
@@ -270,7 +270,7 @@ else
                 }
                 <p class="fc-sr" aria-live="polite" data-testid="puerta-clave-visible">@(_mostrarClave ? "La clave está visible." : "")</p>
             </div>
-            <BotonDeAccion Accion="@PoliticaDeAcciones.Ingresar" Tipo="submit"
+            <BotonDeAccion Accion="@AccionesDelFramework.Ingresar" Tipo="submit"
                            TestId="@(Sesion?.Estado is EstadoDeSesion.Vencida or EstadoDeSesion.Revocada ? "puerta-reingresar" : "puerta-ingresar")"
                            Clase="fc-boton fc-boton--bloque" Ocupado="ocupada" Deshabilitado="ocupada">
                 @if (ocupada)

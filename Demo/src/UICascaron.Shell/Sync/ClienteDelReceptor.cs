@@ -33,16 +33,26 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
 {
     public const string AccionCrearRespuesta = "respuestas.crear";
 
+    /// <summary>T1-6 — Prefijo de las filas que son acciones de la app: «accion:actas.alta» va a POST acciones/actas.alta.</summary>
+    public const string PrefijoDeAccion = "accion:";
+
+    /// <summary>La ruta del receptor para una fila, o null si la acción no se conoce (carta muerta).</summary>
+    public static string? RutaDe(string accion) =>
+        accion == AccionCrearRespuesta ? "respuestas"
+        : accion.StartsWith(PrefijoDeAccion, StringComparison.Ordinal) && accion.Length > PrefijoDeAccion.Length
+            ? "acciones/" + Uri.EscapeDataString(accion[PrefijoDeAccion.Length..])
+            : null;
+
     // Folio 038 — Por la cadena de FabricaHttp: Bearer de la sesión (P4) y registro + estado de red (borrador §6).
     private readonly HttpClient _http = fabrica.CrearParaReceptor(configuracion.ReceptorUrl, TimeSpan.FromSeconds(20));
 
     /// <param name="token">Corrector E03 — El access token del dueño de la fila (null en modo Dispositivo).</param>
     public async Task<(ResultadoDeEnvio Resultado, string Detalle)> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
     {
-        if (fila.Accion != AccionCrearRespuesta)
+        if (RutaDe(fila.Accion) is not { } ruta)
             return (ResultadoDeEnvio.Rechazada, $"acción desconocida «{fila.Accion}»");
 
-        using var pedido = new HttpRequestMessage(HttpMethod.Post, "respuestas")
+        using var pedido = new HttpRequestMessage(HttpMethod.Post, ruta)
         {
             Content = new StringContent(fila.Payload, Encoding.UTF8, "application/json")
         };
@@ -71,6 +81,29 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         {
             // Corrector E03 (H-4) — Toda falla de transporte se reintenta (en Android, también WebException).
             return (ResultadoDeEnvio.Reintentar, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// T1-6 — Baja un conjunto de datos de referencia: <c>GET referencias/{conjunto}</c> → <c>{ version, datos }</c>.
+    /// Devuelve null y el detalle si el servidor no lo tiene o no respondió.
+    /// </summary>
+    public async Task<(UICascaron.Core.Red.ConjuntoDelServidor? Conjunto, string Detalle)> BajarReferenciaAsync(string conjunto, string? token, CancellationToken ct)
+    {
+        using var pedido = new HttpRequestMessage(HttpMethod.Get, "referencias/" + Uri.EscapeDataString(conjunto));
+        if (token is not null)
+            pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        try
+        {
+            using var respuesta = await _http.SendAsync(pedido, ct);
+            var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
+            if (!respuesta.IsSuccessStatusCode) return (null, $"HTTP {(int)respuesta.StatusCode} {Recortar(cuerpo)}");
+            var leido = UICascaron.Core.Contracts.JsonDelContrato.Leer<UICascaron.Core.Red.ConjuntoDelServidor>(cuerpo);
+            return (leido, $"HTTP {(int)respuesta.StatusCode}");
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            return (null, ex.Message);
         }
     }
 
