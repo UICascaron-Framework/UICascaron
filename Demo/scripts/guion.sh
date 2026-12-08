@@ -49,9 +49,11 @@
 #   FC_LOCK         candado del teléfono compartido; cada tramo de adb corre dentro de «flock $FC_LOCK»
 #   FC_SIN_BUILD=1  no recompila las herramientas antes de usarlas
 #   FC_RID          android-arm64 (teléfono, por defecto) o android-x64 (emulador)
-#   FC_TLS_IPS      IPs extra del certificado del receptor, separadas por coma (además de localhost y 127.0.0.1)
-#   FC_TLS_DNS      nombres extra del certificado (por ejemplo i9dev), separados por coma: por la regla 10, las URLs
-#                   de prueba nombran el host, no su IP
+#   FC_TLS_IPS      IPs extra del certificado del receptor, separadas por coma (además de localhost y 127.0.0.1);
+#                   sólo para un dispositivo que llega por IP
+#   FC_TLS_DNS      nombres extra del certificado, separados por coma. Es lo recomendado: la URL de prueba nombra el
+#                   host y no cambia si cambia su IP. En Android va el nombre completo (con su dominio), porque no
+#                   aplica dominios de búsqueda; conviene poner los dos, el corto y el completo
 #   FC_PUBLICAR_EN  IP en la que «servir» publica el puerto (por ejemplo, la del tailnet); vacía = todas (R-0004)
 #   FC_DEFINICION   carpeta de definiciones/ que publican «definicion» y «humo» (por defecto poc-formulario)
 #   FC_OIDC_EMISOR  folio 038: emisor OIDC (p. ej. https://203.0.113.10:8443/realms/fc-demo, infra/keycloak/).
@@ -60,7 +62,8 @@
 # P11 — «Un solo camino de red, medido antes de escribirlo; el túnel público queda excluido». El camino medido
 # (E02, 2026-10-26): el dispositivo llega al receptor por la IP de Tailscale de la máquina que lo corre, en HTTPS con
 # la CA de demostración de «tls» (FC_URL_CANAL=https://<ip>:8099, FC_TLS_IPS=<ip>). Se midió SÓLO con el emulador
-# fc-android-emu-hpdev.
+# fc-android-emu-hpdev. Desde el 2026-12-07 el mismo camino va por nombre: FC_URL_CANAL=https://<nombre completo>:8099
+# con FC_TLS_DNS (el emulador no resuelve el nombre corto: Android no aplica dominios de búsqueda).
 # DESVÍO DECLARADO DE P11 — El teléfono de medida (moto g42) NO alcanza por red a la máquina del receptor. Con él, el
 # único medio que funcionó (E01) es «tunel»: un túnel efímero de cloudflared, MEDIO DE LABORATORIO, sólo con el
 # contenido de la demo y sin secretos, que se baja con «parar». El candidato de P11, el reenvío inverso de puertos de
@@ -186,7 +189,7 @@ cmd_tls() {
     echo "tls: ya existe $TLS/receptor.crt (--forzar para regenerarlo)"; return 0
   fi
   local san="DNS:localhost,IP:127.0.0.1" ip nombre dns="${FC_TLS_DNS:-}" ips="${FC_TLS_IPS:-}"   # set -u: pueden faltar
-  for nombre in ${dns//,/ }; do san="$san,DNS:$nombre"; done   # R-0004/regla 10: el host por su nombre (i9dev)
+  for nombre in ${dns//,/ }; do san="$san,DNS:$nombre"; done   # R-0004: el host por su nombre
   for ip in ${ips//,/ }; do san="$san,IP:$ip"; done
   paso "tls: CA de demostración y certificado del receptor ($san)"
   mkdir -p "$TLS"
@@ -416,9 +419,9 @@ cmd_tpr() {
 cmd_demo() {
   leer_adb "$@"
   export FC_SIN_BUILD=1
-  # P11 — un solo camino de red y sin túnel público: el dispositivo llega al receptor por una IP propia
-  # (en el laboratorio, la de Tailscale) y por HTTPS con la CA de demostración (P2).
-  [ -n "${FC_URL_CANAL:-}" ] || falla "definí FC_URL_CANAL=https://<ip-que-ve-el-dispositivo>:$PUERTO (y FC_TLS_IPS=<esa ip>)"
+  # P11 — un solo camino de red y sin túnel público: el dispositivo llega al receptor por un nombre propio (o una IP;
+  # en el laboratorio, el de Tailscale) y por HTTPS con la CA de demostración (P2).
+  [ -n "${FC_URL_CANAL:-}" ] || falla "definí FC_URL_CANAL=https://<nombre-que-resuelve-el-dispositivo>:$PUERTO (y FC_TLS_DNS=<ese nombre>; si llega por IP, FC_TLS_IPS=<esa ip>)"
   paso "demo: recorrido v1 → v2 (P11)"
   # Un clon nuevo no trae la privada: se genera un par nuevo, y la semilla y el APK se rehacen más abajo con él.
   if [ -f claves/privada-demo.pem ]; then cmd_claves; else cmd_claves --forzar; fi

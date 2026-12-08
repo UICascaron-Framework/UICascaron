@@ -155,7 +155,7 @@ demo, «Qué hace falta»).
 
 1. ¿Qué archivo del caso base originó el que estoy leyendo, y qué se le cambió?
 2. ¿Puedo correr lo que quiero probar sin dispositivo (`humo`, headless, `ci-local.sh`)?
-3. ¿Qué IP usa el dispositivo para llegar al receptor? ¿Está en el certificado (`FC_TLS_IPS`)?
+3. ¿Con qué nombre llega el dispositivo al receptor (en Android, el completo)? ¿Está en el certificado (`FC_TLS_DNS`, o `FC_TLS_IPS` si llega por IP)?
 4. ¿Generé claves nuevas? Entonces ¿rehíce `publicar v1`, `definicion v1`, `firmar` y `semilla` antes del APK?
 5. ¿Dejé el entorno limpio (`guion.sh parar`, `limpiar`, `keycloak.sh parar`)?
 
