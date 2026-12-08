@@ -17,6 +17,8 @@
   <Import Project="../../versionado/version-cascaron.props" />
 
   <PropertyGroup>
+    <!-- T1-7 — No es un paquete: es la PoC (o la herramienta de prueba) del repo. -->
+    <IsPackable>false</IsPackable>
     <!-- Destinos: net10.0-android;net10.0-ios. La restauración de NuGet abarca TODOS los destinos de la lista aunque
          se compile uno solo con -f, y falla (NETSDK1147) si falta el workload de alguno. Por eso la lista depende de
          la máquina: Linux y Windows, sólo Android (el workload de iOS no compila fuera de macOS); macOS, iOS y además

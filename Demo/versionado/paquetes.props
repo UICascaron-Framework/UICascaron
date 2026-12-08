@@ -1,0 +1,11 @@
+<!--
+  T1-7 — La versión de los paquetes NuGet del framework: UICascaron.Core, UICascaron.Content.Kit y UICascaron.Tools.
+  Un solo número para todos (§6.2 del plan). El workflow «Paquetes» publica con este número; la etiqueta v{número}
+  del repo tiene que coincidir (el workflow lo comprueba). Es independiente de la versión del puente
+  (versionado/puente.json) y de la del contenedor nativo (version-cascaron.props).
+-->
+<Project>
+  <PropertyGroup>
+    <VersionDePaquetes>0.1.0</VersionDePaquetes>
+  </PropertyGroup>
+</Project>

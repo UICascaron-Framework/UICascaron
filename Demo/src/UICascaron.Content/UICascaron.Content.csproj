@@ -9,6 +9,8 @@
          dotnet publish src/UICascaron.Content -c Release -p:ContenidoVersion=1.1.0 → la v2 de la demo
        La v2 es un MENOR (1.1.0), no 2.0.0: las definiciones declaran compatible-con-contenido >=1.0.0 <2.0.0 (P1). -->
   <PropertyGroup>
+    <!-- T1-7 — No es un paquete: es la PoC (o la herramienta de prueba) del repo. -->
+    <IsPackable>false</IsPackable>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>UICascaron.Content</RootNamespace>
 
@@ -59,6 +61,11 @@
       <_Parameter1>ContenidoVersion</_Parameter1>
       <_Parameter2>$(_ContenidoVersionCompleta)</_Parameter2>
     </AssemblyAttribute>
+    <!-- T1-7 — El nombre que muestran la cabecera y la puerta de sesión (lo lee ContentInfo, en UICascaron.Content.Kit). -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>NombreDeLaApp</_Parameter1>
+      <_Parameter2>UICascaron PoC</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>
@@ -78,6 +85,8 @@
   <ItemGroup>
     <!-- Las reglas del dominio son las mismas que usan las pruebas: no se copian al contenido, se referencian. -->
     <ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />
+    <!-- T1-7 — La parte del contenido que es del framework. Dentro del repo, por proyecto; los ejemplos, por paquete (§6.1). -->
+    <ProjectReference Include="../UICascaron.Content.Kit/UICascaron.Content.Kit.csproj" />
   </ItemGroup>
 
 </Project>

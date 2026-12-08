@@ -1,0 +1,27 @@
+<!--
+  T1-7 — Metadatos de los paquetes NuGet de UICascaron. Va en .targets (no en .props) porque depende de IsPackable,
+  que cada .csproj fija después de importar Directory.Build.props.
+
+  Un solo número para todos los paquetes del repo (§6.2 del plan): versionado/paquetes.props. La nota de versión dice
+  cuál cambió de verdad. Mientras el framework esté en 0.x, se publican en GitHub Packages (workflow «Paquetes»).
+-->
+<Project>
+
+  <Import Project="versionado/paquetes.props" />
+
+  <PropertyGroup Condition="'$(IsPackable)' == 'true'">
+    <Version>$(VersionDePaquetes)</Version>
+    <Authors>UICascaron</Authors>
+    <Company>UICascaron</Company>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/UICascaron-Framework/UICascaron</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/UICascaron-Framework/UICascaron</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>maui;blazor;webassembly;offline;ota;hybrid</PackageTags>
+    <IncludeSymbols>false</IncludeSymbols>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Comentarios XML en español y no exhaustivos: no frenan el paquete. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS1572;CS1574;CS1734;CS1587</NoWarn>
+  </PropertyGroup>
+
+</Project>

@@ -5,6 +5,8 @@
        If-Match → 412; definición retirada → carta muerta). NO es un servidor de producción.
        Ver Program.cs para el uso. -->
   <PropertyGroup>
+    <!-- T1-7 — No es un paquete: es la PoC (o la herramienta de prueba) del repo. -->
+    <IsPackable>false</IsPackable>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>UICascaron.Receptor</RootNamespace>
   </PropertyGroup>
