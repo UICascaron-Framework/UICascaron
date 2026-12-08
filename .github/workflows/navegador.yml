@@ -1,0 +1,43 @@
+# Fase de la CI: el contenido Blazor en un navegador sin ventana, con el PUENTE SIMULADO (sin cascarón ni teléfono).
+# Corre Demo/src/UICascaron.Content/Testing/probar-en-navegador.sh: publica las dos variantes del contenido con el
+# dotnet del runner y recorre las pantallas con Chromium dentro de la imagen oficial de Playwright (versión fija).
+# playwright-core se instala con versión exacta y sin scripts de instalación, en un volumen descartable del runner.
+# Es una prueba automática con comprobaciones de sí o no, no un juicio de interfaz.
+# El repo es público: runners de GitHub, nunca el propio. GITHUB_TOKEN en sólo lectura.
+name: Navegador
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: navegador-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  navegador:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: Demo/global.json
+      - name: Recorrido del contenido en Chromium (puente simulado)
+        run: bash Demo/src/UICascaron.Content/Testing/probar-en-navegador.sh "$GITHUB_WORKSPACE/capturas"
+      - name: Capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-navegador
+          path: capturas/
+          if-no-files-found: warn
