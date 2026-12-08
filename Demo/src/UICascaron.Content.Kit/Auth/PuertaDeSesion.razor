@@ -147,7 +147,8 @@ else
                 }
                 else
                 {
-                    @if (Sesion.Estado == EstadoDeSesion.Activa && Sesion.DesbloqueoLocal != DesbloqueoLocal.NoDisponible && SesionDelUsuario.PuedeBloquear)
+                    @* «Bloquear» sólo con el desbloqueo ACTIVADO: con «disponible» el cascarón rechaza auth.lock («Activá la seguridad del teléfono»). Lo encontró la CI de navegador. *@
+                    @if (Sesion.Estado == EstadoDeSesion.Activa && Sesion.DesbloqueoLocal == DesbloqueoLocal.Activado && SesionDelUsuario.PuedeBloquear)
                     {
                         @* Prueba de concepto del bloqueo, al lado de «Cerrar sesión»: si la seguridad del teléfono todavía no está
                            activada, primero la activa (el sistema pide el patrón en el g42) y después bloquea. *@

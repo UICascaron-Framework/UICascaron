@@ -13,6 +13,9 @@
 # Qué NO prueba: el cascarón real, el WebView de Android ni el transporte de HybridWebView. Eso es la
 # integración en el teléfono.
 #
+# Dónde corre: en la CI de GitHub (workflow «Navegador», runner de GitHub). playwright-core se instala con versión
+# exacta y sin scripts de instalación, en un volumen descartable del runner; no se instala en las máquinas propias.
+#
 # Variables:
 #   FC_TRABAJO     carpeta para lo publicado (por defecto salida/contenido-navegador dentro de la demo; no se versiona)
 #   FC_PLAYWRIGHT  imagen de Playwright (por defecto mcr.microsoft.com/playwright:v1.62.1-noble)
@@ -35,14 +38,20 @@ CAPTURAS="$(cd "$CAPTURAS" && pwd)"
 if [ "${FC_SIN_PUBLICAR:-0}" != 1 ]; then
 echo "== 1. Publicar v1 y v2 del contenido"
 # Se recompila entera cada variante (--no-incremental): la v2 cambia una constante de compilación.
-FC_DOCKER="-v $TRABAJO:/trabajo" "$DEMO/scripts/contenedor.sh" bash -c '
+# Con dotnet en la máquina (el runner de la CI) se compila ahí; si no, dentro del contenedor de compilación.
+PUBLICAR='
   set -e
   P=src/UICascaron.Content
-  dotnet build   $P -c Release --no-incremental                          | grep -E "Advertencia|Errores|error"
-  dotnet publish $P -c Release --no-build -o /trabajo/v1                 | tail -1
-  dotnet build   $P -c Release --no-incremental -p:ContenidoVersion=1.1.0 | grep -E "Advertencia|Errores|error"
-  dotnet publish $P -c Release --no-build -p:ContenidoVersion=1.1.0 -o /trabajo/v2 | tail -1
+  dotnet build   $P -c Release --no-incremental                          | grep -E "Advertencia|Errores|error" || true
+  dotnet publish $P -c Release --no-build -o "$0/v1"                     | tail -1
+  dotnet build   $P -c Release --no-incremental -p:ContenidoVersion=1.1.0 | grep -E "Advertencia|Errores|error" || true
+  dotnet publish $P -c Release --no-build -p:ContenidoVersion=1.1.0 -o "$0/v2" | tail -1
 '
+if command -v dotnet >/dev/null 2>&1; then
+  (cd "$DEMO" && bash -c "$PUBLICAR" "$TRABAJO")
+else
+  FC_DOCKER="-v $TRABAJO:/trabajo" "$DEMO/scripts/contenedor.sh" bash -c "$PUBLICAR" /trabajo
+fi
 fi
 
 echo "== 2. Recorrido en Chromium headless con el puente simulado"
@@ -64,7 +73,7 @@ docker run --rm --name "fc-content-navegador-$$" --ipc=host \
   -v "$CAPTURAS":/capturas \
   "$IMAGEN" bash -c "
     set -e
-    [ -d /npm/node_modules/playwright-core ] || npm install --silent --prefix /npm playwright-core@$VERSION_PLAYWRIGHT
+    [ -d /npm/node_modules/playwright-core ] || npm install --silent --ignore-scripts --prefix /npm playwright-core@$VERSION_PLAYWRIGHT
     node /pruebas/recorrido.mjs
   "
 

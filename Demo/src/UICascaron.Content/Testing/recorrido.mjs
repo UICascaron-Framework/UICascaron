@@ -256,6 +256,49 @@ try {
             'Comprobado: versión 1.1.0, tarjeta de novedades visible, Listo(1.1.0) recibido por el puente.');
         await p.context().close();
     }
+
+    // 9. Acciones sin red (T1-6): Actas, datos de referencia vigentes, outbox vacío y «sólo consulta» ----------
+    {
+        const motivo = (p, accion) => texto(p, `motivo-${accion}`);
+        // Sin red y sin el plan: las tres de escritura bloqueadas y el cartel con sus motivos.
+        let p = await abrir(V1, 'actas?reiniciar=1&red=0&plan=no');
+        await p.waitForSelector('[data-testid=cartel-solo-consulta]');
+        const cartel = await texto(p, 'cartel-solo-consulta');
+        comprobar(cartel.includes('Sin conexión: sólo consulta') && cartel.includes('Faltan los datos'), `Actas sin red ni plan: cartel «sólo consulta» con motivos (${cartel.replace(/\s+/g, ' ')})`);
+        comprobar(await p.locator('[data-testid=acta-alta]').isDisabled() && (await motivo(p, 'actas.alta')) === 'Sin conexión', 'Actas: «Dar de alta» (SoloEnLinea) deshabilitado con «Sin conexión»');
+        comprobar((await motivo(p, 'actas.altaConPlan')).startsWith('Faltan los datos'), 'Actas: «según el plan» bloqueado porque falta el plan');
+        const directo = await sim(p, () => window.puente.llamar('1.4.0', 'acciones.ejecutar',
+            JSON.stringify({ accion: 'actas.alta', coleccion: 'actas', id: 'x', datos: {} })).then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)));
+        comprobar(String(directo).includes('-32005'), `Actas: el doble cerrojo rechaza acciones.ejecutar con AccionBloqueada (${String(directo).slice(0, 120)})`);
+        await capturar(p, '11-actas-sin-red', 'Actas sin red y sin el plan: cartel «Sin conexión: sólo consulta» y los tres botones con su motivo.',
+            'Comprobado: cartel con motivos, botones deshabilitados, AccionBloqueada al llamar directo.');
+        comprobar(p.csp.length === 0 && p.errores.length === 0, `Actas: sin errores de consola ni CSP (${p.errores.join(' | ')})`);
+        await p.context().close();
+
+        // Con red: se baja el plan; sin red, el alta según el plan se encola con su versión y «terminé» queda bloqueado.
+        p = await abrir(V1, 'actas?reiniciar=1&red=1');
+        await p.click('[data-testid=plan-bajar]');
+        await p.waitForSelector('[data-testid=plan-estado]:has-text("Versión 1")');
+        await p.goto(`${V1}/actas?red=0`, { waitUntil: 'load' });
+        await p.waitForSelector('[data-testid=acta-dominio]');
+        await p.fill('[data-testid=acta-dominio]', 'ac456ef');
+        await p.click('[data-testid=acta-alta-plan]');
+        await p.waitForSelector('[data-testid=actas-mensaje]:has-text("se envía cuando haya conexión")');
+        comprobar((await texto(p, 'actas-mensaje')).includes('plan versión 1'), 'Actas: sin red, el alta según el plan se encola con la versión del plan');
+        const fila = (await sim(p, () => window.puenteSimulado.outbox())).at(-1);
+        comprobar(fila && fila.versionesDeReferencia && fila.versionesDeReferencia.plan === 1, `Actas: la fila encolada lleva {plan: 1} (${JSON.stringify(fila)})`);
+        comprobar((await motivo(p, 'jornada.terminar')) === 'Queda 1 envío pendiente', 'Actas: «Terminé» bloqueado por el envío pendiente');
+        comprobar(!(await hay(p, 'cartel-solo-consulta')), 'Actas: con el plan vigente no aparece el cartel (una acción de escritura sigue permitida)');
+        await capturar(p, '12-actas-encolada', 'Actas sin red con el plan vigente: acta encolada con su versión y «Terminé» bloqueado por el pendiente.',
+            'Comprobado: mensaje con la versión del plan, fila del outbox con {plan: 1}, motivo «Queda 1 envío pendiente».');
+        await p.context().close();
+
+        // Plan vencido: cartel con los dos motivos.
+        p = await abrir(V1, 'actas?reiniciar=1&red=0&plan=vencido');
+        await p.waitForSelector('[data-testid=cartel-solo-consulta]');
+        comprobar((await motivo(p, 'actas.altaConPlan')).includes('vencieron'), 'Actas: con el plan vencido, «según el plan» bloqueado con «vencieron»');
+        await p.context().close();
+    }
 } catch (e) {
     fallas.push('excepción: ' + e.message);
     console.log('FALLA excepción: ' + e.stack);
