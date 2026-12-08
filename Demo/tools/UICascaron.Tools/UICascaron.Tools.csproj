@@ -5,6 +5,12 @@
        verificar lo publicado como lo haría el teléfono, y regenerar la instantánea del contrato.
        Sin paquetes NuGet: la firma (ECDSA P-256) y el zip son de la plataforma. -->
   <PropertyGroup>
+    <!-- T1-7 — Paquete como herramienta de .NET: «dotnet tool install UICascaron.Tools» y «dotnet uicascaron …». -->
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>uicascaron</ToolCommandName>
+    <PackageId>UICascaron.Tools</PackageId>
+    <Description>UICascaron: herramientas de publicación del contenido. Empaqueta, firma el índice del canal, arma la semilla, verifica y escribe el contrato del puente.</Description>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>UICascaron.Tools</RootNamespace>

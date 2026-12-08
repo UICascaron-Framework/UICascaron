@@ -1,0 +1,60 @@
+# T1-7 — Publica los paquetes del framework (UICascaron.Core, UICascaron.Content.Kit y UICascaron.Tools) en GitHub
+# Packages de la organización. Mientras el framework esté en 0.x, ése es el feed (§7.2 del plan): quien los use de
+# afuera necesita un token con «read:packages», también para paquetes públicos (es una regla de GitHub Packages).
+#
+# Cuándo: al empujar una etiqueta v{versión} (v0.1.0), o a mano (workflow_dispatch) para empaquetar sin publicar.
+# La versión sale de Demo/versionado/paquetes.props; con una etiqueta, tienen que coincidir o el job falla.
+# El repo es público: runners de GitHub, nunca el propio. GITHUB_TOKEN con «packages: write» sólo en este job.
+name: Paquetes
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar en GitHub Packages (si no, sólo empaqueta y deja los .nupkg como artefacto)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  paquetes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      CI: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: Demo/global.json
+      - name: Versión
+        id: version
+        run: |
+          v=$(sed -n 's:.*<VersionDePaquetes>\(.*\)</VersionDePaquetes>.*:\1:p' Demo/versionado/paquetes.props)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$v" ]; then
+            echo "::error::La etiqueta ${GITHUB_REF_NAME} no coincide con versionado/paquetes.props ($v)"; exit 1
+          fi
+      - name: Empaquetar
+        run: bash Demo/scripts/paquetes.sh "$GITHUB_WORKSPACE/feed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquetes-${{ steps.version.outputs.version }}
+          path: feed/*.nupkg
+      - name: Publicar en GitHub Packages
+        if: github.ref_type == 'tag' || inputs.publicar
+        run: |
+          dotnet nuget push "feed/*.nupkg" \
+            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate

@@ -1,0 +1,32 @@
+<!--
+  T1-7 — UICascaron.Content.Kit: la parte del contenido que es del framework, como librería Razor (paquete).
+  El cliente del puente (Bridge/), la sesión (Auth/), la red y las acciones (Red/), el motor de definiciones
+  (Survey/) y los componentes comunes (Shared/), más wwwroot/js/puente.js, que el contenido carga desde
+  _content/UICascaron.Content.Kit/js/puente.js. Las pantallas son de cada app.
+
+  Lo que necesita saber de la app (versión, nombre y declaración) lo lee del ensamblado de entrada: en Blazor
+  WebAssembly es el de la app (ContentInfo).
+-->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>UICascaron.Content.Kit</PackageId>
+    <Description>UICascaron: el lado del contenido Blazor WebAssembly. Cliente del puente con el contenedor nativo, sesión, estado de red y política de acciones, motor de definiciones de formularios y componentes (botón de acción, cartel «sólo consulta», puerta de sesión).</Description>
+    <RootNamespace>UICascaron.Content</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="$(VersionAspNetCore)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />
+  </ItemGroup>
+
+</Project>

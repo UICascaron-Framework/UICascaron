@@ -4,6 +4,7 @@
     "projects": [
       "src/UICascaron.Core/UICascaron.Core.csproj",
       "src/UICascaron.Content/UICascaron.Content.csproj",
+      "src/UICascaron.Content.Kit/UICascaron.Content.Kit.csproj",
       "tools/UICascaron.Tools/UICascaron.Tools.csproj",
       "tools/UICascaron.Receptor/UICascaron.Receptor.csproj",
       "tools/UICascaron.Shell.Diseno/UICascaron.Shell.Diseno.csproj",

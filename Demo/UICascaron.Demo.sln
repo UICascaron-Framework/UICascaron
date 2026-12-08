@@ -27,6 +27,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UICascaron.Update.Tests", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UICascaron.Shell.Diseno", "tools\UICascaron.Shell.Diseno\UICascaron.Shell.Diseno.csproj", "{654D2933-82DE-4F97-A905-0D3D4AABCBED}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UICascaron.Content.Kit", "src\UICascaron.Content.Kit\UICascaron.Content.Kit.csproj", "{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -145,6 +147,18 @@ Global
 		{654D2933-82DE-4F97-A905-0D3D4AABCBED}.Release|x64.Build.0 = Release|Any CPU
 		{654D2933-82DE-4F97-A905-0D3D4AABCBED}.Release|x86.ActiveCfg = Release|Any CPU
 		{654D2933-82DE-4F97-A905-0D3D4AABCBED}.Release|x86.Build.0 = Release|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Debug|x64.Build.0 = Debug|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Debug|x86.Build.0 = Debug|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Release|x64.ActiveCfg = Release|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Release|x64.Build.0 = Release|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Release|x86.ActiveCfg = Release|Any CPU
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -159,5 +173,6 @@ Global
 		{8CDDFC1C-844A-4E5A-A6A6-933FAD8279DE} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{10DB9080-A19E-466B-9748-C266C8CBF840} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{654D2933-82DE-4F97-A905-0D3D4AABCBED} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{43EDCD2D-3801-4CBE-8F04-C799C37DBBB4} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

@@ -53,6 +53,36 @@ El equivalente local de la compuerta del PR es `scripts/ci-local.sh` (mismos pas
 `.github/workflows/framework-concept-demo.yml` de `hdcm-dev/Lab-Documentos`): build sin MAUI con avisos como error, las tres suites, publish y
 empaquetado del contenido, y el APK.
 
+## Paquetes del framework
+
+Desde la 0.1.0, el framework se publica como paquetes NuGet, todos con el mismo número (`versionado/paquetes.props`):
+
+| Paquete | Qué trae |
+|---|---|
+| `UICascaron.Core` | Contrato del puente, actualizador OTA firmado con vuelta atrás, política de acciones sin red y modelo de sesión |
+| `UICascaron.Content.Kit` | El lado del contenido Blazor WebAssembly: cliente del puente (`_content/UICascaron.Content.Kit/js/puente.js`), sesión, estado de red, botón de acción, cartel «sólo consulta» y motor de definiciones. La app pone su nombre y su versión en el `.csproj` (`AssemblyMetadata` «NombreDeLaApp» y «ContenidoVersion») y embebe su `declaracion-del-contenido.json` |
+| `UICascaron.Tools` | Herramienta de .NET (`dotnet uicascaron …`): empaquetar, firmar el índice, armar la semilla y verificar |
+
+- **En local:** `scripts/paquetes.sh [carpeta]` los deja en un feed local (por defecto `salida/feed`). Un ejemplo prueba ahí un cambio del framework sin publicarlo.
+- **Publicados:** el workflow «Paquetes» los publica en GitHub Packages de la organización al empujar la etiqueta `v{versión}`. Para instalarlos hace falta un token con `read:packages`, también para paquetes públicos (regla de GitHub Packages):
+
+```xml
+<!-- nuget.config de la app -->
+<configuration>
+  <packageSources>
+    <add key="uicascaron" value="https://nuget.pkg.github.com/UICascaron-Framework/index.json" />
+  </packageSources>
+  <packageSourceCredentials>
+    <uicascaron>
+      <add key="Username" value="TU_USUARIO" />
+      <add key="ClearTextPassword" value="%GITHUB_PACKAGES_TOKEN%" />
+    </uicascaron>
+  </packageSourceCredentials>
+</configuration>
+```
+
+Dentro de este repo, la PoC referencia los proyectos directamente: es la misma solución. Los ejemplos, que viven en otros repos, sólo los consumen como paquete.
+
 ## Cómo se corre la demo
 
 Todo pasa por el guion único, `scripts/guion.sh` (`scripts/guion.sh` sin argumentos lista los subcomandos). Desde

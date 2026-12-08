@@ -10,6 +10,10 @@
        Contracts/              → los tipos del contrato del dictamen (P2, P3, P7, P12, P13).
        Update/                 → sólo las interfaces del actualizador; la implementación la escribe el tramo A2. -->
   <PropertyGroup>
+    <!-- T1-7 — Paquete: contratos del puente, actualizador OTA firmado, política de acciones y sesión. -->
+    <IsPackable>true</IsPackable>
+    <PackageId>UICascaron.Core</PackageId>
+    <Description>UICascaron: el núcleo sin interfaz. Contrato del puente entre el contenedor nativo y el contenido, actualizador del contenido por OTA con firma y vuelta atrás, política de acciones sin red y modelo de sesión.</Description>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>UICascaron.Core</RootNamespace>
   </PropertyGroup>

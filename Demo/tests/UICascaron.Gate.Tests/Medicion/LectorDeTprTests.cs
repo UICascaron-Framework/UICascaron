@@ -99,7 +99,7 @@ public class LectorDeTprTests
     [Description("P1 — La marca que se busca es la que escribe puente.js, y la carga iniciada la que registra el cascarón")]
     public void LosTextosBuscadosSonLosQueSeEscriben()
     {
-        var puente = File.ReadAllText(Repositorio.Ruta("src/UICascaron.Content/wwwroot/js/puente.js"));
+        var puente = File.ReadAllText(Repositorio.Ruta("src/UICascaron.Content.Kit/wwwroot/js/puente.js"));
         var pantalla = File.ReadAllText(Repositorio.Ruta("src/UICascaron.Shell/Pages/ContenidoPage.xaml.cs"));
 
         Assert.That(puente, Does.Contain($"'{LectorDeTpr.TextoDeLaMarca} contenido='"),
