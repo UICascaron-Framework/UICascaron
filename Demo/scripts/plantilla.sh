@@ -51,8 +51,11 @@ dbp=uno(dbp,'</Project>', f'''  <!-- La versión de los paquetes de UICascaron q
 herr=(P/'.config/dotnet-tools.json'); herr.write_text(uno(herr.read_text(encoding='utf-8'),'"0.1.0"', f'"{version}"'),encoding='utf-8')
 # El guion: el del framework, con los proyectos de la app.
 g=pathlib.Path('scripts/guion.sh').read_text(encoding='utf-8')
-g=uno(g,'${FC_CONTENIDO:-src/UICascaron.Content}','${FC_CONTENIDO:-src/MiApp.Content}')
-g=uno(g,'${FC_CASCARON:-src/UICascaron.Shell}','${FC_CASCARON:-src/MiApp.Shell}')
+# R-0007: las carpetas de la app llevan el nombre tal cual (dotnet new las renombra con «MiApp» → nombre), pero en
+# el texto «MiApp» pasa a la forma de identificador (guion → guion bajo). Lo que en el texto nombra carpetas o se
+# muestra usa el símbolo «nombreTalCual» (template.json), que reemplaza NombreDeLaAppTalCual por el nombre sin tocar.
+g=uno(g,'${FC_CONTENIDO:-src/UICascaron.Content}','${FC_CONTENIDO:-src/NombreDeLaAppTalCual.Content}')
+g=uno(g,'${FC_CASCARON:-src/UICascaron.Shell}','${FC_CASCARON:-src/NombreDeLaAppTalCual.Shell}')
 g=uno(g,'${FC_PAQUETE_APP:-com.uicascaron.demo}','${FC_PAQUETE_APP:-com.uicascaron.miappminusculas}')
 # La definición de ejemplo de la PoC no viaja: en la app, la primera definición se llama «formulario».
 assert 'poc-formulario' in g
@@ -72,9 +75,10 @@ def uno(t,a,b):
 S=pathlib.Path(sys.argv[1]); p=S/'MiApp.Shell.csproj'; t=p.read_text(encoding='utf-8')
 t=uno(t,'<ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />',
             '<PackageReference Include="UICascaron.Core" Version="$(VersionUICascaron)" />')
-t=uno(t,'<ApplicationTitle>UICascaron</ApplicationTitle>','<ApplicationTitle>MiApp</ApplicationTitle>')
+t=uno(t,'<ApplicationTitle>UICascaron</ApplicationTitle>','<ApplicationTitle>NombreDeLaAppTalCual</ApplicationTitle>')   # R-0007 y R-0008
 t=uno(t,'<ApplicationId>com.uicascaron.demo</ApplicationId>','<ApplicationId>com.uicascaron.miappminusculas</ApplicationId>')
 assert 'UICascaron.Core.csproj' not in t
+t=t.replace('src/UICascaron.Shell','src/NombreDeLaAppTalCual.Shell')   # los comentarios con los comandos de compilación
 p.write_text(t,encoding='utf-8')
 # Las acciones de la app: ninguna de ejemplo de negocio; la app agrega las suyas.
 a=S/'Hosting/AccionesDeLaApp.cs'; s=a.read_text(encoding='utf-8')
@@ -110,8 +114,9 @@ t=re.sub(r'\s*<!-- T1-7 — La parte del contenido que es del framework.*?-->', 
 t=t.replace('<ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />','')
 t=uno(t,'<ProjectReference Include="../UICascaron.Content.Kit/UICascaron.Content.Kit.csproj" />',
             '<PackageReference Include="UICascaron.Content.Kit" Version="$(VersionUICascaron)" />')
-t=uno(t,'<_Parameter2>UICascaron PoC</_Parameter2>','<_Parameter2>MiApp</_Parameter2>')
+t=uno(t,'<_Parameter2>UICascaron PoC</_Parameter2>','<_Parameter2>NombreDeLaAppTalCual</_Parameter2>')
 assert 'ProjectReference' not in t, 'quedó un ProjectReference'
+t=t.replace('src/UICascaron.Content','src/NombreDeLaAppTalCual.Content')   # los comentarios con los comandos de publicación
 p.write_text(t,encoding='utf-8')
 m=C/'Layout/MainLayout.razor'; s=m.read_text(encoding='utf-8')
 s=uno(s,'        <NavLink class="fc-nav__enlace" href="formulario">Formulario</NavLink>\n','')

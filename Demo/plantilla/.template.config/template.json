@@ -26,6 +26,24 @@
       "replaces": "com.uicascaron",
       "description": "Prefijo del paquete Android (dominio inverso de tu organización, por ejemplo com.miempresa)."
     },
+    "nombreTalCual": {
+      "type": "generated",
+      "generator": "regex",
+      "replaces": "NombreDeLaAppTalCual",
+      "parameters": {
+        "source": "name",
+        "steps": [
+          {
+            "regex": "^\\s+|\\s+$",
+            "replacement": ""
+          },
+          {
+            "regex": "[&<>\"'$`\\\\{}]",
+            "replacement": "_"
+          }
+        ]
+      }
+    },
     "nombreEnMinusculas": {
       "type": "generated",
       "generator": "casing",
@@ -83,6 +101,7 @@
       ]
     }
   ],
-  "_comentario": "copyOnly: el código fuente se copia sin procesar. Si no, dotnet new toma los #if ANDROID / #if IOS como condiciones de la plantilla y borra el código de cada plataforma (pasó en la primera prueba de la T1-7b). Los nombres (MiApp, miappminusculas) sólo se reemplazan en .csproj, .props, .sh, .md y .config.",
-  "_comentario_id": "ApplicationId: cada segmento empieza con letra y lleva sólo [a-zA-Z0-9_] (Android). El nombre se pasa a minúsculas, se le sacan los demás caracteres y, si empieza con un dígito, se le antepone «app»."
+  "_comentario": "copyOnly: el código fuente se copia sin procesar. Si no, dotnet new toma los #if ANDROID / #if IOS como condiciones de la plantilla y borra el código de cada plataforma (pasó en la primera prueba de la T1-7b). Los nombres (MiApp, NombreDeLaAppTalCual, miappminusculas) sólo se reemplazan en .csproj, .props, .sh, .md y .config.",
+  "_comentario_id": "ApplicationId: cada segmento empieza con letra y lleva sólo [a-zA-Z0-9_] (Android). El nombre se pasa a minúsculas, se le sacan los demás caracteres y, si empieza con un dígito, se le antepone «app».",
+  "_comentario_nombre": "R-0007: dotnet new renombra carpetas y archivos con el nombre tal cual («guia-movil»), pero en el texto reemplaza «MiApp» por su forma de identificador («guia_movil»). NombreDeLaAppTalCual es el nombre sin tocar: lo usan el guion y el README para nombrar las carpetas, y ApplicationTitle y el nombre del contenido para mostrarlo. Los caracteres que romperían el XML de los .csproj o las comillas del guion (& < > \" ' $ ` \\ { }) pasan a «_»: con un nombre así las carpetas no coinciden y el guion avisa que falta la carpeta (FC_CONTENIDO / FC_CASCARON)."
 }

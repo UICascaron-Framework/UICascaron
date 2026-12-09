@@ -12,8 +12,8 @@ body:
     id: version
     attributes:
       label: Versión
-      description: La de los paquetes de UICascaron (por ejemplo 0.1.2) o el commit del framework.
-      placeholder: "0.1.2"
+      description: La de los paquetes de UICascaron (por ejemplo 0.1.3) o el commit del framework.
+      placeholder: "0.1.3"
     validations:
       required: true
   - type: textarea

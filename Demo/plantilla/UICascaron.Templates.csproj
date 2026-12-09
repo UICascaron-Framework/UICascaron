@@ -23,7 +23,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="../salida/plantilla/content/**/*" PackagePath="content/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- R-0010: un PackagePath sin extensión es una carpeta, y NuGet le agrega la ruta del archivo (RecursiveDir y nombre).
+         Con «content/%(RecursiveDir)%(Filename)%(Extension)», el único archivo sin extensión (contenedor/Dockerfile) se
+         tomaba como carpeta y quedaba anidado; con «content» a secas, todos quedan en content/<su ruta>. -->
+    <Content Include="../salida/plantilla/content/**/*" PackagePath="content" />
   </ItemGroup>
 
 </Project>

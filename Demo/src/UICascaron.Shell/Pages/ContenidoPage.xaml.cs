@@ -32,7 +32,7 @@ public partial class ContenidoPage : ContentPage
         _sincronizador = sincronizador;
         _proveedor = proveedor;
         _contenido = contenido;
-        Title = $"UICascaron · contenido {contenido.Version}";
+        Title = TitulosDelCascaron.DelContenido(Microsoft.Maui.ApplicationModel.AppInfo.Current.Name, contenido.Version);   // R-0008
 
         // C-1 de E01 — un único HybridWebView; el contenido lo sirve WebResourceRequested desde content/versions/vN.
         // HybridRoot apunta a una página de reserva del APK («hwv»): nunca se usa para el contenido descargado.
