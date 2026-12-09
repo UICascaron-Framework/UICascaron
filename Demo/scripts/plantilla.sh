@@ -78,6 +78,7 @@ t=uno(t,'<ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" /
 t=uno(t,'<ApplicationTitle>UICascaron</ApplicationTitle>','<ApplicationTitle>NombreDeLaAppTalCual</ApplicationTitle>')   # R-0007 y R-0008
 t=uno(t,'<ApplicationId>com.uicascaron.demo</ApplicationId>','<ApplicationId>com.uicascaron.miappminusculas</ApplicationId>')
 assert 'UICascaron.Core.csproj' not in t
+t=t.replace('src/UICascaron.Shell','src/NombreDeLaAppTalCual.Shell')   # los comentarios con los comandos de compilación
 p.write_text(t,encoding='utf-8')
 # Las acciones de la app: ninguna de ejemplo de negocio; la app agrega las suyas.
 a=S/'Hosting/AccionesDeLaApp.cs'; s=a.read_text(encoding='utf-8')
@@ -115,6 +116,7 @@ t=uno(t,'<ProjectReference Include="../UICascaron.Content.Kit/UICascaron.Content
             '<PackageReference Include="UICascaron.Content.Kit" Version="$(VersionUICascaron)" />')
 t=uno(t,'<_Parameter2>UICascaron PoC</_Parameter2>','<_Parameter2>NombreDeLaAppTalCual</_Parameter2>')
 assert 'ProjectReference' not in t, 'quedó un ProjectReference'
+t=t.replace('src/UICascaron.Content','src/NombreDeLaAppTalCual.Content')   # los comentarios con los comandos de publicación
 p.write_text(t,encoding='utf-8')
 m=C/'Layout/MainLayout.razor'; s=m.read_text(encoding='utf-8')
 s=uno(s,'        <NavLink class="fc-nav__enlace" href="formulario">Formulario</NavLink>\n','')

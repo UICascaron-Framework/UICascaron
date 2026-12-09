@@ -2,7 +2,8 @@
 # El guion único de la demo (P11): compila, prueba, publica, firma, sirve, instala y recorre v1 → v2.
 # Todo lo que compila o corre .NET lo hace dentro del contenedor, con scripts/contenedor.sh. Con FC_CONTENEDOR=env corre
 # con el .NET de la máquina (la CI, o adentro de la imagen de compilación): hace falta el SDK de global.json y, para
-# «apk», el workload de Android.
+# «apk», el workload de Android, el JDK 17 y el SDK de Android. Vale para claves, publicar, definicion, firmar, verificar,
+# semilla, tls y apk; «servir» (y «humo» y «demo», que lo usan) levanta el receptor en un contenedor y lo rechaza.
 #
 #   scripts/guion.sh <subcomando> [argumentos]
 #
@@ -117,14 +118,14 @@ herramienta() {
   # T1-7b — Fuera del repo del framework no hay tools/: se usa el paquete UICascaron.Tools como herramienta local de
   # .NET (.config/dotnet-tools.json), con la versión que fija la app.
   if [ ! -d tools/UICascaron.Tools ]; then
-    "$C" bash -c 'dotnet tool restore >/tmp/restore.log 2>&1 || { cat /tmp/restore.log; exit 1; }
+    "$C" bash -c 'l=$(mktemp); dotnet tool restore >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"
                   exec dotnet tool run uicascaron "$@"' _ "$comando" "${opciones[@]}" "$@"
     return
   fi
   if [ "${FC_SIN_BUILD:-}" = 1 ] && [ -f "$TOOLS_DLL" ]; then
     "$C" dotnet "$TOOLS_DLL" "$comando" "${opciones[@]}" "$@"
   else
-    "$C" bash -c 'dotnet build tools/UICascaron.Tools -c Release -v q -nologo >/tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }
+    "$C" bash -c 'l=$(mktemp); dotnet build tools/UICascaron.Tools -c Release -v q -nologo >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"
                   exec dotnet "$0" "$@"' "$TOOLS_DLL" "$comando" "${opciones[@]}" "$@"
   fi
 }
@@ -160,6 +161,7 @@ cmd_test() {
 
 cmd_publicar() {
   local variante="${1:?publicar v1|v2|sin-listo}" version commit sin_listo=false
+  [ -d "$CONTENIDO" ] || falla "no existe $CONTENIDO: definí FC_CONTENIDO con la carpeta del contenido"
   version="$(version_de "$variante")"; commit="$(commit_corto)"
   # P2 — «sin-listo» es un contenido defectuoso a propósito: se dibuja y nunca avisa «Listo» (demo del rollback).
   [ "$variante" = sin-listo ] && sin_listo=true
@@ -232,6 +234,7 @@ cmd_tls() {
 
 cmd_servir() {
   solo_en_el_framework servir
+  [ -z "${FC_CONTENEDOR:-}" ] || falla "«servir» (y «humo» y «demo») levanta el receptor en un contenedor: corré sin FC_CONTENEDOR"
   [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "$C" dotnet build tools/UICascaron.Receptor -c Release -v q -nologo
   docker rm -f "$RECEPTOR" >/dev/null 2>&1 || true
   local esquema=http opciones="" curl_tls=()
@@ -306,6 +309,7 @@ url_del_canal() {
 
 cmd_apk() {
   local url; url="$(url_del_canal)"
+  [ -d "$CASCARON" ] || falla "no existe $CASCARON: definí FC_CASCARON con la carpeta del contenedor nativo"
   [ -f claves/publica-demo.pem ] || falla "falta claves/publica-demo.pem: «claves» primero"
   # La clave de firma de depuración del APK vive en un volumen: así un APK nuevo se instala encima del anterior. Con
   # FC_CONTENEDOR=env no hay contenedor: la clave es la de la máquina (o la de XDG_DATA_HOME).
@@ -316,7 +320,7 @@ cmd_apk() {
   paso "apk: cascarón $RID con el canal en $url"
   # XDG_DATA_HOME lleva la carpeta de datos (donde el SDK de Android guarda debug.keystore) al volumen.
   FC_DOCKER="-v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "$C" \
-    dotnet build "$CASCARON" -c Debug -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
+    dotnet build "$CASCARON" -c Debug -f net10.0-android -p:FcDestinos=net10.0-android -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
     -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" ${FC_OIDC_EMISOR:+-p:FcOidcAutoridad="$FC_OIDC_EMISOR"}
   ls -l "$APK"
 }

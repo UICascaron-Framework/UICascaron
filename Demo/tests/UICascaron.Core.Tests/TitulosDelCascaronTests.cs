@@ -8,7 +8,12 @@ public class TitulosDelCascaronTests
 {
     [Test]
     public void LaBarraDelContenidoLlevaElNombreDeLaApp() =>
-        Assert.That(TitulosDelCascaron.DelContenido("guia-movil", "1.1.0+local"), Is.EqualTo("guia-movil · contenido 1.1.0+local"));
+        Assert.That(TitulosDelCascaron.DelContenido("guia-movil", VersionSemantica.Parse("1.1.0+local")),
+            Is.EqualTo("guia-movil · contenido 1.1.0+local"));
+
+    [Test]
+    public void SinVersionDelContenidoQuedaSoloElNombre() =>
+        Assert.That(TitulosDelCascaron.DelContenido("guia-movil", null), Is.EqualTo("guia-movil"));
 
     [TestCase(null)]
     [TestCase("")]

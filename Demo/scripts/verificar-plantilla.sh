@@ -14,7 +14,9 @@ mkdir -p "$TRABAJO"
 TRABAJO="$(cd "$TRABAJO" && pwd)"
 falla() { echo "verificar-plantilla: $*" >&2; exit 1; }
 
-PLANTILLA="$(ls "$FEED"/UICascaron.Templates.*.nupkg | head -1)"
+VERSION="$(sed -n 's:.*<VersionDePaquetes>\(.*\)</VersionDePaquetes>.*:\1:p' "$(dirname "${BASH_SOURCE[0]}")/../versionado/paquetes.props")"
+PLANTILLA="$FEED/UICascaron.Templates.$VERSION.nupkg"
+[ -f "$PLANTILLA" ] || falla "no está $PLANTILLA en el feed (la versión sale de versionado/paquetes.props)"
 # R-0010: NuGet tomaba como carpeta el PackagePath de un archivo sin extensión y lo anidaba.
 python3 - "$PLANTILLA" <<'PY2' || falla "el paquete de plantillas anida archivos (R-0010)"
 import sys,zipfile

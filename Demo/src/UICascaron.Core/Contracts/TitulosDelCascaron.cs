@@ -14,7 +14,7 @@ public static class TitulosDelCascaron
     public static string Nombre(string? nombreDeLaApp) =>
         string.IsNullOrWhiteSpace(nombreDeLaApp) ? PorDefecto : nombreDeLaApp.Trim();
 
-    /// <summary>La barra de la pantalla del contenido: «Nombre · contenido 1.2.0+abc».</summary>
-    public static string DelContenido(string? nombreDeLaApp, string versionDelContenido) =>
-        $"{Nombre(nombreDeLaApp)} · contenido {versionDelContenido}";
+    /// <summary>La barra de la pantalla del contenido: «Nombre · contenido 1.2.0+abc»; sin versión, sólo el nombre.</summary>
+    public static string DelContenido(string? nombreDeLaApp, VersionSemantica? versionDelContenido) =>
+        versionDelContenido is null ? Nombre(nombreDeLaApp) : $"{Nombre(nombreDeLaApp)} · contenido {versionDelContenido}";
 }

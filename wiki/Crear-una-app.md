@@ -1,6 +1,6 @@
 # Crear una app
 
-Antes: [Instalar los paquetes](Instalar-los-paquetes). Hace falta **Docker**: el guion compila todo dentro de un contenedor con .NET y el SDK de Android, así que no hay que instalar nada más. Si ya tenés el SDK de .NET de `global.json` y el workload de Android, `FC_CONTENEDOR=env scripts/guion.sh …` usa los de tu máquina.
+Antes: [Instalar los paquetes](Instalar-los-paquetes). Hace falta **Docker**: el guion compila todo dentro de un contenedor con .NET y el SDK de Android, así que no hay que instalar nada más. Si ya tenés el SDK de .NET de `global.json` (y, para el APK, el workload de Android, el JDK 17 y el SDK de Android), `FC_CONTENEDOR=env scripts/guion.sh …` usa los de tu máquina.
 
 ## 1. La app
 
