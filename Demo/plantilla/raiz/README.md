@@ -15,7 +15,7 @@ sin red.
 
 ## Primeros pasos
 
-1. Configurá el acceso a los paquetes (`nuget.config`): un token de GitHub con `read:packages` en la variable `GITHUB_PACKAGES_TOKEN`.
+1. Configurá el acceso a los paquetes: un token de GitHub con `read:packages` en la variable `GITHUB_PACKAGES_TOKEN` y tu usuario en `GITHUB_PACKAGES_USUARIO`. `scripts/contenedor.sh` las pasa al contenedor de compilación sin escribirlas en ningún archivo.
 2. Claves y contenido:
 
 ```bash
@@ -29,5 +29,7 @@ FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 scripts/guion.sh apk
 ```
 
 3. El servidor: el canal estático y el receptor de lo que envía la app (`/respuestas`, `/acciones/{accion}`, `/referencias/{conjunto}`). El receptor didáctico del framework sirve para probar; en producción va el tuyo, con esas mismas rutas.
+
+Al subir de versión los paquetes de UICascaron (`VersionUICascaron` en `Directory.Build.props` y `.config/dotnet-tools.json`), copiá también `versionado/puente.json` de esa versión del framework: el guion lo usa para la carpeta del canal.
 
 La guía completa, con la arquitectura y los ejercicios, está en el repositorio del framework.

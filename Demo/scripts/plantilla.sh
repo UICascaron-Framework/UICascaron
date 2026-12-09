@@ -35,22 +35,28 @@ cp versionado/contenido.json versionado/puente.json versionado/version-cascaron.
 touch "$P/semilla/.gitkeep" "$P/claves/.gitkeep" "$P/definiciones/.gitkeep"
 python3 - "$P" "$VERSION" <<'PY'
 import pathlib,re,sys
+def uno(t,a,b):   # T1-8: cada reemplazo tiene que encontrar su texto exactamente una vez
+    assert t.count(a)==1, f'plantilla: «{a[:60]}» aparece {t.count(a)} veces'
+    return t.replace(a,b)
 P=pathlib.Path(sys.argv[1]); version=sys.argv[2]
 # Directory.Build.props: el de la demo, más la versión de los paquetes de UICascaron.
 dbp=pathlib.Path('Directory.Build.props').read_text(encoding='utf-8')
-dbp=dbp.replace('</Project>', f'''  <!-- La versión de los paquetes de UICascaron que usa esta app (un solo número para los tres). -->
+dbp=uno(dbp,'</Project>', f'''  <!-- La versión de los paquetes de UICascaron que usa esta app (un solo número para los tres). -->
   <PropertyGroup>
     <VersionUICascaron>{version}</VersionUICascaron>
   </PropertyGroup>
 
 </Project>''')
 (P/'Directory.Build.props').write_text(dbp,encoding='utf-8')
-herr=(P/'.config/dotnet-tools.json'); herr.write_text(herr.read_text(encoding='utf-8').replace('"0.1.0"', f'"{version}"'),encoding='utf-8')
+herr=(P/'.config/dotnet-tools.json'); herr.write_text(uno(herr.read_text(encoding='utf-8'),'"0.1.0"', f'"{version}"'),encoding='utf-8')
 # El guion: el del framework, con los proyectos de la app.
 g=pathlib.Path('scripts/guion.sh').read_text(encoding='utf-8')
-g=g.replace('${FC_CONTENIDO:-src/UICascaron.Content}','${FC_CONTENIDO:-src/MiApp.Content}')
-g=g.replace('${FC_CASCARON:-src/UICascaron.Shell}','${FC_CASCARON:-src/MiApp.Shell}')
-g=g.replace('${FC_PAQUETE_APP:-com.uicascaron.demo}','${FC_PAQUETE_APP:-com.uicascaron.miappminusculas}')
+g=uno(g,'${FC_CONTENIDO:-src/UICascaron.Content}','${FC_CONTENIDO:-src/MiApp.Content}')
+g=uno(g,'${FC_CASCARON:-src/UICascaron.Shell}','${FC_CASCARON:-src/MiApp.Shell}')
+g=uno(g,'${FC_PAQUETE_APP:-com.uicascaron.demo}','${FC_PAQUETE_APP:-com.uicascaron.miappminusculas}')
+# La definición de ejemplo de la PoC no viaja: en la app, la primera definición se llama «formulario».
+assert 'poc-formulario' in g
+g=g.replace('poc-formulario','formulario')
 (P/'scripts/guion.sh').write_text(g,encoding='utf-8')
 PY
 chmod +x "$P"/scripts/*.sh
@@ -60,11 +66,14 @@ copiar src/UICascaron.Shell "$P/src/MiApp.Shell"
 mv "$P/src/MiApp.Shell/UICascaron.Shell.csproj" "$P/src/MiApp.Shell/MiApp.Shell.csproj"
 python3 - "$P/src/MiApp.Shell" <<'PY'
 import pathlib,re,sys
+def uno(t,a,b):
+    assert t.count(a)==1, f'plantilla: «{a[:60]}» aparece {t.count(a)} veces'
+    return t.replace(a,b)
 S=pathlib.Path(sys.argv[1]); p=S/'MiApp.Shell.csproj'; t=p.read_text(encoding='utf-8')
-t=t.replace('<ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />',
+t=uno(t,'<ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />',
             '<PackageReference Include="UICascaron.Core" Version="$(VersionUICascaron)" />')
-t=t.replace('<ApplicationTitle>UICascaron</ApplicationTitle>','<ApplicationTitle>MiApp</ApplicationTitle>')
-t=t.replace('<ApplicationId>com.uicascaron.demo</ApplicationId>','<ApplicationId>com.uicascaron.miappminusculas</ApplicationId>')
+t=uno(t,'<ApplicationTitle>UICascaron</ApplicationTitle>','<ApplicationTitle>MiApp</ApplicationTitle>')
+t=uno(t,'<ApplicationId>com.uicascaron.demo</ApplicationId>','<ApplicationId>com.uicascaron.miappminusculas</ApplicationId>')
 assert 'UICascaron.Core.csproj' not in t
 p.write_text(t,encoding='utf-8')
 # Las acciones de la app: ninguna de ejemplo de negocio; la app agrega las suyas.
@@ -93,21 +102,26 @@ rm -f "$P/src/MiApp.Content/Pages/"*.razor "$P/src/MiApp.Content/VarianteDeLaPoc
 cp plantilla/contenido/Inicio.razor "$P/src/MiApp.Content/Pages/Inicio.razor"
 python3 - "$P/src/MiApp.Content" <<'PY'
 import pathlib,re,sys
+def uno(t,a,b):
+    assert t.count(a)==1, f'plantilla: «{a[:60]}» aparece {t.count(a)} veces'
+    return t.replace(a,b)
 C=pathlib.Path(sys.argv[1]); p=C/'MiApp.Content.csproj'; t=p.read_text(encoding='utf-8')
 t=re.sub(r'\s*<!-- T1-7 — La parte del contenido que es del framework.*?-->', '', t, flags=re.S)
 t=t.replace('<ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />','')
-t=t.replace('<ProjectReference Include="../UICascaron.Content.Kit/UICascaron.Content.Kit.csproj" />',
+t=uno(t,'<ProjectReference Include="../UICascaron.Content.Kit/UICascaron.Content.Kit.csproj" />',
             '<PackageReference Include="UICascaron.Content.Kit" Version="$(VersionUICascaron)" />')
-t=t.replace('<_Parameter2>UICascaron PoC</_Parameter2>','<_Parameter2>MiApp</_Parameter2>')
+t=uno(t,'<_Parameter2>UICascaron PoC</_Parameter2>','<_Parameter2>MiApp</_Parameter2>')
 assert 'ProjectReference' not in t, 'quedó un ProjectReference'
 p.write_text(t,encoding='utf-8')
 m=C/'Layout/MainLayout.razor'; s=m.read_text(encoding='utf-8')
-s=s.replace('        <NavLink class="fc-nav__enlace" href="formulario">Formulario</NavLink>\n','')
-s=s.replace('        <NavLink class="fc-nav__enlace" href="actas">Actas</NavLink>\n','')
-s=s.replace('VarianteDeLaPoc.ConNovedades ? "fc-cabecera--novedades" : ""','""')
+s=uno(s,'        <NavLink class="fc-nav__enlace" href="formulario">Formulario</NavLink>\n','')
+s=uno(s,'        <NavLink class="fc-nav__enlace" href="actas">Actas</NavLink>\n','')
+s=uno(s,'VarianteDeLaPoc.ConNovedades ? "fc-cabecera--novedades" : ""','""')
 m.write_text(s,encoding='utf-8')
 PY
-grep -rl 'VarianteDeLaPoc\|Actas\|poc-formulario' "$P/src/MiApp.Content" --include=*.razor --include=*.cs | sed 's/^/aviso: queda algo de la PoC en /' || true
+if grep -rl 'VarianteDeLaPoc\|Actas\|poc-formulario' "$P/src/MiApp.Content" --include=*.razor --include=*.cs; then
+  echo "plantilla: quedó algo de la PoC en el contenido (arriba)" >&2; exit 1
+fi
 
 # El paquete de plantillas.
 mkdir -p "$FEED"

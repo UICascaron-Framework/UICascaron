@@ -13,6 +13,9 @@ var cultura = CultureInfo.GetCultureInfo("es-AR");
 CultureInfo.DefaultThreadCurrentCulture = cultura;
 CultureInfo.DefaultThreadCurrentUICulture = cultura;
 
+// T1-8 — El ensamblado de la app, para ContentInfo (versión, nombre y declaración).
+ContentInfo.Usar(typeof(App).Assembly);
+
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");

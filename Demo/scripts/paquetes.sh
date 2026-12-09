@@ -18,5 +18,5 @@ for p in src/UICascaron.Core src/UICascaron.Content.Kit tools/UICascaron.Tools; 
   dotnet pack "$p" -c Release -o "$FEED" -v q -nologo
 done
 # T1-7b — El paquete de plantillas (uicascaron-app), armado desde el cascarón y el contenido de la PoC.
-bash scripts/plantilla.sh "$FEED" >/dev/null
+bash scripts/plantilla.sh "$FEED"
 ls -1 "$FEED"/*.nupkg

@@ -15,6 +15,8 @@
 #   FC_NUGET    volumen Docker de caché NuGet   (por defecto fc-nuget; se crea si falta)
 #   FC_NOMBRE   nombre del contenedor           (por defecto fc-demo-<pid>)
 #   FC_DOCKER   opciones extra para docker run  (por ejemplo «-p 8099:8099»)
+#   GITHUB_PACKAGES_TOKEN, GITHUB_PACKAGES_USUARIO  si están definidas, pasan al contenedor POR NOMBRE (el valor no
+#               queda en la línea de comandos): las usa el nuget.config de una app hecha con la plantilla (T1-8).
 set -euo pipefail
 
 if [ "$#" -eq 0 ]; then
@@ -39,6 +41,7 @@ exec docker run --rm --name "$NOMBRE" \
   -e NUGET_PACKAGES=/nuget/packages \
   -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
   -e DOTNET_NOLOGO=1 \
+  ${GITHUB_PACKAGES_TOKEN:+-e GITHUB_PACKAGES_TOKEN} ${GITHUB_PACKAGES_USUARIO:+-e GITHUB_PACKAGES_USUARIO} \
   -v "$NUGET":/nuget \
   -v "$DEMO":/work \
   -w /work \

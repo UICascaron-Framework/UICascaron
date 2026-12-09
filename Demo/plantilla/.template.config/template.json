@@ -19,14 +19,38 @@
     "type": "solution"
   },
   "symbols": {
-    "idDelPaquete": {
+    "prefijo": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "com.uicascaron",
+      "replaces": "com.uicascaron",
+      "description": "Prefijo del paquete Android (dominio inverso de tu organización, por ejemplo com.miempresa)."
+    },
+    "nombreEnMinusculas": {
       "type": "generated",
       "generator": "casing",
       "parameters": {
         "source": "name",
         "toLower": true
-      },
-      "replaces": "miappminusculas"
+      }
+    },
+    "idDelPaquete": {
+      "type": "generated",
+      "generator": "regex",
+      "replaces": "miappminusculas",
+      "parameters": {
+        "source": "nombreEnMinusculas",
+        "steps": [
+          {
+            "regex": "[^a-z0-9_]",
+            "replacement": ""
+          },
+          {
+            "regex": "^([0-9_])",
+            "replacement": "app$1"
+          }
+        ]
+      }
     }
   },
   "sources": [
@@ -59,5 +83,6 @@
       ]
     }
   ],
-  "_comentario": "copyOnly: el código fuente se copia sin procesar. Si no, dotnet new toma los #if ANDROID / #if IOS como condiciones de la plantilla y borra el código de cada plataforma (pasó en la primera prueba de la T1-7b). Los nombres (MiApp, miappminusculas) sólo se reemplazan en .csproj, .props, .sh, .md y .config."
+  "_comentario": "copyOnly: el código fuente se copia sin procesar. Si no, dotnet new toma los #if ANDROID / #if IOS como condiciones de la plantilla y borra el código de cada plataforma (pasó en la primera prueba de la T1-7b). Los nombres (MiApp, miappminusculas) sólo se reemplazan en .csproj, .props, .sh, .md y .config.",
+  "_comentario_id": "ApplicationId: cada segmento empieza con letra y lleva sólo [a-zA-Z0-9_] (Android). El nombre se pasa a minúsculas, se le sacan los demás caracteres y, si empieza con un dígito, se le antepone «app»."
 }
