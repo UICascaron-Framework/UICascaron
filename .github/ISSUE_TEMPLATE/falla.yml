@@ -1,0 +1,47 @@
+name: Falla
+description: Algo del framework no anda como dice la documentación.
+title: "Falla: "
+labels: ["falla"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Cada falla se pasa a un reporte (R-NNNN) en UICascaron.Documentacion y, cuando se arregla, este issue se cierra con la versión que la resuelve.
+        Si es una duda y no una falla, preguntá en [Discussions → Q&A](https://github.com/UICascaron-Framework/UICascaron/discussions/categories/q-a).
+  - type: input
+    id: version
+    attributes:
+      label: Versión
+      description: La de los paquetes de UICascaron (por ejemplo 0.1.2) o el commit del framework.
+      placeholder: "0.1.2"
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirla
+      description: Lo mínimo para que otra persona la vea. Comandos, pantalla y datos de prueba.
+      placeholder: |
+        1. dotnet new uicascaron-app -n Prueba
+        2. scripts/guion.sh publicar v1
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Lo esperado
+    validations:
+      required: true
+  - type: textarea
+    id: observado
+    attributes:
+      label: Lo observado
+      description: Qué pasó en cambio. Pegá el mensaje o el registro (en Android, las líneas «I/FC» de logcat). Sin claves, tokens ni direcciones de tu red.
+    validations:
+      required: true
+  - type: input
+    id: entorno
+    attributes:
+      label: Dónde
+      description: Teléfono o emulador, versión de Android o iOS, y versión del WebView si la sabés.

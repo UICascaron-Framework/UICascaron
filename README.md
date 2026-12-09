@@ -18,6 +18,7 @@ traces: [FC-GUIA-INDICE]
 0. [Empezá acá](#0-empezá-acá)
 1. [Qué hay acá](#1-qué-hay-acá)
 2. [Dónde está el índice](#2-dónde-está-el-índice)
+3. [Fallas, dudas y wiki](#3-fallas-dudas-y-wiki)
 
 ## 0. Empezá acá
 
@@ -49,6 +50,13 @@ flowchart LR
     R[README<br/>esta portada] --> G[Developer-Guide<br/>único índice]
     G --> M[00 Marco] --> T[01 → 07 temas] --> C[08 Cohesión] --> A[99 Anexos]
 ```
+
+## 3. Fallas, dudas y wiki
+
+- **[Wiki](https://github.com/UICascaron-Framework/UICascaron/wiki):** para empezar, con ejemplos (paquetes, plantilla, acciones sin red, publicar). Se escribe en [`wiki/`](wiki/Home.md) y se publica sola después de cada PR.
+- **[Issues](https://github.com/UICascaron-Framework/UICascaron/issues/new/choose):** fallas, con la plantilla «Falla». Cada una pasa a un reporte `R-NNNN` en [UICascaron.Documentacion](https://github.com/UICascaron-Framework/UICascaron.Documentacion/tree/main/Reportes).
+- **[Discussions](https://github.com/UICascaron-Framework/UICascaron/discussions):** dudas (Q&A), ideas y anuncios.
+- Todos leen; escriben los colaboradores del repositorio (límite de interacción «sólo colaboradores»). Ver [cómo se pide permiso](wiki/Fallas-y-dudas.md).
 
 El archivo `Framework-APP.md` que está en esta carpeta es el borrador del PO: es un insumo **fuera del conjunto**, no
 se edita ni forma parte de la guía (ver

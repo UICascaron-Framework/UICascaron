@@ -1,0 +1,49 @@
+# La wiki del repo se escribe en la carpeta wiki/ y pasa por PR, como todo lo demás. Este workflow la publica en
+# <repo>.wiki.git después de cada push a main que la toque (o a mano). La wiki se edita SÓLO acá: lo que se edite desde
+# la web se pisa en la próxima publicación.
+# GitHub no crea el repositorio de la wiki hasta que alguien guarda la primera página desde la web: mientras tanto el
+# workflow avisa y no falla.
+# Runner de GitHub; acciones fijadas por SHA; GITHUB_TOKEN con «contents: write» sólo en este job, para empujar a la wiki.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ['wiki/**', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Publicar wiki/ en la wiki del repo
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${REPO}.wiki.git" wiki-remota 2>/dev/null; then
+            echo "::warning::La wiki todavía no existe: guardá la primera página desde la web (cualquier texto) y volvé a correr este workflow."
+            exit 0
+          fi
+          rsync -a --delete --exclude .git wiki/ wiki-remota/
+          cd wiki-remota
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "La wiki ya está al día."; exit 0; fi
+          git commit -q -m "Wiki desde ${GITHUB_SHA::7} (wiki/ del repo)"
+          git push -q origin HEAD
