@@ -1,0 +1,29 @@
+<!--
+  T1-7b — El paquete de plantillas de UICascaron: «dotnet new install UICascaron.Templates» y
+  «dotnet new uicascaron-app -n MiApp». El contenido de la plantilla lo arma scripts/plantilla.sh en
+  salida/plantilla/content/ (el cascarón sale de src/UICascaron.Shell, el contenido mínimo de la PoC):
+  no se versiona una copia del cascarón.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageType>Template</PackageType>
+    <PackageId>UICascaron.Templates</PackageId>
+    <Title>Plantillas de UICascaron</Title>
+    <Description>Plantilla «uicascaron-app»: una app MAUI con contenido Blazor WebAssembly que se actualiza por OTA firmada y trabaja sin red, hecha con los paquetes de UICascaron.</Description>
+    <IsPackable>true</IsPackable>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <NoWarn>$(NoWarn);NU5128;NU5110;NU5111</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="../salida/plantilla/content/**/*" PackagePath="content/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,40 @@
+@page "/"
+@using UICascaron.Core.Red
+@inject BridgeSession Sesion
+@inject BridgeClient Puente
+@*
+    La pantalla de inicio de una app nueva hecha con UICascaron. Muestra lo que el contenido sabe de sí mismo y del
+    contenedor nativo, y un ejemplo de acción de la app con su botón (se deshabilita con su motivo según la red).
+    Las acciones las declara el contenedor nativo de la app, en Hosting/AccionesDeLaApp.cs.
+*@
+
+<PageTitle>@ContentInfo.NombreDeLaApp</PageTitle>
+
+<h1>@ContentInfo.NombreDeLaApp</h1>
+<p>Contenido <strong data-testid="inicio-version-contenido">@ContentInfo.Version</strong> sobre el puente
+   <strong data-testid="inicio-version-puente">@Sesion.Handshake?.VersionPuente</strong>.</p>
+
+<section class="fc-tarjeta">
+    <h2>Notas en el teléfono</h2>
+    <p>«Guardar una nota» funciona sin red: escribe un documento en la base del teléfono.</p>
+    <p data-testid="notas-cantidad">Notas guardadas: <strong>@_notas</strong></p>
+    <BotonDeAccion Accion="@AccionesDelFramework.GuardarDocumentos" Texto="Guardar una nota" TestId="nota-guardar" OnClick="GuardarAsync" />
+</section>
+
+@code {
+    private int _notas;
+
+    protected override async Task OnInitializedAsync() => await ContarAsync();
+
+    private async Task ContarAsync()
+    {
+        try { _notas = (await Puente.ListDocumentsAsync("notas")).Count; }
+        catch (BridgeException) { }
+    }
+
+    private async Task GuardarAsync()
+    {
+        await Puente.PutDocumentAsync("notas", Guid.NewGuid().ToString(), 1, new { texto = "Nota de prueba", creadaEl = DateTimeOffset.UtcNow });
+        await ContarAsync();
+    }
+}
