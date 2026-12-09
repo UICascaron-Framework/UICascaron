@@ -1,4 +1,4 @@
-# MiApp
+# NombreDeLaAppTalCual
 
 Una app hecha con [UICascaron](https://github.com/UICascaron-Framework/UICascaron): un contenedor nativo .NET MAUI que
 cambia poco, y un contenido Blazor WebAssembly que se publica firmado, se actualiza por OTA con vuelta atrás y trabaja
@@ -8,9 +8,9 @@ sin red.
 
 | Carpeta | Qué es |
 |---|---|
-| `src/MiApp.Shell` | El contenedor nativo (MAUI). Se instala una vez; usa el paquete `UICascaron.Core`. Las acciones del negocio, con su clase según la red, se declaran en `Hosting/AccionesDeLaApp.cs` |
-| `src/MiApp.Content` | El contenido (Blazor WebAssembly). Usa el paquete `UICascaron.Content.Kit`. Su versión está en `versionado/contenido.json` |
-| `scripts/guion.sh` | Publicar, firmar, armar la semilla, el certificado de demostración y el APK. Corre todo en el contenedor de compilación (`scripts/contenedor.sh`): no hace falta instalar .NET ni Android |
+| `src/NombreDeLaAppTalCual.Shell` | El contenedor nativo (MAUI). Se instala una vez; usa el paquete `UICascaron.Core`. Las acciones del negocio, con su clase según la red, se declaran en `Hosting/AccionesDeLaApp.cs` |
+| `src/NombreDeLaAppTalCual.Content` | El contenido (Blazor WebAssembly). Usa el paquete `UICascaron.Content.Kit`. Su versión está en `versionado/contenido.json` |
+| `scripts/guion.sh` | Publicar, firmar, armar la semilla, el certificado de demostración y el APK. Corre todo en el contenedor de compilación (`scripts/contenedor.sh`): no hace falta instalar .NET ni Android. Si ya los tenés, `FC_CONTENEDOR=env` usa los de tu máquina |
 | `versionado/` | Versiones del contenido, del puente y del contenedor nativo |
 
 ## Primeros pasos

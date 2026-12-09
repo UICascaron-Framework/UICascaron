@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # El guion único de la demo (P11): compila, prueba, publica, firma, sirve, instala y recorre v1 → v2.
-# Todo lo que compila o corre .NET lo hace dentro del contenedor, con scripts/contenedor.sh.
+# Todo lo que compila o corre .NET lo hace dentro del contenedor, con scripts/contenedor.sh. Con FC_CONTENEDOR=env corre
+# con el .NET de la máquina (la CI, o adentro de la imagen de compilación): hace falta el SDK de global.json y, para
+# «apk», el workload de Android.
 #
 #   scripts/guion.sh <subcomando> [argumentos]
 #
@@ -72,7 +74,7 @@
 set -euo pipefail
 
 DEMO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-C="$DEMO/scripts/contenedor.sh"
+C="${FC_CONTENEDOR:-$DEMO/scripts/contenedor.sh}"
 cd "$DEMO"
 
 CANAL="${FC_CANAL:-dev}"
@@ -305,8 +307,9 @@ url_del_canal() {
 cmd_apk() {
   local url; url="$(url_del_canal)"
   [ -f claves/publica-demo.pem ] || falla "falta claves/publica-demo.pem: «claves» primero"
-  # La clave de firma de depuración del APK vive en un volumen: así un APK nuevo se instala encima del anterior.
-  docker volume inspect fc-demo-keystore >/dev/null 2>&1 || {
+  # La clave de firma de depuración del APK vive en un volumen: así un APK nuevo se instala encima del anterior. Con
+  # FC_CONTENEDOR=env no hay contenedor: la clave es la de la máquina (o la de XDG_DATA_HOME).
+  [ -n "${FC_CONTENEDOR:-}" ] || docker volume inspect fc-demo-keystore >/dev/null 2>&1 || {
     docker volume create fc-demo-keystore >/dev/null
     docker run --rm -u 0 -v fc-demo-keystore:/k --entrypoint chown "$("$DEMO/scripts/imagen.sh")" "$(id -u):$(id -g)" /k
   }

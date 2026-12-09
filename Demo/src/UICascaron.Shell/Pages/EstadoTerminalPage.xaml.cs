@@ -1,3 +1,4 @@
+using UICascaron.Core.Contracts;
 using UICascaron.Core.Update;
 using UICascaron.Shell.Actualizacion;
 
@@ -27,6 +28,7 @@ public partial class EstadoTerminalPage : ContentPage
     public EstadoTerminalPage(ConsultasDelCanal consultas)
     {
         InitializeComponent();
+        Title = TitulosDelCascaron.Nombre(Microsoft.Maui.ApplicationModel.AppInfo.Current.Name);   // R-0008
         _consultas = consultas;
     }
 

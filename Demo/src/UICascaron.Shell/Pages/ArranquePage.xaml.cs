@@ -1,4 +1,5 @@
 using UICascaron.Core.Auth;
+using UICascaron.Core.Contracts;
 using UICascaron.Core.Red;
 using UICascaron.Core.Update;
 using UICascaron.Shell.Actualizacion;
@@ -35,6 +36,8 @@ public partial class ArranquePage : ContentPage
         _red = red;
         _sesion = sesion;
         InitializeComponent();
+        // R-0008 — El nombre de la app (su ApplicationTitle), no el del framework.
+        Title = NombreDeLaApp.Text = TitulosDelCascaron.Nombre(Microsoft.Maui.ApplicationModel.AppInfo.Current.Name);
         _db = db;
         _proveedor = proveedor;
         _contenido = contenido;

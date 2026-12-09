@@ -1,6 +1,6 @@
 # Crear una app
 
-Antes: [Instalar los paquetes](Instalar-los-paquetes). Hace falta **Docker**: el guion compila todo dentro de un contenedor con .NET y el SDK de Android, así que no hay que instalar nada más.
+Antes: [Instalar los paquetes](Instalar-los-paquetes). Hace falta **Docker**: el guion compila todo dentro de un contenedor con .NET y el SDK de Android, así que no hay que instalar nada más. Si ya tenés el SDK de .NET de `global.json` y el workload de Android, `FC_CONTENEDOR=env scripts/guion.sh …` usa los de tu máquina.
 
 ## 1. La app
 
@@ -16,7 +16,7 @@ cd Relevamiento
 | `scripts/guion.sh` | Publicar, firmar, armar la semilla y el APK |
 | `versionado/contenido.json` | La versión de las pantallas |
 
-El paquete Android sale del nombre: `com.miempresa.relevamiento`.
+El paquete Android sale del nombre: `com.miempresa.relevamiento`. El nombre puede llevar guiones (`-n relevamiento-vial`): las carpetas, el guion y el título de la app lo usan tal cual desde los paquetes 0.1.3.
 
 ## 2. El contenido, firmado
 

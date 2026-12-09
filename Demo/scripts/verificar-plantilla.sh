@@ -2,6 +2,9 @@
 # T1-8 — Comprueba la plantilla empaquetada antes de publicarla: la instancia con un nombre con guion y un dígito,
 # mira que el ApplicationId sea válido para Android, que no queden nombres de la plantilla ni de la PoC, que el código
 # de cada plataforma siga ahí (#if ANDROID), y compila el contenido de la app contra los paquetes del feed.
+# T1-8c — Y lo que encontró una guía de estudio con la 0.1.2: el guion de la app encuentra sus proyectos y arma
+# el canal con un nombre con guion (R-0007), las pantallas del cascarón no traen «UICascaron» fijo (R-0008) y la
+# receta del contenedor es un archivo, también dentro del paquete (R-0010).
 #
 #   scripts/verificar-plantilla.sh <feed> <carpeta-de-trabajo>
 set -euo pipefail
@@ -11,7 +14,15 @@ mkdir -p "$TRABAJO"
 TRABAJO="$(cd "$TRABAJO" && pwd)"
 falla() { echo "verificar-plantilla: $*" >&2; exit 1; }
 
-dotnet new install "$(ls "$FEED"/UICascaron.Templates.*.nupkg | head -1)" --force > /dev/null
+PLANTILLA="$(ls "$FEED"/UICascaron.Templates.*.nupkg | head -1)"
+# R-0010: NuGet tomaba como carpeta el PackagePath de un archivo sin extensión y lo anidaba.
+python3 - "$PLANTILLA" <<'PY2' || falla "el paquete de plantillas anida archivos (R-0010)"
+import sys,zipfile
+anidados=[n for n in zipfile.ZipFile(sys.argv[1]).namelist() if n.startswith('content/') and n.count('uicascaron-app/')>1]
+for n in anidados: print('anidado en el paquete:', n)
+sys.exit(1 if anidados else 0)
+PY2
+dotnet new install "$PLANTILLA" --force > /dev/null
 APP="$TRABAJO/3d-relevamiento-vial"
 rm -rf "${APP:?}"
 dotnet new uicascaron-app -n 3d-relevamiento-vial -o "$APP" > /dev/null
@@ -20,7 +31,18 @@ cd "$APP"
 ID=$(sed -n 's:.*<ApplicationId>\(.*\)</ApplicationId>.*:\1:p' src/*.Shell/*.Shell.csproj)
 [[ "$ID" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ ]] || falla "ApplicationId inválido para Android: «$ID»"
 grep -q "FC_PAQUETE_APP:-$ID}" scripts/guion.sh || falla "el guion no usa el mismo paquete que el .csproj ($ID)"
-! grep -rIl 'MiApp\|miappminusculas\|VarianteDeLaPoc\|poc-formulario' . || falla "quedaron nombres de la plantilla o de la PoC (arriba)"
+! grep -rIl 'MiApp\|NombreDeLaAppTalCual\|miappminusculas\|VarianteDeLaPoc\|poc-formulario' . || falla "quedaron nombres de la plantilla o de la PoC (arriba)"
+# R-0007: el nombre va tal cual (con guion) en todo lo que nombra carpetas o se muestra; nunca la forma con guion bajo.
+! grep -rIl '3d_relevamiento_vial' . || falla "quedó el nombre con guion bajo (arriba): no coincide con las carpetas (R-0007)"
+grep -q '<ApplicationTitle>3d-relevamiento-vial</ApplicationTitle>' src/*.Shell/*.Shell.csproj || falla "ApplicationTitle no es el nombre de la app"
+for variable in FC_CONTENIDO FC_CASCARON; do
+  ruta=$(sed -n "s/^[A-Z]*=\"\\\${$variable:-\(.*\)}\"$/\1/p" scripts/guion.sh)
+  [ -n "$ruta" ] && [ -d "$ruta" ] || falla "el guion usa «$ruta» por defecto para $variable y esa carpeta no existe (R-0007)"
+done
+# R-0008: las pantallas del cascarón muestran el nombre de la app (ApplicationTitle), no uno fijo.
+! grep -rnE 'Title="UICascaron"|Text="UICascaron"|"UICascaron · ' src/*.Shell --include=*.xaml --include=*.cs || falla "el cascarón muestra «UICascaron» fijo (arriba, R-0008)"
+# R-0010: la receta del contenedor de compilación es un archivo.
+[ -f contenedor/Dockerfile ] || falla "contenedor/Dockerfile no es un archivo: la app no puede armar su contenedor (R-0010)"
 grep -q '#if ANDROID' src/*.Shell/Bitacora.cs || falla "dotnet new borró los #if ANDROID del cascarón"
 ! grep -q 'ProjectReference' src/*/*.csproj || falla "la app tiene ProjectReference"
 
@@ -38,4 +60,11 @@ p.write_text(t)
 PY
 dotnet build src/*.Content -c Release -v q -nologo > build.log 2>&1 || { cat build.log; falla "el contenido de la app no compila"; }
 dotnet tool restore > /dev/null || falla "no se restaura la herramienta UICascaron.Tools"
-echo "plantilla verificada: app «3d-relevamiento-vial» ($ID), contenido compilado, herramienta restaurada"
+# R-0007: el guion de la app, con sus valores por defecto, arma el canal con la herramienta del paquete. Corre con el
+# .NET de la máquina (FC_CONTENEDOR=env): la imagen de compilación no se construye en la verificación.
+for paso in claves "publicar v1" firmar semilla verificar; do
+  # shellcheck disable=SC2086 # «publicar v1» son dos argumentos
+  FC_CONTENEDOR=env bash scripts/guion.sh $paso > guion.log 2>&1 || { cat guion.log; falla "«guion.sh $paso» falló en la app"; }
+done
+ls semilla/indice.json > /dev/null || falla "la semilla no tiene índice"
+echo "plantilla verificada: app «3d-relevamiento-vial» ($ID), contenido compilado, herramienta restaurada, canal armado con el guion de la app"

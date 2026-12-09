@@ -51,7 +51,7 @@ jobs:
         with:
           name: paquetes-${{ steps.version.outputs.version }}
           path: feed/*.nupkg
-      - name: La plantilla se instancia y su contenido compila con estos paquetes
+      - name: La plantilla se instancia, su contenido compila y su guion arma el canal con estos paquetes
         run: bash Demo/scripts/verificar-plantilla.sh "$GITHUB_WORKSPACE/feed" "$RUNNER_TEMP/app-de-prueba"
       - name: Publicar en GitHub Packages
         if: github.ref_type == 'tag' && github.event_name == 'push'

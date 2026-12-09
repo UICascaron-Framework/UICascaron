@@ -3,8 +3,7 @@
      que decidió el arranque. Arriba, un aviso si hay respuestas en carta muerta (P5). -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="UICascaron.Shell.Pages.ContenidoPage"
-             Title="UICascaron">
+             x:Class="UICascaron.Shell.Pages.ContenidoPage">
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Diagnóstico" Clicked="AlAbrirDiagnostico" />
     </ContentPage.ToolbarItems>
