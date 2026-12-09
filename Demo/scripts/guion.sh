@@ -62,7 +62,7 @@
 # P11 — «Un solo camino de red, medido antes de escribirlo; el túnel público queda excluido». El camino medido
 # (E02, 2026-10-26): el dispositivo llega al receptor por la IP de Tailscale de la máquina que lo corre, en HTTPS con
 # la CA de demostración de «tls» (FC_URL_CANAL=https://<ip>:8099, FC_TLS_IPS=<ip>). Se midió SÓLO con el emulador
-# fc-android-emu-hpdev. Desde el 2026-12-07 el mismo camino va por nombre: FC_URL_CANAL=https://<nombre completo>:8099
+# de medida. Desde el 2026-12-07 el mismo camino va por nombre: FC_URL_CANAL=https://<nombre completo>:8099
 # con FC_TLS_DNS (el emulador no resuelve el nombre corto: Android no aplica dominios de búsqueda).
 # DESVÍO DECLARADO DE P11 — El teléfono de medida (moto g42) NO alcanza por red a la máquina del receptor. Con él, el
 # único medio que funcionó (E01) es «tunel»: un túnel efímero de cloudflared, MEDIO DE LABORATORIO, sólo con el
@@ -97,6 +97,12 @@ TLS=claves/tls                                       # CA y certificado HTTPS de
 LOCK="${FC_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/uicascaron-adb.lock}"
 
 paso() { printf '\n== %s\n' "$*"; }
+
+# T1-8 — Comandos que necesitan el repo del framework (el receptor didáctico, las pruebas, la demo de la PoC). En una
+# app hecha con la plantilla no hay tools/ ni tests/: se avisa en vez de fallar a mitad de camino.
+solo_en_el_framework() {
+  [ -d tools/UICascaron.Receptor ] || falla "«$1» es del repo del framework (UICascaron): ahí está el receptor didáctico. En tu app, el canal y el receptor los sirve tu servidor, con las rutas /respuestas, /acciones/{accion} y /referencias/{conjunto}"
+}
 falla() { echo "guion: $*" >&2; exit 1; }
 
 # ---------- .NET dentro del contenedor ----------
@@ -136,11 +142,13 @@ commit_corto() { git -C "$DEMO" rev-parse --short HEAD 2>/dev/null || echo local
 cmd_claves() { herramienta claves "$@"; }
 
 cmd_build() {
+  solo_en_el_framework build
   paso "build: todo menos el cascarón MAUI, avisos como error (P8)"
   "$C" env CI=true dotnet build UICascaron.Demo.SinMaui.slnf -c Release
 }
 
 cmd_test() {
+  solo_en_el_framework test
   paso "test: Core, Update y Gate"
   local s
   for s in Core Update Gate; do
@@ -221,6 +229,7 @@ cmd_tls() {
 }
 
 cmd_servir() {
+  solo_en_el_framework servir
   [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "$C" dotnet build tools/UICascaron.Receptor -c Release -v q -nologo
   docker rm -f "$RECEPTOR" >/dev/null 2>&1 || true
   local esquema=http opciones="" curl_tls=()
@@ -250,6 +259,7 @@ cmd_servir() {
 
 # Lo que recibió el receptor: aceptadas, carta muerta y reenvíos que no se duplicaron.
 cmd_respuestas() {
+  solo_en_el_framework respuestas
   # Corrector E03 — Con emisor OIDC, GET /respuestas exige token y filtra por dueño: el operador lee el almacén.
   if [ -n "${FC_OIDC_EMISOR:-}" ]; then cat "$DATOS/respuestas.json" 2>/dev/null || echo "[]"; echo; return 0; fi
   if [ -f "$TLS/receptor.crt" ]; then curl -fsS --cacert "$TLS/ca_demo_tls.crt" "https://localhost:$PUERTO/respuestas"
@@ -258,6 +268,7 @@ cmd_respuestas() {
 }
 
 cmd_tunel() {
+  solo_en_el_framework tunel
   docker rm -f fc-demo-tunel >/dev/null 2>&1 || true
   # Si el receptor escucha en HTTPS («tls»), el túnel le habla en HTTPS. --no-tls-verify: el certificado es de la CA
   # de demostración, que cloudflared no conoce; el tramo es local (127.0.0.1). El teléfono ve el certificado público
@@ -429,6 +440,7 @@ cmd_tpr() {
 }
 
 cmd_demo() {
+  solo_en_el_framework demo
   leer_adb "$@"
   export FC_SIN_BUILD=1
   # P11 — un solo camino de red y sin túnel público: el dispositivo llega al receptor por un nombre propio (o una IP;
@@ -486,6 +498,7 @@ cmd_demo() {
 # ---------- prueba de humo (sin teléfono) ----------
 
 cmd_humo() {
+  solo_en_el_framework humo
   # Usa canal, datos, puerto y contenedor propios, para no pisar la demo ni un receptor que esté corriendo, y
   # empieza siempre de cero (sin respuestas de una corrida anterior). Corre siempre sobre poc-formulario: los valores
   # de los envíos y la mutación destructiva son los de esa definición (FC_DEFINICION no aplica acá).

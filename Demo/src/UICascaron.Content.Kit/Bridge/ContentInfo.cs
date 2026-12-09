@@ -10,27 +10,39 @@ namespace UICascaron.Content.Bridge;
 /// </summary>
 public static class ContentInfo
 {
+    private static Assembly? _registrado;
+
     /// <summary>
-    /// T1-7 — El ensamblado de la app (en Blazor WebAssembly, el de entrada). La librería no sabe de qué app es: la
-    /// versión, el nombre y la declaración los pone cada app en su .csproj.
+    /// T1-8 — La app dice cuál es su ensamblado (en Program.cs: <c>ContentInfo.Usar(typeof(App).Assembly)</c>). Sin
+    /// registro se usa el ensamblado de entrada, que en Blazor WebAssembly es el de la app; en pruebas o en un
+    /// prerender del servidor no lo es, y ahí el registro es necesario.
     /// </summary>
-    private static Assembly DeLaApp => Assembly.GetEntryAssembly() ?? typeof(ContentInfo).Assembly;
+    public static void Usar(Assembly deLaApp) => _registrado = deLaApp;
+
+    private static Assembly DeLaApp => _registrado ?? Assembly.GetEntryAssembly()
+        ?? throw new InvalidOperationException("ContentInfo: no hay ensamblado de entrada; registrá el de la app con ContentInfo.Usar(typeof(App).Assembly) en Program.cs.");
+
+    // Cada dato por separado (Lazy): si falta la versión, el nombre igual se puede leer.
+    private static readonly Lazy<string> _nombre = new(() => Metadato("NombreDeLaApp") ?? "UICascaron");
+    private static readonly Lazy<VersionSemantica> _version = new(() => VersionSemantica.Parse(
+        Metadato("ContenidoVersion") ?? throw new InvalidOperationException(
+            $"ContentInfo: el ensamblado «{DeLaApp.GetName().Name}» no declara el AssemblyMetadata «ContenidoVersion». ¿Es el de la app? Registralo con ContentInfo.Usar.")));
+    private static readonly Lazy<DeclaracionDelContenido> _declaracion = new(LeerDeclaracion);
 
     /// <summary>
     /// El nombre que muestran la cabecera, la puerta de sesión y los títulos: el AssemblyMetadata «NombreDeLaApp» del
     /// .csproj de la app («UICascaron» si no lo pone).
     /// </summary>
-    public static string NombreDeLaApp { get; } = Metadato("NombreDeLaApp") ?? "UICascaron";
+    public static string NombreDeLaApp => _nombre.Value;
 
     /// <summary>
     /// P7 — SemVer del contenido, con +commit si el empaquetador lo pasó: el AssemblyMetadata «ContenidoVersion» del
     /// .csproj de la app (versionado/contenido.json o -p:ContenidoVersion).
     /// </summary>
-    public static VersionSemantica Version { get; } = VersionSemantica.Parse(
-        Metadato("ContenidoVersion") ?? throw new InvalidOperationException("La app no declara el AssemblyMetadata «ContenidoVersion»."));
+    public static VersionSemantica Version => _version.Value;
 
     /// <summary>P3, P12 — declaracion-del-contenido.json, embebido en el ensamblado de la app.</summary>
-    public static DeclaracionDelContenido Declaracion { get; } = LeerDeclaracion();
+    public static DeclaracionDelContenido Declaracion => _declaracion.Value;
 
     private static string? Metadato(string clave) =>
         DeLaApp.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == clave)?.Value;
@@ -38,7 +50,7 @@ public static class ContentInfo
     private static DeclaracionDelContenido LeerDeclaracion()
     {
         using var stream = DeLaApp.GetManifestResourceStream("declaracion-del-contenido.json")
-            ?? throw new InvalidOperationException("declaracion-del-contenido.json no está embebido en el contenido de la app.");
+            ?? throw new InvalidOperationException($"ContentInfo: declaracion-del-contenido.json no está embebido en «{DeLaApp.GetName().Name}».");
         using var lector = new StreamReader(stream, Encoding.UTF8);
         return JsonDelContrato.Leer<DeclaracionDelContenido>(lector.ReadToEnd());
     }
