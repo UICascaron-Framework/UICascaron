@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Una duda o una pregunta
+    url: https://github.com/UICascaron-Framework/UICascaron/discussions/categories/q-a
+    about: Las dudas van a Discussions (Q&A). Las que se repiten pasan a la wiki.
+  - name: Una idea o una propuesta
+    url: https://github.com/UICascaron-Framework/UICascaron/discussions/categories/ideas
+    about: Para proponer algo nuevo antes de pedirlo como cambio.
+  - name: La wiki
+    url: https://github.com/UICascaron-Framework/UICascaron/wiki
+    about: Guía para empezar, con ejemplos.
