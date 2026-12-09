@@ -83,6 +83,21 @@ Desde la 0.1.0, el framework se publica como paquetes NuGet, todos con el mismo 
 
 Dentro de este repo, la PoC referencia los proyectos directamente: es la misma solución. Los ejemplos, que viven en otros repos, sólo los consumen como paquete.
 
+### Plantilla de app: `uicascaron-app`
+
+`UICascaron.Templates` trae la plantilla de una app nueva hecha con el framework:
+
+```bash
+dotnet new install UICascaron.Templates          # del feed de GitHub Packages (o --add-source con el feed local)
+dotnet new uicascaron-app -n MiApp               # carpeta MiApp/, paquete Android com.uicascaron.miapp
+```
+
+- **`src/MiApp.Shell`:** el contenedor nativo de este repo, con `UICascaron.Core` como paquete. Las acciones del negocio se declaran en `Hosting/AccionesDeLaApp.cs`.
+- **`src/MiApp.Content`:** un contenido mínimo, con `UICascaron.Content.Kit` como paquete.
+- **`scripts/guion.sh`:** el mismo guion de esta demo, que usa `UICascaron.Tools` como herramienta local de .NET (`.config/dotnet-tools.json`). Trae también la receta del contenedor de compilación y el versionado.
+
+La plantilla la arma `scripts/plantilla.sh` a partir de `src/UICascaron.Shell` y del contenido de la PoC: el repo no versiona una copia del cascarón. `scripts/paquetes.sh` la empaqueta junto con los otros tres. El código fuente va como `copyOnly`, porque `dotnet new` toma los `#if ANDROID` como condiciones de la plantilla y borraría el código de cada plataforma.
+
 ## Cómo se corre la demo
 
 Todo pasa por el guion único, `scripts/guion.sh` (`scripts/guion.sh` sin argumentos lista los subcomandos). Desde

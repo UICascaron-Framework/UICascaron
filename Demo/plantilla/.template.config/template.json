@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "UICascaron",
+  "classifications": [
+    "Mobile",
+    "MAUI",
+    "Blazor",
+    "WebAssembly",
+    "Offline"
+  ],
+  "identity": "UICascaron.App",
+  "name": "App de UICascaron (contenedor MAUI + contenido Blazor WebAssembly por OTA)",
+  "shortName": "uicascaron-app",
+  "description": "Una app hecha con UICascaron: el contenedor nativo MAUI, un contenido Blazor WebAssembly mínimo que se publica firmado y se actualiza por OTA, y el guion de publicación. Consume los paquetes UICascaron.Core, UICascaron.Content.Kit y UICascaron.Tools.",
+  "sourceName": "MiApp",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "symbols": {
+    "idDelPaquete": {
+      "type": "generated",
+      "generator": "casing",
+      "parameters": {
+        "source": "name",
+        "toLower": true
+      },
+      "replaces": "miappminusculas"
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [
+            "**/bin/**",
+            "**/obj/**",
+            ".template.config/**"
+          ]
+        }
+      ],
+      "copyOnly": [
+        "**/*.cs",
+        "**/*.razor",
+        "**/*.xaml",
+        "**/*.js",
+        "**/*.css",
+        "**/*.html",
+        "**/*.xml",
+        "**/*.png",
+        "**/*.svg",
+        "**/*.ttf",
+        "**/*.otf",
+        "**/*.ico",
+        "**/*.jpg",
+        "**/*.webp",
+        "**/*.json"
+      ]
+    }
+  ],
+  "_comentario": "copyOnly: el código fuente se copia sin procesar. Si no, dotnet new toma los #if ANDROID / #if IOS como condiciones de la plantilla y borra el código de cada plataforma (pasó en la primera prueba de la T1-7b). Los nombres (MiApp, miappminusculas) sólo se reemplazan en .csproj, .props, .sh, .md y .config."
+}

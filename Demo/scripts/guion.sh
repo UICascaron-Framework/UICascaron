@@ -83,9 +83,13 @@ DATOS=salida/receptor                                # donde el receptor guarda 
 RECEPTOR=fc-demo-receptor                            # nombre del contenedor del receptor
 PUENTE_MAYOR="$(sed -n 's/.*"version" *: *"\([0-9]*\)\..*/\1/p' versionado/puente.json | head -1)"
 CARPETA="$RAIZ/$CANAL/puente-$PUENTE_MAYOR"
-PAQUETE_APP=com.uicascaron.demo
+# T1-7b — Los proyectos de la app. En el repo del framework, los de la PoC; una app hecha con la plantilla
+# «uicascaron-app» trae este mismo guion con sus valores.
+CONTENIDO="${FC_CONTENIDO:-src/UICascaron.Content}"
+CASCARON="${FC_CASCARON:-src/UICascaron.Shell}"
+PAQUETE_APP="${FC_PAQUETE_APP:-com.uicascaron.demo}"
 RID="${FC_RID:-android-arm64}"                      # android-arm64 = teléfono; android-x64 = emulador
-APK=src/UICascaron.Shell/bin/Debug/net10.0-android/$RID/$PAQUETE_APP-Signed.apk
+APK=$CASCARON/bin/Debug/net10.0-android/$RID/$PAQUETE_APP-Signed.apk
 TOOLS_DLL=tools/UICascaron.Tools/bin/Release/net10.0/UICascaron.Tools.dll
 RECEPTOR_DLL=tools/UICascaron.Receptor/bin/Release/net10.0/UICascaron.Receptor.dll
 IMAGEN_TUNEL=cloudflare/cloudflared:2024.8.2
@@ -102,6 +106,13 @@ herramienta() {
   local comando="$1"; shift
   local opciones=()
   case "$comando" in claves|contrato|tpr) ;; *) opciones=(--raiz "$RAIZ" --canal "$CANAL" --puente "$PUENTE_MAYOR") ;; esac
+  # T1-7b — Fuera del repo del framework no hay tools/: se usa el paquete UICascaron.Tools como herramienta local de
+  # .NET (.config/dotnet-tools.json), con la versión que fija la app.
+  if [ ! -d tools/UICascaron.Tools ]; then
+    "$C" bash -c 'dotnet tool restore >/tmp/restore.log 2>&1 || { cat /tmp/restore.log; exit 1; }
+                  exec dotnet tool run uicascaron "$@"' _ "$comando" "${opciones[@]}" "$@"
+    return
+  fi
   if [ "${FC_SIN_BUILD:-}" = 1 ] && [ -f "$TOOLS_DLL" ]; then
     "$C" dotnet "$TOOLS_DLL" "$comando" "${opciones[@]}" "$@"
   else
@@ -143,11 +154,12 @@ cmd_publicar() {
   # P2 — «sin-listo» es un contenido defectuoso a propósito: se dibuja y nunca avisa «Listo» (demo del rollback).
   [ "$variante" = sin-listo ] && sin_listo=true
   paso "publicar $variante: contenido $version+$commit, sin AOT (P1), archivos planos (C-4)"
-  "$C" dotnet publish src/UICascaron.Content -c Release \
+  "$C" dotnet publish "$CONTENIDO" -c Release \
     -p:ContenidoVersion="$version" -p:ContenidoCommit="$commit" -p:ContenidoSinListo="$sin_listo" \
     -o "salida/publicacion/contenido-$version"
   # RYD, invariante 1: un paquete se construye UNA vez. Si ya hay uno distinto con esta versión, empaquetar lo rechaza.
   herramienta empaquetar --publicado "salida/publicacion/contenido-$version" --version "$version" --commit "$commit" \
+    --declaracion "$CONTENIDO/declaracion-del-contenido.json" --csproj "$CONTENIDO/$(basename "$CONTENIDO").csproj" \
     || falla "si cambiaste el contenido, subí versionado/contenido.json; para empezar de cero: «limpiar»"
 }
 
@@ -290,7 +302,7 @@ cmd_apk() {
   paso "apk: cascarón $RID con el canal en $url"
   # XDG_DATA_HOME lleva la carpeta de datos (donde el SDK de Android guarda debug.keystore) al volumen.
   FC_DOCKER="-v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "$C" \
-    dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
+    dotnet build "$CASCARON" -c Debug -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
     -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" ${FC_OIDC_EMISOR:+-p:FcOidcAutoridad="$FC_OIDC_EMISOR"}
   ls -l "$APK"
 }

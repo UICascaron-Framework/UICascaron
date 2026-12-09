@@ -1,0 +1,33 @@
+# MiApp
+
+Una app hecha con [UICascaron](https://github.com/UICascaron-Framework/UICascaron): un contenedor nativo .NET MAUI que
+cambia poco, y un contenido Blazor WebAssembly que se publica firmado, se actualiza por OTA con vuelta atrás y trabaja
+sin red.
+
+## Qué hay
+
+| Carpeta | Qué es |
+|---|---|
+| `src/MiApp.Shell` | El contenedor nativo (MAUI). Se instala una vez; usa el paquete `UICascaron.Core`. Las acciones del negocio, con su clase según la red, se declaran en `Hosting/AccionesDeLaApp.cs` |
+| `src/MiApp.Content` | El contenido (Blazor WebAssembly). Usa el paquete `UICascaron.Content.Kit`. Su versión está en `versionado/contenido.json` |
+| `scripts/guion.sh` | Publicar, firmar, armar la semilla, el certificado de demostración y el APK. Corre todo en el contenedor de compilación (`scripts/contenedor.sh`): no hace falta instalar .NET ni Android |
+| `versionado/` | Versiones del contenido, del puente y del contenedor nativo |
+
+## Primeros pasos
+
+1. Configurá el acceso a los paquetes (`nuget.config`): un token de GitHub con `read:packages` en la variable `GITHUB_PACKAGES_TOKEN`.
+2. Claves y contenido:
+
+```bash
+scripts/guion.sh claves               # par de firma de demostración (la privada no se versiona)
+scripts/guion.sh publicar v1          # contenido de versionado/contenido.json
+scripts/guion.sh firmar               # índice firmado del canal
+scripts/guion.sh semilla              # lo que va dentro del APK para el primer arranque
+HOST=receptor.example.net             # el nombre con que el teléfono llega al servidor (en Android, el completo)
+FC_TLS_DNS=$HOST scripts/guion.sh tls
+FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 scripts/guion.sh apk
+```
+
+3. El servidor: el canal estático y el receptor de lo que envía la app (`/respuestas`, `/acciones/{accion}`, `/referencias/{conjunto}`). El receptor didáctico del framework sirve para probar; en producción va el tuyo, con esas mismas rutas.
+
+La guía completa, con la arquitectura y los ejercicios, está en el repositorio del framework.
