@@ -6,6 +6,11 @@
       "version": "0.1.0",
       "commands": [ "uicascaron" ],
       "rollForward": false
+    },
+    "uicascaron.receptor": {
+      "version": "0.1.0",
+      "commands": [ "uicascaron-receptor" ],
+      "rollForward": false
     }
   }
 }

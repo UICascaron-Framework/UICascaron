@@ -5,8 +5,13 @@
        If-Match → 412; definición retirada → carta muerta). NO es un servidor de producción.
        Ver Program.cs para el uso. -->
   <PropertyGroup>
-    <!-- T1-7 — No es un paquete: es la PoC (o la herramienta de prueba) del repo. -->
-    <IsPackable>false</IsPackable>
+    <!-- R-0009 — Herramienta de .NET (paquete UICascaron.Receptor, comando «uicascaron-receptor»): una app de la
+         plantilla la declara en .config/dotnet-tools.json y «guion.sh servir» la levanta. Sigue siendo de desarrollo. -->
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>uicascaron-receptor</ToolCommandName>
+    <PackageId>UICascaron.Receptor</PackageId>
+    <Description>UICascaron: receptor didáctico de DESARROLLO, no de producción. Sirve el canal de contenido y recibe las respuestas del outbox para probar una app en local.</Description>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>UICascaron.Receptor</RootNamespace>
   </PropertyGroup>
