@@ -273,7 +273,6 @@ cmd_servir() {
 
 # Lo que recibió el receptor: aceptadas, carta muerta y reenvíos que no se duplicaron.
 cmd_respuestas() {
-  solo_en_el_framework respuestas
   # Corrector E03 — Con emisor OIDC, GET /respuestas exige token y filtra por dueño: el operador lee el almacén.
   if [ -n "${FC_OIDC_EMISOR:-}" ]; then cat "$DATOS/respuestas.json" 2>/dev/null || echo "[]"; echo; return 0; fi
   if [ -f "$TLS/receptor.crt" ]; then curl -fsS --cacert "$TLS/ca_demo_tls.crt" "https://localhost:$PUERTO/respuestas"
@@ -322,12 +321,10 @@ cmd_apk() {
   [ -f claves/publica-demo.pem ] || falla "falta claves/publica-demo.pem: «claves» primero"
   # La clave de firma de depuración del APK vive en un volumen: así un APK nuevo se instala encima del anterior. Con
   # FC_CONTENEDOR=env no hay contenedor: la clave es la de la máquina (o la de XDG_DATA_HOME).
-  [ -n "${FC_CONTENEDOR:-}" ] || docker volume inspect fc-demo-keystore >/dev/null 2>&1 || {
-    docker volume create fc-demo-keystore >/dev/null
-    docker run --rm -u 0 -v fc-demo-keystore:/k --entrypoint chown "$("$DEMO/scripts/imagen.sh")" "$(id -u):$(id -g)" /k
-  }
   paso "apk: cascarón $RID con el canal en $url"
   # XDG_DATA_HOME lleva la carpeta de datos (donde el SDK de Android guarda debug.keystore) al volumen.
+  # R-0001: contenedor.sh crea el volumen del keystore con el dueño de quien llama (FC_VOLUMENES_PROPIOS).
+  FC_VOLUMENES_PROPIOS="${FC_VOLUMENES_PROPIOS:-} fc-demo-keystore" \
   FC_DOCKER="${FC_DOCKER:-} -v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "$C" \
     dotnet build "$CASCARON" -c Debug -f net10.0-android -p:FcDestinos=net10.0-android -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
     -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" ${FC_OIDC_EMISOR:+-p:FcOidcAutoridad="$FC_OIDC_EMISOR"}

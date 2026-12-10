@@ -64,7 +64,7 @@ t=re.sub(r'\s*<packageSourceCredentials>.*?</packageSourceCredentials>','',t,fla
 p.write_text(t)
 PY
 dotnet build src/*.Content -c Release -v q -nologo > build.log 2>&1 || { cat build.log; falla "el contenido de la app no compila"; }
-dotnet tool restore > /dev/null || falla "no se restaura la herramienta UICascaron.Tools"
+dotnet tool restore > /dev/null || falla "no se restauran las herramientas locales (uicascaron y uicascaron-receptor)"
 # R-0007: el guion de la app, con sus valores por defecto, arma el canal con la herramienta del paquete. Corre con el
 # .NET de la máquina (FC_CONTENEDOR=env): la imagen de compilación no se construye en la verificación.
 for paso in claves "publicar v1" firmar semilla verificar; do
@@ -78,12 +78,14 @@ grep -q '"uicascaron-receptor"' .config/dotnet-tools.json || falla "la app no de
 puerto=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 dotnet tool run uicascaron-receptor --urls "http://127.0.0.1:$puerto" --canal salida/canal --datos salida/receptor-prueba > receptor.log 2>&1 &
 receptor=$!
+trap 'kill "$receptor" 2>/dev/null || true' EXIT
 sano=""
 for _ in $(seq 1 40); do
   python3 -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2)' "http://127.0.0.1:$puerto/salud" 2>/dev/null && { sano=1; break; }
   sleep 1
 done
-kill "$receptor" 2>/dev/null; wait "$receptor" 2>/dev/null || true
+kill "$receptor" 2>/dev/null || true; wait "$receptor" 2>/dev/null || true
+trap - EXIT
 [ -n "$sano" ] || { cat receptor.log; falla "el receptor de la app (uicascaron-receptor) no respondió /salud (R-0009)"; }
 # T1-12: la hoja de tokens llega con el paquete Content.Kit de esta versión; sin ella, app.css queda sin valores.
 [ -n "$(find salida/publicacion -path '*_content/UICascaron.Content.Kit/css/tokens.css' | head -1)" ] \

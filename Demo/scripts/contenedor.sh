@@ -15,9 +15,12 @@
 #   FC_NUGET    volumen Docker de caché NuGet   (por defecto fc-nuget; se crea si falta)
 #   FC_HOME     volumen Docker del HOME         (por defecto fc-home; se crea si falta). R-0013: lo que se instala en
 #               el HOME (por ejemplo, «dotnet new install») sigue ahí en la llamada siguiente
-#   R-0001: los dos volúmenes nacen de root y el contenedor corre con -u uid:gid. Al crearlos se les da ese dueño y se
+#   FC_VOLUMENES_PROPIOS  otros volúmenes que el comando monta (con FC_DOCKER) y que tienen que ser de quien llama
+#   R-0001: los volúmenes nacen de root y el contenedor corre con -u uid:gid. Al crearlos se les da ese dueño y se
 #   etiquetan (uicascaron.dueno). Uno sin la etiqueta, de una versión anterior, se revisa y se corrige en cada llamada
-#   (un contenedor corto); «docker volume rm» lo recrea etiquetado.
+#   (un contenedor corto, también los archivos ocultos); «docker volume rm» lo recrea etiquetado. Uno con la etiqueta de
+#   otro usuario no se toca: se pide un volumen propio (FC_NUGET, FC_HOME).
+#   Las etiquetas de FC_DOCKER (--label, -l, --label-file) van también a ese contenedor corto.
 #   FC_NOMBRE   nombre del contenedor           (por defecto fc-demo-<pid>)
 #   FC_DOCKER   opciones extra para docker run  (por ejemplo «-p 8099:8099»)
 #   GITHUB_PACKAGES_TOKEN, GITHUB_PACKAGES_USUARIO  si están definidas, pasan al contenedor POR NOMBRE (el valor no
@@ -41,22 +44,32 @@ DUENO="$(id -u):$(id -g)"
 ETIQUETAS=()
 set -- ${FC_DOCKER:-} -- "$@"
 while [ "$1" != -- ]; do
-  case $1 in --label) ETIQUETAS+=(--label "$2"); shift 2 ;; --label=*) ETIQUETAS+=("$1"); shift ;; *) shift ;; esac
+  case $1 in
+    --label | -l | --label-file) ETIQUETAS+=("$1" "$2"); shift 2 ;;
+    --label=* | --label-file=*) ETIQUETAS+=("$1"); shift ;;
+    *) shift ;;
+  esac
 done
 shift
 volumen_propio() {
   local v=$1
   if ! docker volume inspect "$v" >/dev/null 2>&1; then
     docker volume create --label "uicascaron.dueno=$DUENO" "$v" >/dev/null
-  elif [ "$(docker volume inspect -f '{{ index .Labels "uicascaron.dueno" }}' "$v" 2>/dev/null)" = "$DUENO" ]; then
-    return 0
+  else
+    local dueno
+    dueno="$(docker volume inspect -f '{{ index .Labels "uicascaron.dueno" }}' "$v" 2>/dev/null)"
+    [ "$dueno" = "$DUENO" ] && return 0
+    if [ -n "$dueno" ] && [ "$dueno" != "<no value>" ]; then
+      echo "contenedor.sh: el volumen «$v» es de $dueno y vos sos $DUENO: usá uno propio (FC_NUGET, FC_HOME o FC_VOLUMENES_PROPIOS)" >&2
+      exit 1
+    fi
   fi
   docker run --rm ${ETIQUETAS[@]+"${ETIQUETAS[@]}"} -u 0 -v "$v":/v --entrypoint sh "$IMAGEN" -c \
-    '[ "$(stat -c %u:%g /v)" = "$1" ] || chown "$1" /v; for d in /v/*; do [ ! -e "$d" ] || [ "$(stat -c %u:%g "$d")" = "$1" ] || chown -R "$1" "$d"; done' \
-    _ "$DUENO"
+    'u=${1%:*}; g=${1#*:}; find /v \( ! -uid "$u" -o ! -gid "$g" \) -exec chown -h "$1" {} +' _ "$DUENO"
 }
 volumen_propio "$NUGET"
 volumen_propio "$HOGAR"
+for v in ${FC_VOLUMENES_PROPIOS:-}; do volumen_propio "$v"; done
 
 # Se corre con el usuario de quien llama, para que bin/ y obj/ queden a su nombre y se puedan borrar.
 # HOME va a su volumen (R-0013): ese usuario puede no existir dentro de la imagen, y así lo que se instala en el HOME
