@@ -43,12 +43,13 @@
 
     <!-- El cambio visible de la v2 de la demo se enciende desde 1.1.0 (ver Pages/Inicio.razor). -->
     <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(ContenidoVersion)', '1.1.0'))">$(DefineConstants);CONTENIDO_NOVEDADES</DefineConstants>
-
-    <!-- P2, P11 — Variante DEFECTUOSA a propósito, sólo para la demo del rollback local: -p:ContenidoSinListo=true
-         compila un contenido que se dibuja pero nunca avisa «Listo». El cascarón encuentra la marca «pendiente» en el
-         arranque siguiente y vuelve a la versión anterior. La publica «scripts/guion.sh publicar sin-listo». -->
-    <DefineConstants Condition="'$(ContenidoSinListo)' == 'true'">$(DefineConstants);CONTENIDO_SIN_LISTO</DefineConstants>
   </PropertyGroup>
+
+  <!-- P2, P11, R-0012 — Variante DEFECTUOSA a propósito, sólo para la demo del rollback local: -p:ContenidoSinListo=true
+       deja un contenido que se dibuja pero nunca avisa «Listo». El cascarón encuentra la marca «pendiente» en el
+       arranque siguiente y vuelve a la versión anterior. La publica «scripts/guion.sh publicar sin-listo». Es un
+       AssemblyMetadata que lee Content.Kit; la PoC importa el .targets que una app recibe con el paquete. -->
+  <Import Project="../UICascaron.Content.Kit/build/UICascaron.Content.Kit.targets" />
 
   <Target Name="ExigirVersionDelContenido" BeforeTargets="BeforeBuild">
     <Error Condition="'$(ContenidoVersion)' == ''" Text="No se pudo leer la versión del contenido de $(_ArchivoDeVersion)." />

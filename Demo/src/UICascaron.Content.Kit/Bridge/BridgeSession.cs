@@ -119,10 +119,10 @@ public sealed class BridgeSession(BridgeClient puente) : IDisposable
         _listoAvisado = true;
 
         await puente.MarkFirstRenderAsync(ContentInfo.Version);
-        // P2 — La variante defectuosa de la demo (ContenidoSinListo=true) se dibuja pero no avisa «Listo».
-#if !CONTENIDO_SIN_LISTO
-        if (Estado == EstadoDelPuente.Listo) await puente.ReadyAsync(ContentInfo.Version);
-#endif
+        // P2, R-0012 — La variante defectuosa de la demo (ContenidoSinListo=true) se dibuja pero no avisa «Listo». Es
+        // un dato del ensamblado de la app, leído en tiempo de ejecución: un #if acá se evaluaba al compilar esta
+        // librería, donde la constante nunca estaba definida.
+        if (Estado == EstadoDelPuente.Listo && !ContentInfo.SinListo) await puente.ReadyAsync(ContentInfo.Version);
     }
 
     /// <summary>

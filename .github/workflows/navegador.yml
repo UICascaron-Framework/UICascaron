@@ -1,6 +1,7 @@
 # Fase de la CI: el contenido Blazor en un navegador sin ventana, con el PUENTE SIMULADO (sin cascarón ni teléfono).
-# Corre Demo/src/UICascaron.Content/Testing/probar-en-navegador.sh: publica las dos variantes del contenido con el
-# dotnet del runner y recorre las pantallas con Chromium dentro de la imagen oficial de Playwright (versión fija).
+# Corre Demo/src/UICascaron.Content/Testing/probar-en-navegador.sh: publica las tres variantes del contenido (v1, v2 y
+# sin-listo, R-0012) con el dotnet del runner y recorre las pantallas con Chromium dentro de la imagen oficial de
+# Playwright (versión fija).
 # playwright-core se instala con versión exacta y sin scripts de instalación, en un volumen descartable del runner.
 # Es una prueba automática con comprobaciones de sí o no, no un juicio de interfaz.
 # El repo es público: runners de GitHub, nunca el propio. GITHUB_TOKEN en sólo lectura.

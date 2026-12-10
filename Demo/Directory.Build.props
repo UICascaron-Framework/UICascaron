@@ -29,8 +29,13 @@
   <!-- Versiones de paquetes. Una sola fuente: si un número cambia, cambia acá. -->
   <PropertyGroup>
     <VersionDotNetExtensions>10.0.11</VersionDotNetExtensions>
-    <VersionAspNetCore>10.0.11</VersionAspNetCore>
+    <!-- T1-8e — 10.0.16: NU1903 (GHSA-rqwp-67g9-2w53) en Microsoft.Extensions.Validation < 10.0.16, transitivo de
+         Microsoft.AspNetCore.Components.Web. Los avisos de vulnerabilidad cortan el build (avisos como error). -->
+    <VersionAspNetCore>10.0.16</VersionAspNetCore>
     <VersionEfCore>10.0.11</VersionEfCore>
+    <!-- T1-8e — NU1903 (GHSA-jhxf-6qff-p2jg) en Microsoft.Bcl.Cryptography <= 10.0.15, que el receptor recibe por
+         Microsoft.IdentityModel.Tokens (JwtBearer) en 10.0.2. Se fija directo mientras JwtBearer no traiga uno corregido. -->
+    <VersionBclCryptography>10.0.16</VersionBclCryptography>
     <VersionTestSdk>17.14.0</VersionTestSdk>
     <VersionNUnit>4.3.2</VersionNUnit>
     <VersionNUnitAnalyzers>4.7.0</VersionNUnitAnalyzers>

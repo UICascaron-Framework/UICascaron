@@ -14,6 +14,8 @@
   <ItemGroup>
     <!-- Folio 038 — Validación del access token del emisor OIDC (AutenticacionDelReceptor.cs). -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="$(VersionAspNetCore)" />
+    <!-- T1-8e — Transitivo de JwtBearer, fijado por NU1903 (ver Directory.Build.props). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="$(VersionBclCryptography)" />
   </ItemGroup>
 
   <ItemGroup>

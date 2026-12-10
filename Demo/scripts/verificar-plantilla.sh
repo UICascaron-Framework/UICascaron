@@ -5,6 +5,7 @@
 # T1-8c — Y lo que encontró una guía de estudio con la 0.1.2: el guion de la app encuentra sus proyectos y arma
 # el canal con un nombre con guion (R-0007), las pantallas del cascarón no traen «UICascaron» fijo (R-0008) y la
 # receta del contenedor es un archivo, también dentro del paquete (R-0010).
+# T1-8e — Y que el contenido sin Listo de la app no avise «Listo» (R-0012): lleva el AssemblyMetadata que lee Content.Kit.
 #
 #   scripts/verificar-plantilla.sh <feed> <carpeta-de-trabajo>
 set -euo pipefail
@@ -69,4 +70,13 @@ for paso in claves "publicar v1" firmar semilla verificar; do
   FC_CONTENEDOR=env bash scripts/guion.sh $paso > guion.log 2>&1 || { cat guion.log; falla "«guion.sh $paso» falló en la app"; }
 done
 ls semilla/indice.json > /dev/null || falla "la semilla no tiene índice"
-echo "plantilla verificada: app «3d-relevamiento-vial» ($ID), contenido compilado, herramienta restaurada, canal armado con el guion de la app"
+# R-0012: «publicar sin-listo» deja en el ensamblado de la app el AssemblyMetadata «ContenidoSinListo», que la app recibe
+# por el .targets del paquete UICascaron.Content.Kit (build/). Sin él, el contenido sin Listo avisa «Listo» y la vuelta
+# atrás no se dispara. «publicar v1» no lo deja. El valor del atributo va en UTF-8: se busca como texto.
+base=$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' versionado/contenido.json)
+sl=$(echo "$base" | awk -F. '{ printf "%d.%d.0\n", $1, $2 + 2 }')
+FC_CONTENEDOR=env bash scripts/guion.sh publicar sin-listo > guion.log 2>&1 || { cat guion.log; falla "«guion.sh publicar sin-listo» falló en la app"; }
+con_marca() { grep -rlas --include='3d-relevamiento-vial.Content.*' ContenidoSinListo "salida/publicacion/contenido-$1" | head -1 || true; }
+[ -n "$(con_marca "$sl")" ] || falla "el contenido sin-listo ($sl) no lleva el AssemblyMetadata «ContenidoSinListo»: avisaría «Listo» (R-0012)"
+[ -z "$(con_marca "$base")" ] || falla "el contenido v1 ($base) lleva «ContenidoSinListo» (R-0012)"
+echo "plantilla verificada: app «3d-relevamiento-vial» ($ID), contenido compilado, herramienta restaurada, canal armado con el guion de la app, sin-listo marcado (R-0012)"
