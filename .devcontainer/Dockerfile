@@ -2,13 +2,17 @@
 #
 # Es la receta de compilación de la demo (Demo/contenedor/Dockerfile, la imagen de Demo/scripts/contenedor.sh) más una
 # capa propia del devcontainer. Desde la línea FROM hasta «Lo propio del devcontainer», las instrucciones son copia
-# exacta de esa receta: así la imagen trae la misma cadena de herramientas que compila la demo y la CI, y Docker
-# reutiliza las capas si ya está construida la imagen de la demo. La compuerta de los PR controla que la copia siga
-# siendo exacta (Demo/scripts/ci-local.sh, paso 0): si cambia la receta de la demo, hay que copiarla acá.
+# exacta de esa receta (los comentarios pueden diferir): así la imagen trae las mismas versiones fijas que la de
+# contenedor.sh, y Docker reutiliza las capas si la imagen de la demo ya está construida. La CI no usa esta imagen: corre
+# el mismo comando de la compuerta con el SDK que pide Demo/global.json. La compuerta de los PR controla que la copia
+# siga siendo exacta (Demo/scripts/ci-local.sh, paso 0): si cambia la receta de la demo, hay que copiarla acá.
 #
 # Lo que agrega el devcontainer:
 #   - un usuario «dev» con el UID y el GID de quien lo abre, para que bin/ y obj/ del repo montado sigan siendo suyos;
-#   - /nuget para el volumen de la caché NuGet, escribible por cualquier UID (VS Code puede cambiar el del usuario).
+#   - /nuget para el volumen de la caché NuGet, escribible por cualquier UID (VS Code puede cambiar el del usuario);
+#   - ~/.android para el volumen de las claves de adb, así un teléfono autorizado no vuelve a pedir permiso.
+#
+# Es linux/amd64, como la receta de la demo (JAVA_HOME y el SDK de Android son de x86_64).
 #
 # No trae depurador de línea de comandos: la traza es logcat (adb viene con platform-tools) y la autoprueba de la app.
 
@@ -50,7 +54,8 @@ RUN yes | sdkmanager --licenses > /dev/null \
     && rm -rf ${ANDROID_HOME}/.temp \
     && chmod -R a+rX ${ANDROID_HOME}
 
-# El workload set fijo: el mismo número que workloadVersion de global.json.
+# El workload set fijo, 10.0.400.1 (MAUI 10.0.20). No va en Demo/global.json: con workloadVersion la compuerta fallaba
+# en el runner (Demo/README.md, A5).
 RUN dotnet workload install maui-android --version 10.0.400.1 --skip-sign-check \
     && dotnet nuget locals all --clear
 
@@ -71,8 +76,10 @@ RUN if getent group "${USER_GID}" >/dev/null; then \
     else groupadd -g "${USER_GID}" "${USERNAME}"; fi \
     && if getent passwd "${USER_UID}" >/dev/null; then \
         usermod -l "${USERNAME}" -d "/home/${USERNAME}" -m -g "${USER_GID}" -s /bin/bash "$(getent passwd "${USER_UID}" | cut -d: -f1)"; \
-    else useradd -u "${USER_UID}" -g "${USER_GID}" -m -s /bin/bash "${USERNAME}"; fi \
-    && mkdir -p /nuget && chmod 1777 /nuget
+    else useradd -l -u "${USER_UID}" -g "${USER_GID}" -m -s /bin/bash "${USERNAME}"; fi \
+    && mkdir -p /nuget "/home/${USERNAME}/.android" \
+    && chmod 1777 /nuget \
+    && chown "${USER_UID}:${USER_GID}" "/home/${USERNAME}/.android"
 
 ENV NUGET_PACKAGES=/nuget/packages
 USER ${USERNAME}
