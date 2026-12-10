@@ -1,0 +1,36 @@
+// Devcontainer de UICascaron: compilar, probar e iterar en local sin instalar .NET, el workload de MAUI, el JDK ni el
+// SDK de Android. La imagen sale de la receta de esta carpeta (Dockerfile), que es la de la demo más un usuario propio.
+// Sin editor, lo mismo se levanta con dev.sh (ver README.md de esta carpeta).
+{
+    "name": "UICascaron (.NET 10, MAUI Android)",
+    "build": {
+        "dockerfile": "Dockerfile",
+        "context": ".",
+        "args": { "USER_UID": "1000", "USER_GID": "1000" }
+    },
+
+    // El repo se monta en /workspaces/<carpeta> (lo que hace VS Code por omisión). VS Code cambia el UID y el GID de
+    // «dev» a los de quien abre el contenedor, para que bin/ y obj/ sigan siendo suyos.
+    "remoteUser": "dev",
+    "updateRemoteUserUID": true,
+
+    // La caché NuGet vive en un volumen: sobrevive a recrear el contenedor. Es el mismo volumen que usa dev.sh.
+    "mounts": [
+        "source=uicascaron-dev-nuget,target=/nuget,type=volume"
+    ],
+    "containerEnv": {
+        "NUGET_PACKAGES": "/nuget/packages"
+    },
+
+    // Sin USB: el teléfono o el emulador se alcanzan por red, con «adb connect <máquina>:<puerto>» desde adentro.
+
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-dotnettools.csdevkit",
+                "ms-dotnettools.csharp",
+                "ms-dotnettools.dotnet-maui"
+            ]
+        }
+    }
+}

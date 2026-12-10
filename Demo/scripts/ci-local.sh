@@ -110,6 +110,22 @@ else
   export FC_GATE_BASE="$BASE_REL"
 fi
 
+# El devcontainer de la raíz del repo copia la receta de compilación de la demo (ver su encabezado): la copia tiene que
+# seguir siendo exacta. Se comparan las instrucciones, sin comentarios ni líneas en blanco. Corre donde corre el paso 0.
+DEVCONTAINER="$DEMO/../.devcontainer/Dockerfile"
+if [ -f "$DEVCONTAINER" ]; then
+  titulo "0. Receta del devcontainer = receta de la demo"
+  instrucciones() { grep -v -E '^[[:space:]]*(#|$)' "$1" || true; }
+  N_RECETA="$(instrucciones "$DEMO/contenedor/Dockerfile" | wc -l)"
+  if diff <(instrucciones "$DEMO/contenedor/Dockerfile") <(instrucciones "$DEVCONTAINER" | head -n "$N_RECETA"); then
+    echo "las $N_RECETA líneas de instrucciones de contenedor/Dockerfile abren .devcontainer/Dockerfile"
+  else
+    echo "ERROR: .devcontainer/Dockerfile ya no empieza con la receta de contenedor/Dockerfile (diferencias arriba)." >&2
+    echo "       Copiá la receta de la demo, desde FROM, al principio de .devcontainer/Dockerfile." >&2
+    exit 1
+  fi
+fi
+
 if command -v dotnet >/dev/null 2>&1; then
   HASTA="$HASTA" pasos
 else
