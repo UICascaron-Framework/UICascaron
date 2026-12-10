@@ -12,7 +12,7 @@
             <Label x:Name="Saludo" AutomationId="desbloqueo-usuario" />
             <Label Text="Usá la seguridad del teléfono: huella, rostro, PIN o patrón. No hace falta conexión." />
             <Button AutomationId="desbloqueo-desbloquear" Text="Desbloquear" Clicked="AlDesbloquear" />
-            <Label x:Name="Motivo" AutomationId="desbloqueo-motivo" FontSize="13" TextColor="#9a3412" IsVisible="False" />
+            <Label x:Name="Motivo" AutomationId="desbloqueo-motivo" FontSize="13" TextColor="{StaticResource Danger}" IsVisible="False" />
             <Button x:Name="BotonCerrar" Text="Cerrar sesión" Clicked="AlCerrar" />
             <Label x:Name="AvisoDeCierre" FontSize="13" IsVisible="False"
                    Text="Cerrar sesión borra la sesión guardada en este teléfono. Lo pendiente se conserva y se envía cuando vuelvas a ingresar con esta cuenta. Tocá de nuevo para confirmar." />

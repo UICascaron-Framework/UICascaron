@@ -72,6 +72,6 @@ public static class PresentadorDeSesion
             ? new IngresoPage(sesionDelUsuario, servicios.GetRequiredService<IGuardiaDeAcciones>())
             : new DesbloqueoPage(sesionDelUsuario);
         Bitacora.Log($"sesión: pantalla propia {buscada.Name}");
-        await navegacion.PushModalAsync(new NavigationPage(pagina) { BarTextColor = Colors.White }, animated: false);
+        await navegacion.PushModalAsync(App.Navegacion(pagina), animated: false);
     }
 }

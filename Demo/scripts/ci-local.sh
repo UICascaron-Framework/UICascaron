@@ -47,6 +47,9 @@ pasos() {
   titulo "Cadena de herramientas (global.json fija el SDK con rollForward latestPatch)"
   dotnet --version
 
+  titulo "Tokens de estilo al día y contraste en su piso (estilo/tokens.json, T1-12)"
+  python3 scripts/tokens.py --verificar
+
   titulo "1. Build sin el cascarón MAUI, avisos como error"
   dotnet build UICascaron.Demo.SinMaui.slnf -c Release
 
