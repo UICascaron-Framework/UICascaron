@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- GENERADO por Demo/scripts/tokens.py desde Demo/estilo/tokens.json: no se edita a mano.
+     Los colores y las medidas de los tokens como recursos: {StaticResource Ink}, {StaticResource TapMin}.
+     Las fuentes, las sombras y el easing son de la web y no pasan a XAML. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                    x:Class="UICascaron.Shell.Estilo.Tokens">
+    <Color x:Key="Ink">#1B1D21</Color>
+    <Color x:Key="InkSoft">#3E434B</Color>
+    <Color x:Key="Muted">#5F6570</Color>
+    <Color x:Key="Line">#E1E4E8</Color>
+    <Color x:Key="LineStrong">#8A909A</Color>
+    <Color x:Key="Bg">#F4F5F7</Color>
+    <Color x:Key="Surface">#FFFFFF</Color>
+    <Color x:Key="OnColor">#FFFFFF</Color>
+    <Color x:Key="Secundario">#1F5FA6</Color>
+    <Color x:Key="SecundarioDeep">#174A82</Color>
+    <Color x:Key="SecundarioTint">#E4EEF8</Color>
+    <Color x:Key="SecundarioTint2">#F1F6FC</Color>
+    <Color x:Key="Terciario">#5B4BA6</Color>
+    <Color x:Key="TerciarioDeep">#46398A</Color>
+    <Color x:Key="TerciarioTint">#ECE9F7</Color>
+    <Color x:Key="TerciarioTint2">#F5F3FB</Color>
+    <Color x:Key="Danger">#B3261E</Color>
+    <Color x:Key="DangerTint">#FBE9E7</Color>
+    <Color x:Key="Success">#1E7034</Color>
+    <Color x:Key="SuccessTint">#E3F3E6</Color>
+    <Color x:Key="Warning">#8A4B00</Color>
+    <Color x:Key="WarningTint">#FBEFDB</Color>
+    <Color x:Key="Primario">#A3441C</Color>
+    <Color x:Key="PrimarioDeep">#7A3214</Color>
+    <Color x:Key="PrimarioTint">#F8E6DD</Color>
+    <Color x:Key="PrimarioTint2">#FCF3EE</Color>
+    <x:Double x:Key="Radius">12</x:Double>
+    <x:Double x:Key="RadiusSm">8</x:Double>
+    <x:Double x:Key="Space1">4</x:Double>
+    <x:Double x:Key="Space2">8</x:Double>
+    <x:Double x:Key="Space3">12</x:Double>
+    <x:Double x:Key="Space4">16</x:Double>
+    <x:Double x:Key="Space5">24</x:Double>
+    <x:Double x:Key="TapMin">48</x:Double>
+    <x:Double x:Key="TextSm">13</x:Double>
+    <x:Double x:Key="Text">15</x:Double>
+    <x:Double x:Key="TextLg">17</x:Double>
+</ResourceDictionary>

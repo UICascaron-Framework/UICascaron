@@ -1,35 +1,37 @@
-/* Estilos del contenido. Los valores son los tokens del caso base (MovilidadUrbana.Web, Tokens.css): mismos
-   colores, tipografía y espaciado. Todo va en este archivo: la CSP no permite estilos en línea (P3). */
+/* Estilos del contenido. Los valores salen de los tokens de UICascaron (T1-12): _content/UICascaron.Content.Kit/css/
+   tokens.css, enlazada antes que esta hoja en index.html y generada desde Demo/estilo/tokens.json. Acá van sólo los
+   nombres locales de la demo, cada uno apuntando a un token: ningún color literal (Guia-De-Estilo.md). Todo va en
+   archivos: la CSP no permite estilos en línea (P3). */
 
 :root {
-    --color-fondo: #FFFFFF;
-    --color-fondo-2: #F1F1EF;
-    --color-fondo-3: #F7F6F4;
-    --color-texto: #1A1A18;
-    --color-texto-2: #5C5C57;
-    --color-borde: #D9D9D4;
-    --color-marca: #0F6E56;
-    --color-marca-oscuro: #04342C;
-    --color-marca-tinte: #E1F5EE;
-    --color-novedades: #185FA5;          /* acento «module-d» del caso base: el color de la v2 */
-    --color-exito: #0F6E56;
-    --color-exito-fondo: #E1F5EE;
-    --color-aviso: #854F0B;
-    --color-aviso-fondo: #FAEEDA;
-    --color-error: #A03030;
-    --color-error-fondo: #FBEAF0;
-    --color-info: #185FA5;
-    --color-info-fondo: #E7F0F9;
+    --color-fondo: var(--surface);
+    --color-fondo-2: var(--bg);
+    --color-fondo-3: var(--bg);
+    --color-texto: var(--ink);
+    --color-texto-2: var(--muted);
+    --color-borde: var(--line-strong);
+    --color-marca: var(--primario);
+    --color-marca-oscuro: var(--primario-deep);
+    --color-marca-tinte: var(--primario-tint);
+    --color-novedades: var(--secundario);   /* el color de la variante v2 de la demo: otro que la marca, a la vista */
+    --color-exito: var(--success);
+    --color-exito-fondo: var(--success-tint);
+    --color-aviso: var(--warning);
+    --color-aviso-fondo: var(--warning-tint);
+    --color-error: var(--danger);
+    --color-error-fondo: var(--danger-tint);
+    --color-info: var(--secundario);
+    --color-info-fondo: var(--secundario-tint);
 
-    --fuente: "Segoe UI", system-ui, -apple-system, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
-    --fuente-mono: ui-monospace, "Cascadia Mono", "Consolas", "Liberation Mono", monospace;
+    --fuente: var(--font);
+    --fuente-mono: var(--font-mono);
 
-    --e-1: 4px;
-    --e-2: 8px;
-    --e-3: 12px;
-    --e-4: 16px;
-    --e-5: 24px;
-    --radio: 8px;
+    --e-1: var(--space-1);
+    --e-2: var(--space-2);
+    --e-3: var(--space-3);
+    --e-4: var(--space-4);
+    --e-5: var(--space-5);
+    --radio: var(--radius-sm);
 }
 
 * { box-sizing: border-box; }
@@ -50,7 +52,7 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 var(--e-3); display: flex; a
 
 .fc-cabecera {
     background: var(--color-marca);
-    color: #FFFFFF;
+    color: var(--on-color);
     padding: var(--e-3) var(--e-4) 0;
 }
 .fc-cabecera--novedades { background: var(--color-novedades); }
@@ -60,7 +62,7 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 var(--e-3); display: flex; a
 
 .fc-nav { display: flex; gap: var(--e-1); margin-top: var(--e-2); }
 .fc-nav__enlace {
-    color: #FFFFFF;
+    color: var(--on-color);
     text-decoration: none;
     padding: var(--e-2) var(--e-3);
     border-radius: var(--radio) var(--radio) 0 0;
@@ -148,7 +150,7 @@ html, body { height: 100%; overflow: hidden; }
 .fc-boton {
     font: inherit; font-weight: 600; cursor: pointer;
     padding: var(--e-2) var(--e-4); border-radius: var(--radio);
-    border: 1px solid var(--color-marca); background: var(--color-marca); color: #FFFFFF;
+    border: 1px solid var(--color-marca); background: var(--color-marca); color: var(--on-color);
 }
 .fc-boton:disabled { opacity: .6; cursor: default; }
 .fc-boton--secundario { background: var(--color-fondo); color: var(--color-marca); }
@@ -162,7 +164,7 @@ html, body { height: 100%; overflow: hidden; }
     background: var(--color-fondo-2); color: var(--color-texto-2); font-weight: 600;
 }
 .fc-pasos__marca--hecha { background: var(--color-marca-tinte); color: var(--color-marca); }
-.fc-pasos__marca--actual { background: var(--color-marca); color: #FFFFFF; }
+.fc-pasos__marca--actual { background: var(--color-marca); color: var(--on-color); }
 
 /* --- Tabla ---------------------------------------------------------------------------------------- */
 
@@ -225,14 +227,14 @@ html, body { height: 100%; overflow: hidden; }
 
 /* --- Login rediseñado (jurado UX «institucional sobrio»): tarjeta, campos con ícono, ojito, botón bloque ---- */
 :root {
-    --color-borde-fuerte: #767670;   /* ≈4,5:1 sobre blanco (1.4.11) */
-    --radio-tarjeta: 12px; --alto-control: 48px; --e-6: 32px;
+    --color-borde-fuerte: var(--muted);   /* 5,9:1 sobre blanco: más que el 3:1 de 1.4.11 */
+    --radio-tarjeta: var(--radius); --alto-control: var(--tap-min); --e-6: 32px;
 }
 .fc-puerta:has(> .fc-puerta__tarjeta) { align-items: stretch; background: var(--color-fondo-3); padding: var(--e-2) 0 var(--e-4); margin: 0; }
 .fc-puerta__tarjeta {
     width: 100%; max-width: 420px; margin: 0 auto; box-sizing: border-box;
     padding: var(--e-5) var(--e-4); border: 1px solid var(--color-borde); border-radius: var(--radio-tarjeta);
-    background: var(--color-fondo); box-shadow: 0 1px 2px rgba(4,52,44,.06), 0 4px 16px rgba(4,52,44,.06);
+    background: var(--color-fondo); box-shadow: var(--shadow-sm), var(--shadow);
     display: flex; flex-direction: column; gap: var(--e-4);
 }
 .fc-puerta__encabezado { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--e-1); }
@@ -267,7 +269,7 @@ html, body { height: 100%; overflow: hidden; }
 .fc-puerta__formulario .fc-input[type="text"].fc-input--con-accion { font-family: var(--fuente-mono); }
 .fc-puerta__formulario .fc-input:hover { border-color: var(--color-texto-2); }
 .fc-puerta__formulario .fc-input:focus { outline: none; border-color: var(--color-marca); box-shadow: 0 0 0 1px var(--color-marca); }
-.fc-puerta__formulario .fc-input:focus-visible { box-shadow: 0 0 0 1px var(--color-marca), 0 0 0 4px rgba(15,110,86,.25); }
+.fc-puerta__formulario .fc-input:focus-visible { box-shadow: 0 0 0 1px var(--color-marca), 0 0 0 4px var(--primario-tint); }
 .fc-puerta__formulario .fc-input[readonly] { background: var(--color-fondo-3); }
 .fc-puerta__formulario .fc-campo--error .fc-input { border-color: var(--color-error); box-shadow: 0 0 0 1px var(--color-error); }
 .fc-puerta__formulario .fc-campo--error .fc-campo__icono { color: var(--color-error); }
@@ -288,9 +290,9 @@ html, body { height: 100%; overflow: hidden; }
     width: 100%; min-height: var(--alto-control); display: inline-flex; align-items: center; justify-content: center;
     gap: var(--e-2); font: 600 16px/1 var(--fuente); border-radius: var(--radio); margin-top: var(--e-1);
 }
-.fc-boton--bloque:hover:not(:disabled) { background: #0B5A46; }
+.fc-boton--bloque:hover:not(:disabled) { background: var(--primario-deep); }
 .fc-boton--bloque:active { background: var(--color-marca-oscuro); }
-.fc-boton--bloque[aria-busy="true"] { opacity: 1; background: var(--color-marca-oscuro); border-color: var(--color-marca-oscuro); color: #fff; cursor: progress; }
+.fc-boton--bloque[aria-busy="true"] { opacity: 1; background: var(--color-marca-oscuro); border-color: var(--color-marca-oscuro); color: var(--on-color); cursor: progress; }
 .fc-boton:focus-visible { outline: 2px solid var(--color-marca); outline-offset: 2px; }
 .fc-boton__icono { display: inline-grid; }
 .fc-boton__icono svg { width: 18px; height: 18px; }

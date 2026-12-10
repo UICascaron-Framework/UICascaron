@@ -16,6 +16,8 @@ public sealed class App(IServiceProvider servicios) : Application
 {
     protected override Window CreateWindow(IActivationState? activationState)
     {
+        // T1-12 — Los tokens (Estilo/Tokens.xaml) antes de la primera pantalla: las páginas los usan con StaticResource.
+        if (!Resources.MergedDictionaries.OfType<Estilo.Tokens>().Any()) Resources.MergedDictionaries.Add(new Estilo.Tokens());
         var ventana = new Window(Navegacion(servicios.GetRequiredService<ArranquePage>()));
 
         // P2 — Volver desde segundo plano: consulta en segundo plano (el actualizador la omite si no pasaron 15

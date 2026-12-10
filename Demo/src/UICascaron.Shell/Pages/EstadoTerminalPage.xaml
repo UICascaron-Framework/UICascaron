@@ -9,7 +9,7 @@
         <VerticalStackLayout Padding="24" Spacing="16">
             <Label x:Name="Titulo" FontSize="22" FontAttributes="Bold" />
             <Label x:Name="Explicacion" />
-            <Label x:Name="Detalle" FontSize="12" TextColor="Gray" />
+            <Label x:Name="Detalle" FontSize="12" TextColor="{StaticResource Muted}" />
             <Label x:Name="EstadoDelReintento" FontSize="13" />
             <Button x:Name="BotonReintentar" Text="Reintentar ahora" Clicked="AlReintentar" />
             <Button Text="Diagnóstico" Clicked="AlAbrirDiagnostico" />

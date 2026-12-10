@@ -1,0 +1,79 @@
+/* Maqueta de los tokens de UICascaron (T1-12). Sigue la forma que declara la guía: tokens en :root (tokens.css),
+   tema por data-theme en <html> (claro: sin atributo), BEM sin prefijo con estados is-*, y ningún color literal. */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: var(--text); line-height: 1.45; }
+h1 { font-size: 22px; margin: 0 0 var(--space-2); }
+h2 { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
+h3 { font-size: var(--text); margin: var(--space-4) 0 var(--space-2); color: var(--ink-soft); }
+p { margin: 0 0 var(--space-3); }
+
+.page { max-width: 1200px; margin: 0 auto; padding: var(--space-5) var(--space-4); }
+.page__lead { color: var(--ink-soft); max-width: 760px; }
+.section { margin-top: var(--space-5); }
+
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+.swatch { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.swatch__color { height: 48px; border-bottom: 1px solid var(--line); }
+.swatch__name { display: block; padding: var(--space-2) var(--space-2) 0; font-family: var(--font-mono); font-size: var(--text-sm); }
+.swatch__use { display: block; padding: 0 var(--space-2) var(--space-2); font-size: var(--text-sm); color: var(--muted); }
+.swatch__color--ink { background: var(--ink); } .swatch__color--ink-soft { background: var(--ink-soft); }
+.swatch__color--muted { background: var(--muted); } .swatch__color--line { background: var(--line); }
+.swatch__color--line-strong { background: var(--line-strong); } .swatch__color--bg { background: var(--bg); }
+.swatch__color--surface { background: var(--surface); } .swatch__color--secundario { background: var(--secundario); }
+.swatch__color--terciario { background: var(--terciario); } .swatch__color--danger { background: var(--danger); }
+.swatch__color--success { background: var(--success); } .swatch__color--warning { background: var(--warning); }
+
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: var(--space-4); align-items: start; }
+.option__title { display: flex; align-items: baseline; gap: var(--space-2); }
+.option__key { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--muted); }
+
+/* Móvil base: el contenido de una app dentro del cascarón. */
+.phone { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; max-width: 380px; }
+.phone__bar { background: var(--primario); color: var(--on-color); padding: var(--space-3) var(--space-4); display: flex; justify-content: space-between; align-items: baseline; }
+.phone__title { font-weight: 600; font-size: var(--text-lg); }
+.phone__version { font-family: var(--font-mono); font-size: 12px; }
+.phone__body { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+
+.alert { border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
+.alert--warning { background: var(--warning-tint); color: var(--warning); }
+.alert--info { background: var(--secundario-tint); color: var(--secundario-deep); }
+.alert--danger { background: var(--danger-tint); color: var(--danger); }
+
+.card { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-3); background: var(--surface); }
+.card__title { font-weight: 600; }
+.card__meta { color: var(--muted); font-size: var(--text-sm); }
+.card__badge { display: inline-block; margin-top: var(--space-1); padding: 2px var(--space-2); border-radius: 999px; background: var(--primario-tint); color: var(--primario-deep); font-size: var(--text-sm); }
+
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field__label { font-size: var(--text-sm); color: var(--ink-soft); }
+.field__input { min-height: var(--tap-min); padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font: inherit; color: var(--ink); background: var(--surface); }
+.field__input:focus-visible { outline: none; border-color: var(--primario); box-shadow: 0 0 0 1px var(--primario), 0 0 0 4px var(--primario-tint); }
+
+/* Botones. Los espacios entre botones responden al toque: el borde transparente es parte del botón y el fondo se
+   recorta al relleno, así que la separación que se ve es la mitad de cada botón vecino y no queda una zona muerta. */
+.btn-row { display: flex; flex-wrap: wrap; gap: 0; margin: calc(-1 * var(--space-1)); }
+.btn {
+    min-height: calc(var(--tap-min) + 2 * var(--space-1)); padding: 0 var(--space-4); font: inherit; font-weight: 600;
+    border: var(--space-1) solid transparent; background-clip: padding-box; border-radius: calc(var(--radius-sm) + var(--space-1));
+    cursor: pointer; transition: background-color .15s var(--ease);
+}
+.btn--primario { background-color: var(--primario); color: var(--on-color); }
+.btn--primario:hover { background-color: var(--primario-deep); }
+.btn--secundario { background-color: var(--primario-tint); color: var(--primario-deep); }
+.btn--peligro { background-color: var(--danger); color: var(--on-color); }
+.btn:disabled { background-color: var(--bg); color: var(--muted); cursor: not-allowed; }
+.btn-row__reason { flex-basis: 100%; padding: 0 var(--space-1); font-size: var(--text-sm); color: var(--muted); }
+
+/* Panel: menú de un nivel, una fila del ABM y el alta corta en diálogo modal. */
+.panel { display: grid; grid-template-columns: 150px 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-top: var(--space-4); }
+.sidebar { background: var(--bg); padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }
+.sidebar__link { padding: var(--space-2); border-radius: var(--radius-sm); color: var(--ink-soft); text-decoration: none; font-size: var(--text-sm); }
+.sidebar__link.is-active { background: var(--primario-tint); color: var(--primario-deep); font-weight: 600; }
+.panel__main { padding: var(--space-3); position: relative; min-height: 290px; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table th { text-align: left; color: var(--ink-soft); border-bottom: 1px solid var(--line-strong); padding: var(--space-1) var(--space-2); }
+.table td { border-bottom: 1px solid var(--line); padding: var(--space-2); }
+.modal { position: absolute; inset: var(--space-5) var(--space-3) auto; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-hover); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.modal__title { font-weight: 600; }
+.modal-overlay { position: absolute; inset: 0; background: var(--ink); opacity: .32; }

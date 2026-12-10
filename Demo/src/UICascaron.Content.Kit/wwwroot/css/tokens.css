@@ -1,0 +1,55 @@
+/* GENERADO por Demo/scripts/tokens.py desde Demo/estilo/tokens.json: no se edita a mano.
+   Tokens 0.1.0 de UICascaron. Marca vigente: «a» (Terracota, D14).
+   Tema claro: sin atributo. El oscuro, cuando exista, va en html[data-theme="dark"] (Guia-De-Estilo.md). */
+
+:root {
+    --ink: #1B1D21;
+    --ink-soft: #3E434B;
+    --muted: #5F6570;
+    --line: #E1E4E8;
+    --line-strong: #8A909A;
+    --bg: #F4F5F7;
+    --surface: #FFFFFF;
+    --on-color: #FFFFFF;
+    --secundario: #1F5FA6;
+    --secundario-deep: #174A82;
+    --secundario-tint: #E4EEF8;
+    --secundario-tint-2: #F1F6FC;
+    --terciario: #5B4BA6;
+    --terciario-deep: #46398A;
+    --terciario-tint: #ECE9F7;
+    --terciario-tint-2: #F5F3FB;
+    --danger: #B3261E;
+    --danger-tint: #FBE9E7;
+    --success: #1E7034;
+    --success-tint: #E3F3E6;
+    --warning: #8A4B00;
+    --warning-tint: #FBEFDB;
+    --primario: #A3441C;
+    --primario-deep: #7A3214;
+    --primario-tint: #F8E6DD;
+    --primario-tint-2: #FCF3EE;
+
+    --radius: 12px;
+    --radius-sm: 8px;
+
+    --shadow-sm: 0 1px 2px rgba(27, 29, 33, .08);
+    --shadow: 0 2px 8px rgba(27, 29, 33, .10);
+    --shadow-hover: 0 6px 18px rgba(27, 29, 33, .14);
+
+    --ease: cubic-bezier(.22, .61, .36, 1);
+
+    --font: "Segoe UI", system-ui, -apple-system, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Liberation Mono", monospace;
+    --text-sm: 13px;
+    --text: 15px;
+    --text-lg: 17px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+
+    --tap-min: 48px;
+}

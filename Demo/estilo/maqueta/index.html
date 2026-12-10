@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<!-- Maqueta de los tokens de UICascaron (T1-12). Se abre tal cual en un navegador, o se sirve desde Demo/ con
+     «python3 -m http.server» y se abre /estilo/maqueta/. Los colores salen de tokens.css y de marcas.css, que genera
+     scripts/tokens.py: esta página no tiene ningún color propio. -->
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UICascaron · tokens y opciones de color</title>
+  <link rel="stylesheet" href="../../src/UICascaron.Content.Kit/wwwroot/css/tokens.css" />
+  <link rel="stylesheet" href="marcas.css" />
+  <link rel="stylesheet" href="maqueta.css" />
+</head>
+<body>
+  <main class="page">
+    <h1>Tokens de UICascaron</h1>
+    <p class="page__lead">Una sola fuente para los paneles, el contenido de las apps y las pantallas nativas. Grises neutros y un color
+      principal propio: abajo, las tres opciones sobre las mismas piezas, para elegir una. Sólo tema claro.</p>
+    <section class="section">
+      <h2>Neutros, acentos y estados</h2>
+      <div class="swatches">
+        <div class="swatch"><div class="swatch__color swatch__color--ink"></div><span class="swatch__name">--ink</span><span class="swatch__use">texto</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--ink-soft"></div><span class="swatch__name">--ink-soft</span><span class="swatch__use">texto secundario</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--muted"></div><span class="swatch__name">--muted</span><span class="swatch__use">texto tenue</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--line"></div><span class="swatch__name">--line</span><span class="swatch__use">separador</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--line-strong"></div><span class="swatch__name">--line-strong</span><span class="swatch__use">borde de control</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--bg"></div><span class="swatch__name">--bg</span><span class="swatch__use">fondo</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--surface"></div><span class="swatch__name">--surface</span><span class="swatch__use">superficie</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--secundario"></div><span class="swatch__name">--secundario</span><span class="swatch__use">novedades e información</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--terciario"></div><span class="swatch__name">--terciario</span><span class="swatch__use">acento</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--danger"></div><span class="swatch__name">--danger</span><span class="swatch__use">error</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--success"></div><span class="swatch__name">--success</span><span class="swatch__use">éxito</span></div>
+        <div class="swatch"><div class="swatch__color swatch__color--warning"></div><span class="swatch__name">--warning</span><span class="swatch__use">aviso</span></div>
+      </div>
+    </section>
+    <section class="section">
+      <h2>Color principal: tres opciones</h2>
+      <p>Cada columna es la misma app y el mismo panel con otra marca. Los botones miden 48 px de alto útil, y el espacio entre
+        dos botones también responde al toque.</p>
+      <div class="options">
+      <article class="option" data-marca="a">
+        <h3 class="option__title">Terracota <span class="option__key">opción a</span></h3>
+        <div class="phone">
+          <div class="phone__bar"><span class="phone__title">Encuesta de Movilidad Urbana</span><span class="phone__version">1.0.0</span></div>
+          <div class="phone__body">
+            <div class="alert alert--warning">Sin señal: lo que cargues queda en el teléfono y sale cuando vuelva.</div>
+            <div class="alert alert--info">2 encuestas pendientes de enviar.</div>
+            <div class="card">
+              <div class="card__title">Encuesta 14 · Córdoba</div>
+              <div class="card__meta">Guardada a las 10:42, sin enviar</div>
+              <span class="card__badge">Pendiente</span>
+            </div>
+            <label class="field"><span class="field__label">Localidad</span><input class="field__input" value="Villa María" /></label>
+            <div class="btn-row">
+              <button class="btn btn--primario">Enviar ahora</button>
+              <button class="btn btn--secundario">Guardar</button>
+              <button class="btn btn--primario" disabled>Publicar</button>
+              <span class="btn-row__reason">«Publicar» necesita señal: se habilita cuando vuelva.</span>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <nav class="sidebar">
+            <a class="sidebar__link" href="#">Seguimiento</a>
+            <a class="sidebar__link is-active" href="#">Localidades</a>
+            <a class="sidebar__link" href="#">Encuestadores</a>
+          </nav>
+          <div class="panel__main">
+            <table class="table">
+              <thead><tr><th>Localidad</th><th>Provincia</th></tr></thead>
+              <tbody><tr><td>Villa María</td><td>Córdoba</td></tr><tr><td>Rafaela</td><td>Santa Fe</td></tr></tbody>
+            </table>
+            <div class="modal-overlay"></div>
+            <div class="modal" role="dialog" aria-label="Nueva localidad">
+              <span class="modal__title">Nueva localidad</span>
+              <label class="field"><span class="field__label">Nombre</span><input class="field__input" value="Rafaela" /></label>
+              <div class="btn-row"><button class="btn btn--primario">Guardar</button><button class="btn btn--secundario">Cancelar</button></div>
+            </div>
+          </div>
+        </div>
+      </article>
+      <article class="option" data-marca="b">
+        <h3 class="option__title">Azul índigo <span class="option__key">opción b</span></h3>
+        <div class="phone">
+          <div class="phone__bar"><span class="phone__title">Encuesta de Movilidad Urbana</span><span class="phone__version">1.0.0</span></div>
+          <div class="phone__body">
+            <div class="alert alert--warning">Sin señal: lo que cargues queda en el teléfono y sale cuando vuelva.</div>
+            <div class="alert alert--info">2 encuestas pendientes de enviar.</div>
+            <div class="card">
+              <div class="card__title">Encuesta 14 · Córdoba</div>
+              <div class="card__meta">Guardada a las 10:42, sin enviar</div>
+              <span class="card__badge">Pendiente</span>
+            </div>
+            <label class="field"><span class="field__label">Localidad</span><input class="field__input" value="Villa María" /></label>
+            <div class="btn-row">
+              <button class="btn btn--primario">Enviar ahora</button>
+              <button class="btn btn--secundario">Guardar</button>
+              <button class="btn btn--primario" disabled>Publicar</button>
+              <span class="btn-row__reason">«Publicar» necesita señal: se habilita cuando vuelva.</span>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <nav class="sidebar">
+            <a class="sidebar__link" href="#">Seguimiento</a>
+            <a class="sidebar__link is-active" href="#">Localidades</a>
+            <a class="sidebar__link" href="#">Encuestadores</a>
+          </nav>
+          <div class="panel__main">
+            <table class="table">
+              <thead><tr><th>Localidad</th><th>Provincia</th></tr></thead>
+              <tbody><tr><td>Villa María</td><td>Córdoba</td></tr><tr><td>Rafaela</td><td>Santa Fe</td></tr></tbody>
+            </table>
+            <div class="modal-overlay"></div>
+            <div class="modal" role="dialog" aria-label="Nueva localidad">
+              <span class="modal__title">Nueva localidad</span>
+              <label class="field"><span class="field__label">Nombre</span><input class="field__input" value="Rafaela" /></label>
+              <div class="btn-row"><button class="btn btn--primario">Guardar</button><button class="btn btn--secundario">Cancelar</button></div>
+            </div>
+          </div>
+        </div>
+      </article>
+      <article class="option" data-marca="c">
+        <h3 class="option__title">Ciruela <span class="option__key">opción c</span></h3>
+        <div class="phone">
+          <div class="phone__bar"><span class="phone__title">Encuesta de Movilidad Urbana</span><span class="phone__version">1.0.0</span></div>
+          <div class="phone__body">
+            <div class="alert alert--warning">Sin señal: lo que cargues queda en el teléfono y sale cuando vuelva.</div>
+            <div class="alert alert--info">2 encuestas pendientes de enviar.</div>
+            <div class="card">
+              <div class="card__title">Encuesta 14 · Córdoba</div>
+              <div class="card__meta">Guardada a las 10:42, sin enviar</div>
+              <span class="card__badge">Pendiente</span>
+            </div>
+            <label class="field"><span class="field__label">Localidad</span><input class="field__input" value="Villa María" /></label>
+            <div class="btn-row">
+              <button class="btn btn--primario">Enviar ahora</button>
+              <button class="btn btn--secundario">Guardar</button>
+              <button class="btn btn--primario" disabled>Publicar</button>
+              <span class="btn-row__reason">«Publicar» necesita señal: se habilita cuando vuelva.</span>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <nav class="sidebar">
+            <a class="sidebar__link" href="#">Seguimiento</a>
+            <a class="sidebar__link is-active" href="#">Localidades</a>
+            <a class="sidebar__link" href="#">Encuestadores</a>
+          </nav>
+          <div class="panel__main">
+            <table class="table">
+              <thead><tr><th>Localidad</th><th>Provincia</th></tr></thead>
+              <tbody><tr><td>Villa María</td><td>Córdoba</td></tr><tr><td>Rafaela</td><td>Santa Fe</td></tr></tbody>
+            </table>
+            <div class="modal-overlay"></div>
+            <div class="modal" role="dialog" aria-label="Nueva localidad">
+              <span class="modal__title">Nueva localidad</span>
+              <label class="field"><span class="field__label">Nombre</span><input class="field__input" value="Rafaela" /></label>
+              <div class="btn-row"><button class="btn btn--primario">Guardar</button><button class="btn btn--secundario">Cancelar</button></div>
+            </div>
+          </div>
+        </div>
+      </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
