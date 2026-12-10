@@ -7,6 +7,7 @@
 # receta del contenedor es un archivo, también dentro del paquete (R-0010).
 # T1-8e — Y que el contenido sin Listo de la app no avise «Listo» (R-0012): lleva el AssemblyMetadata que lee Content.Kit.
 # T1-12 — Y que el contenido publicado traiga la hoja de tokens del paquete.
+# R-0009 — Y que la app traiga el receptor didáctico como herramienta local y que sirva.
 #
 #   scripts/verificar-plantilla.sh <feed> <carpeta-de-trabajo>
 set -euo pipefail
@@ -71,6 +72,19 @@ for paso in claves "publicar v1" firmar semilla verificar; do
   FC_CONTENEDOR=env bash scripts/guion.sh $paso > guion.log 2>&1 || { cat guion.log; falla "«guion.sh $paso» falló en la app"; }
 done
 ls semilla/indice.json > /dev/null || falla "la semilla no tiene índice"
+# R-0009: «guion.sh servir» de la app usa la herramienta local uicascaron-receptor (paquete UICascaron.Receptor). Acá se
+# levanta con el .NET de la máquina, en un puerto libre de loopback, y se le pide /salud.
+grep -q '"uicascaron-receptor"' .config/dotnet-tools.json || falla "la app no declara la herramienta uicascaron-receptor: «guion.sh servir» no tiene receptor (R-0009)"
+puerto=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+dotnet tool run uicascaron-receptor --urls "http://127.0.0.1:$puerto" --canal salida/canal --datos salida/receptor-prueba > receptor.log 2>&1 &
+receptor=$!
+sano=""
+for _ in $(seq 1 40); do
+  python3 -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2)' "http://127.0.0.1:$puerto/salud" 2>/dev/null && { sano=1; break; }
+  sleep 1
+done
+kill "$receptor" 2>/dev/null; wait "$receptor" 2>/dev/null || true
+[ -n "$sano" ] || { cat receptor.log; falla "el receptor de la app (uicascaron-receptor) no respondió /salud (R-0009)"; }
 # T1-12: la hoja de tokens llega con el paquete Content.Kit de esta versión; sin ella, app.css queda sin valores.
 [ -n "$(find salida/publicacion -path '*_content/UICascaron.Content.Kit/css/tokens.css' | head -1)" ] \
   || falla "el contenido publicado no trae _content/UICascaron.Content.Kit/css/tokens.css: ¿el paquete Content.Kit es de esta versión?"
@@ -83,4 +97,4 @@ FC_CONTENEDOR=env bash scripts/guion.sh publicar sin-listo > guion.log 2>&1 || {
 con_marca() { grep -rlas --include='3d-relevamiento-vial.Content.*' ContenidoSinListo "salida/publicacion/contenido-$1" | head -1 || true; }
 [ -n "$(con_marca "$sl")" ] || falla "el contenido sin-listo ($sl) no lleva el AssemblyMetadata «ContenidoSinListo»: avisaría «Listo» (R-0012)"
 [ -z "$(con_marca "$base")" ] || falla "el contenido v1 ($base) lleva «ContenidoSinListo» (R-0012)"
-echo "plantilla verificada: app «3d-relevamiento-vial» ($ID), contenido compilado, herramienta restaurada, canal armado con el guion de la app, sin-listo marcado (R-0012)"
+echo "plantilla verificada: app «3d-relevamiento-vial» ($ID), contenido compilado, herramienta restaurada, canal armado con el guion de la app, sin-listo marcado (R-0012), receptor de la app sano (R-0009)"

@@ -19,16 +19,17 @@ sin red.
 2. Claves y contenido:
 
 ```bash
-scripts/guion.sh claves               # par de firma de demostración (la privada no se versiona)
-scripts/guion.sh publicar v1          # contenido de versionado/contenido.json
-scripts/guion.sh firmar               # índice firmado del canal
-scripts/guion.sh semilla              # lo que va dentro del APK para el primer arranque
+bash scripts/guion.sh claves               # par de firma de demostración (la privada no se versiona)
+bash scripts/guion.sh publicar v1          # contenido de versionado/contenido.json
+bash scripts/guion.sh firmar               # índice firmado del canal
+bash scripts/guion.sh semilla              # lo que va dentro del APK para el primer arranque
 HOST=receptor.example.net             # el nombre con que el teléfono llega al servidor (en Android, el completo)
-FC_TLS_DNS=$HOST scripts/guion.sh tls
-FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 scripts/guion.sh apk
+FC_TLS_DNS=$HOST bash scripts/guion.sh tls
+bash scripts/guion.sh servir               # receptor didáctico de desarrollo en el puerto 8099 (HTTPS si hay certificado)
+FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 bash scripts/guion.sh apk
 ```
 
-3. El servidor: el canal estático y el receptor de lo que envía la app (`/respuestas`, `/acciones/{accion}`, `/referencias/{conjunto}`). El receptor didáctico del framework sirve para probar; en producción va el tuyo, con esas mismas rutas.
+3. El servidor: el canal estático y el receptor de lo que envía la app (`/respuestas`, `/acciones/{accion}`, `/referencias/{conjunto}`). El receptor didáctico sirve para probar: es la herramienta local `uicascaron-receptor` (paquete `UICascaron.Receptor`), y lo levanta `scripts/guion.sh servir`. En producción va el tuyo, con esas mismas rutas.
 
 Al subir de versión los paquetes de UICascaron (`VersionUICascaron` en `Directory.Build.props` y `.config/dotnet-tools.json`), copiá también `versionado/puente.json` de esa versión del framework: el guion lo usa para la carpeta del canal.
 

@@ -14,7 +14,7 @@ if ! command -v dotnet >/dev/null 2>&1; then
   exec scripts/contenedor.sh bash scripts/paquetes.sh "$FEED"
 fi
 mkdir -p "$FEED"
-for p in src/UICascaron.Core src/UICascaron.Content.Kit tools/UICascaron.Tools; do
+for p in src/UICascaron.Core src/UICascaron.Content.Kit tools/UICascaron.Tools tools/UICascaron.Receptor; do
   dotnet pack "$p" -c Release -o "$FEED" -v q -nologo
 done
 # T1-7b — El paquete de plantillas (uicascaron-app), armado desde el cascarón y el contenido de la PoC.

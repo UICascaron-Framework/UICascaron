@@ -77,6 +77,8 @@ set -euo pipefail
 DEMO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 C="${FC_CONTENEDOR:-$DEMO/scripts/contenedor.sh}"
 cd "$DEMO"
+# R-0020 — «dotnet new» crea los archivos de la app sin el permiso de ejecución: el guion se lo devuelve a los que llama.
+for s in scripts/contenedor.sh scripts/imagen.sh; do [ ! -f "$s" ] || [ -x "$s" ] || chmod +x "$s"; done
 
 CANAL="${FC_CANAL:-dev}"
 PUERTO="${FC_PUERTO:-8099}"
@@ -104,7 +106,7 @@ paso() { printf '\n== %s\n' "$*"; }
 # T1-8 — Comandos que necesitan el repo del framework (el receptor didáctico, las pruebas, la demo de la PoC). En una
 # app hecha con la plantilla no hay tools/ ni tests/: se avisa en vez de fallar a mitad de camino.
 solo_en_el_framework() {
-  [ -d tools/UICascaron.Receptor ] || falla "«$1» es del repo del framework (UICascaron): ahí está el receptor didáctico. En tu app, el canal y el receptor los sirve tu servidor, con las rutas /respuestas, /acciones/{accion} y /referencias/{conjunto}"
+  [ -d tools/UICascaron.Receptor ] || falla "«$1» es del repo del framework (UICascaron). En tu app, «servir» levanta el receptor didáctico de desarrollo (R-0009); en producción, el canal y el receptor los sirve tu servidor, con las rutas /respuestas, /acciones/{accion} y /referencias/{conjunto}"
 }
 falla() { echo "guion: $*" >&2; exit 1; }
 
@@ -233,9 +235,16 @@ cmd_tls() {
 }
 
 cmd_servir() {
-  solo_en_el_framework servir
   [ -z "${FC_CONTENEDOR:-}" ] || falla "«servir» (y «humo» y «demo») levanta el receptor en un contenedor: corré sin FC_CONTENEDOR"
-  [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "$C" dotnet build tools/UICascaron.Receptor -c Release -v q -nologo
+  local receptor=(dotnet "$RECEPTOR_DLL")
+  if [ -d tools/UICascaron.Receptor ]; then
+    [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "$C" dotnet build tools/UICascaron.Receptor -c Release -v q -nologo
+  else
+    # R-0009 — En una app, el receptor didáctico es la herramienta local del paquete UICascaron.Receptor
+    # (.config/dotnet-tools.json). Es de desarrollo: en producción, el canal y las respuestas los sirve tu servidor.
+    "$C" bash -c 'l=$(mktemp); dotnet tool restore >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"'
+    receptor=(dotnet tool run uicascaron-receptor)
+  fi
   docker rm -f "$RECEPTOR" >/dev/null 2>&1 || true
   local esquema=http opciones="" curl_tls=()
   if [ -f "$TLS/receptor.crt" ]; then
@@ -250,8 +259,8 @@ cmd_servir() {
   local publicar="-p $PUERTO:8099"
   [ -n "${FC_PUBLICAR_EN:-}" ] && publicar="-p 127.0.0.1:$PUERTO:8099 -p $FC_PUBLICAR_EN:$PUERTO:8099"
   paso "servir: receptor didáctico en $esquema://${FC_PUBLICAR_EN:-0.0.0.0}:$PUERTO (canal en $RAIZ, respuestas en $DATOS)"
-  FC_NOMBRE="$RECEPTOR" FC_DOCKER="-d $publicar $opciones" "$C" \
-    dotnet "$RECEPTOR_DLL" --urls "$esquema://0.0.0.0:8099" --canal "$RAIZ" --datos "$DATOS" ${FC_AHORA:+--ahora "$FC_AHORA"} \
+  FC_NOMBRE="$RECEPTOR" FC_DOCKER="${FC_DOCKER:-} -d $publicar $opciones" "$C" \
+    "${receptor[@]}" --urls "$esquema://0.0.0.0:8099" --canal "$RAIZ" --datos "$DATOS" ${FC_AHORA:+--ahora "$FC_AHORA"} \
     ${FC_OIDC_EMISOR:+--oidc-emisor "$FC_OIDC_EMISOR" --oidc-ca "$TLS/ca_demo_tls.crt"} >/dev/null
   local i
   for i in $(seq 1 30); do
@@ -319,7 +328,7 @@ cmd_apk() {
   }
   paso "apk: cascarón $RID con el canal en $url"
   # XDG_DATA_HOME lleva la carpeta de datos (donde el SDK de Android guarda debug.keystore) al volumen.
-  FC_DOCKER="-v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "$C" \
+  FC_DOCKER="${FC_DOCKER:-} -v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "$C" \
     dotnet build "$CASCARON" -c Debug -f net10.0-android -p:FcDestinos=net10.0-android -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
     -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" ${FC_OIDC_EMISOR:+-p:FcOidcAutoridad="$FC_OIDC_EMISOR"}
   ls -l "$APK"

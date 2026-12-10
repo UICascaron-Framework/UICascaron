@@ -48,7 +48,9 @@ dbp=uno(dbp,'</Project>', f'''  <!-- La versión de los paquetes de UICascaron q
 
 </Project>''')
 (P/'Directory.Build.props').write_text(dbp,encoding='utf-8')
-herr=(P/'.config/dotnet-tools.json'); herr.write_text(uno(herr.read_text(encoding='utf-8'),'"0.1.0"', f'"{version}"'),encoding='utf-8')
+herr=(P/'.config/dotnet-tools.json'); h=herr.read_text(encoding='utf-8')
+assert h.count('"0.1.0"')==2, 'plantilla: el manifiesto de herramientas no trae las dos (uicascaron y uicascaron-receptor, R-0009)'
+herr.write_text(h.replace('"0.1.0"', f'"{version}"'),encoding='utf-8')
 # El guion: el del framework, con los proyectos de la app.
 g=pathlib.Path('scripts/guion.sh').read_text(encoding='utf-8')
 # R-0007: las carpetas de la app llevan el nombre tal cual (dotnet new las renombra con «MiApp» → nombre), pero en

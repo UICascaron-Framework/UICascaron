@@ -13,6 +13,11 @@
 # Variables que se pueden cambiar:
 #   FC_IMAGEN   imagen de compilación          (por defecto la de la receta; otra imagen sólo para pruebas)
 #   FC_NUGET    volumen Docker de caché NuGet   (por defecto fc-nuget; se crea si falta)
+#   FC_HOME     volumen Docker del HOME         (por defecto fc-home; se crea si falta). R-0013: lo que se instala en
+#               el HOME (por ejemplo, «dotnet new install») sigue ahí en la llamada siguiente
+#   R-0001: los dos volúmenes nacen de root y el contenedor corre con -u uid:gid. Al crearlos se les da ese dueño y se
+#   etiquetan (uicascaron.dueno). Uno sin la etiqueta, de una versión anterior, se revisa y se corrige en cada llamada
+#   (un contenedor corto); «docker volume rm» lo recrea etiquetado.
 #   FC_NOMBRE   nombre del contenedor           (por defecto fc-demo-<pid>)
 #   FC_DOCKER   opciones extra para docker run  (por ejemplo «-p 8099:8099»)
 #   GITHUB_PACKAGES_TOKEN, GITHUB_PACKAGES_USUARIO  si están definidas, pasan al contenedor POR NOMBRE (el valor no
@@ -29,20 +34,44 @@ IMAGEN="${FC_IMAGEN:-$("$DEMO/scripts/imagen.sh")}"
 NUGET="${FC_NUGET:-fc-nuget}"
 NOMBRE="${FC_NOMBRE:-fc-demo-$$}"
 
-docker volume inspect "$NUGET" >/dev/null 2>&1 || docker volume create "$NUGET" >/dev/null
+HOGAR="${FC_HOME:-fc-home}"
+DUENO="$(id -u):$(id -g)"
+# Las etiquetas de FC_DOCKER (--label) van también al contenedor corto que corrige el dueño de un volumen: quien reparte
+# la máquina por etiquetas lo reconoce como parte de la misma llamada.
+ETIQUETAS=()
+set -- ${FC_DOCKER:-} -- "$@"
+while [ "$1" != -- ]; do
+  case $1 in --label) ETIQUETAS+=(--label "$2"); shift 2 ;; --label=*) ETIQUETAS+=("$1"); shift ;; *) shift ;; esac
+done
+shift
+volumen_propio() {
+  local v=$1
+  if ! docker volume inspect "$v" >/dev/null 2>&1; then
+    docker volume create --label "uicascaron.dueno=$DUENO" "$v" >/dev/null
+  elif [ "$(docker volume inspect -f '{{ index .Labels "uicascaron.dueno" }}' "$v" 2>/dev/null)" = "$DUENO" ]; then
+    return 0
+  fi
+  docker run --rm ${ETIQUETAS[@]+"${ETIQUETAS[@]}"} -u 0 -v "$v":/v --entrypoint sh "$IMAGEN" -c \
+    '[ "$(stat -c %u:%g /v)" = "$1" ] || chown "$1" /v; for d in /v/*; do [ ! -e "$d" ] || [ "$(stat -c %u:%g "$d")" = "$1" ] || chown -R "$1" "$d"; done' \
+    _ "$DUENO"
+}
+volumen_propio "$NUGET"
+volumen_propio "$HOGAR"
 
 # Se corre con el usuario de quien llama, para que bin/ y obj/ queden a su nombre y se puedan borrar.
-# HOME va a /tmp porque ese usuario puede no existir dentro de la imagen; la caché NuGet va al volumen.
+# HOME va a su volumen (R-0013): ese usuario puede no existir dentro de la imagen, y así lo que se instala en el HOME
+# sigue en la llamada siguiente. La caché NuGet va a su propio volumen.
 # shellcheck disable=SC2086
 exec docker run --rm --name "$NOMBRE" \
   -u "$(id -u):$(id -g)" \
-  -e HOME=/tmp/home \
-  -e DOTNET_CLI_HOME=/tmp/home \
+  -e HOME=/home/fc \
+  -e DOTNET_CLI_HOME=/home/fc \
   -e NUGET_PACKAGES=/nuget/packages \
   -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
   -e DOTNET_NOLOGO=1 \
   ${GITHUB_PACKAGES_TOKEN:+-e GITHUB_PACKAGES_TOKEN} ${GITHUB_PACKAGES_USUARIO:+-e GITHUB_PACKAGES_USUARIO} \
   -v "$NUGET":/nuget \
+  -v "$HOGAR":/home/fc \
   -v "$DEMO":/work \
   -w /work \
   ${FC_DOCKER:-} \
