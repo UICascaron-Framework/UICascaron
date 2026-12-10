@@ -1,12 +1,12 @@
 // Recorrido del contenido en un navegador headless (Chromium), con el PUENTE SIMULADO.
 // Lo lanza probar-en-navegador.sh dentro del contenedor de Playwright; no se corre a mano.
 //
-// Qué hace: levanta un servidor estático por variante (v1 y v2 del contenido publicado), sirve
+// Qué hace: levanta un servidor estático por variante (v1, v2 y sin-listo del contenido publicado), sirve
 // Testing/puente-simulado.js en la ruta _framework/hybridwebview.js y recorre las pantallas. Cada
 // comprobación que falla se anota; al final sale con código 1 si hubo alguna. Cada captura deja su .txt de
 // tres líneas: qué muestra, cómo se obtuvo y qué se comprobó.
 //
-// Variables: V1, V2 (carpetas wwwroot publicadas), SIM (puente-simulado.js), DEFINICIONES (carpeta
+// Variables: V1, V2, V3 (carpetas wwwroot publicadas; V3 = sin-listo), SIM (puente-simulado.js), DEFINICIONES (carpeta
 // definiciones/), SALIDA (dónde dejar capturas), PLAYWRIGHT_CORE (módulo playwright-core).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -62,6 +62,7 @@ async function capturar(pagina, nombre, queMuestra, comprobado) {
 const navegador = await chromium.launch({ args: ['--no-sandbox'] });
 const servidorV1 = await servir(process.env.V1, 5101);
 const servidorV2 = await servir(process.env.V2, 5102);
+const servidorV3 = await servir(process.env.V3, 5103);   // R-0012: la variante sin Listo (1.2.0)
 
 // Cada escenario abre un contexto nuevo (almacenamiento limpio), con tamaño de teléfono.
 let ultimaPagina = null;   // para diagnosticar si un escenario se corta a mitad
@@ -88,6 +89,7 @@ const hay = (pagina, testid) => pagina.locator(`[data-testid="${testid}"]`).coun
 const sim = (pagina, expresion) => pagina.evaluate(expresion);
 const V1 = 'http://127.0.0.1:5101';
 const V2 = 'http://127.0.0.1:5102';
+const V3 = 'http://127.0.0.1:5103';
 
 // El formulario genérico de la PoC (definiciones/poc-formulario): dos pasos, un tipo de pregunta de cada clase.
 async function completarPaso1(pagina, nombre) {
@@ -257,6 +259,28 @@ try {
         await p.context().close();
     }
 
+    // 8b. R-0012 — Contenido sin Listo (1.2.0, -p:ContenidoSinListo=true): se dibuja y NO avisa «Listo» --------
+    // Hasta la 0.1.3 el #if de BridgeSession se evaluaba al compilar Content.Kit y esta variante avisaba «Listo»: la
+    // vuelta atrás del cascarón (P2) no se disparaba. Primero se espera la marca «primer-render» (P1), que va justo
+    // antes del aviso; después, 15 s sin Listo: con el defecto, Listo llega milisegundos después de la marca.
+    {
+        const p = await abrir(V3, '?reiniciar=1&definicion=1');
+        await p.waitForSelector('[data-testid=inicio-version-contenido]');
+        comprobar(await texto(p, 'inicio-version-contenido') === '1.2.0', 'sin-listo: Inicio muestra contenido 1.2.0 (se dibuja)');
+        await p.waitForFunction(() => performance.getEntriesByName('primer-render').length > 0);
+        comprobar(true, 'sin-listo: marcó primer-render (P1: la métrica TPR sigue para esta versión)');
+        let listo = null;
+        try {
+            await p.waitForFunction(() => window.puenteSimulado.listo() !== null, null, { timeout: 15000 });
+            listo = await sim(p, () => window.puenteSimulado.listo());
+        } catch { /* no llegó en 15 s: es lo esperado */ }
+        comprobar(listo === null, `sin-listo: NO avisa Listo (R-0012; recibido: ${listo})`);
+        comprobar(p.csp.length === 0 && p.errores.length === 0, 'sin-listo: sin errores de consola ni CSP');
+        await capturar(p, '10b-inicio-sin-listo', 'Inicio del contenido sin Listo (1.2.0): se dibuja como cualquier versión.',
+            `Comprobado: versión 1.2.0 dibujada, marca primer-render y Listo NO recibido por el puente en 15 s (R-0012)${listo === null ? '' : ' (FALLA: llegó Listo)'}.`);
+        await p.context().close();
+    }
+
     // 9. Acciones sin red (T1-6): Actas, datos de referencia vigentes, outbox vacío y «sólo consulta» ----------
     {
         const motivo = (p, accion) => texto(p, `motivo-${accion}`);
@@ -312,6 +336,7 @@ try {
     await navegador.close();
     servidorV1.close();
     servidorV2.close();
+    servidorV3.close();
 }
 
 // --- Folio 038: red combinada y política de acciones (constructor de red) -----------------------------------

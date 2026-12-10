@@ -29,4 +29,11 @@
     <ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- R-0012 — El AssemblyMetadata «ContenidoSinListo» de la app, con -p:ContenidoSinListo=true. NuGet importa
+         <PackageId>.targets en el proyecto que consume el paquete: build/ para una referencia directa y buildTransitive/
+         también cuando la app lo recibe por otro proyecto o paquete (build/ no pasa al proyecto padre). -->
+    <None Include="build/UICascaron.Content.Kit.targets" Pack="true" PackagePath="build/;buildTransitive/" />
+  </ItemGroup>
+
 </Project>

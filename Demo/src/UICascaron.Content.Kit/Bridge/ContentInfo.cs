@@ -28,6 +28,8 @@ public static class ContentInfo
         Metadato("ContenidoVersion") ?? throw new InvalidOperationException(
             $"ContentInfo: el ensamblado «{DeLaApp.GetName().Name}» no declara el AssemblyMetadata «ContenidoVersion». ¿Es el de la app? Registralo con ContentInfo.Usar.")));
     private static readonly Lazy<DeclaracionDelContenido> _declaracion = new(LeerDeclaracion);
+    private static readonly Lazy<bool> _sinListo = new(() =>
+        string.Equals(Metadato("ContenidoSinListo"), "true", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// El nombre que muestran la cabecera, la puerta de sesión y los títulos: el AssemblyMetadata «NombreDeLaApp» del
@@ -43,6 +45,13 @@ public static class ContentInfo
 
     /// <summary>P3, P12 — declaracion-del-contenido.json, embebido en el ensamblado de la app.</summary>
     public static DeclaracionDelContenido Declaracion => _declaracion.Value;
+
+    /// <summary>
+    /// P2, R-0012 — La variante defectuosa a propósito de la demo de la vuelta atrás: se dibuja pero no avisa «Listo».
+    /// Es el AssemblyMetadata «ContenidoSinListo» del ensamblado de la app, que deja build/UICascaron.Content.Kit.targets
+    /// cuando se compila con -p:ContenidoSinListo=true («guion.sh publicar sin-listo»).
+    /// </summary>
+    public static bool SinListo => _sinListo.Value;
 
     private static string? Metadato(string clave) =>
         DeLaApp.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == clave)?.Value;

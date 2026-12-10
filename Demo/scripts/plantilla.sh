@@ -115,7 +115,10 @@ t=t.replace('<ProjectReference Include="../UICascaron.Core/UICascaron.Core.cspro
 t=uno(t,'<ProjectReference Include="../UICascaron.Content.Kit/UICascaron.Content.Kit.csproj" />',
             '<PackageReference Include="UICascaron.Content.Kit" Version="$(VersionUICascaron)" />')
 t=uno(t,'<_Parameter2>UICascaron PoC</_Parameter2>','<_Parameter2>NombreDeLaAppTalCual</_Parameter2>')
+# R-0012: el .targets de «sin Listo» le llega a la app con el paquete UICascaron.Content.Kit (build/).
+t=uno(t,'  <Import Project="../UICascaron.Content.Kit/build/UICascaron.Content.Kit.targets" />\n','')
 assert 'ProjectReference' not in t, 'quedó un ProjectReference'
+assert 'UICascaron.Content.Kit/build' not in t, 'quedó el Import del .targets de la PoC'
 t=t.replace('src/UICascaron.Content','src/NombreDeLaAppTalCual.Content')   # los comentarios con los comandos de publicación
 p.write_text(t,encoding='utf-8')
 m=C/'Layout/MainLayout.razor'; s=m.read_text(encoding='utf-8')

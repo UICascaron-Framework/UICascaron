@@ -1,0 +1,22 @@
+<!--
+  R-0012 — «Sin Listo» es un dato del contenido, no una constante de la librería.
+
+  Con -p:ContenidoSinListo=true («guion.sh publicar sin-listo»), el ensamblado de la app lleva el AssemblyMetadata
+  «ContenidoSinListo». ContentInfo.SinListo lo lee en tiempo de ejecución y BridgeSession no avisa «Listo»: es la
+  variante defectuosa a propósito de la demo de la vuelta atrás (P2, P11).
+
+  Antes era un #if en BridgeSession.cs, que se evaluaba al compilar Content.Kit, donde la constante nunca estaba
+  definida: el contenido sin Listo avisaba «Listo» y la vuelta atrás no se disparaba.
+
+  Viaja en build/ y buildTransitive/ del paquete UICascaron.Content.Kit: una app que lo consume por paquete, en forma
+  directa o por otro proyecto, lo recibe sin tocar su .csproj, también si se generó con una plantilla anterior. La PoC
+  del framework, que lo consume por proyecto, lo importa en su .csproj.
+-->
+<Project>
+  <ItemGroup Condition="'$(ContenidoSinListo)' == 'true'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ContenidoSinListo</_Parameter1>
+      <_Parameter2>true</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>
