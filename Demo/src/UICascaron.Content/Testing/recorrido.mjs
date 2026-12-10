@@ -261,11 +261,14 @@ try {
 
     // 8b. R-0012 — Contenido sin Listo (1.2.0, -p:ContenidoSinListo=true): se dibuja y NO avisa «Listo» --------
     // Hasta la 0.1.3 el #if de BridgeSession se evaluaba al compilar Content.Kit y esta variante avisaba «Listo»: la
-    // vuelta atrás del cascarón (P2) no se disparaba. La espera es la misma que la de v1 y v2 para recibir Listo.
+    // vuelta atrás del cascarón (P2) no se disparaba. Primero se espera la marca «primer-render» (P1), que va justo
+    // antes del aviso; después, 15 s sin Listo: con el defecto, Listo llega milisegundos después de la marca.
     {
         const p = await abrir(V3, '?reiniciar=1&definicion=1');
         await p.waitForSelector('[data-testid=inicio-version-contenido]');
         comprobar(await texto(p, 'inicio-version-contenido') === '1.2.0', 'sin-listo: Inicio muestra contenido 1.2.0 (se dibuja)');
+        await p.waitForFunction(() => performance.getEntriesByName('primer-render').length > 0);
+        comprobar(true, 'sin-listo: marcó primer-render (P1: la métrica TPR sigue para esta versión)');
         let listo = null;
         try {
             await p.waitForFunction(() => window.puenteSimulado.listo() !== null, null, { timeout: 15000 });
@@ -274,7 +277,7 @@ try {
         comprobar(listo === null, `sin-listo: NO avisa Listo (R-0012; recibido: ${listo})`);
         comprobar(p.csp.length === 0 && p.errores.length === 0, 'sin-listo: sin errores de consola ni CSP');
         await capturar(p, '10b-inicio-sin-listo', 'Inicio del contenido sin Listo (1.2.0): se dibuja como cualquier versión.',
-            `Comprobado: versión 1.2.0 dibujada y Listo NO recibido por el puente en 15 s (R-0012)${listo === null ? '' : ' (FALLA: llegó Listo)'}.`);
+            `Comprobado: versión 1.2.0 dibujada, marca primer-render y Listo NO recibido por el puente en 15 s (R-0012)${listo === null ? '' : ' (FALLA: llegó Listo)'}.`);
         await p.context().close();
     }
 

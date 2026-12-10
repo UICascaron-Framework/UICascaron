@@ -8,9 +8,9 @@
   Antes era un #if en BridgeSession.cs, que se evaluaba al compilar Content.Kit, donde la constante nunca estaba
   definida: el contenido sin Listo avisaba «Listo» y la vuelta atrás no se disparaba.
 
-  Viaja en build/ del paquete UICascaron.Content.Kit: una app que lo consume por paquete lo recibe sin tocar su .csproj,
-  también si se generó con una plantilla anterior. La PoC del framework, que lo consume por proyecto, lo importa en su
-  .csproj.
+  Viaja en build/ y buildTransitive/ del paquete UICascaron.Content.Kit: una app que lo consume por paquete, en forma
+  directa o por otro proyecto, lo recibe sin tocar su .csproj, también si se generó con una plantilla anterior. La PoC
+  del framework, que lo consume por proyecto, lo importa en su .csproj.
 -->
 <Project>
   <ItemGroup Condition="'$(ContenidoSinListo)' == 'true'">

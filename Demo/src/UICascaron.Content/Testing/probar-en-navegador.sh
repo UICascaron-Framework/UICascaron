@@ -60,6 +60,10 @@ else
 fi
 fi
 
+for v in v1 v2 sl; do
+  [ -f "$TRABAJO/$v/wwwroot/index.html" ] || { echo "falta $TRABAJO/$v: publicá de nuevo (sin FC_SIN_PUBLICAR)" >&2; exit 1; }
+done
+
 echo "== 2. Recorrido en Chromium headless con el puente simulado"
 if ! docker volume inspect "$NPM" >/dev/null 2>&1; then
   # Un volumen nuevo es de root: se le da a quien corre la prueba, que es quien instala ahí.
