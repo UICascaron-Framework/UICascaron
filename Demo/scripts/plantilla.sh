@@ -97,6 +97,11 @@ public static class AccionesDeLaPoc
 }
 '''
 a.write_text(s,encoding='utf-8')
+# T1-12: Tokens.xaml llega a la app como copia: su encabezado no puede mandar a regenerarlo con un script que la app no tiene.
+x=S/'Estilo/Tokens.xaml'; s=x.read_text(encoding='utf-8')
+s=uno(s,'GENERADO por Demo/scripts/tokens.py desde Demo/estilo/tokens.json: no se edita a mano.',
+        'Copia de los tokens de UICascaron de la versión de esta plantilla. Al subir de versión se reemplaza por el de la plantilla nueva; no se edita a mano.')
+x.write_text(s,encoding='utf-8')
 PY
 
 # El contenido: el de la PoC, sin lo que es de la PoC.

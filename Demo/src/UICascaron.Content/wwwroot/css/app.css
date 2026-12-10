@@ -1,7 +1,7 @@
-/* Estilos del contenido. Los valores salen de los tokens de UICascaron (T1-12): _content/UICascaron.Content.Kit/css/
-   tokens.css, enlazada antes que esta hoja en index.html y generada desde Demo/estilo/tokens.json. Acá van sólo los
-   nombres locales de la demo, cada uno apuntando a un token: ningún color literal (Guia-De-Estilo.md). Todo va en
-   archivos: la CSP no permite estilos en línea (P3). */
+/* Estilos del contenido. Los valores salen de los tokens de UICascaron: _content/UICascaron.Content.Kit/css/tokens.css,
+   que trae el paquete y se enlaza antes que esta hoja en index.html. Acá van sólo los nombres locales, cada uno
+   apuntando a un token: ningún color literal (guía de estilo de UICascaron). Todo va en archivos: la CSP no permite
+   estilos en línea (P3). */
 
 :root {
     --color-fondo: var(--surface);
@@ -9,7 +9,7 @@
     --color-fondo-3: var(--bg);
     --color-texto: var(--ink);
     --color-texto-2: var(--muted);
-    --color-borde: var(--line-strong);
+    --color-borde: var(--line);
     --color-marca: var(--primario);
     --color-marca-oscuro: var(--primario-deep);
     --color-marca-tinte: var(--primario-tint);
@@ -227,7 +227,7 @@ html, body { height: 100%; overflow: hidden; }
 
 /* --- Login rediseñado (jurado UX «institucional sobrio»): tarjeta, campos con ícono, ojito, botón bloque ---- */
 :root {
-    --color-borde-fuerte: var(--muted);   /* 5,9:1 sobre blanco: más que el 3:1 de 1.4.11 */
+    --color-borde-fuerte: var(--line-strong);   /* 3,2:1 sobre blanco: el 3:1 de 1.4.11 (el hover pasa a --muted) */
     --radio-tarjeta: var(--radius); --alto-control: var(--tap-min); --e-6: 32px;
 }
 .fc-puerta:has(> .fc-puerta__tarjeta) { align-items: stretch; background: var(--color-fondo-3); padding: var(--e-2) 0 var(--e-4); margin: 0; }

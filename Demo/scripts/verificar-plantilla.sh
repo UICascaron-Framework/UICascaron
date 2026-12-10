@@ -6,6 +6,7 @@
 # el canal con un nombre con guion (R-0007), las pantallas del cascarón no traen «UICascaron» fijo (R-0008) y la
 # receta del contenedor es un archivo, también dentro del paquete (R-0010).
 # T1-8e — Y que el contenido sin Listo de la app no avise «Listo» (R-0012): lleva el AssemblyMetadata que lee Content.Kit.
+# T1-12 — Y que el contenido publicado traiga la hoja de tokens del paquete.
 #
 #   scripts/verificar-plantilla.sh <feed> <carpeta-de-trabajo>
 set -euo pipefail
@@ -70,6 +71,9 @@ for paso in claves "publicar v1" firmar semilla verificar; do
   FC_CONTENEDOR=env bash scripts/guion.sh $paso > guion.log 2>&1 || { cat guion.log; falla "«guion.sh $paso» falló en la app"; }
 done
 ls semilla/indice.json > /dev/null || falla "la semilla no tiene índice"
+# T1-12: la hoja de tokens llega con el paquete Content.Kit de esta versión; sin ella, app.css queda sin valores.
+[ -n "$(find salida/publicacion -path '*_content/UICascaron.Content.Kit/css/tokens.css' | head -1)" ] \
+  || falla "el contenido publicado no trae _content/UICascaron.Content.Kit/css/tokens.css: ¿el paquete Content.Kit es de esta versión?"
 # R-0012: «publicar sin-listo» deja en el ensamblado de la app el AssemblyMetadata «ContenidoSinListo», que la app recibe
 # por el .targets del paquete UICascaron.Content.Kit (build/). Sin él, el contenido sin Listo avisa «Listo» y la vuelta
 # atrás no se dispara. «publicar v1» no lo deja. El valor del atributo va en UTF-8: se busca como texto.

@@ -3,6 +3,11 @@
 
     python3 scripts/tokens.py              # escribe las tres salidas
     python3 scripts/tokens.py --verificar  # falla si una salida no está al día o si un par no llega a su contraste
+    python3 scripts/tokens.py --contraste  # escribe y además muestra la medida de cada par
+
+Antes de generar valida la fuente: cada color es #RRGGBB, las opciones de marca tienen todas las mismas claves y sólo
+redefinen tokens --primario*, y los pares nombran tokens que existen. Si algo falla, sale con 1 y no escribe nada. En el
+modo de escritura, un par por debajo de su piso también sale con 1, después de escribir.
 
 Salidas (generadas: no se editan a mano):
   - src/UICascaron.Content.Kit/wwwroot/css/tokens.css: los tokens en :root. El contenido de la app y los paneles la
@@ -15,6 +20,7 @@ El contraste es el de WCAG 2.2 (1.4.3 para texto, 4,5:1; 1.4.11 para bordes de c
 """
 import json
 import pathlib
+import re
 import sys
 
 DEMO = pathlib.Path(__file__).resolve().parent.parent
@@ -24,6 +30,25 @@ XAML = DEMO / 'src/UICascaron.Shell/Estilo/Tokens.xaml'
 MARCAS = DEMO / 'estilo/maqueta/marcas.css'
 AVISO = 'GENERADO por Demo/scripts/tokens.py desde Demo/estilo/tokens.json: no se edita a mano.'
 GRUPOS = ['forma', 'elevacion', 'movimiento', 'tipografia', 'espacio', 'toque']
+
+
+def faltas_de_forma(t):
+    faltas = []
+    hexa = re.compile(r'^#[0-9A-Fa-f]{6}$')
+    opciones = t['marca']['opciones']
+    if t['marca']['vigente'] not in opciones:
+        faltas.append(f'la marca vigente «{t["marca"]["vigente"]}» no es una opción')
+    claves = {frozenset(k for k in op if k != 'nombre') for op in opciones.values()}
+    if len(claves) != 1:
+        faltas.append('las opciones de marca no tienen todas las mismas claves')
+    for clave, op in opciones.items():
+        faltas += [f'la opción {clave} redefine «{k}»: la marca entra sólo por --primario*'
+                   for k in op if k != 'nombre' and not k.startswith('primario')]
+        faltas += [f'la opción {clave}: «{k}» = «{v}» no es #RRGGBB' for k, v in op.items() if k != 'nombre' and not hexa.match(v)]
+    faltas += [f'«{k}» = «{v}» no es #RRGGBB' for k, v in t['color'].items() if not hexa.match(v)]
+    nombres = set(t['color']) | {k for op in opciones.values() for k in op if k != 'nombre'}
+    faltas += [f'el par {fg} sobre {bg} nombra un token que no existe' for fg, bg, _ in t['contraste'] if {fg, bg} - nombres]
+    return faltas
 
 
 def marca(t, clave):
@@ -91,8 +116,8 @@ def faltas_de_contraste(t, mostrar=False):
     for clave in t['marca']['opciones']:
         c = colores(t, clave)
         for fg, bg, piso in t['contraste']:
-            if clave != t['marca']['vigente'] and 'primario' not in fg + bg:
-                continue
+            if clave != t['marca']['vigente'] and not {fg, bg} & set(marca(t, clave)):
+                continue   # el par no cambia con esta opción: ya se midió con la vigente
             r = contraste(c[fg], c[bg])
             if mostrar:
                 print(f'  [{clave}] {fg} sobre {bg}: {r:.2f}:1 (piso {piso})')
@@ -103,6 +128,11 @@ def faltas_de_contraste(t, mostrar=False):
 
 def main():
     t = json.loads(FUENTE.read_text(encoding='utf-8'))
+    forma = faltas_de_forma(t)
+    for f in forma:
+        print(f'tokens: estilo/tokens.json: {f}', file=sys.stderr)
+    if forma:
+        sys.exit(1)
     salidas = {CSS: css(t), XAML: xaml(t), MARCAS: marcas(t)}
     if '--verificar' in sys.argv:
         viejas = [str(p.relative_to(DEMO)) for p, s in salidas.items() if not p.exists() or p.read_text(encoding='utf-8') != s]
@@ -119,7 +149,11 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(s, encoding='utf-8')
         print(f'tokens: escrito {p.relative_to(DEMO)}')
-    faltas_de_contraste(t, mostrar='--contraste' in sys.argv)
+    faltas = faltas_de_contraste(t, mostrar='--contraste' in sys.argv)
+    for f in faltas:
+        print(f'tokens: contraste insuficiente {f}', file=sys.stderr)
+    if faltas:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

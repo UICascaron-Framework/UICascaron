@@ -17,7 +17,10 @@ public sealed class App(IServiceProvider servicios) : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         // T1-12 — Los tokens (Estilo/Tokens.xaml) antes de la primera pantalla: las páginas los usan con StaticResource.
+        // Los tokens son sólo de tema claro: con el sistema en oscuro, el fondo de las páginas sería oscuro y los textos no
+        // llegarían a su contraste. Se fija el claro hasta que exista el oscuro (iOS: UIUserInterfaceStyle en Info.plist).
         if (!Resources.MergedDictionaries.OfType<Estilo.Tokens>().Any()) Resources.MergedDictionaries.Add(new Estilo.Tokens());
+        UserAppTheme = AppTheme.Light;
         var ventana = new Window(Navegacion(servicios.GetRequiredService<ArranquePage>()));
 
         // P2 — Volver desde segundo plano: consulta en segundo plano (el actualizador la omite si no pasaron 15
@@ -45,7 +48,9 @@ public sealed class App(IServiceProvider servicios) : Application
     }
 
     // Texto blanco en la barra: el color de fondo por defecto de MAUI es oscuro y el título no se leía. En iOS la barra es clara (la del sistema): se deja el color del sistema.
-    private static NavigationPage Navegacion(Page raiz) => new(raiz) { BarTextColor = OperatingSystem.IsIOS() ? null : Colors.White };
+    internal static NavigationPage Navegacion(Page raiz) => OperatingSystem.IsIOS()
+        ? new(raiz)
+        : new(raiz) { BarBackgroundColor = Estilo.Tokens.Color("Primario"), BarTextColor = Estilo.Tokens.Color("OnColor") };
 
     /// <summary>Una pantalla nueva, creada por el contenedor de servicios.</summary>
     public static T Pantalla<T>() where T : Page =>

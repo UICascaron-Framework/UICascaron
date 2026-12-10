@@ -7,4 +7,10 @@ namespace UICascaron.Shell.Estilo;
 public partial class Tokens : ResourceDictionary
 {
     public Tokens() => InitializeComponent();
+
+    /// <summary>Un color de los tokens desde código (por ejemplo, la barra de navegación), una vez sumados a la app.</summary>
+    public static Color Color(string clave) =>
+        Application.Current?.Resources.TryGetValue(clave, out var valor) == true && valor is Color color
+            ? color
+            : throw new InvalidOperationException($"Tokens: no está el color «{clave}». ¿App sumó Estilo.Tokens a sus recursos?");
 }

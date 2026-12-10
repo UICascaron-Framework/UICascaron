@@ -28,8 +28,13 @@ llevan la marca «GENERADO» y no se editan a mano:
 | `estilo/maqueta/marcas.css` | Sólo la maqueta: las opciones de color principal |
 
 Para cambiar un token: se edita `tokens.json`, se corre `python3 scripts/tokens.py` y se suben juntas la fuente y las
-salidas. `python3 scripts/tokens.py --verificar` falla si una salida no está al día o si un par de colores no llega a su
-contraste. Corre en `ci-local.sh`, así que la compuerta de los PR también lo controla.
+salidas. Antes de generar, el script valida la fuente:
+- cada color es `#RRGGBB`;
+- las opciones de marca tienen todas las mismas claves y sólo redefinen `--primario*`;
+- los pares nombran tokens que existen.
+
+Si un par no llega a su contraste, sale con error también al escribir. `python3 scripts/tokens.py --verificar` falla si una
+salida no está al día. Corre en `ci-local.sh`, así que la compuerta de los PR también lo controla.
 
 ## 2. Cómo se consume
 
@@ -56,7 +61,12 @@ que heredan de él para construir y revisar sus pantallas. La hoja del panel se 
 los tokens y de los conocimientos: no se copia de otro sistema.
 
 **El cascarón** (MAUI) suma `Tokens.xaml` a los recursos de la app antes de la primera pantalla (`App.cs`). Las páginas
-usan los nombres en PascalCase: `TextColor="{StaticResource Danger}"`, `HeightRequest="{StaticResource TapMin}"`.
+usan los nombres en PascalCase: `TextColor="{StaticResource Danger}"`, `HeightRequest="{StaticResource TapMin}"`. Desde el
+código se usa `Estilo.Tokens.Color("Primario")`, por ejemplo para la barra de navegación de Android. Como los tokens son
+sólo de tema claro, el cascarón fija el claro: `UserAppTheme` en `App` y `UIUserInterfaceStyle` en el `Info.plist` de iOS.
+
+**Las versiones.** `tokens.css` llega con el paquete `UICascaron.Content.Kit` desde la 0.1.5. Una app hecha con la
+plantilla recibe una copia de `Tokens.xaml`, y al subir de versión la reemplaza por la de la plantilla nueva.
 
 ## 3. Los tokens
 

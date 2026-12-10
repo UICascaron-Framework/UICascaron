@@ -43,5 +43,7 @@
 	<dict/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Usamos Face ID para abrir tu sesión guardada en este teléfono, en lugar de pedirte la clave cada vez.</string>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 </dict>
 </plist>
