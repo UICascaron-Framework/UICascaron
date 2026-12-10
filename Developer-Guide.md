@@ -73,6 +73,7 @@ digital ni integración continua. Esos cuatro temas se explican acá.
 | Hace falta | Cómo se resuelve |
 | --- | --- |
 | .NET 10, MAUI, JDK, SDK de Android | No se instalan: todo compila en el contenedor de `Demo/contenedor/Dockerfile`, con `scripts/contenedor.sh` |
+| Un entorno abierto para iterar, con VS Code o sin editor | El devcontainer de la raíz del repo ([`.devcontainer/`](.devcontainer/README.md)), sobre la misma receta. `dev.sh prueba` corre la compuerta de los PR |
 | Docker | Sí hace falta, con internet la primera vez (la imagen tarda unos minutos) |
 | Un dispositivo Android con WebView ≥ 94 | Sólo para los ejercicios 9 y 10. Se comprueba con `scripts/guion.sh dispositivo`. Un emulador sirve si su imagen trae WebView ≥ 94 (la integración usó uno con WebView 155) |
 | `adb` y depuración USB | Sólo para los ejercicios 9 y 10 |

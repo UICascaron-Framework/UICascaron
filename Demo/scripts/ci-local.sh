@@ -110,6 +110,35 @@ else
   export FC_GATE_BASE="$BASE_REL"
 fi
 
+# El devcontainer de la raíz del repo, si está, tiene que seguir dos cosas de acá:
+#   - su Dockerfile empieza con la receta de compilación de la demo (se comparan las instrucciones, sin comentarios ni
+#     líneas en blanco);
+#   - el comando de «dev.sh prueba» (la línea PRUEBA=(…) de dev.sh) es el que corre la compuerta en la CI (un «run:» de
+#     .github/workflows/compuerta.yml).
+# Corre donde corre el paso 0. Las apps hechas con la plantilla no tienen .devcontainer y no lo hacen.
+DEVCONTAINER="$DEMO/../.devcontainer"
+if [ -f "$DEVCONTAINER/Dockerfile" ]; then
+  titulo "0. Receta y comando del devcontainer"
+  instrucciones() { grep -v -E '^[[:space:]]*(#|$)' "$1" || true; }
+  N_RECETA="$(instrucciones "$DEMO/contenedor/Dockerfile" | wc -l)"
+  if diff <(instrucciones "$DEMO/contenedor/Dockerfile") <(instrucciones "$DEVCONTAINER/Dockerfile" | head -n "$N_RECETA"); then
+    echo "receta: las $N_RECETA líneas de instrucciones de contenedor/Dockerfile abren .devcontainer/Dockerfile"
+  else
+    echo "ERROR: .devcontainer/Dockerfile ya no empieza con la receta de contenedor/Dockerfile (diferencias arriba)." >&2
+    echo "       Copiá la receta de la demo, desde FROM, al principio de .devcontainer/Dockerfile." >&2
+    exit 1
+  fi
+  PRUEBA_DEV="$(sed -n 's/^PRUEBA=(\(.*\))$/\1/p' "$DEVCONTAINER/dev.sh" 2>/dev/null || true)"
+  COMPUERTA="$DEMO/../.github/workflows/compuerta.yml"
+  if [ -n "$PRUEBA_DEV" ] && sed -n 's/^[[:space:]]*run:[[:space:]]*//p' "$COMPUERTA" 2>/dev/null | grep -qxF "$PRUEBA_DEV"; then
+    echo "comando: «$PRUEBA_DEV» es el de dev.sh prueba y el de compuerta.yml"
+  else
+    echo "ERROR: el comando de .devcontainer/dev.sh (PRUEBA=…: «${PRUEBA_DEV:-no encontrado}») no es un «run:» de" >&2
+    echo "       .github/workflows/compuerta.yml: «dev.sh prueba» tiene que correr lo mismo que la CI." >&2
+    exit 1
+  fi
+fi
+
 if command -v dotnet >/dev/null 2>&1; then
   HASTA="$HASTA" pasos
 else
