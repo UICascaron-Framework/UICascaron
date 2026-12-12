@@ -56,10 +56,13 @@ chmod -x scripts/*.sh
 for guion in "contenedor.sh dotnet --version" "guion.sh claves"; do
   : > "$falso/llamadas"
   rc=0
+  # Sin FC_IMAGEN ni FC_CONTENEDOR del entorno: la prueba pasa por contenedor.sh e imagen.sh.
   # shellcheck disable=SC2086 # el guion y sus argumentos
-  PATH="$falso:$PATH" bash scripts/$guion > "$TRABAJO/r0020.log" 2>&1 || rc=$?
+  PATH="$falso:$PATH" env -u FC_IMAGEN -u FC_CONTENEDOR bash scripts/$guion > "$TRABAJO/r0020.log" 2>&1 || rc=$?
   if [ "$rc" != 0 ]; then
-    r0020+=("«bash scripts/$guion» sin la x salió con $rc$([ "$rc" = 126 ] && echo ': un guion llama a otro como ejecutable'): $(tail -n 3 "$TRABAJO/r0020.log" | tr '\n' ' ')")
+    motivo=""
+    [ "$rc" != 126 ] || motivo=": un guion llama a otro como ejecutable"
+    r0020+=("«bash scripts/$guion» sin la x salió con $rc$motivo: $(tail -n 3 "$TRABAJO/r0020.log" | tr '\n' ' ')")
   elif ! grep -q '^run .*fc-demo-build:' "$falso/llamadas"; then
     r0020+=("«bash scripts/$guion» no llegó a «docker run» con la imagen de compilación")
   fi
