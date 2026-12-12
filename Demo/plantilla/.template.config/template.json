@@ -101,6 +101,23 @@
       ]
     }
   ],
+  "postActions": [
+    {
+      "id": "permisos-de-los-guiones",
+      "description": "Da el permiso de ejecución a los guiones de scripts/.",
+      "manualInstructions": [
+        {
+          "text": "Corré «chmod +x scripts/*.sh». Mientras tanto, los guiones corren con «bash scripts/guion.sh …»."
+        }
+      ],
+      "actionId": "cb9a6cf3-4f5c-4860-b9d2-03a574959774",
+      "args": {
+        "+x": "scripts/*.sh"
+      },
+      "continueOnError": true
+    }
+  ],
+  "_comentario_permisos": "R-0020: dotnet new crea los archivos sin el permiso de ejecución que traen en el paquete. La acción posterior chmod se lo da a scripts/*.sh, sin --allow-scripts ni pregunta. Si no corre (por ejemplo, desde un IDE que no ejecuta acciones posteriores), los guiones igual andan: se llaman entre sí con bash.",
   "_comentario": "copyOnly: el código fuente se copia sin procesar. Si no, dotnet new toma los #if ANDROID / #if IOS como condiciones de la plantilla y borra el código de cada plataforma (pasó en la primera prueba de la T1-7b). Los nombres (MiApp, NombreDeLaAppTalCual, miappminusculas) sólo se reemplazan en .csproj, .props, .sh, .md y .config.",
   "_comentario_id": "ApplicationId: cada segmento empieza con letra y lleva sólo [a-zA-Z0-9_] (Android). El nombre se pasa a minúsculas, se le sacan los demás caracteres y, si empieza con un dígito, se le antepone «app».",
   "_comentario_nombre": "R-0007: dotnet new renombra carpetas y archivos con el nombre tal cual («guia-movil»), pero en el texto reemplaza «MiApp» por su forma de identificador («guia_movil»). NombreDeLaAppTalCual es el nombre sin tocar: lo usan el guion y el README para nombrar las carpetas, y ApplicationTitle y el nombre del contenido para mostrarlo. Los caracteres que romperían el XML de los .csproj o las comillas del guion (& < > \" ' $ ` \\ { }) pasan a «_»: con un nombre así las carpetas no coinciden y el guion avisa que falta la carpeta (FC_CONTENIDO / FC_CASCARON)."

@@ -8,6 +8,7 @@
 # T1-8e — Y que el contenido sin Listo de la app no avise «Listo» (R-0012): lleva el AssemblyMetadata que lee Content.Kit.
 # T1-12 — Y que el contenido publicado traiga la hoja de tokens del paquete.
 # R-0009 — Y que la app traiga el receptor didáctico como herramienta local y que sirva.
+# R-0020 — Y que los guiones de la app salgan con permiso de ejecución y corran aunque no lo tengan.
 #
 #   scripts/verificar-plantilla.sh <feed> <carpeta-de-trabajo>
 set -euo pipefail
@@ -30,8 +31,41 @@ PY2
 dotnet new install "$PLANTILLA" --force > /dev/null
 APP="$TRABAJO/3d-relevamiento-vial"
 rm -rf "${APP:?}"
-dotnet new uicascaron-app -n 3d-relevamiento-vial -o "$APP" > /dev/null
+# Sin --allow-scripts y con la entrada cerrada: si una acción posterior preguntara algo, fallaría acá.
+dotnet new uicascaron-app -n 3d-relevamiento-vial -o "$APP" < /dev/null > "$TRABAJO/dotnet-new.log" 2>&1 \
+  || { cat "$TRABAJO/dotnet-new.log"; falla "«dotnet new uicascaron-app» falló"; }
 cd "$APP"
+
+# R-0020: «dotnet new» crea los archivos sin el permiso de ejecución que traen en el paquete. La acción posterior chmod
+# de la plantilla se lo da a scripts/*.sh. Los guiones se llaman entre sí con bash, así que corren aunque les falte: se
+# prueban sin la x, con un docker de mentira que anota la llamada (ni construye la imagen ni corre un contenedor).
+r0020=()
+sin_x="$(find scripts -name '*.sh' ! -perm -u+x | sort | tr '\n' ' ')"
+[ -z "$sin_x" ] || r0020+=("«dotnet new» dejó sin permiso de ejecución: ${sin_x}(no corrió la acción posterior chmod)")
+falso="$TRABAJO/docker-de-mentira"
+rm -rf "${falso:?}" && mkdir -p "$falso"
+cat > "$falso/docker" <<'SH'
+#!/usr/bin/env bash
+# La imagen y los volúmenes «existen» y son de quien llama; cada llamada queda anotada.
+echo "$*" >> "$(dirname "$0")/llamadas"
+if [ "$1 $2 ${3:-}" = "volume inspect -f" ]; then echo "$(id -u):$(id -g)"; fi
+exit 0
+SH
+chmod +x "$falso/docker"
+chmod -x scripts/*.sh
+for guion in "contenedor.sh dotnet --version" "guion.sh claves"; do
+  : > "$falso/llamadas"
+  rc=0
+  # shellcheck disable=SC2086 # el guion y sus argumentos
+  PATH="$falso:$PATH" bash scripts/$guion > "$TRABAJO/r0020.log" 2>&1 || rc=$?
+  if [ "$rc" != 0 ]; then
+    r0020+=("«bash scripts/$guion» sin la x salió con $rc$([ "$rc" = 126 ] && echo ': un guion llama a otro como ejecutable'): $(tail -n 3 "$TRABAJO/r0020.log" | tr '\n' ' ')")
+  elif ! grep -q '^run .*fc-demo-build:' "$falso/llamadas"; then
+    r0020+=("«bash scripts/$guion» no llegó a «docker run» con la imagen de compilación")
+  fi
+done
+chmod +x scripts/*.sh
+[ "${#r0020[@]}" = 0 ] || falla "$(printf '%s; ' "${r0020[@]}")(R-0020)"
 
 ID=$(sed -n 's:.*<ApplicationId>\(.*\)</ApplicationId>.*:\1:p' src/*.Shell/*.Shell.csproj)
 [[ "$ID" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ ]] || falla "ApplicationId inválido para Android: «$ID»"
@@ -99,4 +133,4 @@ FC_CONTENEDOR=env bash scripts/guion.sh publicar sin-listo > guion.log 2>&1 || {
 con_marca() { grep -rlas --include='3d-relevamiento-vial.Content.*' ContenidoSinListo "salida/publicacion/contenido-$1" | head -1 || true; }
 [ -n "$(con_marca "$sl")" ] || falla "el contenido sin-listo ($sl) no lleva el AssemblyMetadata «ContenidoSinListo»: avisaría «Listo» (R-0012)"
 [ -z "$(con_marca "$base")" ] || falla "el contenido v1 ($base) lleva «ContenidoSinListo» (R-0012)"
-echo "plantilla verificada: app «3d-relevamiento-vial» ($ID), contenido compilado, herramienta restaurada, canal armado con el guion de la app, sin-listo marcado (R-0012), receptor de la app sano (R-0009)"
+echo "plantilla verificada: app «3d-relevamiento-vial» ($ID), guiones con x y sin depender de ella (R-0020), contenido compilado, herramienta restaurada, canal armado con el guion de la app, sin-listo marcado (R-0012), receptor de la app sano (R-0009)"
