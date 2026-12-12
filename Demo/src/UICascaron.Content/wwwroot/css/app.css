@@ -10,6 +10,7 @@
     --color-texto: var(--ink);
     --color-texto-2: var(--muted);
     --color-borde: var(--line);
+    --color-borde-control: var(--line-strong);   /* borde de un control: par line-strong/surface de tokens.json, 3:1 */
     --color-marca: var(--primario);
     --color-marca-oscuro: var(--primario-deep);
     --color-marca-tinte: var(--primario-tint);
@@ -67,6 +68,7 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 var(--e-3); display: flex; a
     padding: var(--e-2) var(--e-3);
     border-radius: var(--radio) var(--radio) 0 0;
     opacity: .85;
+    display: inline-flex; align-items: center; min-height: var(--tap-min);
 }
 .fc-nav__enlace.active { background: var(--color-fondo-3); color: var(--color-texto); opacity: 1; font-weight: 600; }
 
@@ -108,6 +110,7 @@ html, body { height: 100%; overflow: hidden; }
     display: inline-block; padding: 2px var(--e-2);
     border-radius: 999px; background: var(--color-fondo-2); color: var(--color-texto-2);
     font-size: 12px; font-weight: 600;
+    align-self: center;   /* en el pie, una pieza de dos líneas no estira las demás */
 }
 .fc-chip--ok { background: var(--color-exito-fondo); color: var(--color-exito); }
 .fc-chip--aviso { background: var(--color-aviso-fondo); color: var(--color-aviso); }
@@ -115,7 +118,9 @@ html, body { height: 100%; overflow: hidden; }
 
 .fc-kv { display: grid; grid-template-columns: max-content 1fr; gap: var(--e-2) var(--e-4); margin: 0; }
 .fc-kv dt { color: var(--color-texto-2); }
-.fc-kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fc-kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+/* Un identificador abreviado no se parte: la elipsis queda pegada a lo que abrevia. */
+.fc-kv dd.fc-mono { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .fc-lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--e-2); }
 .fc-nota { color: var(--color-texto-2); font-size: 13px; }
@@ -135,13 +140,14 @@ html, body { height: 100%; overflow: hidden; }
 
 .fc-input {
     font: inherit; padding: var(--e-2) var(--e-3);
-    border: 1px solid var(--color-borde); border-radius: var(--radio);
+    border: 1px solid var(--color-borde-control); border-radius: var(--radio);
     background: var(--color-fondo); width: 100%;
+    min-height: var(--tap-min);
 }
 .fc-input--corto { max-width: 12em; }
 
 .fc-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--e-2); }
-.fc-opcion { display: flex; align-items: center; gap: var(--e-2); }
+.fc-opcion { display: flex; align-items: center; gap: var(--e-2); min-height: var(--tap-min); }
 
 .fc-capacidad { display: flex; flex-direction: column; gap: var(--e-1); padding: var(--e-3); background: var(--color-fondo-2); border-radius: var(--radio); margin-bottom: var(--e-4); }
 
@@ -151,6 +157,7 @@ html, body { height: 100%; overflow: hidden; }
     font: inherit; font-weight: 600; cursor: pointer;
     padding: var(--e-2) var(--e-4); border-radius: var(--radio);
     border: 1px solid var(--color-marca); background: var(--color-marca); color: var(--on-color);
+    min-height: var(--tap-min);   /* toque de 48 px como mínimo (guía de estilo, «Reglas») */
 }
 .fc-boton:disabled { opacity: .6; cursor: default; }
 .fc-boton--secundario { background: var(--color-fondo); color: var(--color-marca); }

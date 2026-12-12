@@ -53,6 +53,11 @@
         <BotonDeAccion Accion="actas.altaConPlan" Texto="Dar de alta según el plan" TestId="acta-alta-plan" Clase="fc-boton fc-boton--secundario"
                        Ocupado="@_ocupado" Deshabilitado="@(_ocupado || string.IsNullOrWhiteSpace(_dominio))" OnClick="() => AltaAsync(AltaDeActaConPlan)" />
     </div>
+    @* Una acción bloqueada muestra el motivo a la vista (guía de estilo, «Reglas»): sin dominio no se puede dar de alta. *@
+    @if (string.IsNullOrWhiteSpace(_dominio))
+    {
+        <p class="fc-nota" data-testid="acta-falta-dominio">Escribí el dominio para dar de alta el acta.</p>
+    }
 </section>
 
 <section class="fc-tarjeta" aria-labelledby="titulo-lista">
