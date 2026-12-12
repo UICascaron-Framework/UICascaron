@@ -75,10 +75,10 @@
 set -euo pipefail
 
 DEMO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-C="${FC_CONTENEDOR:-$DEMO/scripts/contenedor.sh}"
+# R-0020 — Los guiones se llaman entre sí con bash, así corren aunque les falte el permiso de ejecución (una app que
+# llegó sin él). FC_CONTENEDOR (por ejemplo «env») se llama tal cual.
+if [ -n "${FC_CONTENEDOR:-}" ]; then C=("$FC_CONTENEDOR"); else C=(bash "$DEMO/scripts/contenedor.sh"); fi
 cd "$DEMO"
-# R-0020 — «dotnet new» crea los archivos de la app sin el permiso de ejecución: el guion se lo devuelve a los que llama.
-for s in scripts/contenedor.sh scripts/imagen.sh; do [ ! -f "$s" ] || [ -x "$s" ] || chmod +x "$s"; done
 
 CANAL="${FC_CANAL:-dev}"
 PUERTO="${FC_PUERTO:-8099}"
@@ -120,14 +120,14 @@ herramienta() {
   # T1-7b — Fuera del repo del framework no hay tools/: se usa el paquete UICascaron.Tools como herramienta local de
   # .NET (.config/dotnet-tools.json), con la versión que fija la app.
   if [ ! -d tools/UICascaron.Tools ]; then
-    "$C" bash -c 'l=$(mktemp); dotnet tool restore >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"
+    "${C[@]}" bash -c 'l=$(mktemp); dotnet tool restore >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"
                   exec dotnet tool run uicascaron "$@"' _ "$comando" "${opciones[@]}" "$@"
     return
   fi
   if [ "${FC_SIN_BUILD:-}" = 1 ] && [ -f "$TOOLS_DLL" ]; then
-    "$C" dotnet "$TOOLS_DLL" "$comando" "${opciones[@]}" "$@"
+    "${C[@]}" dotnet "$TOOLS_DLL" "$comando" "${opciones[@]}" "$@"
   else
-    "$C" bash -c 'l=$(mktemp); dotnet build tools/UICascaron.Tools -c Release -v q -nologo >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"
+    "${C[@]}" bash -c 'l=$(mktemp); dotnet build tools/UICascaron.Tools -c Release -v q -nologo >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"
                   exec dotnet "$0" "$@"' "$TOOLS_DLL" "$comando" "${opciones[@]}" "$@"
   fi
 }
@@ -149,7 +149,7 @@ cmd_claves() { herramienta claves "$@"; }
 cmd_build() {
   solo_en_el_framework build
   paso "build: todo menos el cascarón MAUI, avisos como error (P8)"
-  "$C" env CI=true dotnet build UICascaron.Demo.SinMaui.slnf -c Release
+  "${C[@]}" env CI=true dotnet build UICascaron.Demo.SinMaui.slnf -c Release
 }
 
 cmd_test() {
@@ -157,7 +157,7 @@ cmd_test() {
   paso "test: Core, Update y Gate"
   local s
   for s in Core Update Gate; do
-    "$C" dotnet test "tests/UICascaron.$s.Tests" -c Release
+    "${C[@]}" dotnet test "tests/UICascaron.$s.Tests" -c Release
   done
 }
 
@@ -168,7 +168,7 @@ cmd_publicar() {
   # P2 — «sin-listo» es un contenido defectuoso a propósito: se dibuja y nunca avisa «Listo» (demo del rollback).
   [ "$variante" = sin-listo ] && sin_listo=true
   paso "publicar $variante: contenido $version+$commit, sin AOT (P1), archivos planos (C-4)"
-  "$C" dotnet publish "$CONTENIDO" -c Release \
+  "${C[@]}" dotnet publish "$CONTENIDO" -c Release \
     -p:ContenidoVersion="$version" -p:ContenidoCommit="$commit" -p:ContenidoSinListo="$sin_listo" \
     -o "salida/publicacion/contenido-$version"
   # RYD, invariante 1: un paquete se construye UNA vez. Si ya hay uno distinto con esta versión, empaquetar lo rechaza.
@@ -219,7 +219,7 @@ cmd_tls() {
   for ip in ${ips//,/ }; do san="$san,IP:$ip"; done
   paso "tls: CA de demostración y certificado del receptor ($san)"
   mkdir -p "$TLS"
-  "$C" bash -c 'set -e; d="$0"; san="$1"
+  "${C[@]}" bash -c 'set -e; d="$0"; san="$1"
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 \
       -subj "/CN=UICascaron CA de demostracion (solo pruebas)" \
       -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
@@ -238,11 +238,11 @@ cmd_servir() {
   [ -z "${FC_CONTENEDOR:-}" ] || falla "«servir» (y «humo» y «demo») levanta el receptor en un contenedor: corré sin FC_CONTENEDOR"
   local receptor=(dotnet "$RECEPTOR_DLL")
   if [ -d tools/UICascaron.Receptor ]; then
-    [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "$C" dotnet build tools/UICascaron.Receptor -c Release -v q -nologo
+    [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "${C[@]}" dotnet build tools/UICascaron.Receptor -c Release -v q -nologo
   else
     # R-0009 — En una app, el receptor didáctico es la herramienta local del paquete UICascaron.Receptor
     # (.config/dotnet-tools.json). Es de desarrollo: en producción, el canal y las respuestas los sirve tu servidor.
-    "$C" bash -c 'l=$(mktemp); dotnet tool restore >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"'
+    "${C[@]}" bash -c 'l=$(mktemp); dotnet tool restore >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"'
     receptor=(dotnet tool run uicascaron-receptor)
   fi
   docker rm -f "$RECEPTOR" >/dev/null 2>&1 || true
@@ -259,7 +259,7 @@ cmd_servir() {
   local publicar="-p $PUERTO:8099"
   [ -n "${FC_PUBLICAR_EN:-}" ] && publicar="-p 127.0.0.1:$PUERTO:8099 -p $FC_PUBLICAR_EN:$PUERTO:8099"
   paso "servir: receptor didáctico en $esquema://${FC_PUBLICAR_EN:-0.0.0.0}:$PUERTO (canal en $RAIZ, respuestas en $DATOS)"
-  FC_NOMBRE="$RECEPTOR" FC_DOCKER="${FC_DOCKER:-} -d $publicar $opciones" "$C" \
+  FC_NOMBRE="$RECEPTOR" FC_DOCKER="${FC_DOCKER:-} -d $publicar $opciones" "${C[@]}" \
     "${receptor[@]}" --urls "$esquema://0.0.0.0:8099" --canal "$RAIZ" --datos "$DATOS" ${FC_AHORA:+--ahora "$FC_AHORA"} \
     ${FC_OIDC_EMISOR:+--oidc-emisor "$FC_OIDC_EMISOR" --oidc-ca "$TLS/ca_demo_tls.crt"} >/dev/null
   local i
@@ -325,7 +325,7 @@ cmd_apk() {
   # XDG_DATA_HOME lleva la carpeta de datos (donde el SDK de Android guarda debug.keystore) al volumen.
   # R-0001: contenedor.sh crea el volumen del keystore con el dueño de quien llama (FC_VOLUMENES_PROPIOS).
   FC_VOLUMENES_PROPIOS="${FC_VOLUMENES_PROPIOS:-} fc-demo-keystore" \
-  FC_DOCKER="${FC_DOCKER:-} -v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "$C" \
+  FC_DOCKER="${FC_DOCKER:-} -v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "${C[@]}" \
     dotnet build "$CASCARON" -c Debug -f net10.0-android -p:FcDestinos=net10.0-android -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
     -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" ${FC_OIDC_EMISOR:+-p:FcOidcAutoridad="$FC_OIDC_EMISOR"}
   ls -l "$APK"
@@ -462,7 +462,7 @@ cmd_demo() {
   paso "demo: recorrido v1 → v2 (P11)"
   # Un clon nuevo no trae la privada: se genera un par nuevo, y la semilla y el APK se rehacen más abajo con él.
   if [ -f claves/privada-demo.pem ]; then cmd_claves; else cmd_claves --forzar; fi
-  "$C" dotnet build tools/UICascaron.Tools -c Release -v q -nologo
+  "${C[@]}" dotnet build tools/UICascaron.Tools -c Release -v q -nologo
   cmd_publicar v1
   cmd_definicion v1
   cmd_firmar
@@ -522,7 +522,7 @@ cmd_humo() {
   TLS=salida/humo/sin-tls   # el humo prueba el receptor en HTTP, aunque la demo tenga su certificado
   rm -rf salida/humo && mkdir -p salida/humo
   export FC_SIN_BUILD=1
-  "$C" bash -c 'dotnet build tools/UICascaron.Tools -c Release -v q -nologo && dotnet build tools/UICascaron.Receptor -c Release -v q -nologo'
+  "${C[@]}" bash -c 'dotnet build tools/UICascaron.Tools -c Release -v q -nologo && dotnet build tools/UICascaron.Receptor -c Release -v q -nologo'
   local ok=0 malo=0
   espera() {  # $1 = código esperado, $2 = descripción, resto = comando
     local esperado="$1" que="$2"; shift 2
@@ -545,7 +545,7 @@ cmd_humo() {
   printf 'precomprimido' > "$sitio/_framework/dotnet.js.gz"
   printf 'export const v = 1;\n' > "$sitio/js/puente.js"
   espera 0 "empaquetar 1.0.0" herramienta empaquetar --publicado salida/humo/publicado --version 1.0.0 --commit humo001
-  "$C" python3 -c '
+  "${C[@]}" python3 -c '
 import zipfile, json, sys
 z = zipfile.ZipFile(sys.argv[1]); n = z.namelist()
 print("   zip:", n)
@@ -566,7 +566,7 @@ assert all(len(a["sha256"]) == 64 for a in m["archivos"])' "$CARPETA/paquetes/co
   paso "humo 3: definiciones"
   espera 2 "falta --cambia-datos (P6)" herramienta publicar-definicion --definicion definiciones/$DEFINICION/v1.json
   espera 0 "definición v1" herramienta publicar-definicion --definicion definiciones/$DEFINICION/v1.json --cambia-datos si
-  "$C" python3 -c '
+  "${C[@]}" python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1])); d["pasos"][0]["preguntas"][1]["tipo"] = "texto"; d["version"] = 2
 json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)' "definiciones/$DEFINICION/v1.json" salida/humo/v2-destructiva.json
@@ -635,7 +635,7 @@ json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)' "definicione
   local envio6="${envio1/humo-0001/humo-0006}"; envio6="${envio6/\"versionDefinicion\":1/\"versionDefinicion\":2}"
   http 201 "POST con definición v2 → aceptada" "${j[@]}" -X POST --data "$envio6" "$base/respuestas"
   http 200 "GET /respuestas" "$base/respuestas"
-  "$C" python3 -c '
+  "${C[@]}" python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1]))
 print("   aceptadas:", [ (r["clave"], r["version"]) for r in d["aceptadas"] ])

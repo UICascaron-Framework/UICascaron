@@ -33,7 +33,8 @@ if [ "$#" -eq 0 ]; then
 fi
 
 DEMO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGEN="${FC_IMAGEN:-$("$DEMO/scripts/imagen.sh")}"
+# R-0020: imagen.sh se llama con bash, así corre aunque le falte el permiso de ejecución.
+IMAGEN="${FC_IMAGEN:-$(bash "$DEMO/scripts/imagen.sh")}"
 NUGET="${FC_NUGET:-fc-nuget}"
 NOMBRE="${FC_NOMBRE:-fc-demo-$$}"
 

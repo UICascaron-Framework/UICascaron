@@ -32,5 +32,6 @@ FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 bash scripts/guion.sh apk
 3. El servidor: el canal estático y el receptor de lo que envía la app (`/respuestas`, `/acciones/{accion}`, `/referencias/{conjunto}`). El receptor didáctico sirve para probar: es la herramienta local `uicascaron-receptor` (paquete `UICascaron.Receptor`), y lo levanta `scripts/guion.sh servir`. En producción va el tuyo, con esas mismas rutas.
 
 Al subir de versión los paquetes de UICascaron (`VersionUICascaron` en `Directory.Build.props` y `.config/dotnet-tools.json`), copiá también `versionado/puente.json` de esa versión del framework: el guion lo usa para la carpeta del canal.
+Si venís de la 0.1.3 o de una anterior, subí además `VersionAspNetCore` a 10.0.16 en `Directory.Build.props`: la 10.0.11 tiene un aviso de vulnerabilidad alta y, con los avisos como error, el contenido no compila.
 
 La guía completa, con la arquitectura y los ejercicios, está en el repositorio del framework.
