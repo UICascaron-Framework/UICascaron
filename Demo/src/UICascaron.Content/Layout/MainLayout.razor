@@ -34,7 +34,11 @@
         case EstadoDelPuente.Incompatible:
             <section class="fc-banda fc-banda--error" data-testid="estado-puente">
                 <strong>@(Sesion.Estado == EstadoDelPuente.SinPuente ? "Este contenido corre sólo dentro de la app." : "Este contenido no es compatible con esta versión de la app.")</strong>
-                <span>@Sesion.Motivo</span>
+                @* Sin puente, el motivo técnico repite el título con un código interno: no se muestra. *@
+                @if (Sesion.Estado == EstadoDelPuente.Incompatible)
+                {
+                    <span>@Sesion.Motivo</span>
+                }
             </section>
             break;
 
