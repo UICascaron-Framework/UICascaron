@@ -74,7 +74,8 @@ pasos() {
   [ "$HASTA" -le 5 ] && return 0
 
   titulo "6. APK del cascarón (android-arm64)"
-  # Como el workflow: CI=true también rige acá, así que un aviso del cascarón es un error.
+  # Como el workflow: CI=true también rige acá, así que un aviso del cascarón es un error. En la CI lo corre
+  # .github/workflows/cascaron.yml (R-0011), con el mismo comando: si cambia acá, cambia allá.
   dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk
   ls -l src/UICascaron.Shell/bin/Debug/net10.0-android/android-arm64/*-Signed.apk
 }

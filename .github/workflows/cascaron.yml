@@ -1,0 +1,52 @@
+# R-0011 — Compila el cascarón MAUI de la PoC para Android en cada PR y en main: es el paso 6 de Demo/scripts/ci-local.sh
+# (APK android-arm64, avisos como error), que la Compuerta no corre. Un cambio en src/UICascaron.Shell que no compila
+# falla acá, antes de llegar a la plantilla.
+# Qué NO cubre: el cascarón de una app hecha con la plantilla (paquetes en vez de proyectos y otros nombres); lo mismo del
+# código fuente sí, porque es el de src/UICascaron.Shell.
+# Mismas versiones que la receta del contenedor (Demo/contenedor/Dockerfile): SDK de Demo/global.json, workload set
+# 10.0.400.1 con maui-android, JDK 17 y el SDK de Android con las plataformas 35 y 36 y sus build-tools.
+# El repo es público: runner de GitHub, acciones fijadas por SHA, GITHUB_TOKEN en sólo lectura y sin secretos.
+name: Cascarón
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cascaron-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CI: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: Demo/global.json
+      - name: JDK 17 y SDK de Android (los de la receta del contenedor)
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          "$sdk" --install "platform-tools" "platforms;android-36" "platforms;android-35" "build-tools;36.0.0" "build-tools;35.0.0" > /dev/null
+      - name: Workload maui-android (workload set 10.0.400.1)
+        working-directory: Demo
+        run: dotnet workload install maui-android --version 10.0.400.1
+      - name: Paso 6 de ci-local.sh — APK del cascarón (android-arm64), avisos como error
+        working-directory: Demo
+        run: |
+          dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk
+          ls -l src/UICascaron.Shell/bin/Debug/net10.0-android/android-arm64/*-Signed.apk

@@ -1,6 +1,6 @@
 # Compuerta de los PR de UICascaron: los pasos 0 a 4 de Demo/scripts/ci-local.sh (base del PR, build sin MAUI con
-# avisos como error, Core.Tests, Update.Tests y Gate.Tests contra la base). El APK y el contenido no van acá todavía:
-# el CI completo del framework es la T1-7.
+# avisos como error, Core.Tests, Update.Tests y Gate.Tests contra la base). El APK del cascarón (paso 6) lo compila
+# cascaron.yml (R-0011), y el contenido en el navegador, navegador.yml.
 # El repo es público (desde el 2026-12-06): corre en runners de GitHub, nunca en el runner propio, porque un PR desde
 # un fork ejecutaría código en la máquina. GITHUB_TOKEN en sólo lectura, sin secretos y sin credenciales persistidas.
 # El SDK sale de Demo/global.json (setup-dotnet).
