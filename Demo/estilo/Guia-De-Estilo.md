@@ -4,7 +4,7 @@
 > las pantallas nativas del cascarón, y las reglas para usarlos. **Qué persigue:** que un producto hecho con el framework
 > se vea como de la familia sin copiar hojas, y que un color, un tamaño de toque o un contraste se cambien en un solo lugar.
 
-**Versión de los tokens:** 0.1.0 · **Tema:** sólo claro · **Color principal:** provisorio, en elección (§5)
+**Versión de los tokens:** 0.2.0 · **Tema:** sólo claro · **Color principal:** c, ciruela (§5)
 
 ## Índice
 
@@ -84,9 +84,21 @@ agregados propios: `--line-strong`, `--on-color` y `--tap-min`.
 | Forma | `--radius` `--radius-sm` | Tarjetas y diálogos; controles |
 | Elevación | `--shadow-sm` `--shadow` `--shadow-hover` | |
 | Movimiento | `--ease` | Todas las transiciones |
-| Tipografía | `--font` `--font-mono` `--text-sm` `--text` `--text-lg` | |
+| Tipografía | `--font` `--font-mono` `--text-xs` `--text-sm` `--text` `--text-lg` `--text-xl` | Del más chico al título de página. Ningún tamaño de letra se escribe a mano |
 | Espacio | `--space-1` … `--space-5` | 4, 8, 12, 16 y 24 px |
 | Toque | `--tap-min` | 48 px: el alto útil mínimo de un control |
+
+**Los estados de red, con un solo color cada uno.** El mismo estado lleva el mismo token en el aviso, en el cartel y en la
+línea de estado del pie:
+
+| Estado | Token | Por qué |
+| --- | --- | --- |
+| En línea | Ninguno: no hay aviso, y la línea de estado lo dice en texto neutro | No hay nada que atender |
+| Sin red | `--warning` y `--warning-tint` | Lo cargado queda en el teléfono y no se pierde |
+| Hay red, pero el servidor no responde | `--warning` y `--warning-tint` | Tampoco se pierde nada; el texto dice que falta el servidor, no la señal |
+| Pendientes por enviar, novedades | `--secundario` y `--secundario-tint` | Es información, no un problema |
+| Enviado | `--success` y `--success-tint` | Confirma que salió |
+| Algo falló o se perdió (rechazo, error de envío) | `--danger` y `--danger-tint` | Es lo único que pide una acción para no perder un dato |
 
 ## 4. Reglas
 
@@ -101,8 +113,16 @@ agregados propios: `--line-strong`, `--on-color` y `--tap-min`.
   el fondo recortado al relleno: se ve el espacio, pero el toque cae en el botón más cercano (`.btn` y `.btn-row` de la
   maqueta).
 - **Una acción bloqueada muestra el motivo a la vista,** al lado del botón, y no sólo en un aviso que desaparece.
-- **Alta y edición cortas en diálogo modal.** Un producto que además siga un conocimiento que pide cajón lateral lo
-  declara como excepción de producto.
+- **Una acción bloqueada sigue alcanzable con el teclado:** lleva `aria-disabled="true"`, no `disabled`, y su motivo va
+  unido con `aria-describedby`. Así quien recorre con Tab llega al botón y oye por qué no anda.
+- **En una fila de botones, las secundarias van antes y la primaria al final,** en el mismo orden en el documento y en la
+  vista (`Template-HTML-Sistema-De-Diseno-V2` 3.2, §5.9). Una sola primaria por fila.
+- **Alta y edición cortas en cajón lateral** (`modal--drawer`, el formato lateral del mismo motor de modales), como pide
+  `Estilo-Web` §7. El modal centrado queda para confirmar algo destructivo.
+- **El diálogo y el cajón siguen el contrato mínimo de foco** de `Template-HTML-Sistema-De-Diseno-V2` 3.2, §5.10: el foco va al
+  primer control al abrir, queda contenido mientras está abierto y vuelve al elemento que lo abrió al cerrar. El fondo queda
+  inerte (`inert`). La maqueta muestra los tres paneles con el cajón abierto a la vez, así que no lleva `aria-modal`: el
+  comportamiento lo trae el componente de la app.
 - **La marca entra sólo por los tokens `--primario*`.** Un producto que necesita otro color principal los redefine en
   una hoja propia enlazada después de `tokens.css` (`Template-HTML-Sistema-De-Diseno-V2`, §2.3), sin tocar los demás.
 
@@ -112,18 +132,24 @@ agregados propios: `--line-strong`, `--on-color` y `--tap-min`.
 las tres opciones de color principal:
 - en el móvil, una cabecera, avisos de red y de pendientes, una tarjeta, un campo y botones, uno de ellos bloqueado con
   su motivo;
-- en el panel, el menú, una tabla y el alta en diálogo modal.
+- en el panel, el menú, una tabla y el alta en cajón lateral.
 
 Se abre tal cual en un navegador o se sirve desde `Demo/` con `python3 -m http.server`.
 
 | Opción | Nombre | `--primario` |
 | --- | --- | --- |
-| a (vigente, provisoria) | Terracota | `#A3441C` |
+| a | Terracota | `#A3441C` |
 | b | Azul índigo | `#3A4DB0` |
-| c | Ciruela | `#7B3A7A` |
+| c (vigente) | Ciruela | `#7B3A7A` |
 
-Las tres llegan a su piso de contraste. La elegida pasa a `marca.vigente` en `tokens.json`. Si gana la b, conviene
-alejar `--secundario`, que también es azul.
+Las tres llegan a su piso de contraste. **La vigente es la c**, elegida el 2026-12-14 por una mesa de experiencia de
+usuario de aplicaciones de campo, con delegación escrita del PO. Es la que más se separa de los colores de estado y de
+los acentos, también vista con filtros de daltonismo: la a, junto al rojo de `--danger`, casi no se distingue para una
+persona con deuteranopía. Las otras dos quedan en la maqueta para comparar.
+
+**Qué es norma y qué es muestra.** Son norma los tokens, las reglas de §4, los nombres de clase de las piezas (`.btn`,
+`.btn-row`, `.alert--*`, `.field`, `.card`, `.modal--drawer`, `.sidebar__link`) y sus estados. Son muestra los textos, los
+datos, las opciones de color que no son la vigente y que la lámina tenga los tres paneles con el cajón abierto a la vez.
 
 ## 6. Lo que esta guía no cubre
 
@@ -139,6 +165,6 @@ Se citan por su alias. Su texto no se copia en este repositorio.
 | Conocimiento | Para qué |
 | --- | --- |
 | `Template-HTML-Sistema-De-Diseno-V2` 3.2 | La forma de la hoja de un panel (§2), el contrato de tokens (§3) y el punto de entrada de la marca (§4) |
-| `Estilo-Web` | Capas, contraste y compuertas de estilo del producto |
+| `Estilo-Web` 0.4.0 | Capas, contraste, compuertas y patrón de navegación (§7) de los productos que lo declaran en su lock |
 | `Template-HTML-Panel-De-Control` 4.0, §3 | Pantallas chicas |
 | `Juicio-De-Interfaces-En-Navegador-Real` | Cómo se juzga la maqueta y cada pantalla: en un navegador de verdad, con capturas |

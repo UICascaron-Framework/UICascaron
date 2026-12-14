@@ -53,27 +53,27 @@
             </div>
             <label class="field"><span class="field__label">Localidad</span><input class="field__input" name="localidad" value="Villa María" /></label>
             <div class="btn-row">
-              <button class="btn btn--primario">Enviar ahora</button>
               <button class="btn btn--secundario">Guardar</button>
-              <button class="btn btn--primario" disabled>Publicar</button>
-              <span class="btn-row__reason">«Publicar» necesita señal: se habilita cuando vuelva.</span>
+              <button class="btn btn--secundario" aria-disabled="true" aria-describedby="motivo-a">Publicar</button>
+              <button class="btn btn--primario">Enviar ahora</button>
+              <span class="btn-row__reason" id="motivo-a">«Publicar» necesita señal: se habilita cuando vuelva.</span>
             </div>
           </div>
         </div>
         <div class="panel">
-          <nav class="sidebar">
+          <nav class="sidebar" inert>
             <a class="sidebar__link" href="#">Seguimiento</a>
-            <a class="sidebar__link is-active" href="#">Localidades</a>
+            <a class="sidebar__link is-active" href="#" aria-current="page">Localidades</a>
             <a class="sidebar__link" href="#">Encuestadores</a>
           </nav>
           <div class="panel__main">
-            <table class="table">
+            <table class="table" inert>
               <thead><tr><th>Localidad</th><th>Provincia</th></tr></thead>
               <tbody><tr><td>Villa María</td><td>Córdoba</td></tr><tr><td>Rafaela</td><td>Santa Fe</td></tr></tbody>
             </table>
             <div class="modal-overlay"></div>
-            <div class="modal" role="dialog" aria-label="Nueva localidad">
-              <span class="modal__title">Nueva localidad</span>
+            <div class="modal modal--drawer" role="dialog" aria-labelledby="alta-a">
+              <span class="modal__title" id="alta-a">Nueva localidad</span>
               <label class="field"><span class="field__label">Nombre</span><input class="field__input" name="nombre" value="Rafaela" /></label>
               <div class="btn-row"><button class="btn btn--primario">Guardar</button><button class="btn btn--secundario">Cancelar</button></div>
             </div>
@@ -94,27 +94,27 @@
             </div>
             <label class="field"><span class="field__label">Localidad</span><input class="field__input" name="localidad" value="Villa María" /></label>
             <div class="btn-row">
-              <button class="btn btn--primario">Enviar ahora</button>
               <button class="btn btn--secundario">Guardar</button>
-              <button class="btn btn--primario" disabled>Publicar</button>
-              <span class="btn-row__reason">«Publicar» necesita señal: se habilita cuando vuelva.</span>
+              <button class="btn btn--secundario" aria-disabled="true" aria-describedby="motivo-b">Publicar</button>
+              <button class="btn btn--primario">Enviar ahora</button>
+              <span class="btn-row__reason" id="motivo-b">«Publicar» necesita señal: se habilita cuando vuelva.</span>
             </div>
           </div>
         </div>
         <div class="panel">
-          <nav class="sidebar">
+          <nav class="sidebar" inert>
             <a class="sidebar__link" href="#">Seguimiento</a>
-            <a class="sidebar__link is-active" href="#">Localidades</a>
+            <a class="sidebar__link is-active" href="#" aria-current="page">Localidades</a>
             <a class="sidebar__link" href="#">Encuestadores</a>
           </nav>
           <div class="panel__main">
-            <table class="table">
+            <table class="table" inert>
               <thead><tr><th>Localidad</th><th>Provincia</th></tr></thead>
               <tbody><tr><td>Villa María</td><td>Córdoba</td></tr><tr><td>Rafaela</td><td>Santa Fe</td></tr></tbody>
             </table>
             <div class="modal-overlay"></div>
-            <div class="modal" role="dialog" aria-label="Nueva localidad">
-              <span class="modal__title">Nueva localidad</span>
+            <div class="modal modal--drawer" role="dialog" aria-labelledby="alta-b">
+              <span class="modal__title" id="alta-b">Nueva localidad</span>
               <label class="field"><span class="field__label">Nombre</span><input class="field__input" name="nombre" value="Rafaela" /></label>
               <div class="btn-row"><button class="btn btn--primario">Guardar</button><button class="btn btn--secundario">Cancelar</button></div>
             </div>
@@ -135,27 +135,27 @@
             </div>
             <label class="field"><span class="field__label">Localidad</span><input class="field__input" name="localidad" value="Villa María" /></label>
             <div class="btn-row">
-              <button class="btn btn--primario">Enviar ahora</button>
               <button class="btn btn--secundario">Guardar</button>
-              <button class="btn btn--primario" disabled>Publicar</button>
-              <span class="btn-row__reason">«Publicar» necesita señal: se habilita cuando vuelva.</span>
+              <button class="btn btn--secundario" aria-disabled="true" aria-describedby="motivo-c">Publicar</button>
+              <button class="btn btn--primario">Enviar ahora</button>
+              <span class="btn-row__reason" id="motivo-c">«Publicar» necesita señal: se habilita cuando vuelva.</span>
             </div>
           </div>
         </div>
         <div class="panel">
-          <nav class="sidebar">
+          <nav class="sidebar" inert>
             <a class="sidebar__link" href="#">Seguimiento</a>
-            <a class="sidebar__link is-active" href="#">Localidades</a>
+            <a class="sidebar__link is-active" href="#" aria-current="page">Localidades</a>
             <a class="sidebar__link" href="#">Encuestadores</a>
           </nav>
           <div class="panel__main">
-            <table class="table">
+            <table class="table" inert>
               <thead><tr><th>Localidad</th><th>Provincia</th></tr></thead>
               <tbody><tr><td>Villa María</td><td>Córdoba</td></tr><tr><td>Rafaela</td><td>Santa Fe</td></tr></tbody>
             </table>
             <div class="modal-overlay"></div>
-            <div class="modal" role="dialog" aria-label="Nueva localidad">
-              <span class="modal__title">Nueva localidad</span>
+            <div class="modal modal--drawer" role="dialog" aria-labelledby="alta-c">
+              <span class="modal__title" id="alta-c">Nueva localidad</span>
               <label class="field"><span class="field__label">Nombre</span><input class="field__input" name="nombre" value="Rafaela" /></label>
               <div class="btn-row"><button class="btn btn--primario">Guardar</button><button class="btn btn--secundario">Cancelar</button></div>
             </div>
