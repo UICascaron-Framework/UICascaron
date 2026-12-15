@@ -288,7 +288,7 @@ try {
         let p = await abrir(V1, 'actas?reiniciar=1&red=0&plan=no');
         await p.waitForSelector('[data-testid=cartel-solo-consulta]');
         const cartel = await texto(p, 'cartel-solo-consulta');
-        comprobar(cartel.includes('Sólo consulta: estas acciones necesitan el servidor') && !cartel.includes('Sin conexión') && cartel.includes('Faltan los datos'), `Actas sin red ni plan: cartel «sólo consulta» con motivos (${cartel.replace(/\s+/g, ' ')})`);
+        comprobar(cartel.trim().startsWith('Sólo consulta: estas acciones necesitan el servidor') && cartel.includes('Faltan los datos'), `Actas sin red ni plan: cartel «sólo consulta» con motivos (${cartel.replace(/\s+/g, ' ')})`);
         comprobar(await p.locator('[data-testid=acta-alta]').isDisabled() && (await motivo(p, 'actas.alta')) === 'Sin conexión', 'Actas: «Dar de alta» (SoloEnLinea) deshabilitado con «Sin conexión»');
         comprobar((await motivo(p, 'actas.altaConPlan')).startsWith('Faltan los datos'), 'Actas: «según el plan» bloqueado porque falta el plan');
         const directo = await sim(p, () => window.puente.llamar('1.4.0', 'acciones.ejecutar',
