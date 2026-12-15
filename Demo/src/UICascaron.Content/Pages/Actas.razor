@@ -206,6 +206,9 @@
         }
         await CargarAsync();
         _devolverFocoA = testId;
+        // La cuenta de la salida se lee de nuevo antes de mirarla: el aviso del encolado puede no haber llegado y la
+        // cuenta vieja en 0 haría decir «enviada» a un acta que sigue en el teléfono.
+        if (_esperandoEnvio) await Sesion.RefrescarAsync();
         AlCambiarLaSesion();
     }
 
