@@ -29,6 +29,7 @@ builder.Services.AddScoped<BridgeSession>();
 // del cascarón por BridgeSession.EventoRecibido y nunca ven tokens (P3).
 builder.Services.AddScoped<EstadoDeRedDelContenido>();
 builder.Services.AddScoped<SesionDelContenido>();
+builder.Services.AddScoped<Foco>();
 
 // Las pantallas de la PoC no tienen casos de uso propios: guardan documentos y formularios por el puente (P5) y el
 // formulario lo valida DefinicionValidator, guiado por la definición (P1). Una app agrega acá sus servicios.

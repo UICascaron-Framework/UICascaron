@@ -1,6 +1,7 @@
 @page "/"
 @inject BridgeSession Sesion
 @inject BridgeClient Puente
+@inject Foco Foco
 @*
     Inicio de la PoC del framework: qué versión de cada cosa está corriendo (P7: atribuir un error a versiones exactas)
     y una acción de cada clase que la PoC ejercita:
@@ -9,6 +10,12 @@
       - SoloEnLinea «outbox.enviarAhora»: «Enviar ahora», en la línea de estado del marco.
     Las pantallas del negocio de la encuesta salieron del framework en el corte (T1-5); están en la etiqueta
     antes-del-corte y las toma EncuestaMovilidadUrbana.
+
+    Excepción declarada (Knowledge-Blazor-WebAssembly §6.1): «Guardar una nota» es un demostrador de SoloLocal. Guarda una
+    nota sin texto con un toque; una app de verdad pide el texto antes. Se cierra cuando la demo tenga una página de
+    negocio con una acción SoloLocal.
+    Foco (contrato de foco, §6.1): el botón se deshabilita mientras guarda, con aria-busy, y al terminar recupera el foco.
+    Lo guardado se dice en una región viva: «Guardado sólo en el teléfono; no se envía» (§6.4).
 *@
 
 <PageTitle>@ContentInfo.NombreDeLaApp — Inicio</PageTitle>
@@ -53,9 +60,10 @@
     {
         <p class="fc-banda fc-banda--error" data-testid="notas-error">@_errorNotas</p>
     }
-    <p data-testid="notas-cantidad">Notas guardadas: <strong>@_notas.Count</strong></p>
+    <p data-testid="notas-cantidad" role="status">Notas guardadas: <strong>@_notas.Count</strong></p>
+    <p class="fc-nota" role="status" data-testid="nota-guardada">@_confirmacion</p>
     <div class="fc-acciones">
-        <BotonDeAccion Accion="documentos.guardar" TestId="boton-guardar-nota" Deshabilitado="_ocupado"
+        <BotonDeAccion Accion="documentos.guardar" TestId="boton-guardar-nota" Deshabilitado="_ocupado" Ocupado="_ocupado"
                        OnClick="GuardarNotaAsync" Texto="@(_ocupado ? "Guardando…" : "Guardar una nota")" />
     </div>
 </section>
@@ -92,6 +100,8 @@
     private InformacionDelDispositivo? _dispositivo;
     private IReadOnlyList<UICascaron.Core.Contracts.Puente.Documento> _notas = [];
     private bool _ocupado;
+    private string? _confirmacion;
+    private bool _devolverFoco;
 
     private string Huella => Sesion.Handshake?.HuellaContrato is { Length: >= 12 } h ? h[..12] + "…" : "";
 
@@ -140,8 +150,10 @@
         try
         {
             var id = Guid.NewGuid().ToString("N");
-            await Puente.PutDocumentAsync(ColeccionDeNotas, id, 1, new { texto = $"Nota {_notas.Count + 1}", creada = DateTimeOffset.UtcNow });
+            var numero = _notas.Count + 1;
+            await Puente.PutDocumentAsync(ColeccionDeNotas, id, 1, new { texto = $"Nota {numero}", creada = DateTimeOffset.UtcNow });
             await CargarNotasAsync();
+            _confirmacion = $"Guardado sólo en el teléfono; no se envía (nota {numero}).";
         }
         catch (BridgeException excepcion)
         {
@@ -150,6 +162,14 @@
         finally
         {
             _ocupado = false;
+            _devolverFoco = true;
         }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_devolverFoco) return;
+        _devolverFoco = false;
+        await Foco.EnfocarAsync("[data-testid=boton-guardar-nota]");
     }
 }
