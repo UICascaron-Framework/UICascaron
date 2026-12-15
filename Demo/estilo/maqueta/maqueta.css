@@ -78,3 +78,27 @@ p { margin: 0 0 var(--space-3); }
 .modal__title { font-weight: 600; }
 .modal-overlay { position: absolute; inset: 0; background: var(--ink); opacity: .32; }
 .modal--drawer { inset: 0 0 0 auto; width: min(350px, calc(100% - var(--tap-min) - var(--space-2))); border-radius: var(--radius) 0 0 var(--radius); }
+
+/* Subestilo de campo (guía §6): lo que cambia sobre el móvil base para capturar en la calle. La pantalla tiene un alto
+   fijo de muestra: se desplaza el cuerpo, y la barra de acciones y la línea de estado quedan quietas al pie. */
+.campo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--space-4); align-items: start; }
+.phone--campo { display: flex; flex-direction: column; block-size: 600px; }
+.phone--campo .phone__body { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; scroll-padding-block: var(--space-5); }
+.phone--campo .alert { font-size: var(--text); font-weight: 600; }
+.alert__title { display: block; font-weight: 700; }
+.phone__nav { display: flex; background: var(--surface); border-bottom: 1px solid var(--line); }
+.phone__tab { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-block-size: var(--tap-min); padding: 0 var(--space-1); color: var(--ink-soft); text-decoration: none; }
+.phone__tab[aria-current="page"] { color: var(--primario-deep); font-weight: 600; box-shadow: inset 0 calc(-1 * var(--space-1)) 0 var(--primario); }
+.phone__paso { margin: 0; font-size: var(--text-lg); color: var(--ink); }
+.field__hint { font-size: var(--text-sm); color: var(--muted); }
+.phone__pie { flex: none; background: var(--surface); border-top: 1px solid var(--line); }
+.phone__acciones { padding: var(--space-2) var(--space-4); }
+.phone__acciones .btn--primario { flex: 1 1 auto; }
+.phone__estado { display: flex; align-items: center; inline-size: 100%; min-block-size: var(--tap-min); padding: 0 var(--space-4); border: 0; background: var(--surface); color: var(--ink-soft); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.phone__estado--sin-red { background: var(--warning-tint); color: var(--warning); }
+.envios { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.envio { padding: var(--space-1) var(--space-3); border-radius: 999px; font-weight: 600; }
+.envio--pendiente { background: var(--secundario-tint); color: var(--secundario-deep); }
+.envio--enviando { background: var(--surface); color: var(--secundario-deep); box-shadow: inset 0 0 0 1px var(--secundario); }
+.envio--enviado { background: var(--success-tint); color: var(--success); }
+.envio--rechazado { background: var(--danger-tint); color: var(--danger); }

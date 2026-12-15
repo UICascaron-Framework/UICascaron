@@ -164,6 +164,57 @@
       </article>
       </div>
     </section>
+    <section class="section">
+      <h2>Subestilo de campo</h2>
+      <p class="page__lead">El móvil base para capturar en la calle (guía §6), con el color principal vigente: la barra de
+        acciones fija sobre el pie, los avisos en la letra del cuerpo con su título y la línea de estado de un renglón.</p>
+      <div class="campo">
+        <div class="phone phone--campo">
+          <div class="phone__bar"><span class="phone__title">Relevamiento de veredas</span><span class="phone__version">1.0.0</span></div>
+          <nav class="phone__nav" aria-label="Secciones">
+            <a class="phone__tab" href="#">Inicio</a>
+            <a class="phone__tab" href="#" aria-current="page">Formulario</a>
+            <a class="phone__tab" href="#">Registros</a>
+          </nav>
+          <div class="phone__body">
+            <div class="alert alert--warning"><span class="alert__title">Sin red</span>El teléfono no tiene señal.</div>
+            <div class="alert alert--info" role="status"><span class="alert__title">Vereda 13 guardada en el teléfono</span>Falta enviarla: sale cuando vuelva la red.</div>
+            <h3 class="phone__paso">Paso 2 de 2 · Medidas</h3>
+            <div class="field">
+              <label class="field__label" for="campo-ancho">Ancho libre (m)</label>
+              <input class="field__input" id="campo-ancho" name="ancho" inputmode="decimal" autocomplete="off" value="1,20" aria-describedby="campo-ancho-ayuda" />
+              <span class="field__hint" id="campo-ancho-ayuda">Con coma o con punto: 1,20</span>
+            </div>
+            <div class="field">
+              <label class="field__label" for="campo-largo">Largo del tramo (m)</label>
+              <input class="field__input" id="campo-largo" name="largo" inputmode="decimal" autocomplete="off" value="38,5" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="campo-rampas">Rampas en el tramo</label>
+              <input class="field__input" id="campo-rampas" name="rampas" inputmode="numeric" autocomplete="off" value="2" />
+            </div>
+          </div>
+          <div class="phone__pie">
+            <div class="phone__acciones">
+              <div class="btn-row">
+                <button class="btn btn--secundario" type="button">Atrás</button>
+                <button class="btn btn--primario" type="button">Registrar</button>
+              </div>
+            </div>
+            <button class="phone__estado phone__estado--sin-red" type="button">Sin red · 1 por enviar</button>
+          </div>
+        </div>
+        <div class="campo__envios">
+          <h3>Estado de envío de cada registro</h3>
+          <ul class="envios">
+            <li class="envio envio--pendiente">Por enviar</li>
+            <li class="envio envio--enviando">Enviando…</li>
+            <li class="envio envio--enviado">Enviado 10:42</li>
+            <li class="envio envio--rechazado">Rechazado: falta la foto</li>
+          </ul>
+        </div>
+      </div>
+    </section>
   </main>
 </body>
 </html>
