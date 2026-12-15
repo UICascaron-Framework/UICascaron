@@ -49,6 +49,23 @@ salida no está al día. Corre en `ci-local.sh`, así que la compuerta de los PR
 La hoja de la app puede darles nombres locales, siempre apuntando a un token
 (`--color-marca: var(--primario)`), y nunca escribe un color literal. La demo lo hace así.
 
+**Las piezas del Kit traen su hoja.** Los componentes del paquete (`AvisoDeRed`, `IndicadorDeRed`, `CartelSoloConsulta`,
+`BotonDeAccion`, `EnviarAhora`, `PuertaDeSesion`) emiten clases `fc-*`, y su aspecto es parte de la pieza: no lo escribe
+cada app. El paquete trae `css/piezas.css` con esas reglas, y la app la enlaza entre las dos hojas:
+
+```html
+<link rel="stylesheet" href="_content/UICascaron.Content.Kit/css/tokens.css" />
+<link rel="stylesheet" href="_content/UICascaron.Content.Kit/css/piezas.css" />
+<link rel="stylesheet" href="css/app.css" />
+```
+
+- La app ajusta una pieza con sus nombres locales de tokens; no la vuelve a estilar desde cero.
+- **Hoy** las reglas `fc-*` están sólo en la `app.css` de la demo, y el paquete trae nada más que `tokens.css`. Una app
+  nueva que siga esta guía mostraría «Sin conexión» sin fondo ni color de estado. Hasta la versión del Kit que traiga
+  `piezas.css`, una app copia esas reglas de la demo.
+- **Cómo se pasa:** las reglas se **mueven** de la `app.css` de la demo a `piezas.css` sin reescribirlas, y la compuerta
+  es la diferencia de capturas de la PoC: 0 px.
+
 **Un panel** enlaza la misma hoja y **declara su hoja con esta forma**:
 - tokens en `:root`, tomados de `tokens.css`;
 - tema por `data-theme` en `<html>`: el claro es la ausencia del atributo, y el oscuro, cuando exista, va en
@@ -194,7 +211,7 @@ muestra: lo que se desplaza es el cuerpo, y la barra de acciones y la línea de 
 - **«Sin red» y «sin servidor» se dicen distinto** en todos los textos, aunque compartan el token.
   Por qué: el portal cautivo y el servidor caído son comunes en la calle, y con «sin conexión» se cree que falta señal.
 - **El aviso de red dice el estado; la promesa la dice cada acción.** «Se guarda en el teléfono» o «sólo consulta» va
-  en el motivo de la acción que lo cumple. Los textos los fija la especificación del contenido.
+  en el motivo de la acción que lo cumple. Los textos están en `../../Conocimientos/Knowledge-Blazor-WebAssembly.md` §6.4.
   Por qué: un aviso que prometía «se guarda y se envía» convivía, en la misma pantalla, con acciones que no guardaban.
 
 ### 6.3 Al sol
@@ -226,8 +243,8 @@ muestra: lo que se desplaza es el cuerpo, y la barra de acciones y la línea de 
   la coma y el punto, y el valor se muestra con coma.
   Por qué: «12,5» no entraba y el resumen mostraba «12.5». El sistema de diseño de GOV.UK pide lo mismo.
 - **El error de un campo se va al corregir el valor** y se revalida al salir del campo. Va unido al campo con
-  `aria-invalid` y `aria-describedby`, y al fallar el foco va al primero. El momento exacto lo fija la especificación
-  del contenido.
+  `aria-invalid` y `aria-describedby`, y al fallar el foco va al primero. El momento exacto está en
+  `../../Conocimientos/Knowledge-Blazor-WebAssembly.md` §6.7.
   Por qué: con los valores ya corregidos, los campos seguían en rojo, y con guantes se volvían a escribir.
 - **Confirmar lo que se guardó y lo que se envió.** Toda acción que escribe dice qué se guardó, dónde quedó (en el
   teléfono o en el servidor) y si falta enviarlo, en una región viva (`role="status"`) que no dependa de que la pantalla
@@ -235,15 +252,16 @@ muestra: lo que se desplaza es el cuerpo, y la barra de acciones y la línea de 
   Por qué: con cero por enviar, ningún texto decía «enviado», y un alta aceptada por el servidor seguía «en el teléfono».
 - **Cada registro muestra su estado de envío** con una insignia de vocabulario cerrado (`.envio--*`): por enviar,
   enviando, enviado con la hora o rechazado con el motivo. El color sale de §3. El estado viene de lo que pasó con el
-  registro, nunca de un texto fijo; cómo llega lo fija la especificación del contenido.
+  registro, nunca de un texto fijo. Los textos están en `../../Conocimientos/Knowledge-Blazor-WebAssembly.md` §6.5, y el contrato que lo trae, en
+  `../../02-Cascaron-Puente-Y-Capacidades.md` §2.8.
   Por qué: en la calle, es la única forma de saber qué ya salió.
 - **Mientras carga, nunca «vacío»:** un estado de carga explícito, distinto de «no hay».
   Por qué: «sin bajar» aparecía antes que el plan ya bajado, y eso es un estado falso.
 - **El relevamiento va en una página con su dirección, no en un cajón ni en un modal.** El cajón de §4 queda para el
   alta corta del panel.
   Por qué: con interrupciones y red intermitente, lo cargado tiene que sobrevivir a una recarga (`Estilo-Web` §7, P-10).
-- **Lo pendiente sale solo cuando vuelve la red.** En cuánto tiempo y qué se muestra mientras tanto lo fija la
-  especificación del contenido.
+- **Lo pendiente sale solo cuando vuelve la red.** En cuánto tiempo y qué se muestra mientras tanto está en
+  `../../07-Red-Y-Autenticacion.md` §2.6.
   Por qué: con red y un pendiente, el contador quedó quieto seis segundos y nada decía «enviando».
 
 ### 6.6 Lo que queda abierto

@@ -6,7 +6,7 @@ status: borrador
 origin: ia-generated
 confidence: media
 owner: UICascaron
-last_review: 2026-10-26
+last_review: 2026-12-15
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-02, FC-TEM-04, FC-TEM-06, FC-TEM-08, FC-ANEXO-99]
 ---
@@ -227,6 +227,28 @@ Las dos son funciones puras en `Core` (`TransicionesDeRed.Siguiente`, `Transicio
 | `SoloLocal` | Entrada abierta | Nunca |
 | `Encolable` | Entrada abierta | No hay servidor o la sesión no es válida |
 | `SoloEnLinea` | Entrada abierta, con servidor y sesión válida | Nunca |
+
+**Cuánto tarda en salir lo pendiente** (el presupuesto de recuperación). La norma de red móvil deja a cada app decir
+cuántos reintentos admite, qué aviso muestra y cuánto puede tardar en recuperarse (`Red-Movil-Problematica` §3.2). La
+demo declara:
+
+| Caso | Presupuesto | Qué se ve mientras tanto |
+| --- | --- | --- |
+| Vuelve la red con el servidor respondiendo | Lo pendiente **empieza a salir en 10 s o menos** desde que vuelve la red, sin esperar el backoff de cada fila | La línea de estado dice «Enviando N…» desde el primer envío hasta que termina la pasada |
+| Se abre la app con red y con pendientes | La primera pasada **empieza en 10 s o menos** desde que se ve el contenido, también sin esperar el backoff | Lo mismo |
+| Hasta 20 pendientes, con el servidor respondiendo | La salida queda vacía, o lo que no entra en carta muerta, **en 60 s o menos** | Cada registro pasa por «Enviando…» a «Enviado» o «No se envió» (`Conocimientos/Knowledge-Blazor-WebAssembly.md` §6.5) |
+| Sin servidor | Sin presupuesto: reintenta con backoff de 5 s a 10 min por fila, sin límite de intentos | El aviso de red y «Por enviar: N». Nada dice «enviando» |
+
+- **De dónde salen los números.** Al volver la red, el chequeo de salud sale enseguida y tarda 3 s como mucho
+  ([`TransicionesDeRed.cs`](Demo/src/UICascaron.Core/Red/TransicionesDeRed.cs) L59). Al confirmar el servidor, la
+  pasada salta el backoff
+  ([`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L47–L61), y entre
+  pasadas espera 30 s (L23).
+- **Lo que falta verificar.** Que la primera pasada después de abrir salte el backoff: depende de que el monitor pase a
+  «con servidor» después de que arranca el sincronizador. **NO VERIFICADO.**
+- **Cómo se mide.** En el emulador, contando lo que llega al receptor, no la cuenta de «Por enviar»: un simulador puede
+  vaciar la lista sin enviar nada. Hasta esa corrida, las tres cifras son **propuesta**.
+- **«Enviando N…»** necesita el campo `enviando` del puente (`02-Cascaron-Puente-Y-Capacidades.md` §2.8).
 
 ## 3. Aplicación por escenario
 
