@@ -83,7 +83,7 @@ p { margin: 0 0 var(--space-3); }
    fijo de muestra: se desplaza el cuerpo, y la barra de acciones y la línea de estado quedan quietas al pie. */
 .campo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--space-4); align-items: start; }
 .phone--campo { display: flex; flex-direction: column; block-size: 600px; }
-.phone--campo .phone__body { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; }
+.phone--campo .phone__body { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; scroll-padding-block: var(--space-5); }
 .phone--campo .alert { font-size: var(--text); font-weight: 600; }
 .alert__title { display: block; font-weight: 700; }
 .phone__nav { display: flex; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -99,5 +99,6 @@ p { margin: 0 0 var(--space-3); }
 .envios { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .envio { padding: var(--space-1) var(--space-3); border-radius: 999px; font-weight: 600; }
 .envio--pendiente { background: var(--secundario-tint); color: var(--secundario-deep); }
+.envio--enviando { background: var(--surface); color: var(--secundario-deep); box-shadow: inset 0 0 0 1px var(--secundario); }
 .envio--enviado { background: var(--success-tint); color: var(--success); }
 .envio--rechazado { background: var(--danger-tint); color: var(--danger); }

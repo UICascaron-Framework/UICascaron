@@ -166,7 +166,7 @@ Sale de la revisión de experiencia de usuario de aplicaciones de campo de dicie
 prueba del framework a 360 px. Cada regla lleva su porqué. Lo que todavía no tiene una medida está en §6.6 y no rige.
 
 En la maqueta lo muestra `.phone--campo`. Además de las piezas de §5, son norma `.phone__nav`, `.phone__pie`,
-`.phone__acciones`, `.phone__estado`, `.alert__title` y las insignias `.envio--*`. La pantalla tiene un alto fijo de
+`.phone__acciones`, `.phone__estado`, `.phone__paso`, `.alert__title`, `.field__hint` y las insignias `.envio--*`. La pantalla tiene un alto fijo de
 muestra: lo que se desplaza es el cuerpo, y la barra de acciones y la línea de estado quedan quietas al pie.
 
 ### 6.1 La acción principal, siempre a la vista
@@ -256,6 +256,8 @@ No rige hasta tener su medida:
 - **Un ícono por estado** en los avisos, además del título.
 - **Con una mano:** si el alta corta va mejor en una hoja inferior que en el cajón lateral. Es una pregunta.
 - **El relleno de la secundaria** casi no se separa del fondo (1,21:1). El texto identifica el botón, pero al sol pesa.
+- **Lo primero que cae al sol:** con el velo simulado, el borde del campo baja a 2,29:1, y la insignia de enviado y la ayuda
+  del campo, a 3,25 y 3,40. Son los candidatos a reforzar cuando haya medida real.
 - **Sin observar:** las interrupciones reales (una llamada, la app al fondo y la vuelta) y la orientación horizontal.
 
 ### 6.7 Cómo se juzga

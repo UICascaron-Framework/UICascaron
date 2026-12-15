@@ -185,6 +185,14 @@
               <input class="field__input" id="campo-ancho" name="ancho" inputmode="decimal" autocomplete="off" value="1,20" aria-describedby="campo-ancho-ayuda" />
               <span class="field__hint" id="campo-ancho-ayuda">Con coma o con punto: 1,20</span>
             </div>
+            <div class="field">
+              <label class="field__label" for="campo-largo">Largo del tramo (m)</label>
+              <input class="field__input" id="campo-largo" name="largo" inputmode="decimal" autocomplete="off" value="38,5" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="campo-rampas">Rampas en el tramo</label>
+              <input class="field__input" id="campo-rampas" name="rampas" inputmode="numeric" autocomplete="off" value="2" />
+            </div>
           </div>
           <div class="phone__pie">
             <div class="phone__acciones">
@@ -200,7 +208,7 @@
           <h3>Estado de envío de cada registro</h3>
           <ul class="envios">
             <li class="envio envio--pendiente">Por enviar</li>
-            <li class="envio envio--pendiente">Enviando…</li>
+            <li class="envio envio--enviando">Enviando…</li>
             <li class="envio envio--enviado">Enviado 10:42</li>
             <li class="envio envio--rechazado">Rechazado: falta la foto</li>
           </ul>
