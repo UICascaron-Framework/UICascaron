@@ -2,15 +2,15 @@
 
 **Alias:** Blazor-WebAssembly
 **Naturaleza:** propio
-**Tema:** El contenido de una app UICascaron hecho con Blazor WebAssembly: por qué WebAssembly sin AOT y no Server ni Hybrid, el proyecto y su `index.html` con la CSP, los servicios y el enrutado, la red y la sesión siempre por el puente, el estilo con los tokens del Kit, qué no se copia de las piezas Blazor InteractiveServer, y la prueba en navegador con el puente simulado, con lo que ese medio mide y lo que no
+**Tema:** El contenido de una app UICascaron hecho con Blazor WebAssembly: por qué WebAssembly sin AOT y no Server ni Hybrid, el proyecto y su `index.html` con la CSP, los servicios y el enrutado, la red y la sesión siempre por el puente, el estilo con los tokens del Kit, las reglas que rigen el contenido (estados, textos de red, envío de cada registro, una acción por intención y errores), qué no se copia de las piezas Blazor InteractiveServer, y la prueba en navegador con el puente simulado, con lo que ese medio mide y lo que no
 **Consumidor:** un equipo de agentes IA o de personas que construye o revisa el contenido de una app hecha con UICascaron; quien juzga sus pantallas en un navegador
 **Condicion-de-carga:** al tocar `src/*.Content` o el Kit (Razor, `index.html`, `.csproj`, `Program.cs`), al agregar una pantalla, al preparar o correr la prueba en navegador, o al adaptar una pieza Blazor pensada para servidor; se carga por secciones según el «Mapa de carga» de §0
 **Hereda-de:** `Knowledge-App-Hibrida-OTA-Offline-First.md` (las decisiones de arquitectura; acá, su realización en Blazor WebAssembly)
 **Sustituye:** —
 **Compatible-con:** `Knowledge-MAUI.md` (el contenedor nativo que lo sirve); demo y plantilla 0.1.6
-**Versión:** 1.0
+**Versión:** 1.1
 **Estado:** Vigente
-**Fecha:** 2026-12-14
+**Fecha:** 2026-12-15
 
 ---
 
@@ -31,7 +31,7 @@ marca **propuesta** o **NO VERIFICADO**.
 | entender por qué WebAssembly y no otro modelo | §1 |
 | tocar el `.csproj`, `index.html` o la CSP | §2, §3 |
 | registrar servicios o pantallas, o usar la red | §4, §5 |
-| dar estilo a una pantalla | §6 |
+| dar estilo a una pantalla, o escribir sus estados, textos de red, envíos y errores | §6 |
 | adaptar una pieza Blazor de servidor | §7 |
 | probar o juzgar el contenido en un navegador | §8 |
 | diagnosticar un contenido que no arranca o no carga | §9 |
@@ -131,7 +131,30 @@ Una app hecha con la plantilla lo recibe como paquete.
   - con el puente listo, monta el aviso de red arriba de todo y la página dentro de la puerta de sesión
   - [`../Demo/src/UICascaron.Content/Layout/MainLayout.razor:4-12`].
 
-## 6. Estilo y piezas del Kit
+## 6. Estilo, piezas del Kit y reglas del contenido
+
+### 6.1 Qué rige el contenido
+
+El contenido de una app cumple, además de este conocimiento:
+- **`Estilo-Web` 0.4.0 §6.1:** rótulos con palabras de la persona, sin códigos del producto, y a lo sumo una acción
+  primaria por estado de la vista. Una primaria deshabilitada también cuenta.
+- **El piso de estados de cada vista con datos:** vacío, cargando, datos y error (`Estilo-Web` 0.4.0 §5;
+  `Template-HTML-Sistema-De-Diseno-V2` 3.2 §6). Mientras carga, la vista lo dice y lleva `aria-busy="true"`: nunca muestra
+  «vacío» ni un dato viejo como si fuera el actual.
+- **Los criterios de aceptación de `Template-HTML-Sistema-De-Diseno-V2` 3.2 §6** para campos, diálogos y botones en
+  curso, con el contrato mínimo de foco de §5.10 (al abrir, mientras está abierto y al cerrar).
+- **La guía de estilo** [`../Demo/estilo/Guia-De-Estilo.md` §4] y, en una app de campo, su subestilo
+  [`../Demo/estilo/Guia-De-Estilo.md` §6].
+- **Las reglas de §6.4 a §6.7:** los textos de los estados de red, el estado del envío de cada registro, una acción por
+  intención y cuándo se va un error.
+
+**Las excepciones se declaran** en el comentario de la página: qué regla, por qué y cuándo se cierra. Una pantalla que
+enseña una pieza a propósito (un demostrador) también se declara. Lo que no está declarado y no cumple es un defecto.
+
+Por qué: sin esta lista, un juicio de la PoC encontró casi todo como «sin norma», y cada juicio volvía a abrir los mismos
+hallazgos.
+
+### 6.2 Tokens y reglas de estilo
 
 - **Tokens:**
   - la hoja de la app usa los tokens de `tokens.css`, generados desde `../Demo/estilo/tokens.json`
@@ -146,6 +169,12 @@ Una app hecha con la plantilla lo recibe como paquete.
   - el espacio entre botones responde al toque.
   - Los ajustes que salieron de un juicio en navegador de la PoC aplican estas reglas
     ([UICascaron #20](https://github.com/UICascaron-Framework/UICascaron/pull/20)).
+
+### 6.3 Las piezas del Kit
+
+- **Su hoja viene con el paquete** (`css/piezas.css`), enlazada entre `tokens.css` y la hoja de la app
+  [`../Demo/estilo/Guia-De-Estilo.md` §2]. Hasta la versión del Kit que la traiga, las reglas `fc-*` están en la
+  `app.css` de la demo y una app nueva las copia de ahí.
 - **Piezas del Kit para trabajo sin red**, que no se rehacen en la app:
 
 | Pieza | Qué hace | Fuente |
@@ -159,6 +188,106 @@ Una app hecha con la plantilla lo recibe como paquete.
 El nombre de cada acción tiene que coincidir con el que declara el contenedor nativo en `Hosting/AccionesDeLaApp.cs`.
 El ejemplo está en la demo [`../Demo/src/UICascaron.Content/Pages/Actas.razor:21`]; la plantilla no trae páginas de
 ejemplo.
+
+### 6.4 Los textos de los estados de red
+
+**El aviso dice el estado; la promesa la dice cada acción.** Cada estado tiene un nombre y una sola redacción en cada
+pieza. El color de cada estado está en la guía [`../Demo/estilo/Guia-De-Estilo.md` §3].
+
+| Estado | Aviso de arriba (`AvisoDeRed`) | Línea de estado (`IndicadorDeRed`) | Cartel (`CartelSoloConsulta`) | Motivo de una `Encolable` | Motivo de una `SoloEnLinea` |
+|---|---|---|---|---|---|
+| Sin red | «Sin conexión». Detalle: «El teléfono no tiene señal ni WiFi.» | «Sin conexión» | «Sólo consulta: estas acciones necesitan el servidor» | «Se guarda en el teléfono y se envía cuando vuelva la conexión» | «Necesita conexión» |
+| Red sin servidor | «Sin acceso al servidor». Detalle: «Hay red, pero el servidor no responde. Reintentando…» | «Sin servidor» | El mismo de arriba | «Se guarda en el teléfono y se envía cuando responda el servidor» | «Necesita que responda el servidor» |
+| En línea por datos móviles | «En línea por datos móviles». Detalle: «Datos móviles» | «En línea (datos móviles)» | «Sólo consulta», si las acciones están bloqueadas por otra causa | Ninguno: se envía | `SoloWiFi`: «Sólo con WiFi» |
+| En línea | Ninguno | «En línea» | «Sólo consulta», si las acciones están bloqueadas por otra causa | Ninguno: se envía | Ninguno |
+
+Con la sesión vencida, el motivo de una `Encolable` es «Se guarda en el teléfono y se envía cuando vuelvas a
+ingresar». Una `SoloLocal` confirma «Guardado sólo en el teléfono; no se envía».
+
+- **Ninguna pieza general promete.** El aviso y la línea de estado no dicen «se guarda» ni «se envía», porque en la
+  misma pantalla puede haber acciones que no guardan.
+- **El nombre del estado aparece a lo sumo dos veces por pantalla:** en el aviso y en la línea de estado. El cartel y los
+  motivos no lo repiten.
+- **«Sin conexión» y «sin servidor» se dicen distinto** [`../Demo/estilo/Guia-De-Estilo.md` §6.2].
+
+**Hoy** el mismo estado tiene cinco fuentes de texto, y dos prometen guardar:
+[`../Demo/src/UICascaron.Core/Red/TransicionesDeRed.cs:45-46`]
+[`../Demo/src/UICascaron.Content.Kit/Red/IndicadorDeRed.razor:15-16`]
+[`../Demo/src/UICascaron.Content.Kit/Red/AvisoDeRed.razor:34-35`]
+[`../Demo/src/UICascaron.Content.Kit/Red/CartelSoloConsulta.razor:26`]
+[`../Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:307-308`]
+[`../Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:323-324`].
+La tabla se aplica en la próxima versión del Core y del Kit, con las comprobaciones de texto de `recorrido.mjs` en el
+mismo PR.
+
+**Cómo se juzga**, sin red y con red sin servidor, a 360 y a 1440 px: si el cartel está visible, ningún texto de la
+página promete guardar, y «Sin conexión» aparece dos veces como mucho.
+
+### 6.5 El estado del envío de cada registro
+
+Lo que una acción `Encolable` escribe tiene un estado de envío. Lo informa el contenedor nativo por clave de envío
+(propuesta de contrato en `../02-Cascaron-Puente-Y-Capacidades.md` §2.8), y la pantalla lo muestra con la insignia de la
+guía [`../Demo/estilo/Guia-De-Estilo.md` §6.5]:
+
+| Estado | Texto | Color (guía §3) | Cuándo |
+|---|---|---|---|
+| Por enviar | «Por enviar» | `--secundario` | La fila espera su turno |
+| Enviando | «Enviando…» | `--secundario` | Hay un envío en curso para esa clave |
+| Enviado | «Enviado a las HH:MM», con la hora local | `--success` | El servidor la aceptó |
+| Rechazado | «No se envió: » y el motivo | `--danger` | El servidor la rechazó, o falló sin reintento (carta muerta) |
+| Sólo en el teléfono | «Sólo en el teléfono» | Texto neutro | Una `SoloLocal`: no tiene fila de envío |
+
+- **Confirmar en una región que no se desmonta.** Lo que se guardó y lo que se envió se dice en un `role="status"`
+  del marco, no del componente que lo disparó. Por qué: «Enviar ahora» se desmonta cuando los pendientes llegan a 0, y
+  su «Enviadas: N» se iba con él [`../Demo/src/UICascaron.Content/Layout/MainLayout.razor:61-64`].
+- **«Enviado» nunca se deduce de que la cuenta llegó a 0.** Con dos registros pendientes, la cuenta en 0 puede venir del
+  otro. Mientras el contrato no tenga el estado por clave, una pantalla puede mostrar «Enviado» con la cuenta en 0 y sin
+  rechazadas, sólo como arreglo provisorio declarado (§6.1).
+- **La pantalla escucha el cambio.** Un resumen que se dibujó con «Por enviar» cambia solo cuando llega `outbox.changed`
+  [`../Demo/src/UICascaron.Content.Kit/Bridge/BridgeSession.cs:166-167`]: no queda un texto fijo.
+- **La clave de envío no se muestra como texto de la pantalla.** Es un código del producto: va en un «Detalle para
+  soporte» plegado, con botón de copiar.
+
+**Cuánto tarda en salir lo pendiente** al volver la red, y qué se ve mientras tanto, lo fija la política de la demo
+(`../07-Red-Y-Autenticacion.md` §2.6).
+
+### 6.6 Una acción por intención
+
+**Lo que la persona quiere hacer tiene un solo botón.** Si hay varios caminos (registrar un acta con el servidor, o sin
+servidor con el plan vigente), los elige la app según la red y los datos, y la confirmación dice cuál se usó: «Acta
+registrada en el servidor» o «Acta guardada en el teléfono; se envía cuando responda el servidor».
+
+- El rótulo nombra la intención («Registrar acta»), no el camino.
+- Si ningún camino está permitido, el botón queda bloqueado con el motivo del primero, a la vista (guía §4).
+- Las demás acciones de la vista van como secundarias. A lo sumo una primaria por estado (§6.1).
+
+**Propuesta para el Kit:** `BotonDeAccion` acepta varias acciones en orden de preferencia
+(`Acciones="actas.alta, actas.altaConPlan"`), ejecuta la primera permitida y, si ninguna lo está, muestra el motivo.
+Hasta que exista, una pantalla con dos caminos visibles los declara como excepción (§6.1). Así hace la PoC en Actas,
+que enseña el evaluador a propósito [`../Demo/src/UICascaron.Content/Pages/Actas.razor:6-13`].
+
+Por qué: con «Dar de alta» y «Dar de alta según el plan» habilitados a la vez, el inspector no sabía cuál usar.
+
+**Cómo se juzga**, por estado, a 360 y a 1440 px: `main .fc-boton:not(.fc-boton--secundario)` cuenta 1 como mucho.
+
+### 6.7 Cuándo aparece y cuándo se va un error
+
+- **Aparece al intentar avanzar o registrar**, no mientras se escribe por primera vez.
+- **Se va cuando el campo pasa su validación**, en el `change` del campo: no espera al próximo intento. Si al salir del
+  campo el valor sigue mal, el error se actualiza ahí.
+- **Va unido al campo:** `aria-invalid="true"` y `aria-describedby` al texto del error. Al fallar un intento, el foco va
+  al primer campo con error.
+- **Un error que no es de un campo** (el envío falló, el servidor rechazó) se queda hasta que la persona actúa o el
+  estado cambia. Nunca se va solo por tiempo.
+
+**Hoy** el renderizador de encuestas guarda a propósito los errores del último intento hasta el siguiente
+[`../Demo/src/UICascaron.Content.Kit/Survey/EncuestaEnCurso.cs:55`]. Cambia en la próxima versión del Kit, junto con
+los atributos `aria`.
+
+Por qué: con los valores ya corregidos, los campos seguían en rojo, y con guantes se volvían a escribir.
+
+**Cómo se juzga**, en el paso 1 del formulario a 360 px: provocar tres errores y corregirlos deja 0 nodos
+`[data-testid^="error-"]` y ningún `aria-invalid="true"`.
 
 ## 7. Lo que no se copia de las piezas Blazor InteractiveServer
 
@@ -228,6 +357,22 @@ no publicada):
 - **las capturas, como archivos.** Si el servidor MCP corre aislado y no puede escribir en disco, se rescatan de los
   adjuntos del cliente y se guardan con su medida de «listo».
 
+**Las historias de la PoC.** El guion de cada juicio de la PoC las copia sin cambiarlas. Si una pantalla contradice una
+historia, el hallazgo es del objeto o la historia se corrige acá, con su PR.
+
+| # | Historia | Clase de la acción | Listo cuando |
+|---|---|---|---|
+| 1 | Guardar una nota sin red y ver que quedó en el teléfono | `SoloLocal` («documentos.guardar»): no se envía nunca [`../Demo/src/UICascaron.Content/Pages/Inicio.razor:5-9`] | «Notas guardadas» sube en 1 y la confirmación dice «Guardado sólo en el teléfono; no se envía» |
+| 2 | Completar el formulario sin red, registrarlo y verlo salir cuando vuelve la red | `Encolable` («formulario.enviar») | El resumen pasa de «Por enviar» a «Enviado» sin tocar nada |
+| 3 | Registrar un acta con un dominio: con el servidor o, sin servidor, con el plan vigente; si no se puede, ver por qué | `SoloEnLinea` y `EncolableConDatosVigentes` | El acta aparece en la lista con su estado de envío, o el botón muestra el motivo |
+
+La historia 1 decía «verla salir cuando vuelve la red», pero la nota es `SoloLocal`. La salida al volver la red la cubre
+la historia 2.
+
+**El simulador y la recuperación.** Hoy el puente simulado vacía la salida sólo ante un cambio de red en vivo
+[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:314-323`]: al recargar con red y pendientes, no sale nada.
+La recuperación (`../07-Red-Y-Autenticacion.md` §2.6) se mide en el emulador, contando lo que llega al receptor.
+
 **Lo que este medio no mide:**
 - un recurso que falta: el recorrido responde `index.html` con 200 en vez de 404 (§5);
 - el WebView real;
@@ -255,11 +400,13 @@ Eso va a `Knowledge-MAUI.md` §6.
 - [ ] Nada que pida al teléfono fuera del puente; ningún `HttpClient` a otro origen (§4).
 - [ ] Ni script ni estilo en línea; la CSP de `index.html` sin cambios (§3).
 - [ ] Cada página con su `h1` y su ruta, probada también recargando la ruta profunda (§5).
-- [ ] Ningún color literal; toque, bordes y motivos según la guía de estilo (§6).
-- [ ] Cada acción de escritura con `BotonDeAccion` y la pantalla declarada para `CartelSoloConsulta` (§6).
+- [ ] Ningún color literal; toque, bordes y motivos según la guía de estilo (§6.2).
+- [ ] Lo que rige el contenido cumplido o declarado como excepción (§6.1); textos de red, estado del envío, una acción por
+      intención y errores según §6.4 a §6.7.
+- [ ] Cada acción de escritura con `BotonDeAccion` y la pantalla declarada para `CartelSoloConsulta` (§6.3).
 - [ ] La prueba en navegador de la app (adaptada de la demo, §8) en verde, y el juicio en navegador con los estados de
       red de §8.
-- [ ] Cada `BotonDeAccion` con una `Accion` que declara el contenedor nativo (§6).
+- [ ] Cada `BotonDeAccion` con una `Accion` que declara el contenedor nativo (§6.3).
 - [ ] Si cambió el contrato del puente: el simulador actualizado en el mismo PR (§8).
 - [ ] Lo que el navegador no ve queda para el recorrido nativo (`Knowledge-MAUI.md` §6) o «Sin observar».
 
@@ -280,3 +427,6 @@ Eso va a `Knowledge-MAUI.md` §6.
 - Por alias, sin copiar su texto: `Juicio-De-Interfaces-En-Navegador-Real` (evidencia mínima, emulación),
   `Template-Blazor-Interactive-Server-Sistema-De-Diseno-V2` y `Template-Blazor-Interactive-Server-Panel-De-Control`
   (§7).
+- Por alias, para lo que rige el contenido (§6.1): `Estilo-Web` 0.4.0 (§5, el piso de estados; §6.1, rótulos y una
+  primaria por estado) y `Template-HTML-Sistema-De-Diseno-V2` 3.2 (§5.10, contrato de foco; §6, criterios de aceptación
+  de campos, diálogos y botones en curso).

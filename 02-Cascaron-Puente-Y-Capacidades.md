@@ -6,7 +6,7 @@ status: borrador
 origin: ia-generated
 confidence: media
 owner: UICascaron
-last_review: 2026-10-26
+last_review: 2026-12-15
 audience: [humano, agente]
 traces: [FC-MARCO-REFERENCIA, FC-TEM-01, FC-TEM-03, FC-TEM-04, FC-TEM-07, FC-TEM-08, FC-ANEXO-99]
 ---
@@ -190,6 +190,36 @@ Diez reglas del dictamen, resumidas en las que el desarrollador toca:
 La regla 1 se materializa en el dominio portado del caso base, que suma dos campos a la respuesta
 ([`MAPA-CASO-BASE.md`](Demo/MAPA-CASO-BASE.md),
 fila `Domain/Entities/RespuestaDeEncuesta.cs`, «Adaptado»).
+
+### 2.8 El estado de cada envío (propuesta)
+
+**Qué falta.** Hoy el puente informa sólo cuentas: `outbox.status` y `outbox.changed` dicen cuántas filas esperan y
+cuántas quedaron en carta muerta
+([`TablaDeMetodos.cs`](Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs) L63–L66 y L164). Con eso, una
+pantalla no puede decir si *su* registro salió: con dos pendientes, la cuenta en 0 puede venir del otro. El cascarón sí
+lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error`) y la hora en que se aceptó
+([`Tablas.cs`](Demo/src/UICascaron.Shell/Data/Tablas.cs) L57–L66;
+[`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L162–L164).
+
+**Propuesta de contrato**, por clave de envío (la clave de idempotencia de la fila):
+
+| Pieza | Cambio | Forma |
+| --- | --- | --- |
+| `outbox.items` | Método nuevo | Entrada: `claves: string[]` (opcional; sin ella, las filas del dueño visible de las últimas 24 h). Salida: `envios: EstadoDeEnvio[]` |
+| `EstadoDeEnvio` | Tipo nuevo | `clave: string`, `estado: "pendiente" \| "enviando" \| "enviado" \| "rechazado"`, `intentos: int`, `enviadoEn: long` (opcional, ms Unix), `motivo: string` (opcional, con palabras de la persona) |
+| `outbox.status` | Campo opcional nuevo en la respuesta | `enviando: int` |
+| `outbox.changed` | Campos opcionales nuevos | `enviando: int`, `claves: string[]` (las que cambiaron de estado) |
+
+- **`enviando`** es el estado de una fila mientras dura su envío. `Rechazada` y `Error` se informan los dos como
+  `rechazado`, y `motivo` dice cuál fue.
+- **Sólo el dueño visible.** Como `outbox.status`, cuenta y lista sólo las filas de la sesión que ve la pantalla
+  ([DISENO §3.5](Demo/DISENO-RED-Y-AUTENTICACION.md), «Qué se ve»).
+- **El recibo de lo enviado** se conserva al menos 24 h, para que una pantalla abierta después diga «Enviado a las
+  HH:MM».
+- **Clase del cambio:** menor, por §2.6 (método nuevo y campos opcionales). El simulador se actualiza en el mismo PR
+  (`Conocimientos/Knowledge-Blazor-WebAssembly.md` §8).
+
+Qué muestra cada estado, con su texto y su color: `Conocimientos/Knowledge-Blazor-WebAssembly.md` §6.5.
 
 ## 3. Aplicación por escenario
 
