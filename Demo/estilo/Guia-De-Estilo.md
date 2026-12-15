@@ -13,8 +13,9 @@
 3. [Los tokens](#3-los-tokens)
 4. [Reglas](#4-reglas)
 5. [La maqueta y la elección del color principal](#5-la-maqueta-y-la-elección-del-color-principal)
-6. [Lo que esta guía no cubre](#6-lo-que-esta-guía-no-cubre)
-7. [Conocimientos que cita](#7-conocimientos-que-cita)
+6. [Subestilo de campo](#6-subestilo-de-campo)
+7. [Lo que esta guía no cubre](#7-lo-que-esta-guía-no-cubre)
+8. [Conocimientos que cita](#8-conocimientos-que-cita)
 
 ## 1. La fuente y lo que se genera
 
@@ -132,7 +133,9 @@ línea de estado del pie:
 las tres opciones de color principal:
 - en el móvil, una cabecera, avisos de red y de pendientes, una tarjeta, un campo y botones, uno de ellos bloqueado con
   su motivo;
-- en el panel, el menú, una tabla y el alta en cajón lateral.
+- en el panel, el menú, una tabla y el alta en cajón lateral;
+- en el subestilo de campo (§6), un teléfono con pestañas, la barra de acciones fija, la línea de estado del pie y los
+  estados de envío de un registro, con el color principal vigente.
 
 Se abre tal cual en un navegador o se sirve desde `Demo/` con `python3 -m http.server`.
 
@@ -153,20 +156,132 @@ datos, las opciones de color que no son la vigente y que la lámina tenga los tr
 La lámina junta seis pantallas (un teléfono y un cajón por opción). La regla de una sola primaria se mide en cada una:
 en cada `.phone` y en cada `.modal--drawer`, no en la página entera.
 
-## 6. Lo que esta guía no cubre
+## 6. Subestilo de campo
+
+Es lo que cambia sobre el móvil base (§5) para capturar datos en la calle: con una mano, al sol, con guantes, con
+interrupciones y con red intermitente. Lo declara el producto que lo necesita. Lo que esta sección no dice queda como en
+el móvil base.
+
+Sale de la revisión de experiencia de usuario de aplicaciones de campo de diciembre de 2026, que recorrió la app de
+prueba del framework a 360 px. Cada regla lleva su porqué. Lo que todavía no tiene una medida está en §6.6 y no rige.
+
+En la maqueta lo muestra `.phone--campo`. Además de las piezas de §5, son norma `.phone__nav`, `.phone__pie`,
+`.phone__acciones`, `.phone__estado`, `.alert__title` y las insignias `.envio--*`. La pantalla tiene un alto fijo de
+muestra: lo que se desplaza es el cuerpo, y la barra de acciones y la línea de estado quedan quietas al pie.
+
+### 6.1 La acción principal, siempre a la vista
+
+- **Barra de acciones fija sobre el pie** (`.phone__acciones`). El cuerpo se desplaza; la barra, no.
+  Por qué: a 360 px, el botón que registraba un paso quedaba fuera de la vista y tapado en parte por el pie.
+- **En la barra rige el orden de §4:** la secundaria antes y la primaria al final, que es la más ancha. Si no entran en
+  un renglón, la primaria baja y queda más cerca del pulgar.
+  Por qué: la traba era de visibilidad, no de orden, y el orden del foco tiene que ser el que se ve.
+- **El motivo de una acción bloqueada va dentro de la barra, junto al botón.**
+  Por qué: a 360 px, el motivo quedaba lejos del botón que explica.
+- **Al cambiar de paso, el desplazamiento vuelve arriba y el foco va al título del paso.**
+  Por qué: el paso nuevo heredaba el desplazamiento del anterior y su título quedaba bajo la cabecera.
+- **Una sola primaria por pantalla, contando la barra;** la bloqueada también cuenta. Qué acción le toca a cada
+  intención lo fija la especificación del contenido.
+  Por qué: con guantes, dos primarias juntas hacen publicar cuando se quería enviar.
+
+### 6.2 La línea de estado del pie
+
+- **Un renglón de `--tap-min` de alto, que no crece** (`.phone__estado`): el estado de la red y cuántos registros
+  faltan enviar. El detalle se abre al tocarla.
+  Por qué: con un pendiente y sin red, el pie llegó a 114 px, el 15 % de la pantalla.
+- **Su color sale de la tabla de estados de red de §3,** igual que el del aviso y el del cartel. En línea, texto neutro.
+  Por qué: el mismo estado pintado con tres colores en una misma pantalla no se lee como uno solo.
+- **«Sin red» y «sin servidor» se dicen distinto** en todos los textos, aunque compartan el token.
+  Por qué: el portal cautivo y el servidor caído son comunes en la calle, y con «sin conexión» se cree que falta señal.
+- **El aviso de red dice el estado; la promesa la dice cada acción.** «Se guarda en el teléfono» o «sólo consulta» va
+  en el motivo de la acción que lo cumple. Los textos los fija la especificación del contenido.
+  Por qué: un aviso que prometía «se guarda y se envía» convivía, en la misma pantalla, con acciones que no guardaban.
+
+### 6.3 Al sol
+
+- **Los avisos de estado van en `--text` y en semibold,** nunca en `--text-sm` ni en `--text-xs`. Llevan un título que
+  nombra el estado (`.alert__title`).
+  Por qué: eran el texto más chico y más liviano del teléfono; en una simulación de sol, sus pares cayeron por debajo
+  de 3,5:1 mientras el cuerpo seguía arriba de 4,5:1.
+- **El estado no se dice sólo con el color:** el título del aviso lo nombra con palabras.
+  Por qué: con deuteranopía, el rojo de error y el ámbar de aviso casi no se separan, y en gris ninguna marca se
+  separa del rojo de error.
+- **El bloqueado no se hace con opacidad:** fondo `--bg`, texto `--muted` (un par medido) y el motivo a la vista (§4).
+  Por qué: con opacidad, el texto bajó a 2,74:1 y el botón parecía activo.
+
+### 6.4 Con guantes y con una mano
+
+- **Nada destructivo por un roce.** Lo que borra o descarta no va en la barra de acciones ni al lado de la primaria:
+  vive en un menú y se confirma en el modal centrado (§4), que dice qué se pierde (`Estilo-Web` §7 y §7.1).
+  Por qué: con guantes, el dedo cae en el hueco o en el botón vecino.
+- **Un toque que crea datos no guarda vacío, confirma en una región viva y no pierde el foco.** Mientras guarda, el
+  botón queda con `disabled` y `aria-busy`, y devuelve el foco al terminar.
+  Por qué: un toque con el guante creaba una nota vacía que no se veía, y con el botón activo un doble toque guardaba dos.
+- **El toque mínimo sigue en `--tap-min`** y los espacios entre botones responden al toque (§4).
+  Por qué: para guantes no hay todavía una cifra medida (§6.6).
+
+### 6.5 La entrada, las interrupciones y la red intermitente
+
+- **Los números van con `inputmode="decimal"`, o `"numeric"` si son enteros, y nunca con `type="number"`.** Se aceptan
+  la coma y el punto, y el valor se muestra con coma.
+  Por qué: «12,5» no entraba y el resumen mostraba «12.5». El sistema de diseño de GOV.UK pide lo mismo.
+- **El error de un campo se va al corregir el valor** y se revalida al salir del campo. Va unido al campo con
+  `aria-invalid` y `aria-describedby`, y al fallar el foco va al primero. El momento exacto lo fija la especificación
+  del contenido.
+  Por qué: con los valores ya corregidos, los campos seguían en rojo, y con guantes se volvían a escribir.
+- **Confirmar lo que se guardó y lo que se envió.** Toda acción que escribe dice qué se guardó, dónde quedó (en el
+  teléfono o en el servidor) y si falta enviarlo, en una región viva (`role="status"`) que no dependa de que la pantalla
+  siga abierta.
+  Por qué: con cero por enviar, ningún texto decía «enviado», y un alta aceptada por el servidor seguía «en el teléfono».
+- **Cada registro muestra su estado de envío** con una insignia de vocabulario cerrado (`.envio--*`): por enviar,
+  enviando, enviado con la hora o rechazado con el motivo. El color sale de §3. El estado viene de lo que pasó con el
+  registro, nunca de un texto fijo; cómo llega lo fija la especificación del contenido.
+  Por qué: en la calle, es la única forma de saber qué ya salió.
+- **Mientras carga, nunca «vacío»:** un estado de carga explícito, distinto de «no hay».
+  Por qué: «sin bajar» aparecía antes que el plan ya bajado, y eso es un estado falso.
+- **El relevamiento va en una página con su dirección, no en un cajón ni en un modal.** El cajón de §4 queda para el
+  alta corta del panel.
+  Por qué: con interrupciones y red intermitente, lo cargado tiene que sobrevivir a una recarga (`Estilo-Web` §7, P-10).
+- **Lo pendiente sale solo cuando vuelve la red.** En cuánto tiempo y qué se muestra mientras tanto lo fija la
+  especificación del contenido.
+  Por qué: con red y un pendiente, el contador quedó quieto seis segundos y nada decía «enviando».
+
+### 6.6 Lo que queda abierto
+
+No rige hasta tener su medida:
+- **El toque con guantes:** si hace falta más de 48 px. Se mide con un teléfono real y guantes de trabajo.
+- **Una escala de letra más grande** (cuerpo de 16 px, secundario de 14 y título de 18): agranda el teléfono más de
+  100 px. Se mide a 320 y a 360 antes de adoptarla.
+- **La lectura real al sol:** las cifras de §6.3 salen de una simulación. Falta un teléfono al aire libre.
+- **Un ícono por estado** en los avisos, además del título.
+- **Con una mano:** si el alta corta va mejor en una hoja inferior que en el cajón lateral. Es una pregunta.
+- **El relleno de la secundaria** casi no se separa del fondo (1,21:1). El texto identifica el botón, pero al sol pesa.
+- **Sin observar:** las interrupciones reales (una llamada, la app al fondo y la vuelta) y la orientación horizontal.
+
+### 6.7 Cómo se juzga
+
+Con `Juicio-De-Interfaces-En-Navegador-Real`, como el resto de la maqueta:
+- de 320 a 1440 px (320, 360, 768, 1024 y 1440): 0 px de desborde y 0 elementos recortados por un `overflow`, no sólo
+  `scrollWidth`;
+- ningún control debajo de 48 px;
+- el pie fijo, con Tab real a 360 en cada estado de red: el foco nunca queda tapado por la barra ni por la línea de
+  estado (WCAG 2.2, 2.4.11);
+- los colores con un banco de filtros (normal, sol, gris, deuteranopía y protanopía), que son aproximaciones;
+- la primaria única, por pantalla (§5).
+
+## 7. Lo que esta guía no cubre
 
 - **La hoja de los paneles.** Vive en el primer producto que la necesita y se escribe ahí. Cuando un segundo producto la
   repita, se decide si sube al framework.
 - **El tema oscuro.** El eje está reservado (`html[data-theme="dark"]`), sin valores todavía.
-- **El subestilo de campo** (captura en movimiento, sol, guantes): extiende el móvil base en el producto que lo pide.
 
-## 7. Conocimientos que cita
+## 8. Conocimientos que cita
 
 Se citan por su alias. Su texto no se copia en este repositorio.
 
 | Conocimiento | Para qué |
 | --- | --- |
 | `Template-HTML-Sistema-De-Diseno-V2` 3.2 | La forma de la hoja de un panel (§2), el contrato de tokens (§3) y el punto de entrada de la marca (§4) |
-| `Estilo-Web` 0.4.0 | Capas, contraste, compuertas y patrón de navegación (§7) de los productos que lo declaran en su lock |
+| `Estilo-Web` 0.4.0 | Capas, contraste, compuertas, patrón de navegación (§7) y patrones táctiles (§7.1) de los productos que lo declaran en su lock |
 | `Template-HTML-Panel-De-Control` 4.0, §3 | Pantallas chicas |
 | `Juicio-De-Interfaces-En-Navegador-Real` | Cómo se juzga la maqueta y cada pantalla: en un navegador de verdad, con capturas |
