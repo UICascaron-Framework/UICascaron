@@ -27,10 +27,10 @@
     <Color x:Key="SuccessTint">#E3F3E6</Color>
     <Color x:Key="Warning">#8A4B00</Color>
     <Color x:Key="WarningTint">#FBEFDB</Color>
-    <Color x:Key="Primario">#A3441C</Color>
-    <Color x:Key="PrimarioDeep">#7A3214</Color>
-    <Color x:Key="PrimarioTint">#F8E6DD</Color>
-    <Color x:Key="PrimarioTint2">#FCF3EE</Color>
+    <Color x:Key="Primario">#7B3A7A</Color>
+    <Color x:Key="PrimarioDeep">#5C2A5B</Color>
+    <Color x:Key="PrimarioTint">#F3E5F2</Color>
+    <Color x:Key="PrimarioTint2">#F9F2F9</Color>
     <x:Double x:Key="Radius">12</x:Double>
     <x:Double x:Key="RadiusSm">8</x:Double>
     <x:Double x:Key="Space1">4</x:Double>
@@ -39,7 +39,9 @@
     <x:Double x:Key="Space4">16</x:Double>
     <x:Double x:Key="Space5">24</x:Double>
     <x:Double x:Key="TapMin">48</x:Double>
+    <x:Double x:Key="TextXs">12</x:Double>
     <x:Double x:Key="TextSm">13</x:Double>
     <x:Double x:Key="Text">15</x:Double>
     <x:Double x:Key="TextLg">17</x:Double>
+    <x:Double x:Key="TextXl">22</x:Double>
 </ResourceDictionary>
