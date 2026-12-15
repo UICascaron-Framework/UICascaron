@@ -69,7 +69,9 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 var(--e-3); display: flex; a
 .fc-cabecera__titulo { font-weight: 600; font-size: var(--letra-grande); }
 .fc-cabecera__version { font-family: var(--fuente-mono); font-size: var(--letra-mini); opacity: .9; }
 
-.fc-nav { display: flex; gap: var(--e-1); margin-top: var(--e-2); }
+/* Con el texto agrandado, las pestañas se desplazan: ninguna queda cortada y fuera de alcance. */
+.fc-nav { display: flex; gap: var(--e-1); margin-top: var(--e-2); overflow-x: auto; }
+.fc-nav__enlace { flex: none; }
 .fc-nav__enlace {
     color: var(--on-color);
     text-decoration: none;
@@ -167,7 +169,7 @@ html, body { height: 100%; overflow: hidden; }
 
 /* Una fila de botones: el espacio entre botones es un borde transparente de cada botón, con el fondo recortado al
    relleno. Se ve el espacio, pero el toque cae en el botón más cercano (guía de estilo §4; .btn-row de la maqueta). */
-.fc-acciones { display: flex; justify-content: flex-end; gap: 0; flex-wrap: wrap; margin: calc(-1 * var(--e-1)); }
+.fc-acciones { display: flex; justify-content: flex-end; align-items: flex-start; gap: 0; flex-wrap: wrap; margin: calc(-1 * var(--e-1)); }
 .fc-acciones > .fc-boton, .fc-acciones > .fc-accion > .fc-boton {
     border: var(--e-1) solid transparent; background-clip: padding-box;
     min-height: calc(var(--tap-min) + 2 * var(--e-1)); border-radius: calc(var(--radio) + var(--e-1));
@@ -238,7 +240,7 @@ html, body { height: 100%; overflow: hidden; }
 
 .fc-accion { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .fc-accion__motivo { font-size: var(--letra-mini); }
-.fc-accion__motivo--bloqueada { color: var(--color-error); }
+.fc-accion__motivo--bloqueada { color: var(--color-aviso); }   /* guía §3: el rojo queda para lo que falló */
 .fc-accion__motivo--pendiente { color: var(--color-aviso); }
 
 /* --- Sesión (folio 038, P4): puerta de ingreso y desbloqueo, usuario y reingreso -------------------- */
