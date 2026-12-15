@@ -150,6 +150,8 @@ persona con deuteranopía. Las otras dos quedan en la maqueta para comparar.
 **Qué es norma y qué es muestra.** Son norma los tokens, las reglas de §4, los nombres de clase de las piezas (`.btn`,
 `.btn-row`, `.alert--*`, `.field`, `.card`, `.modal--drawer`, `.sidebar__link`) y sus estados. Son muestra los textos, los
 datos, las opciones de color que no son la vigente y que la lámina tenga los tres paneles con el cajón abierto a la vez.
+La lámina junta seis pantallas (un teléfono y un cajón por opción). La regla de una sola primaria se mide en cada una:
+en cada `.phone` y en cada `.modal--drawer`, no en la página entera.
 
 ## 6. Lo que esta guía no cubre
 
