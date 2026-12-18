@@ -194,10 +194,17 @@ Con desbloqueo activado y el refresh sellado ya vencido, el arranque es igual `B
 entrada y recién después la sesión pasa a `Vencida` (corrector E03). Quitar el bloqueo de pantalla con el desbloqueo
 activado lleva a `SinCuenta` (antes `Revocada`).
 
-`Bloquear` se dispara sólo con el desbloqueo **activado**: al arrancar en frío y al volver de segundo plano después de
-**5 min** (`ParametrosDeSesion.BloqueoTrasSegundoPlano`, criterio de la demo; `App.cs` ya llama a
-`AlPasarASegundoPlano`/`AlVolverAlFrente`). Sin desbloqueo activado no hay nada que bloquear: la sesión sigue `Activa`
-hasta que venza.
+Con `-p:FcDesbloqueo=Sistema` el desbloqueo está **activado** desde el arranque y `Bloquear` se dispara al arrancar en
+frío y al volver de segundo plano después de **5 min** (`ParametrosDeSesion.BloqueoTrasSegundoPlano`, criterio de la
+demo; `App.cs` ya llama a `AlPasarASegundoPlano`/`AlVolverAlFrente`). Con `Ninguno` no hay nada que bloquear: la sesión
+sigue `Activa` hasta que venza.
+
+**Sin cuenta (pieza A, `auth.session` 2.1.0).** La sesión `"dispositivo"` tiene su propia máquina, sólo con `Activa` y
+`Bloqueada`: `TransicionesDeSesion.AlArrancarSinCuenta` y `SiguienteSinCuenta`. Con `Ninguno` queda siempre `Activa`,
+como antes. Con `Sistema` arranca `Bloqueada` siempre: si el cofre ya está configurado, se abre con la seguridad del
+teléfono; si no (primer arranque, o clave invalidada), el desbloqueo lo configura. Los eventos de la cuenta no la mueven,
+y `ClaveInvalidada` la deja `Bloqueada` hasta volver a configurar el cofre, sin tocar lo pendiente. Se bloquea también
+en frío y después de 5 min en segundo plano.
 
 **Corrector E03:** `Vencida` y `Revocada` (entrada abierta) sólo se alcanzan **en el mismo proceso** después de una
 prueba local (ingreso con la cuenta o desbloqueo). En frío nunca.
@@ -258,18 +265,30 @@ tiene que comprobar el constructor de autenticación en el emulador; si no, BLOQ
 
 `Shell/Auth/CofreDeSesion.cs`:
 
-- **Clave:** AES-256-GCM en `AndroidKeyStore`, alias `fc.sesion.refresh`, con
-  `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL)`
-  (timeout 0: cada uso pide autenticación) y `setInvalidatedByBiometricEnrollment(true)`. **[P4: `setUserAuthenticationParameters`, API ≥ 30]**
+- **Cofre de dos claves (pieza A).** `Core/Auth/CofreDeLaSesion.cs` y `Shell/Auth/CofreDeSesion.cs`:
+  - **Clave del sistema:** AES-256-GCM en `AndroidKeyStore`, alias `fc.sesion.refresh`, con
+    `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL)`
+    (timeout 0: cada uso pide autenticación) y `setInvalidatedByBiometricEnrollment(true)`. Sólo sella la clave de
+    datos. **[P4: `setUserAuthenticationParameters`, API ≥ 30]**
+  - **Clave de datos:** 32 bytes al azar. Se configura (se crea y se sella) o se abre con el diálogo del sistema, y
+    queda en memoria mientras la app está desbloqueada. Bloquear la pone en cero.
+  - **Renovación:** cifrada con la clave de datos (`SobreDelCofre`: AES-256-GCM, nonce de 12 bytes, etiqueta de 16,
+    propósito `fc.sesion.renovacion` como dato asociado). Cada rotación se vuelve a cifrar sin diálogo: por eso el
+    desbloqueo anda con `Api`.
+  - **Cuándo se configura:** sin cuenta, en el primer desbloqueo; con cuenta, al primer ingreso, sin preguntarle al
+    contenido. Si se cancela el diálogo del primer ingreso, la sesión queda sólo en memoria hasta el próximo arranque.
+  - **Formato viejo:** si al arrancar está `sesion.refreshSellado`, se borra y se pide la cuenta.
 - **Sellar/abrir:** `android.hardware.biometrics.BiometricPrompt` (de la plataforma, sin paquete AndroidX nuevo) con
   `CryptoObject(Cipher)` y `setAllowedAuthenticators(BIOMETRIC_STRONG | DEVICE_CREDENTIAL)`: huella, rostro, PIN o patrón.
   **[P4, §4 «Por plataforma»]**
-- **Cuándo se ofrece (D-03 = T1):** `Build.VERSION.SdkInt >= 30` **y** `KeyguardManager.IsDeviceSecure`. Si no,
-  `DesbloqueoLocal = NoDisponible` con motivo («Este teléfono no tiene bloqueo de pantalla» / «Android 11 o más nuevo»),
-  y el refresh no se persiste. **[P4 D-03]**
-- **Invalidación:** `KeyPermanentlyInvalidatedException` (huella nueva, bloqueo quitado) o clave inexistente con texto
-  sellado presente (restauración de copia de seguridad: `allowBackup=true`) → se borran clave y texto, evento
-  `ClaveInvalidada` → `SinCuenta` desde `Bloqueada` (corrector E03). **[§4 «Reglas»]** **Apartamiento declarado del
+- **La regla (D-03 = T1):** `Build.VERSION.SdkInt >= 30` **y** `KeyguardManager.IsDeviceSecure`. Con `Sistema`, si el
+  teléfono no la cumple, la app no abre: `TelefonoSinDesbloqueoException` y una pantalla terminal con el motivo
+  («Este teléfono no tiene bloqueo de pantalla» / «Android 11 o más nuevo»). Con `Ninguno`, `DesbloqueoLocal =
+  NoDisponible` sin motivo. Ya no hay oferta opcional. **[P4 D-03]**
+- **Invalidación:** `KeyPermanentlyInvalidatedException` (bloqueo quitado) o clave inexistente con lo sellado presente
+  (copia restaurada en otro teléfono) → `ClaveInvalidadaException`, evento `ClaveInvalidada`. Con cuenta, se borra el
+  cofre y la sesión va a `SinCuenta` desde `Bloqueada` (corrector E03). Sin cuenta, sigue `Bloqueada` y el cofre se
+  vuelve a configurar con un diálogo, sin tocar lo pendiente. **[§4 «Reglas»]** **Apartamiento declarado del
   borrador §4:** enrolar una huella nueva **no** invalida la clave, porque P4 acepta PIN o patrón
   (`DEVICE_CREDENTIAL`) y Android sólo invalida por enrolamiento las claves exclusivamente biométricas (H-1, §12).
 - **Cancelación** del BiometricPrompt → `CodigosDeError.AutenticacionCancelada` (-32006), la sesión sigue `Bloqueada`.
@@ -312,11 +331,14 @@ tiene que comprobar el constructor de autenticación en el emulador; si no, BLOQ
 | --- | --- | --- |
 | Access token | Memoria | Nunca a disco ni al puente |
 | Refresh token en claro | Memoria, mientras `Activa` | Nunca al puente (P3) |
-| Refresh sellado (IV + texto cifrado, base64) | Configuración `sesion.refreshSellado` | Sólo con desbloqueo activado |
+| Clave de datos sellada | Configuración `sesion.claveSellada` | Con `Sistema`. La sella la clave del sistema |
+| Renovación cifrada (`v1.{nonce}.{cifrado}.{etiqueta}`, base64) | Configuración `sesion.renovacionCifrada` | Con `Sistema` y cuenta. Cada rotación la reescribe sin diálogo |
+| Clave de datos en claro | Memoria, mientras está desbloqueada | Bloquear la pone en cero |
+| `sesion.refreshSellado` | — | Formato viejo: se borra al arrancar y se pide la cuenta |
 | Vencimiento del refresh (ms Unix) | Configuración `sesion.refreshExpira` | Para `Vencida` |
 | `sub`, dueño, usuario | Configuración `sesion.sub`, `sesion.dueno`, `sesion.usuario` | Identidad presente; para mostrar «ingresá de nuevo como …» |
 | Desbloqueo activado | Configuración `sesion.desbloqueo` = `activado` | |
-| Clave AES | AndroidKeyStore `fc.sesion.refresh` | Cierre de sesión la borra |
+| Clave del sistema | AndroidKeyStore `fc.sesion.refresh` (Keychain en iOS) | Sella la clave de datos. Cierre de sesión la borra |
 
 ### 3.7 Contenido: la puerta de la sesión **[P4, 038]**
 
@@ -337,8 +359,10 @@ tiene que comprobar el constructor de autenticación en el emulador; si no, BLOQ
 
 > **Qué es «Bloquear».** Un bloqueo de la app, igual que el de segundo plano: la página se desmonta (lo no guardado
 > de una pantalla abierta se pierde; lo encolado no), el despachador rechaza los datos (-32005) y la renovación no corre.
-> Se suelta el access de memoria; el refresh de memoria **no**, porque re-sellarlo pediría el diálogo del sistema y con
-> rotación el sellado puede ser más viejo. No protege el refresh contra quien ya controle el proceso. El botón sólo
+> Se sueltan de memoria el access y la renovación, y la clave de datos del cofre se pone en cero (pieza A, §3.4): la
+> renovación queda sólo cifrada y el desbloqueo la vuelve a abrir. Antes el refresh quedaba en memoria, porque
+> re-sellarlo pedía el diálogo del sistema. No protege contra quien ya controle el proceso. Con `Sistema`, mientras está
+> bloqueada, el contenedor nativo tapa el contenido con su propia pantalla de desbloqueo, también sin cuenta. El botón sólo
 > aparece si el contenedor nativo trae `auth.session` 1.1.0 (puente 1.2). Contra la prueba de claves: espera creciente en el
 > contenedor nativo tras cada `invalid_grant` (2 s por intento, hasta 30 s) y, con `Api`, el límite de intentos de la API (429).
 > Con `-p:FcPantallasDeSesion=Cascaron` el ingreso es siempre por navegador (`IngresoPage`), aunque el modo sea
@@ -354,7 +378,7 @@ tiene que comprobar el constructor de autenticación en el emulador; si no, BLOQ
 | `SinCuenta`, `FcIngreso=Api` | Formulario propio: usuario, clave, «Ingresar» (`sesion.ingresar`, deshabilitado + motivo sin servidor) → `auth.signInWithPassword` |
 | `SinCuenta`, modo `Navegador` | Panel «Ingresar con tu cuenta» con el botón de `sesion.ingresar` (deshabilitado + motivo sin servidor) |
 | `Ingresando` | «Ingresando…» (formulario) o «Completá el ingreso en el navegador…» |
-| `Activa` | La página, con «Bloquear» (`auth.lock`) en la línea de estado; si la seguridad del teléfono no está activada, el botón la activa primero (`auth.enableUnlock`) y después bloquea. Si `DesbloqueoLocal = Disponible` y todavía no se preguntó: «¿Usar la seguridad del teléfono para entrar?» (Sí → `auth.enableUnlock`) |
+| `Activa` | La página, con «Bloquear» (`auth.lock`) en la línea de estado; con `Sistema` el desbloqueo ya está activado desde el arranque; con `Ninguno` no hay botón y `auth.lock` responde -32002. Ya no hay pregunta «¿Usar la seguridad del teléfono para entrar?»: con `Sistema` el cofre se configura al primer ingreso con el diálogo del sistema |
 | `Bloqueada` | Panel «Desbloquear» → `auth.unlock` (el diálogo es nativo, del sistema) |
 | `Vencida`, `Revocada` | La página **más** una banda «Tu sesión venció / fue revocada: ingresá para enviar lo pendiente» con el botón de reingreso. Se sigue trabajando local **[P4 sin período de gracia; sin red se opera]**. Sólo en el proceso donde hubo prueba local (corrector E03, §12) |
 
@@ -423,8 +447,9 @@ se encola otra vez y lo dice.
 
 ### 4.3 Reglas del evaluador **[§7, P4]**
 
-Definiciones: **entrada abierta** = modo Dispositivo, o sesión `Activa`, `Vencida` o `Revocada`. **Sesión válida**
-= modo Dispositivo, o `Activa`. **Con servidor** = `EnLinea` o `EnLineaMedida`.
+Definiciones: **entrada abierta** = modo Dispositivo sin la puerta cerrada (con `-p:FcDesbloqueo=Sistema`, sin cuenta y
+`Bloqueada`, la entrada está cerrada), o sesión `Activa`, `Vencida` o `Revocada`. **Sesión válida**
+= modo Dispositivo, o `Activa`: sin cuenta, lo pendiente sale aunque la app esté bloqueada. **Con servidor** = `EnLinea` o `EnLineaMedida`.
 
 | Clase | Permitida si | Queda pendiente si | Motivo cuando no está permitida o queda pendiente |
 | --- | --- | --- | --- |
@@ -495,6 +520,13 @@ siendo por acción: consultar no es una acción y nunca se bloquea.
 
 ## 6. Contrato del puente 1.1.0 (1.2.0 desde el login tradicional)
 
+> **2.1.0 (ADR-0002, pieza A):** `auth.session` 2.1.0 (MENOR). La sesión `"dispositivo"` también puede estar
+> `bloqueada`: semántica nueva, sin valores nuevos. Con `-p:FcDesbloqueo=Sistema`, el contenido tiene que declarar
+> `auth.session >=2.0.0` en `requires`. Mientras la app está bloqueada, con cuenta o sin ella, el despachador responde
+> -32005 a todo lo que no sea `auth.*`, `bridge.handshake`, `bridge.ready`, `device.info` o `network.status`
+> (`Core/Auth/PuertaDelDesbloqueo.cs`). Con `Ninguno`, `auth.enableUnlock` y `auth.lock` responden -32002 y
+> `desbloqueoLocal` es `noDisponible` sin motivo. Paquetes 0.3.0 y contenedor nativo 2.1.0.
+>
 > **2.0.0 (ADR-0002):** `auth.session` 2.0.0 (MAYOR, regla P7: si cambia de mayor una entrada del catálogo, cambia
 > de mayor el puente). `SesionInformada.modo` admite `"api"`, y `modoDeIngreso` sale del modo (`api` → formulario,
 > `oidc` → navegador). Con `Api`, el contenido tiene que declarar `auth.session >=2.0.0` en `requires`. El índice del
@@ -522,7 +554,7 @@ siendo por acción: consultar no es una acción y nunca se bloquea.
 | `auth.unlock` | — | `sesion: SesionInformada` | `auth.session` | `AtencionDeSesion` |
 | `auth.signOut` | — | `sesion: SesionInformada`, `pendientesConservados: int` | `auth.session` | `AtencionDeSesion` |
 | `auth.signInWithPassword` (1.2) | `usuario: string`, `clave: string` | `sesion: SesionInformada` | `auth.session` 1.1.0 | `AtencionDeSesion` (la clave no se registra ni se guarda) |
-| `auth.lock` (1.2) | — | `sesion: SesionInformada` | `auth.session` 1.1.0 | `AtencionDeSesion` (exige el desbloqueo activado) |
+| `auth.lock` (1.2) | — | `sesion: SesionInformada` | `auth.session` 1.1.0 | `AtencionDeSesion` (exige el desbloqueo activado; con `Ninguno`, -32002) |
 
 Nombres: área del framework en inglés (`actions`, `auth`, como `bridge`, `documents`, `outbox`, `network`);
 tipos y valores del dominio en español.
@@ -588,6 +620,9 @@ vuelve a subir la versión y regenerar la instantánea, y eso no se hace en para
 - `EntradaDelCatalogo` suma `ConsultasAndroid` (acciones de intent de `<queries>`), y la compuerta compara `<queries>`
   con el catálogo (`QueriesCoincidenConElCatalogo`, nueva). Antes la compuerta prohibía todo `<queries>` porque el
   catálogo no lo podía nombrar; ahora puede.
+- **Copia de seguridad (pieza A).** Con `-p:FcDesbloqueo=Sistema`, el manifiesto lleva `android:allowBackup="false"` y
+  `android:dataExtractionRules="@xml/extraccion_sin_base"` (`Platforms/Android/Copia/extraccion_sin_base.xml`): la base
+  queda fuera de la copia en la nube y de la transferencia entre teléfonos. Con `Ninguno`, sigue la copia de antes.
 - `USE_BIOMETRIC` es un permiso «normal»: se concede al instalar. El catálogo de la demo sigue sin permisos de tiempo
   de ejecución (P12).
 - La actividad del redirect no va en el manifiesto fuente: la genera `[IntentFilter]` en

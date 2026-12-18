@@ -53,7 +53,7 @@ tomó. Le sirve a quien escribe el cascarón y a quien escribe el contenido, por
 versión de cada entrada; con eso decide si muestra o esconde funciones `optional`.
 
 **Catálogo de capacidades.** Lista constante en el código del cascarón, una entrada por capacidad del dispositivo, con
-id estable y versión propia (P12). En la demo: `device.info` 1.0.0, `network.status` 1.1.0 y `auth.session` 1.1.0
+id estable y versión propia (P12). En la demo: `device.info` 1.0.0, `network.status` 1.1.0 y `auth.session` 2.1.0
 ([`CatalogoDeCapacidades.cs`](Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs)
 L37–L49).
 
@@ -160,7 +160,7 @@ El predicado evalúa siempre las tres dimensiones (puente, `requires`, motor), a
 diagnóstico diga todo lo que falta (comentario de la L14). El motor mínimo nunca baja de
 `ParametrosDeProducto.WebViewMinimo = 94`.
 
-**Con el ingreso `Api`** ([ADR-0002](Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)), el cascarón suma una condición:
+**Con el ingreso `Api` o con `-p:FcDesbloqueo=Sistema`** ([ADR-0002](Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)), el cascarón suma una condición:
 el contenido tiene que declarar `auth.session >=2.0.0` en `requires`. Un contenido que no la declara no se activa:
 sigue el anterior que sí la declare o, si no hay ninguno, el cascarón muestra su pantalla con el motivo. Al arrancar
 vuelve a evaluar el contenido activo, así que un contenido viejo ya activado tampoco se ve sin la puerta.
@@ -183,6 +183,11 @@ El ingreso `Api` llevó el puente a **2.0.0**, con `auth.session` 2.0.0: `Sesion
 estados que un contenido viejo no sabe leer. La regla P7 de la compuerta dice que si una entrada del catálogo cambia de
 mayor, cambia de mayor el puente. Si no, el contenido publicado que pide `auth.session <2.0.0` dejaría de encontrarla y
 se abriría sin puerta. El índice del canal pasa a `puente-2`.
+
+El desbloqueo con la seguridad del sistema (pieza A) lo llevó a **2.1.0**, con `auth.session` 2.1.0: la sesión
+`"dispositivo"` también puede estar `bloqueada`. Es semántica nueva sin valores nuevos, así que el cambio es menor.
+Un contenido 2.0.0 no sabe que «dispositivo» se bloquea: por eso, con `Sistema`, el cascarón tapa el contenido con su
+propia pantalla mientras la app está bloqueada (DISENO §6).
 
 ### 2.7 Encuestas tomadas con una versión cuando llega otra (P13)
 
@@ -240,7 +245,7 @@ Qué muestra cada estado, con su texto y su color: `Conocimientos/Knowledge-Blaz
 | `ESC-3` | El predicado rechaza antes de activar; `optional` lo resuelve el contenido | `CTX-2`: motor < 94 → pantalla «WebView viejo»; `CTX-3`: iOS expone el catálogo sólo a la semilla (rama iOS de P12, diseño) |
 | `ESC-4` | Outbox con dueño y respuesta atada a su definición | `CTX-5`: sólo sale con la identidad de su dueño (ver [`FC-TEM-07`](07-Red-Y-Autenticacion.md)) |
 | `ESC-5` | La instantánea del contrato y la compuerta de definiciones bloquean en `fw-ok` | — |
-| `ESC-6` | `auth.*` del puente 2.0.0 (`auth.session` 2.0.0) | `CTX-4`: `auth.status` informa `modo: dispositivo` |
+| `ESC-6` | `auth.*` del puente 2.1.0 (`auth.session` 2.1.0) | `CTX-4`: `auth.status` informa `modo: dispositivo` |
 | `ESC-7` | Una obligatoria no descarta ni migra pendientes | No ejecutado en la demo |
 
 ## 4. Ejemplos concretos
