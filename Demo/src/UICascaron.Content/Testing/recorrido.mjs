@@ -227,11 +227,11 @@ try {
 
     // 6. Puente incompatible: no se muestran pantallas y NO se avisa Listo (el cascarón vuelve a previous) ----
     {
-        const p = await abrir(V1, '?reiniciar=1&puente=2.0.0');
-        comprobar((await texto(p, 'estado-puente')).includes('no es compatible'), 'Puente 2.0.0: el contenido dice que no es compatible');
+        const p = await abrir(V1, '?reiniciar=1&puente=3.0.0');
+        comprobar((await texto(p, 'estado-puente')).includes('no es compatible'), 'Puente 3.0.0: el contenido dice que no es compatible');
         await p.waitForTimeout(500);
         comprobar(await sim(p, () => window.puenteSimulado.listo()) === null, 'Puente incompatible: NO avisa Listo (P2: rollback por marca)');
-        await capturar(p, '08-puente-incompatible', 'El cascarón informa puente 2.0.0; el contenido (compatible >=1.1.0 <2.0.0) no muestra pantallas.',
+        await capturar(p, '08-puente-incompatible', 'El cascarón informa puente 3.0.0; el contenido (compatible >=2.0.0 <3.0.0) no muestra pantallas.',
             'Comprobado: mensaje de incompatibilidad y bridge.ready NO llamado, para que el próximo arranque vuelva a previous.');
         await p.context().close();
     }
