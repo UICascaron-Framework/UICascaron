@@ -321,8 +321,8 @@ El contenido no se entera de la diferencia
 [`../Demo/src/UICascaron.Content/Testing/recorrido.mjs:28-34`].
 
 **Estados por la dirección**, sin tocar código. El simulador los recuerda en `sessionStorage` y guarda los datos en
-`localStorage`. [`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:11-23`]
-[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:38-46`]
+`localStorage`. [`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:11-28`]
+[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:48-56`]
 
 | Parámetro | Estado |
 |---|---|
@@ -370,7 +370,7 @@ La historia 1 decía «verla salir cuando vuelve la red», pero la nota es `Solo
 la historia 2.
 
 **El simulador y la recuperación.** Hoy el puente simulado vacía la salida sólo ante un cambio de red en vivo
-[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:314-323`]: al recargar con red y pendientes, no sale nada.
+[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:333-342`]: al recargar con red y pendientes, no sale nada.
 La recuperación (`../07-Red-Y-Autenticacion.md` §2.6) se mide en el emulador, contando lo que llega al receptor.
 
 **Lo que este medio no mide:**

@@ -268,7 +268,7 @@ rsync -a --exclude bin --exclude obj --exclude salida ./ ../Demo-copia/ && cd ..
 ```
 
 Si ya copiaste con `cp -r`, `scripts/guion.sh limpiar` borra `salida/`, `bin/` y `obj/` y no toca `claves/` ni
-`semilla/` ([`guion.sh`](Demo/scripts/guion.sh) L37 y
+`semilla/` ([`guion.sh`](Demo/scripts/guion.sh) L39 y
 L540–L544).
 
 ### Ejercicio 1 — Compilar sin instalar nada

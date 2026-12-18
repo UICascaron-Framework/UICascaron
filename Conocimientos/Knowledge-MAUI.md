@@ -143,7 +143,7 @@ El contenedor nativo **se actualiza sólo por tienda**; el contenido, por el can
 - los controles miden por lo menos `TapMin` (48);
 - una acción bloqueada muestra su motivo a la vista;
 - cada control que una prueba tiene que encontrar lleva `AutomationId`
-  [`../Demo/src/UICascaron.Shell/Auth/IngresoPage.xaml:15-16`]
+  [`../Demo/src/UICascaron.Shell/Auth/IngresoPage.xaml:19-20`]
 - [`../Demo/estilo/Guia-De-Estilo.md` §4].
 
 **Pendiente conocido.**
