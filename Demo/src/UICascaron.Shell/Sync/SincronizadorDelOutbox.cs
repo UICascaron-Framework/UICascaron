@@ -1,4 +1,6 @@
 using UICascaron.Core.Auth;
+using UICascaron.Core.Fotos;
+using UICascaron.Core.Outbox;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Bridge;
 using UICascaron.Shell.Data;
@@ -16,9 +18,13 @@ namespace UICascaron.Shell.Sync;
 ///   — nada se descarta (P13.7): una fila rechazada queda en carta muerta, visible en Diagnóstico;
 ///   — folio 038: envía sólo con servidor (IMonitorDeRed: EnLinea o EnLineaMedida, borrador §6) y sólo las filas cuyo
 ///     dueño es la identidad presente con sesión válida (ISesionDelUsuario, P4). Se despierta al volver EnLinea
-///     (reconexión automática, borrador §7) y al volver la sesión a Activa.
+///     (reconexión automática, borrador §7) y al volver la sesión a Activa;
+///   — camera.capture: una respuesta con fotos manda primero la respuesta y después cada foto, y cuenta como enviada
+///     sólo cuando llegaron todas; una foto que falta en el teléfono la manda a carta muerta con su motivo, y las
+///     enviadas se borran del teléfono (Core/Outbox/EnvioConFotos.cs).
 /// </summary>
-public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, EmisorDeEventos emisor, IMonitorDeRed red, ISesionDelUsuario sesion)
+public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, EmisorDeEventos emisor, IMonitorDeRed red, ISesionDelUsuario sesion,
+    AlmacenDeFotos fotos)
 {
     private static readonly TimeSpan EsperaEntrePasadas = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BackoffInicial = TimeSpan.FromSeconds(5);
@@ -43,6 +49,19 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     public void Iniciar()
     {
         if (Interlocked.Exchange(ref _iniciado, 1) == 1) return;
+
+        // camera.capture — Fotos huérfanas: el contenido tiene los ids de las sueltas sólo en la memoria de la página, así
+        // que las que quedaron de antes de este arranque ya no tienen quién las nombre. Las adjuntadas a una fila no se tocan.
+        var arranque = DateTimeOffset.UtcNow;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var borradas = fotos.LimpiarSueltas(arranque);
+                if (borradas > 0) Bitacora.Log($"cámara: {borradas} foto(s) sin usar de antes de este arranque, borradas");
+            }
+            catch (Exception ex) { Bitacora.Error("cámara: limpieza de fotos sueltas", ex); }
+        });
 
         // Reconexión automática (borrador §7 «al volver EnLinea»): al pasar de sin servidor a con servidor, la pasada
         // sale ya y sin esperar el backoff de cada fila. Ese backoff era por una falla de red que el monitor acaba de
@@ -153,7 +172,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
             }
         }
 
-        var (resultado, detalle) = await receptor.EnviarAsync(fila, token, ct);
+        var (resultado, detalle) = await EnviarConSusFotosAsync(fila, token, ct);
         fila.Intentos++;
         fila.UltimoError = resultado == ResultadoDeEnvio.Aceptada ? null : detalle;
 
@@ -175,6 +194,23 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         await db.ActualizarFilaAsync(fila, ct);
         Bitacora.Log($"outbox: {fila.ClaveIdempotencia} intento {fila.Intentos} → {fila.Estado} ({detalle})");
         return resultado;
+    }
+
+    /// <summary>
+    /// camera.capture — Una respuesta con fotos (envio.fotos) sale con la regla de Core/Outbox/EnvioConFotos.cs; el
+    /// resto de las filas, igual que siempre.
+    /// </summary>
+    private async Task<(ResultadoDeEnvio Resultado, string Detalle)> EnviarConSusFotosAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
+    {
+        var ids = fila.Accion == ClienteDelReceptor.AccionCrearRespuesta ? EnvioConFotos.FotosDe(fila.Payload) : [];
+        if (ids.Count == 0) return await receptor.EnviarAsync(fila, token, ct);
+
+        var tramo = await EnvioConFotos.EnviarAsync(
+            fila.ClaveIdempotencia, ids, fotos,
+            async c => { var (r, d) = await receptor.EnviarAsync(fila, token, c); return new TramoDeEnvio(r, d); },
+            async (id, jpeg, c) => { var (r, d) = await receptor.EnviarFotoAsync(fila.ClaveIdempotencia, id, jpeg, token, c); return new TramoDeEnvio(r, d); },
+            ct);
+        return (tramo.Resultado, tramo.Detalle);
     }
 
     private async Task<(int Pendientes, int Rechazadas)> AvisarSiCambioAsync(CancellationToken ct)

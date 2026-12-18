@@ -7,7 +7,8 @@ namespace UICascaron.Shell.Catalogo;
 /// <see cref="CatalogoDeCapacidades"/>; acá está la implementación, la misma en Android e iOS (MAUI Essentials). Toda capacidad del dispositivo pasa por
 /// el puente: el contenido no usa API web del WebView que pidan permisos.
 ///
-/// Catálogo de la demo: sólo lo que el contenido usa y sin permisos de tiempo de ejecución. ACCESS_NETWORK_STATE es
+/// Catálogo de la demo: sólo lo que el contenido usa. El único permiso de tiempo de ejecución es el de la cámara
+/// (camera.capture), pedido en el uso por CamaraDelCascaron. ACCESS_NETWORK_STATE es
 /// un permiso «normal» (se concede al instalar) y está declarado en Platforms/Android/AndroidManifest.xml, que no
 /// declara nada más del catálogo (la compuerta lo compara, P8). En iOS, Platforms/iOS/Info.plist declara sólo
 /// NSFaceIDUsageDescription (auth.session), y la compuerta también lo compara.
@@ -29,11 +30,12 @@ public static class ImplementacionesDelCatalogo
 
     /// <summary>
     /// Folio 038 — Las entradas que se atienden con servicios del cascarón (estado de red, sesión) y no con una función
-    /// suelta: network.status → Red/AtencionDeRed.cs; auth.session → Auth/AtencionDeSesion.cs.
+    /// suelta: network.status → Red/AtencionDeRed.cs; auth.session → Auth/AtencionDeSesion.cs; camera.capture →
+    /// Catalogo/CamaraDelCascaron.cs (camera.capture y camera.discard).
     /// </summary>
     public static IReadOnlySet<string> AtendidasPorServicios { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        "network.status", "auth.session"
+        "network.status", "auth.session", "camera.capture"
     };
 
     /// <summary>¿Este binario implementa la entrada?</summary>

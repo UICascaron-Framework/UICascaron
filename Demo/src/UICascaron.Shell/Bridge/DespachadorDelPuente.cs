@@ -3,6 +3,7 @@ using UICascaron.Core.Auth;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Contracts.Encuestas;
 using UICascaron.Core.Contracts.Puente;
+using UICascaron.Core.Fotos;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Actualizacion;
 using UICascaron.Shell.Auth;
@@ -30,6 +31,8 @@ namespace UICascaron.Shell.Bridge;
 ///      (borrador §7: el cascarón evalúa; la interfaz sólo deshabilita el botón)
 ///
 /// Folio 038 — Los métodos de red y acciones los resuelve Red/AtencionDeRed.cs; los auth.*, Auth/AtencionDeSesion.cs.
+/// camera.capture — camera.* los resuelve Catalogo/CamaraDelCascaron.cs. Con la app bloqueada responden -32005 como
+/// cualquier método de datos (paso 6: no están en PuertaDelDesbloqueo).
 /// </summary>
 public sealed class DespachadorDelPuente(
     IDb db,
@@ -42,7 +45,9 @@ public sealed class DespachadorDelPuente(
     IGuardiaDeAcciones guardia,
     AtencionDeRed atencionDeRed,
     AtencionDeSesion atencionDeSesion,
-    AtencionDeAcciones atencionDeAcciones)
+    AtencionDeAcciones atencionDeAcciones,
+    CamaraDelCascaron camara,
+    AlmacenDeFotos fotos)
 {
     /// <summary>Colección de documentos donde quedan las respuestas de encuesta, junto a su fila del outbox.</summary>
     public const string ColeccionDeRespuestas = "respuestas";
@@ -91,6 +96,11 @@ public sealed class DespachadorDelPuente(
         catch (ConflictoDeVersionException ex)
         {
             return Responder(Fallo(id, CodigosDeError.ConflictoDeVersion, ex.Message));
+        }
+        catch (ExcepcionDeCapacidad ex)
+        {
+            // camera.capture — permiso negado (-32003) o sin cámara (-32002); el mensaje es para la persona.
+            return Responder(Fallo(id, ex.Codigo, ex.Message));
         }
         catch (ExcepcionDeAutenticacion ex)
         {
@@ -145,6 +155,7 @@ public sealed class DespachadorDelPuente(
         if (AtencionDeRed.Atiende(metodo)) return await atencionDeRed.ResolverAsync(metodo, p, CancellationToken.None);
         if (AtencionDeAcciones.Atiende(metodo)) return await atencionDeAcciones.ResolverAsync(metodo, p, CancellationToken.None);
         if (AtencionDeSesion.Atiende(metodo)) return await atencionDeSesion.ResolverAsync(metodo, p, CancellationToken.None);
+        if (CamaraDelCascaron.Atiende(metodo)) return await camara.ResolverAsync(metodo, p, CancellationToken.None);
 
         switch (metodo)
         {
@@ -204,6 +215,11 @@ public sealed class DespachadorDelPuente(
             }
 
             case "encuestas.enqueueRespuesta":
+                // camera.capture — Los ids van DENTRO del envío (envio.fotos): un parámetro nuevo, aunque sea opcional,
+                // cambia la forma del sobre y sería un mayor del puente (ClasificadorDeCambios). Al lado no se ignora en
+                // silencio: se rechaza, para que las fotos no queden sin enviar.
+                if (p.TryGetProperty("fotos", out _))
+                    throw new ArgumentException("«fotos» va dentro del envío (envio.fotos), no al lado.");
                 return await EncolarRespuestaAsync(p.GetProperty("envio"));
 
             case "outbox.status":
@@ -239,6 +255,9 @@ public sealed class DespachadorDelPuente(
         if (contenido.Version is { } activa && !activa.Equals(envio.VersionContenido))
             envio = envio with { VersionContenido = activa };
 
+        // camera.capture — Las fotos se adjuntan a la fila ANTES de guardarla: el sincronizador nunca ve la fila sin ellas.
+        await AdjuntarFotosAsync(envio);
+
         var payload = JsonDelContrato.Escribir(envio);
         var documento = new FilaDeDocumento
         {
@@ -269,6 +288,26 @@ public sealed class DespachadorDelPuente(
             await guardia.RefrescarAsync();   // T1-6: un «terminé» no puede pasar con esta fila recién encolada
         }
         return new { claveIdempotencia = envio.ClaveIdempotencia, encolada };
+    }
+
+    /// <summary>
+    /// camera.capture — Mueve las fotos de envio.fotos a la carpeta de la clave (AlmacenDeFotos.Asociar). Un id con otra
+    /// forma, o que no fue sacado o ya se descartó, es ParametrosInvalidos (-32602), salvo que la respuesta ya estuviera
+    /// encolada: entonces es un reintento del contenido y sus fotos pueden haberse enviado y borrado ya.
+    /// </summary>
+    private async Task AdjuntarFotosAsync(EnvioDeRespuesta envio)
+    {
+        if (envio.Fotos is not { Count: > 0 } ids) return;
+        foreach (var id in ids) IdDeFoto.Validar(id);
+        // Primero se mira y después se mueve: si falta una, no queda ninguna movida a una carpeta sin fila.
+        var faltan = ids.Where(id => !fotos.ExisteSuelta(id) && fotos.Estado(envio.ClaveIdempotencia, id) == EstadoDeLaFoto.Falta).ToList();
+        if (faltan.Count > 0)
+        {
+            if (await db.ObtenerDocumentoAsync(ColeccionDeRespuestas, envio.ClaveIdempotencia) is null)
+                throw new ArgumentException($"La foto {string.Join(", ", faltan)} no está en el teléfono (no se sacó o ya se descartó).");
+            Bitacora.Log($"outbox: {envio.ClaveIdempotencia} ya estaba; fotos que ya no están en el teléfono: {string.Join(", ", faltan)}");
+        }
+        fotos.Asociar(envio.ClaveIdempotencia, ids);
     }
 
     private static Documento ADocumento(FilaDeDocumento f)
