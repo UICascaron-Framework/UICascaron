@@ -2,6 +2,8 @@ using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using UICascaron.Core.Update;
+using UICascaron.Receptor.IngresoApi;
 
 namespace UICascaron.Receptor;
 
@@ -10,24 +12,36 @@ namespace UICascaron.Receptor;
 /// su JWKS (descubrimiento en {emisor}/.well-known/openid-configuration), con issuer, audiencia «fc-receptor» y
 /// vencimiento. La identidad del dueño es el claim «sub»; queda guardada con la respuesta (DISENO §5).
 ///
-/// Opciones (sin --oidc-emisor el receptor acepta sin token, como en A1–A3):
-///   --oidc-emisor    https://203.0.113.10:8443/realms/fc-demo
+/// Opciones (sin ninguna, el receptor acepta sin token, como en A1–A3; las dos son excluyentes):
+///   --ingreso-api    salida/cuentas.json                  ADR-0002, pieza B: el receptor ES la API del producto y emite
+///                                                         su propio token (IngresoApi/IngresoApiDelReceptor.cs)
+///   --oidc-emisor    https://emisor.example/realms/demo   -p:FcIngreso=Oidc: valida el JWT del emisor (sin verificar en la demo)
 ///   --oidc-audiencia fc-receptor                          (por defecto)
 ///   --oidc-ca        claves/tls/ca_demo_tls.crt           CA con la que se confía en el TLS del emisor
 ///
 /// Qué exige token: POST /respuestas (lo que envía el outbox) y, desde el corrector E03, GET /respuestas y
-/// GET /respuestas/{clave}, que muestran sólo las del «sub» del token. /salud y el canal estático (índice firmado, P2)
-/// quedan libres. El operador lee el almacén en disco («guion.sh respuestas»).
+/// GET /respuestas/{clave}, que muestran sólo las del «sub» del token (con --ingreso-api, el id de la cuenta). /salud y
+/// el canal estático (índice firmado, P2) quedan libres. El operador lee el almacén en disco («guion.sh respuestas»).
 /// </summary>
 internal static class AutenticacionDelReceptor
 {
     /// <summary>Nombre de la política que exige un token válido (la usa RecepcionDeRespuestas).</summary>
     public const string Politica = "token-del-emisor";
 
-    /// <summary>Registra la autenticación si hay --oidc-emisor. Devuelve si quedó activada.</summary>
-    public static bool Configurar(WebApplicationBuilder builder)
+    /// <summary>Registra la autenticación si hay --ingreso-api o --oidc-emisor. Devuelve si quedó activada.</summary>
+    public static bool Configurar(WebApplicationBuilder builder, IReloj reloj)
     {
         var emisor = builder.Configuration["oidc-emisor"];
+        var cuentas = builder.Configuration["ingreso-api"];
+        if (!string.IsNullOrEmpty(emisor) && !string.IsNullOrEmpty(cuentas))
+            throw new InvalidOperationException("--ingreso-api y --oidc-emisor son excluyentes: el receptor emite su propio token o valida el de un emisor, no los dos.");
+        if (!string.IsNullOrEmpty(cuentas))
+        {
+            IngresoApiDelReceptor.Configurar(builder, cuentas, reloj);
+            builder.Services.AddAuthorizationBuilder()
+                .AddPolicy(Politica, p => p.AddAuthenticationSchemes(IngresoApiDelReceptor.Esquema).RequireAuthenticatedUser().RequireClaim("sub"));
+            return true;
+        }
         if (string.IsNullOrEmpty(emisor)) return false;
         var audiencia = builder.Configuration["oidc-audiencia"] is { Length: > 0 } a ? a : "fc-receptor";
         var ca = builder.Configuration["oidc-ca"];
@@ -77,6 +91,11 @@ internal static class AutenticacionDelReceptor
         if (!activada) return;
         app.UseAuthentication();
         app.UseAuthorization();
+        if (app.Services.GetService<SesionesDelReceptor>() is { } sesiones)
+        {
+            IngresoApiDelReceptor.Mapear(app, sesiones);
+            return;
+        }
         app.Logger.LogInformation("receptor: POST /respuestas exige un token de {Emisor} (audiencia {Audiencia})",
             app.Configuration["oidc-emisor"], app.Configuration["oidc-audiencia"] is { Length: > 0 } a ? a : "fc-receptor");
     }

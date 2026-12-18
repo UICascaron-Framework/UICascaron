@@ -24,7 +24,7 @@ namespace UICascaron.Receptor;
 /// </summary>
 internal static class RecepcionDeRespuestas
 {
-    /// <param name="conAutenticacion">Folio 038 — con --oidc-emisor, POST /respuestas exige un token válido (401 si no) y
+    /// <param name="conAutenticacion">Con --ingreso-api (ADR-0002) o --oidc-emisor, POST /respuestas exige un token válido (401 si no) y
     /// guarda el «sub» como dueño de la respuesta (P4).</param>
     public static void Mapear(WebApplication app, AlmacenDeRespuestas almacen, RegistroDeDefiniciones registro, IReloj reloj, bool conAutenticacion = false)
     {
@@ -114,7 +114,7 @@ internal static class RecepcionDeRespuestas
 
         if (conAutenticacion) recepcion.RequireAuthorization(AutenticacionDelReceptor.Politica);
 
-        // Corrector E03 — Con --oidc-emisor, GET /respuestas* exige token y muestra sólo las respuestas de ese «sub»
+        // Corrector E03 — Con autenticación (--ingreso-api o --oidc-emisor), GET /respuestas* exige token y muestra sólo las respuestas de ese «sub»
         // (clave, versión y valores ajenos daban lo necesario para pisarlas). El operador lee el almacén
         // (salida/receptor/respuestas.json; «guion.sh respuestas» lo hace así en modo Oidc).
         var listado = app.MapGet("/respuestas", (HttpContext http) =>
