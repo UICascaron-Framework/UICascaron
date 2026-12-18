@@ -7,9 +7,9 @@ status: borrador
 origin: ia-generated
 confidence: media
 owner: UICascaron
-last_review: 2026-12-15
+last_review: 2026-12-18
 audience: [humano, agente]
-traces: [FC-GUIA-LIBRO, FC-ADR-0001, FC-ADR-0002]
+traces: [FC-GUIA-LIBRO, FC-ADR-0001, FC-ADR-0002, FC-ADR-0003]
 ---
 
 # Decisiones de UICascaron
@@ -23,3 +23,4 @@ decisión cambia, se agrega un ADR nuevo que la sustituye.
 |---|---|---|---|
 | [ADR-0001](ADR-0001-Contenedor-Nativo.md) | «Contenedor nativo» (*native shell*) reemplaza al coloquial «cascarón» | Aceptado | 2026-11-02 |
 | [ADR-0002](ADR-0002-Autenticacion-Por-Piezas.md) | La autenticación se arma con piezas opcionales: desbloqueo con la seguridad del sistema, ingreso con cuenta (ninguno, contra la API del producto u OIDC en teoría) y, como ideas, el manejador de cuentas y la doble autenticación del sistema | Aceptado | 2026-12-15 |
+| [ADR-0003](ADR-0003-Estilo-Por-Defecto-Y-Reemplazable.md) | El estilo de la propuesta de diseño móvil del PO (#699) es el estilo por defecto; los nombres de `tokens.json` son el contrato, y un producto lo reemplaza con su propio `tokens.json` al compilar (contenido y contenedor nativo), con los pisos de contraste verificados | Aceptado | 2026-12-18 |
