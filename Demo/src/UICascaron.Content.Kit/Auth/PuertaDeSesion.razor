@@ -19,6 +19,8 @@
                                                sistema: «Desbloqueá la app con la seguridad del teléfono»)
       Activa                                 → la página; «Bloquear» (auth.lock) si el desbloqueo está activado; si el
                                                desbloqueo no está disponible y el cascarón dice por qué, el aviso, una vez
+                                               (la barra con el usuario, «Bloquear» y «Cerrar sesión» se puede dejar
+                                               para una sola página: ConBarraDeSesion)
       Vencida, Revocada                      → la página MÁS una banda de reingreso: se sigue trabajando local (P4)
 
     En la app, el cascarón además pone sus pantallas propias de ingreso y desbloqueo encima (Shell/Auth/*.xaml); esta
@@ -65,7 +67,7 @@ else
                         <h1 class="fc-puerta__titulo" id="puerta-titulo">Ingresá con tu cuenta</h1>
                         @if (SesionDelUsuario.UsaFormulario)
                         {
-                            <p class="fc-puerta__subtitulo">Usá el usuario y la clave que te dio el municipio.</p>
+                            <p class="fc-puerta__subtitulo">Usá el usuario y la clave que te dieron para esta app.</p>
                         }
                         else
                         {
@@ -145,32 +147,35 @@ else
 
         default:
             @* Activa, Vencida o Revocada: hay entrada abierta, se trabaja. *@
-            <div class="fc-sesion" data-testid="sesion">
-                <span class="fc-sesion__quien">
-                    <span class="fc-sesion__avatar" aria-hidden="true">@Icono(SvgPersona)</span>
-                    <span class="fc-sesion__etiqueta">sesión:</span>
-                    <span class="fc-sesion__usuario" data-testid="sesion-usuario">@Sesion.Usuario</span>
-                </span>
-                @if (_confirmandoCierre)
-                {
-                    <span class="fc-sesion__confirmar">Lo pendiente se conserva y sale cuando vuelvas a ingresar con esta cuenta.</span>
-                    <button type="button" class="fc-boton fc-boton--fila fc-boton--peligro" data-testid="sesion-cerrar-confirmar"
-                            disabled="@SesionDelUsuario.Ocupada" @onclick="CerrarAsync">Cerrar sesión</button>
-                    <button type="button" class="fc-boton fc-boton--fila" @onclick="() => _confirmandoCierre = false">Cancelar</button>
-                }
-                else
-                {
-                    @* «Bloquear» sólo con el desbloqueo ACTIVADO: sin el desbloqueo activado el cascarón rechaza auth.lock. Lo encontró la CI de navegador. *@
-                    @if (Sesion.Estado == EstadoDeSesion.Activa && Sesion.DesbloqueoLocal == DesbloqueoLocal.Activado && SesionDelUsuario.PuedeBloquear)
+            @if (ConBarraDeSesion)
+            {
+                <div class="fc-sesion" data-testid="sesion">
+                    <span class="fc-sesion__quien">
+                        <span class="fc-sesion__avatar" aria-hidden="true">@Icono(SvgPersona)</span>
+                        <span class="fc-sesion__etiqueta">sesión:</span>
+                        <span class="fc-sesion__usuario" data-testid="sesion-usuario">@Sesion.Usuario</span>
+                    </span>
+                    @if (_confirmandoCierre)
                     {
-                        @* Bloquear ya, al lado de «Cerrar sesión». La activación del desbloqueo es del cascarón (pieza A). *@
-                        <button type="button" class="fc-boton fc-boton--fila" data-testid="sesion-bloquear"
-                                disabled="@SesionDelUsuario.Ocupada" @onclick="SesionDelUsuario.BloquearAsync"><span class="fc-boton__icono" aria-hidden="true">@Icono(SvgCandado)</span><span>Bloquear</span></button>
+                        <span class="fc-sesion__confirmar">Lo pendiente se conserva y sale cuando vuelvas a ingresar con esta cuenta.</span>
+                        <button type="button" class="fc-boton fc-boton--fila fc-boton--peligro" data-testid="sesion-cerrar-confirmar"
+                                disabled="@SesionDelUsuario.Ocupada" @onclick="CerrarAsync">Cerrar sesión</button>
+                        <button type="button" class="fc-boton fc-boton--fila" @onclick="() => _confirmandoCierre = false">Cancelar</button>
                     }
-                    <button type="button" class="fc-boton fc-boton--fila" data-testid="sesion-cerrar"
-                            @onclick="() => _confirmandoCierre = true"><span class="fc-boton__icono" aria-hidden="true">@Icono(SvgSalir)</span><span>Cerrar sesión</span></button>
-                }
-            </div>
+                    else
+                    {
+                        @* «Bloquear» sólo con el desbloqueo ACTIVADO: sin el desbloqueo activado el cascarón rechaza auth.lock. Lo encontró la CI de navegador. *@
+                        @if (Sesion.Estado == EstadoDeSesion.Activa && Sesion.DesbloqueoLocal == DesbloqueoLocal.Activado && SesionDelUsuario.PuedeBloquear)
+                        {
+                            @* Bloquear ya, al lado de «Cerrar sesión». La activación del desbloqueo es del cascarón (pieza A). *@
+                            <button type="button" class="fc-boton fc-boton--fila" data-testid="sesion-bloquear"
+                                    disabled="@SesionDelUsuario.Ocupada" @onclick="SesionDelUsuario.BloquearAsync"><span class="fc-boton__icono" aria-hidden="true">@Icono(SvgCandado)</span><span>Bloquear</span></button>
+                        }
+                        <button type="button" class="fc-boton fc-boton--fila" data-testid="sesion-cerrar"
+                                @onclick="() => _confirmandoCierre = true"><span class="fc-boton__icono" aria-hidden="true">@Icono(SvgSalir)</span><span>Cerrar sesión</span></button>
+                    }
+                </div>
+            }
 
             @if (Sesion.Estado is EstadoDeSesion.Vencida or EstadoDeSesion.Revocada)
             {
@@ -210,6 +215,12 @@ else
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// false: no se dibuja la barra de sesión (usuario, «Bloquear», «Cerrar sesión»). El marco la deja en una sola
+    /// página y su menú lleva a ella; la banda de reingreso y los avisos de la sesión se muestran igual.
+    /// </summary>
+    [Parameter] public bool ConBarraDeSesion { get; set; } = true;
 
     private bool _confirmandoCierre;
 

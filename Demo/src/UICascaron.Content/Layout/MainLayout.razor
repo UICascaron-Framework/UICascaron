@@ -1,27 +1,91 @@
 @inherits LayoutComponentBase
 @implements IDisposable
+@using UICascaron.Core.Auth
 @inject BridgeSession Sesion
+@inject SesionDelContenido SesionDelUsuario
+@inject NavigationManager Navegacion
 @*
-    Marco de todas las páginas: cabecera, navegación y una línea de estado (red y outbox).
+    Marco de todas las páginas, con el diseño móvil de la propuesta del PO (#699): una sola barra superior (marca,
+    versión del contenido, estado y menú ⋮), la página, y la navegación abajo (riel a la izquierda desde 600 px).
 
     Antes de mostrar una página espera el handshake con el cascarón. Si no hay puente o es incompatible,
     lo dice en lugar de mostrar pantallas que no podrían guardar nada.
 
-    Folio 038 — Con el puente listo: el aviso permanente de red (Red/AvisoDeRed.razor) arriba de todo, y la página
+    Folio 038 — Con el puente listo: el aviso permanente de red (Red/AvisoDeRed.razor) arriba de la página, y la página
     dentro de la puerta de sesión (Auth/PuertaDeSesion.razor), que muestra ingreso o desbloqueo cuando hace falta.
+
+    Estado en la barra: el chip de red y la cuenta de lo pendiente en color neutro; el rojo queda para lo rechazado,
+    que se ve siempre. Tocando el chip se abre el detalle de envíos con «Enviar ahora»; arranca abierto si hay algo
+    pendiente o rechazado, y si la persona lo cierra queda cerrado.
+
+    Menú ⋮: no repite acciones. Lleva a Inicio, donde están las versiones y la barra de sesión de PuertaDeSesion
+    («Bloquear», «Cerrar sesión» con su confirmación); en las demás páginas esa barra no se dibuja.
 *@
 
 <header class="fc-cabecera @ClaseDeVariante">
+    <span class="fc-cabecera__emblema" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg></span>
     <div class="fc-cabecera__marca">
         <span class="fc-cabecera__titulo">@ContentInfo.NombreDeLaApp</span>
         <span class="fc-cabecera__version" data-testid="version-contenido">contenido @ContentInfo.Version</span>
     </div>
-    <nav class="fc-nav">
-        <NavLink class="fc-nav__enlace" href="" Match="NavLinkMatch.All">Inicio</NavLink>
-        <NavLink class="fc-nav__enlace" href="formulario">Formulario</NavLink>
-        <NavLink class="fc-nav__enlace" href="actas">Actas</NavLink>
-    </nav>
+    @if (Sesion.Estado == EstadoDelPuente.Listo)
+    {
+        <div class="fc-estado" data-testid="linea-de-estado">
+            @if (Sesion.Outbox is { } outbox)
+            {
+                <button type="button" class="fc-estado__boton" aria-expanded="@(DetalleAbierto ? "true" : "false")" aria-controls="fc-detalle-envios"
+                        data-testid="estado-detalle" @onclick="AlternarDetalle">
+                    @* P12 — «network.status» es opcional: si el cascarón no la trae, el chip de red no se muestra (Red/IndicadorDeRed). *@
+                    <IndicadorDeRed />
+                    <span class="fc-chip fc-chip--neutro" data-testid="estado-outbox">Por enviar: @outbox.Pendientes</span>
+                    <span class="fc-estado__flecha" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
+                </button>
+                @if (outbox.Rechazadas > 0)
+                {
+                    <span class="fc-chip fc-chip--error" data-testid="estado-rechazadas">Rechazadas: @outbox.Rechazadas</span>
+                }
+            }
+            else
+            {
+                <IndicadorDeRed />
+            }
+        </div>
+        <details class="fc-menu" @key="_vueltaDelMenu">
+            <summary class="fc-menu__boton" aria-label="Más opciones" data-testid="menu-mas">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
+            </summary>
+            <div class="fc-menu__panel">
+                <a href="" class="fc-menu__opcion" data-testid="menu-versiones" @onclick="CerrarMenu">Versiones</a>
+                @if (UsuarioDeLaSesion is { } usuario)
+                {
+                    <a href="" class="fc-menu__opcion" data-testid="menu-sesion" @onclick="CerrarMenu">
+                        <span>Sesión: @usuario</span>
+                        <span class="fc-menu__detalle">Bloquear o cerrar sesión, en Inicio</span>
+                    </a>
+                }
+            </div>
+        </details>
+    }
 </header>
+
+@if (Sesion.Estado == EstadoDelPuente.Listo && Sesion.Outbox is { } envios)
+{
+    <section id="fc-detalle-envios" class="fc-envios" data-testid="detalle-envios" hidden="@(!DetalleAbierto)">
+        @if (envios.Pendientes > 0)
+        {
+            @* Folio 038 — «Enviar ahora» (SoloEnLinea): deshabilitado con motivo sin servidor (Red/EnviarAhora). *@
+            <EnviarAhora />
+        }
+        else if (envios.Rechazadas == 0)
+        {
+            <p class="fc-nota" data-testid="todo-enviado">Todo enviado: no queda nada por enviar.</p>
+        }
+        @if (envios.Rechazadas > 0)
+        {
+            <p class="fc-nota fc-envios__rechazadas">@(envios.Rechazadas == 1 ? "1 registro no se envió: el servidor lo rechazó." : $"{envios.Rechazadas} registros no se enviaron: el servidor los rechazó.")</p>
+        }
+    </section>
+}
 
 <main class="fc-principal">
     @switch (Sesion.Estado)
@@ -44,39 +108,41 @@
 
         default:
             <AvisoDeRed />
-            <PuertaDeSesion>@Body</PuertaDeSesion>
+            <PuertaDeSesion ConBarraDeSesion="@EsInicio">@Body</PuertaDeSesion>
             break;
     }
 </main>
 
-@if (Sesion.Estado == EstadoDelPuente.Listo)
-{
-    <footer class="fc-estado" data-testid="linea-de-estado">
-        @* P12 — «network.status» es opcional: si el cascarón no la trae, el indicador no se muestra (Red/IndicadorDeRed). *@
-        <IndicadorDeRed />
-        @if (Sesion.Outbox is { } outbox)
-        {
-            <span class="fc-chip" data-testid="estado-outbox">Por enviar: @outbox.Pendientes</span>
-            @* Folio 038 — «Enviar ahora» (SoloEnLinea): deshabilitado con motivo sin servidor (Red/EnviarAhora). *@
-            @if (outbox.Pendientes > 0)
-            {
-                <EnviarAhora />
-            }
-            @if (outbox.Rechazadas > 0)
-            {
-                <span class="fc-chip fc-chip--error">Rechazadas: @outbox.Rechazadas</span>
-            }
-        }
-    </footer>
-}
+@* Navegación inferior (riel desde 600 px). La activa la marca NavLink con «active» y aria-current="page". *@
+<nav class="fc-nav" aria-label="Secciones">
+    <NavLink class="fc-nav__enlace" href="" Match="NavLinkMatch.All"><span class="fc-nav__icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" /></svg></span><span class="fc-nav__texto">Inicio</span></NavLink>
+    <NavLink class="fc-nav__enlace" href="formulario"><span class="fc-nav__icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z" /><path d="M9 12h7M9 16h5" /></svg></span><span class="fc-nav__texto">Formulario</span></NavLink>
+    <NavLink class="fc-nav__enlace" href="actas"><span class="fc-nav__icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v4H4zM5 9v10h14V9M10 13h4" /></svg></span><span class="fc-nav__texto">Actas</span></NavLink>
+</nav>
 
 @code {
     // El cambio visible de la v2 de la demo: otro color de cabecera (y la tarjeta de novedades del Inicio).
     private static string ClaseDeVariante => VarianteDeLaPoc.ConNovedades ? "fc-cabecera--novedades" : "";
 
+    // null: la persona no tocó el chip y el detalle sigue a la cuenta; si lo abre o lo cierra, queda como lo dejó.
+    private bool? _detalleElegido;
+
+    // Cambia en cada navegación: el menú ⋮ se vuelve a crear y queda cerrado.
+    private int _vueltaDelMenu;
+
+    private bool DetalleAbierto => _detalleElegido ?? Sesion.Outbox is { } o && (o.Pendientes > 0 || o.Rechazadas > 0);
+
+    private bool EsInicio => Navegacion.ToBaseRelativePath(Navegacion.Uri).Split('?', '#')[0].Length == 0;
+
+    // Con una cuenta abierta (la barra de sesión de PuertaDeSesion), el usuario para el menú ⋮.
+    private string? UsuarioDeLaSesion => SesionDelUsuario.Sesion is { } s && s.Modo != ModoDeSesion.Dispositivo
+        && s.Estado is EstadoDeSesion.Activa or EstadoDeSesion.Vencida or EstadoDeSesion.Revocada ? s.Usuario ?? "" : null;
+
     protected override async Task OnInitializedAsync()
     {
         Sesion.Cambio += AlCambiar;
+        SesionDelUsuario.Cambio += AlCambiar;
+        Navegacion.LocationChanged += AlNavegar;
         await Sesion.IniciarAsync();
     }
 
@@ -87,7 +153,22 @@
         if (Sesion.Estado != EstadoDelPuente.Conectando) await Sesion.AvisarListoAsync();
     }
 
+    private void AlternarDetalle() => _detalleElegido = !DetalleAbierto;
+
+    private void CerrarMenu() => _vueltaDelMenu++;
+
     private void AlCambiar() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Sesion.Cambio -= AlCambiar;
+    private void AlNavegar(object? remitente, LocationChangedEventArgs e)
+    {
+        _vueltaDelMenu++;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Sesion.Cambio -= AlCambiar;
+        SesionDelUsuario.Cambio -= AlCambiar;
+        Navegacion.LocationChanged -= AlNavegar;
+    }
 }

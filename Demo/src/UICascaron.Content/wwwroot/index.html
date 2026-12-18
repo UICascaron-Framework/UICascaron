@@ -3,7 +3,9 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: la vista llena la pantalla del teléfono; los rellenos con env(safe-area-inset-*) de app.css
+         apartan la barra y las pestañas de los bordes y de la barra de gestos. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- P3 — CSP del dictamen: sólo el origen local; WebAssembly sin eval de JS ('wasm-unsafe-eval');
          connect-src acotado al origen local (la red del contenido pasa por el puente, no por fetch);
          sin plugins. No hay 'unsafe-inline': ni scripts ni estilos en línea en este archivo ni en las
@@ -20,6 +22,8 @@
     <link rel="stylesheet" href="css/app.css" />
     <script src="_framework/hybridwebview.js"></script>
     <script src="_content/UICascaron.Content.Kit/js/puente.js"></script>
+    <!-- El teclado en pantalla oculta las pestañas de abajo (js/teclado.js, del mismo origen por la CSP). -->
+    <script src="js/teclado.js"></script>
 </head>
 
 <body>

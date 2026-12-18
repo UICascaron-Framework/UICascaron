@@ -8,18 +8,22 @@
     Mientras no se esté en línea es una banda llamativa con el texto del cascarón («motivo»), y se queda MIENTRAS DURE:
     no es un toast. Al reconectar (el cascarón reintenta solo, DISENO §2.3) pasa a una línea discreta «En línea».
     data-testid «aviso-red», con data-estado = el estado del puente (sinRed, redSinServidor, enLinea, enLineaMedida).
+
+    La región viva (role="status") se dibuja siempre, vacía hasta que hay estado: una región que nace con el texto
+    adentro no se anuncia. El aviso se llena dentro de ella.
 *@
-@if (RedDelContenido.Estado is { } estado)
-{
-    <section class="fc-aviso-red fc-aviso-red--@Clase(estado)" data-testid="aviso-red" data-estado="@EnElPuente(estado)"
-             role="status" aria-live="polite">
-        <strong class="fc-aviso-red__titulo">@Titulo(estado)</strong>
-        @if (estado is EstadoDeRed.SinRed or EstadoDeRed.RedSinServidor && RedDelContenido.Red?.Motivo is { Length: > 0 } motivo)
-        {
-            <span class="fc-aviso-red__motivo" data-testid="aviso-red-motivo">@motivo</span>
-        }
-    </section>
-}
+<div class="fc-aviso-red-region" role="status" aria-live="polite" data-testid="aviso-red-region">
+    @if (RedDelContenido.Estado is { } estado)
+    {
+        <div class="fc-aviso-red fc-aviso-red--@Clase(estado)" data-testid="aviso-red" data-estado="@EnElPuente(estado)">
+            <strong class="fc-aviso-red__titulo">@Titulo(estado)</strong>
+            @if (estado is EstadoDeRed.SinRed or EstadoDeRed.RedSinServidor && RedDelContenido.Red?.Motivo is { Length: > 0 } motivo)
+            {
+                <span class="fc-aviso-red__motivo" data-testid="aviso-red-motivo">@motivo</span>
+            }
+        </div>
+    }
+</div>
 
 @code {
     protected override async Task OnInitializedAsync()

@@ -177,8 +177,8 @@ try {
 
         // Evento network.changed desde el cascarón (simulado).
         await sim(p, () => window.puenteSimulado.cambiarRed(false));
-        await p.waitForSelector('[data-testid=estado-red]:has-text("Sin red")');
-        comprobar(true, 'Formulario: el evento network.changed cambia el estado a «Sin red»');
+        await p.waitForSelector('[data-testid=estado-red]:has-text("Sin conexión")');
+        comprobar(true, 'Formulario: el evento network.changed cambia el chip de red a «Sin conexión»');
         comprobar(p.csp.length === 0 && p.errores.length === 0, 'Formulario: sin errores de consola ni CSP');
         await capturar(p, '04-encuesta-registrada', 'Formulario registrado con la definición v1, encolada por encuestas.enqueueRespuesta; red cortada por evento.',
             `Comprobado: fila del outbox con encuestaId=poc-formulario, versionDefinicion=1, versionContenido=1.0.0 y clave ${fila?.claveIdempotencia}; eventos outbox.changed y network.changed.`);
@@ -256,6 +256,9 @@ try {
         comprobar(await texto(p, 'inicio-version-contenido') === '1.1.0', 'v2: Inicio muestra contenido 1.1.0');
         await p.waitForSelector('[data-testid=novedades-notas]');
         comprobar(true, 'v2: tarjeta de novedades con la cuenta de notas');
+        const barra = await p.locator('header.fc-cabecera').evaluate(e => ({ novedades: e.classList.contains('fc-cabecera--novedades'), fondo: getComputedStyle(e).backgroundColor }));
+        comprobar(barra.novedades && barra.fondo !== 'rgb(255, 255, 255)' && barra.fondo !== 'rgba(0, 0, 0, 0)',
+            `v2: la barra superior cambia de color (fc-cabecera--novedades, fondo ${barra.fondo})`);
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         comprobar(await sim(p, () => window.puenteSimulado.listo()) === '1.1.0', 'v2: avisó Listo(1.1.0)');
         comprobar(p.csp.length === 0 && p.errores.length === 0, 'v2: sin errores de consola ni CSP');
@@ -326,6 +329,75 @@ try {
         p = await abrir(V1, 'actas?reiniciar=1&red=0&plan=vencido');
         await p.waitForSelector('[data-testid=cartel-solo-consulta]');
         comprobar((await motivo(p, 'actas.altaConPlan')).includes('vencieron'), 'Actas: con el plan vencido, «según el plan» bloqueado con «vencieron»');
+        await p.context().close();
+    }
+
+    // 10. Estado en la barra y menú ⋮ (propuesta del PO #699, M3 y M4): la cuenta de lo pendiente en el chip neutro;
+    // el detalle de envíos se abre tocando el chip; «Todo enviado» sólo con 0 pendientes y 0 rechazadas;
+    // «Rechazadas: N» a la vista y el detalle abierto. ?rechazadas=N hace que el simulador informe N rechazadas.
+    {
+        let p = await abrir(V1, 'formulario?reiniciar=1&definicion=1');
+        await p.waitForSelector('[data-testid=estado-outbox]:has-text("Por enviar: 0")');
+        const chip = p.locator('[data-testid=estado-detalle]');
+        comprobar(await chip.getAttribute('aria-expanded') === 'false' && !(await p.locator('[data-testid=detalle-envios]').isVisible()),
+            'Estado: sin pendientes ni rechazadas el detalle de envíos arranca cerrado');
+        comprobar(await p.locator('[data-testid=estado-outbox]').evaluate(e => e.classList.contains('fc-chip--neutro')),
+            'Estado: «Por enviar» va en el chip neutro (el rojo queda para lo rechazado)');
+        await chip.click();
+        await p.waitForSelector('[data-testid=todo-enviado]');
+        comprobar(await chip.getAttribute('aria-expanded') === 'true' && !(await hay(p, 'boton-enviar-ahora')),
+            'Estado: tocando el chip se abre el detalle: «Todo enviado» (0 y 0) y sin «Enviar ahora»');
+        await capturar(p, '40-estado-detalle-abierto', 'Formulario con el detalle de envíos abierto desde el chip de la barra: «Todo enviado», sin pendientes ni rechazadas.',
+            'Comprobado: estado-detalle aria-expanded=true, todo-enviado visible, sin boton-enviar-ahora.');
+        await chip.click();
+        comprobar(await chip.getAttribute('aria-expanded') === 'false' && !(await p.locator('[data-testid=detalle-envios]').isVisible()),
+            'Estado: tocando otra vez el chip se cierra el detalle');
+
+        // Menú ⋮: «Versiones» lleva a Inicio y el menú queda cerrado.
+        await p.click('[data-testid=menu-mas]');
+        await p.waitForSelector('[data-testid=menu-versiones]');
+        await capturar(p, '41-menu-abierto', 'Menú ⋮ abierto desde el formulario: «Versiones» (y, con una cuenta, «Sesión»), que llevan a Inicio.',
+            'Comprobado: menu-versiones visible al abrir menu-mas.');
+        await p.click('[data-testid=menu-versiones]');
+        await p.waitForSelector('[data-testid=inicio-version-contenido]');
+        comprobar(await p.waitForSelector('.fc-menu[open]', { state: 'detached', timeout: 5000 }).then(() => true, () => false),
+            'Menú ⋮: «Versiones» lleva a Inicio y el menú se cierra');
+        comprobar(p.csp.length === 0 && p.errores.length === 0, `Estado y menú: sin errores de consola ni CSP (${p.errores.join(' | ')})`);
+        await p.context().close();
+
+        p = await abrir(V1, '?reiniciar=1&definicion=1&rechazadas=2');
+        await p.waitForSelector('[data-testid=estado-rechazadas]');
+        comprobar((await texto(p, 'estado-rechazadas')).includes('Rechazadas: 2') && await p.locator('[data-testid=estado-rechazadas]').isVisible(),
+            'Estado: «Rechazadas: 2» a la vista en la barra');
+        comprobar(await p.locator('[data-testid=detalle-envios]').isVisible() && !(await hay(p, 'todo-enviado')),
+            'Estado: con rechazadas el detalle arranca abierto y no dice «Todo enviado»');
+        await capturar(p, '42-estado-rechazadas', 'Inicio con 2 envíos rechazados (simulador ?rechazadas=2): «Rechazadas: 2» en rojo en la barra y el detalle abierto.',
+            'Comprobado: estado-rechazadas «Rechazadas: 2» visible, detalle-envios visible, sin todo-enviado.');
+        await p.context().close();
+    }
+
+    // 11. Teclado en pantalla (js/teclado.js, M7): con el foco en un campo y la vista por debajo del 75 % del alto de
+    // referencia, <html data-teclado="abierto"> y sin pestañas; al volver, reaparecen. setViewportSize achica la vista de
+    // diseño y la visual a la vez: es el caso del WebView que se redimensiona con el teclado. No mide un teclado real.
+    {
+        const p = await abrir(V1, 'formulario?reiniciar=1&definicion=1');
+        await p.waitForSelector('[data-testid=paso-1]');
+        const espera = (condicion, ms = 5000) => p.waitForFunction(condicion, null, { timeout: ms }).then(() => true, () => false);
+        const navVisible = () => p.locator('nav.fc-nav').isVisible();
+        comprobar(await navVisible(), 'Teclado: con el teclado cerrado se ven las pestañas');
+        await p.focus('#pregunta-nombre');
+        await p.setViewportSize({ width: 412, height: 520 });
+        const abierto = await espera(() => document.documentElement.getAttribute('data-teclado') === 'abierto');
+        comprobar(abierto && !(await navVisible()), 'Teclado: foco en un campo y vista de 520 de 915 px (57 %): data-teclado=abierto y sin pestañas');
+        await capturar(p, '43-teclado-abierto', 'Formulario con el teclado simulado (vista de 412×520 con el foco en «Nombre»): sin pestañas abajo.',
+            'Comprobado: html[data-teclado=abierto] y nav.fc-nav oculta.');
+        await p.setViewportSize({ width: 412, height: 915 });
+        const cerrado = await espera(() => !document.documentElement.hasAttribute('data-teclado'));
+        comprobar(cerrado && await navVisible(), 'Teclado: al volver al alto completo se quita data-teclado y vuelven las pestañas');
+        await p.evaluate(() => document.activeElement && document.activeElement.blur());
+        await p.setViewportSize({ width: 412, height: 520 });
+        const sinFoco = !(await espera(() => document.documentElement.hasAttribute('data-teclado'), 1500));
+        comprobar(sinFoco && await navVisible(), 'Teclado: sin foco en un campo, una vista más baja no se toma por el teclado');
         await p.context().close();
     }
 } catch (e) {
@@ -565,6 +637,13 @@ try {
             'Comprobado: sesion-reingreso data-estado=vencida, encuesta-pendiente «…vuelvas a ingresar», puerta-reingresar visible.');
 
         // S6. Cerrar sesión: confirmación que dice que lo pendiente se conserva; pendientesConservados = 1.
+        // La barra de sesión está en Inicio: desde el formulario se llega por el menú ⋮ («Sesión: usuario»).
+        comprobar(!(await hay(p, 'sesion-cerrar')), 'Sesión: fuera de Inicio la barra de sesión no se dibuja (una sola barra arriba)');
+        await p.click('[data-testid=menu-mas]');
+        await p.click('[data-testid=menu-sesion]');
+        await p.waitForSelector('[data-testid=sesion-cerrar]');
+        comprobar(await p.waitForSelector('.fc-menu[open]', { state: 'detached', timeout: 5000 }).then(() => true, () => false),
+            'Sesión: el menú ⋮ lleva a Inicio, a la barra de sesión, y se cierra');
         await p.click('[data-testid=sesion-cerrar]');
         comprobar((await p.locator('.fc-sesion__confirmar').innerText()).includes('se conserva'), 'Sesión: la confirmación de cierre dice que lo pendiente se conserva');
         await p.click('[data-testid=sesion-cerrar-confirmar]');
@@ -670,6 +749,8 @@ try {
         await p.waitForSelector('[data-testid=resumen]');
         const pendientesApi = await sim(p, () => window.puenteSimulado.outbox().length);
         comprobar(pendientesApi === 1, `Ingreso Api: la encuesta registrada queda en el outbox (${pendientesApi})`);
+        await p.click('[data-testid=menu-mas]');
+        await p.click('[data-testid=menu-sesion]');
         await p.click('[data-testid=sesion-cerrar]');
         await p.click('[data-testid=sesion-cerrar-confirmar]');
         await p.waitForSelector('[data-testid=puerta][data-estado=sinCuenta]');
