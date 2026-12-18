@@ -9,6 +9,7 @@ namespace UICascaron.Core.Update;
 ///   puente ∈ compatibleConPuente
 ///   ∧ ∀ r ∈ requires: r.id ∈ catálogo ∧ versión(catálogo[r.id]) ∈ r.rango
 ///   ∧ motor ≥ mínimo
+///   ∧ ∀ p ∈ requisitos propios del cascarón: p.id ∈ requires ∧ piso(requires[p.id]) ≥ p.mínima   (ADR-0002 §3)
 ///
 /// Evalúa las tres dimensiones siempre, aunque la primera ya falle, para que el diagnóstico diga TODO lo que falta.
 /// <c>optional</c> no entra: lo resuelve el contenido con el handshake (P12).
@@ -16,6 +17,27 @@ namespace UICascaron.Core.Update;
 public sealed class PredicadoDeCompatibilidad : IPredicadoDeCompatibilidad
 {
     public ResultadoDeCompatibilidad Evaluar(ManifiestoContenido manifiesto, IEntornoDelCascaron entorno)
+    {
+        var motivos = MotivosDelContrato(manifiesto, entorno);
+
+        // El mínimo es el mayor entre lo que pide el paquete y el piso del producto (C-3 de E01): un paquete no puede
+        // pedir MENOS que 94. Si no se pudo leer la versión del WebView, no se activa: no se sabe si alcanza.
+        var minimo = Math.Max(manifiesto.Motor.AndroidWebView, ParametrosDeProducto.WebViewMinimo);
+        if (entorno.VersionMayorDelWebView is not int webView)
+            motivos.Add($"motor: no se pudo leer la versión del WebView (mínimo {minimo})");
+        else if (webView < minimo)
+            motivos.Add($"motor: WebView {webView} < mínimo {minimo}");
+
+        return new ResultadoDeCompatibilidad(motivos.Count == 0, motivos);
+    }
+
+    public ResultadoDeCompatibilidad EvaluarContrato(ManifiestoContenido manifiesto, IEntornoDelCascaron entorno)
+    {
+        var motivos = MotivosDelContrato(manifiesto, entorno);
+        return new ResultadoDeCompatibilidad(motivos.Count == 0, motivos);
+    }
+
+    private static List<string> MotivosDelContrato(ManifiestoContenido manifiesto, IEntornoDelCascaron entorno)
     {
         var motivos = new List<string>();
 
@@ -31,14 +53,19 @@ public sealed class PredicadoDeCompatibilidad : IPredicadoDeCompatibilidad
                 motivos.Add($"requires «{requisito.Id}»: versión {entrada.Version} fuera de {requisito.Rango}");
         }
 
-        // El mínimo es el mayor entre lo que pide el paquete y el piso del producto (C-3 de E01): un paquete no puede
-        // pedir MENOS que 94. Si no se pudo leer la versión del WebView, no se activa: no se sabe si alcanza.
-        var minimo = Math.Max(manifiesto.Motor.AndroidWebView, ParametrosDeProducto.WebViewMinimo);
-        if (entorno.VersionMayorDelWebView is not int webView)
-            motivos.Add($"motor: no se pudo leer la versión del WebView (mínimo {minimo})");
-        else if (webView < minimo)
-            motivos.Add($"motor: WebView {webView} < mínimo {minimo}");
+        // ADR-0002 §3 «El puente» — Con una pieza de autenticación nueva (hoy, el ingreso Api) el contenido tiene que
+        // declarar en requires la versión de la capacidad que sabe leer sus valores y estados nuevos: un contenido
+        // viejo, o uno que la tiene como optional, no se activa (los enums del puente son estrictos). El cascarón
+        // sigue con el contenido anterior que sí la declare.
+        foreach (var propio in entorno.RequisitosPropios)
+        {
+            var declarado = manifiesto.Capabilities.Requires.FirstOrDefault(r => string.Equals(r.Id, propio.Id, StringComparison.Ordinal));
+            if (declarado is null)
+                motivos.Add($"requires «{propio.Id}»: no está declarada y este cascarón exige {propio.Minima} o más ({propio.Motivo})");
+            else if (declarado.Rango.Piso < propio.Minima)
+                motivos.Add($"requires «{propio.Id}»: pide {declarado.Rango} y este cascarón exige {propio.Minima} o más ({propio.Motivo})");
+        }
 
-        return new ResultadoDeCompatibilidad(motivos.Count == 0, motivos);
+        return motivos;
     }
 }

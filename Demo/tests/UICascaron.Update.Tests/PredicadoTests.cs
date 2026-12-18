@@ -115,4 +115,65 @@ public class PredicadoTests
 
         Assert.That(resultado.Motivos, Has.Count.EqualTo(3));
     }
+
+    // --- ADR-0002 §3 «El puente»: lo que el cascarón exige por sus piezas de autenticación ----------------------
+
+    private void ConIngresoApi()
+    {
+        _entorno.RequisitosPropios = new Core.Auth.PiezasDeAutenticacion(Core.Auth.ModoDeSesion.Api).RequisitosDelContenido;
+        _entorno.Catalogo = CatalogoDeCapacidades.Entradas;
+    }
+
+    [Test]
+    [Description("Con el ingreso Api, un contenido que declara auth.session ≥2.0.0 en requires se activa")]
+    public void ConApi_RequiresAuthSession2_Compatible()
+    {
+        ConIngresoApi();
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), requires: [Requiere("auth.session", ">=2.0.0 <3.0.0")]));
+        Assert.That(resultado.EsCompatible, Is.True, string.Join("; ", resultado.Motivos));
+    }
+
+    [Test]
+    [Description("Con el ingreso Api, un contenido sin auth.session en requires no se activa, y el motivo lo dice")]
+    public void ConApi_SinAuthSessionEnRequires_Incompatible()
+    {
+        ConIngresoApi();
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0")));
+        Assert.Multiple(() =>
+        {
+            Assert.That(resultado.EsCompatible, Is.False);
+            Assert.That(resultado.Motivos, Has.Count.EqualTo(1));
+            Assert.That(string.Join("; ", resultado.Motivos), Does.Contain("auth.session").And.Contain("2.0.0"));
+        });
+    }
+
+    [Test]
+    [Description("optional no alcanza: el predicado no lo mira y un contenido 1.x no sabe leer el modo «api»")]
+    public void ConApi_AuthSessionSoloOptional_Incompatible()
+    {
+        ConIngresoApi();
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), optional: [Requiere("auth.session", ">=2.0.0 <3.0.0")]));
+        Assert.That(resultado.EsCompatible, Is.False);
+    }
+
+    [Test]
+    [Description("Un contenido 1.x que requiere auth.session <2.0.0 no se activa, y el motivo dice qué exige el cascarón")]
+    public void ConApi_RequiresAuthSession1_Incompatible()
+    {
+        ConIngresoApi();
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), requires: [Requiere("auth.session", ">=1.1.0 <2.0.0")]));
+        Assert.Multiple(() =>
+        {
+            Assert.That(resultado.EsCompatible, Is.False);
+            Assert.That(resultado.Motivos, Has.One.Contains("pide >=1.1.0 <2.0.0 y este cascarón exige 2.0.0 o más"));
+        });
+    }
+
+    [Test]
+    [Description("Sin pieza nueva (Ninguno u Oidc) el predicado queda como estaba: un contenido sin requires se activa")]
+    public void SinPiezaNueva_SinRequires_Compatible()
+    {
+        _entorno.RequisitosPropios = new Core.Auth.PiezasDeAutenticacion(Core.Auth.ModoDeSesion.Oidc).RequisitosDelContenido;
+        Assert.That(Evaluar(Paquetes.Manifiesto(V("1.0.0"))).EsCompatible, Is.True);
+    }
 }

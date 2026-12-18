@@ -248,6 +248,7 @@ public sealed class EntornoDePrueba : IEntornoDelCascaron
     public IReadOnlyList<EntradaDelCatalogo> Catalogo { get; set; } = CatalogoDeCapacidades.Entradas;
     public int? VersionMayorDelWebView { get; set; } = 120;
     public VersionSemantica VersionDelCascaron { get; set; } = VersionSemantica.Parse("1.0.0");
+    public IReadOnlyList<RequisitoDelCascaron> RequisitosPropios { get; set; } = [];
 }
 
 /// <summary>El servidor del canal: rutas → bytes. Puede «quedarse sin red» o cortar una descarga a la mitad.</summary>

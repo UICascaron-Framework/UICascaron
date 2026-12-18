@@ -22,7 +22,7 @@ decisión de este documento que ninguna fuente fija, con su motivo.
 6. [Contrato del puente 1.1.0](#6-contrato-del-puente-110)
 7. [Catálogo y manifiesto](#7-catálogo-y-manifiesto)
 8. [Reparto entre los constructores](#8-reparto-entre-los-constructores)
-9. [Emisor de ensayo: Keycloak en contenedor](#9-emisor-de-ensayo-keycloak-en-contenedor)
+9. [Ingreso Api con el receptor didáctico](#9-ingreso-api-con-el-receptor-didáctico)
 10. [Plan de pruebas](#10-plan-de-pruebas)
 11. [Lo que no entra y lo que no está verificado](#11-lo-que-no-entra-y-lo-que-no-está-verificado)
 12. [Correcciones del ensayo E03](#12-correcciones-del-ensayo-e03)
@@ -38,13 +38,14 @@ decisión de este documento que ninguna fuente fija, con su motivo.
 | Receptor | Acepta sin token | Con `--oidc-emisor`, exige un JWT del emisor validado contra su JWKS **[P4; arq: el receptor es el «servidor» del ensayo]** |
 | Puente | 1.0.0 | **1.1.0**: todo es MENOR (métodos, eventos y entrada de catálogo nuevos; campos opcionales nuevos) **[P3]** |
 | Puente, login tradicional | 1.1.0 | **1.2.0**: `auth.signInWithPassword`, `auth.lock`, `auth.session` 1.1.0 (MENOR) |
+| Puente, ingreso Api ([ADR-0002](../Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)) | 1.4.0 | **2.0.0**: `auth.session` 2.0.0 (MAYOR), `SesionInformada.modo` admite `"api"` |
 
 Lo que **no** cambia: el esquema de la base (C-1, `EsquemaDelCascaron.Version = 1`), el transporte del puente, el
 actualizador, el canal y su firma. **[arq]** Los datos de la sesión van a la tabla de configuración (§3.6): un cambio
 de esquema obligaría a decidir sobre el sobre de C-1, y el incremento no lo necesita.
 
-**Por qué dos modos.** **[arq]** Sin `-p:FcOidcAutoridad` el APK se comporta como en A3: `guion.sh demo`, la prueba de
-humo y el recorrido headless siguen valiendo sin Keycloak. El modo Oidc es el del folio 038. El catálogo es el mismo en
+**Por qué dos modos.** **[arq]** Con `FcIngreso=Ninguno` (por defecto) el APK se comporta como en A3: `guion.sh demo`, la prueba de
+humo y el recorrido headless siguen valiendo sin cuentas. El ingreso con cuenta es el del folio 038; hoy es `Api` u `Oidc` (ADR-0002). El catálogo es el mismo en
 los dos (es una constante del binario, P12): en modo Dispositivo `auth.status` informa `modo: dispositivo` y el
 contenido (contenido web, distribuido como paquete de actualización OTA firmado) no ofrece ingresar.
 
@@ -202,14 +203,14 @@ hasta que venza.
 prueba local (ingreso con la cuenta o desbloqueo). En frío nunca.
 
 `Vencida` vs `Revocada`: **[arq]** se distinguen localmente. `Vencida` = pasó `refresh_expires_in` (lo informa
-Keycloak) o el proceso arrancó sin refresh recuperable. `Revocada` = el emisor contestó `invalid_grant` antes del
+la API o el emisor) o el proceso arrancó sin refresh recuperable. `Revocada` = el emisor contestó `invalid_grant` antes del
 vencimiento conocido, o la clave del Keystore quedó invalidada. Los dos llevan al reingreso; el motivo que se muestra
 cambia.
 
 ### 3.3 Primer ingreso: OIDC code + PKCE en el navegador del sistema **[P4, RFC 8252, RFC 7636]**
 
 1. **Descubrimiento:** `GET {autoridad}/.well-known/openid-configuration` (D-07 = I1: cualquier emisor, nada de rutas
-   de Keycloak). Se guarda en memoria (`DescubrimientoOidc`).
+   propias de un producto). Se guarda en memoria (`DescubrimientoOidc`).
 2. **PKCE:** `code_verifier` de 32 bytes aleatorios en base64url (43 caracteres); `code_challenge` = base64url(SHA-256)
    con `S256`; `state` aleatorio (`FlujoOidc`).
 3. **Navegador del sistema:** `WebAuthenticator.Default.AuthenticateAsync(urlDeAutorizacion, redirect)` (MAUI
@@ -232,23 +233,19 @@ cambia.
 
 `auth.signIn` es la acción `sesion.ingresar`, `SoloEnLinea` (§4): sin servidor, el botón dice por qué.
 
-#### Variante first-party (por defecto desde 2026-10-30, `-p:FcModoDeIngreso=Formulario`)
+#### Ingreso `Api` (ADR-0002, `-p:FcIngreso=Api`)
 
-Pedido del PO: «login tradicional», con usuario y clave en un formulario propio de la app y sin navegador. El contenido
-manda la credencial **una vez** por `auth.signInWithPassword(usuario, clave)`. El contenedor nativo la canjea en el
-`token_endpoint` del descubrimiento (`FlujoOidc.CuerpoDelIngresoConClave`: `grant_type=password`, `client_id`,
-`username`, `password`, `scope`) y la descarta. La credencial no se registra en `Bitacora`, en excepciones ni en el
-despachador (que sólo anota el método), y no se persiste. Después del canje el camino es el mismo que el del navegador
-(`AdoptarIdentidadAsync`: identidad, dueño, tokens en memoria, `IngresoExitoso`). El contenido sigue sin ver tokens.
+**[ADR-0002]** El flujo de arriba es el de `Oidc`: compila y queda sin verificar, porque la demo ya no trae emisor. El
+ingreso que se ensaya es `Api`. El contenido dibuja su formulario y manda la credencial **una vez** por
+`auth.signInWithPassword(usuario, clave)`. El contenedor nativo hace `POST {api}/sesion/ingreso` contra la API del
+producto y descarta la clave. La credencial no se registra en `Bitacora`, en excepciones ni en el despachador (que sólo
+anota el método), y no se persiste. La API devuelve su token, la renovación y el identificador del usuario; el dueño de
+lo pendiente pasa a `api:{id}`. El contrato, las reglas del token y los errores están en
+[07 §2.4.1](../07-Red-Y-Autenticacion.md#241-el-ingreso-api).
 
-Para el login propio de una app first-party el estándar es el borrador IETF **OAuth 2.0 for First-Party Applications**
-(`draft-ietf-oauth-first-party-apps`). Define un endpoint de autorización por desafío que devuelve un code canjeable con
-PKCE y admite pasos extra como MFA. Keycloak no trae ese endpoint, así que el emisor de ensayo usa **ROPC** (RFC 6749
-§4.3). ROPC está desaconsejado por el BCP RFC 9700 §2.4 y se habilita (`directAccessGrantsEnabled`) **sólo** en
-`infra/keycloak/realm-fc-demo.json`. Límites del ensayo: no hay MFA, y la clave pasa por el WebView de un contenido que
-se actualiza OTA (lo atenúa la firma del canal). `invalid_grant` → «Usuario o clave incorrectos.»; otro código (por
-ejemplo `unauthorized_client` con el realm viejo) → «El emisor no permite el ingreso con clave para esta app.».
-`-p:FcModoDeIngreso=Navegador` vuelve al flujo de esta sección (Custom Tab).
+Ya no hay canje de clave contra un emisor OIDC: el RFC 9700 §2.4 lo prohíbe. Para producción, el capítulo 07 recomienda
+el borrador *OAuth 2.0 for First-Party Applications* o `Oidc` con doble factor. `auth.signInWithPassword` sin `Api`
+responde -32002.
 
 **La CA de demostración y el navegador.** **[arq; NO VERIFICADO]** El `HttpClient` del contenedor nativo confía en la CA de
 demostración por `network_security_config` (sólo Debug), pero **el navegador del sistema no lee esa configuración**.
@@ -343,7 +340,7 @@ tiene que comprobar el constructor de autenticación en el emulador; si no, BLOQ
 > Se suelta el access de memoria; el refresh de memoria **no**, porque re-sellarlo pediría el diálogo del sistema y con
 > rotación el sellado puede ser más viejo. No protege el refresh contra quien ya controle el proceso. El botón sólo
 > aparece si el contenedor nativo trae `auth.session` 1.1.0 (puente 1.2). Contra la prueba de claves: espera creciente en el
-> contenedor nativo tras cada `invalid_grant` (2 s por intento, hasta 30 s) y `bruteForceProtected` en el realm de ensayo.
+> contenedor nativo tras cada `invalid_grant` (2 s por intento, hasta 30 s) y, con `Api`, el límite de intentos de la API (429).
 > Con `-p:FcPantallasDeSesion=Cascaron` el ingreso es siempre por navegador (`IngresoPage`), aunque el modo sea
 > `Formulario`.
 
@@ -354,7 +351,7 @@ tiene que comprobar el constructor de autenticación en el emulador; si no, BLOQ
 | Todavía sin respuesta de `auth.status` | «Cargando…» (`puerta-cargando`), **sin** la página |
 | `auth.status` falló | «Reintentar» (`puerta-reintentar`), sin la página |
 | Sin `auth.session` en el catálogo, o modo Dispositivo | La página (como A3) |
-| `SinCuenta`, modo `Formulario` | Formulario propio: usuario, clave, «Ingresar» (`sesion.ingresar`, deshabilitado + motivo sin servidor) → `auth.signInWithPassword` |
+| `SinCuenta`, `FcIngreso=Api` | Formulario propio: usuario, clave, «Ingresar» (`sesion.ingresar`, deshabilitado + motivo sin servidor) → `auth.signInWithPassword` |
 | `SinCuenta`, modo `Navegador` | Panel «Ingresar con tu cuenta» con el botón de `sesion.ingresar` (deshabilitado + motivo sin servidor) |
 | `Ingresando` | «Ingresando…» (formulario) o «Completá el ingreso en el navegador…» |
 | `Activa` | La página, con «Bloquear» (`auth.lock`) en la línea de estado; si la seguridad del teléfono no está activada, el botón la activa primero (`auth.enableUnlock`) y después bloquea. Si `DesbloqueoLocal = Disponible` y todavía no se preguntó: «¿Usar la seguridad del teléfono para entrar?» (Sí → `auth.enableUnlock`) |
@@ -498,6 +495,11 @@ siendo por acción: consultar no es una acción y nunca se bloquea.
 
 ## 6. Contrato del puente 1.1.0 (1.2.0 desde el login tradicional)
 
+> **2.0.0 (ADR-0002):** `auth.session` 2.0.0 (MAYOR, regla P7: si cambia de mayor una entrada del catálogo, cambia
+> de mayor el puente). `SesionInformada.modo` admite `"api"`, y `modoDeIngreso` sale del modo (`api` → formulario,
+> `oidc` → navegador). Con `Api`, el contenido tiene que declarar `auth.session >=2.0.0` en `requires`. El índice del
+> canal queda en `puente-2`.
+>
 > **1.2.0 (2026-10-30):** `auth.signInWithPassword` y `auth.lock`, métodos nuevos (MENOR); `auth.session` 1.1.0;
 > `SesionInformada.modoDeIngreso?`. Se eligió un método nuevo en lugar de parámetros opcionales en `auth.signIn`
 > porque un parámetro nuevo, aunque sea opcional, cambia la forma del sobre: es MAYOR (`ClasificadorDeCambios`). Además,
@@ -610,7 +612,7 @@ Ya hecho por el arquitecto y **compartido** (no se toca sin avisar a la presiden
 | `Shell/Catalogo/ImplementacionesDelCatalogo.cs`, `Shell/ConfiguracionDelCascaron.cs`, `UICascaron.Shell.csproj` | Catálogo atendido por servicios; `FcOidcAutoridad`, `FcOidcClienteId` |
 | `Content/Bridge/BridgeClient.cs` (partial), `BridgeSession.cs` (`EventoRecibido`), `Program.cs`, `_Imports.razor`, `Layout/MainLayout.razor`, `declaracion-del-contenido.json` | Cableado del contenido |
 | `Content/Testing/puente-simulado.js`, `recorrido.mjs` | Secciones reservadas por constructor |
-| `infra/keycloak/**` | Emisor de ensayo verificado (§9) |
+| `tools/UICascaron.Receptor/IngresoApi/**` | Ingreso `Api` del receptor didáctico (§9) |
 
 **Constructor de red** — sólo estos archivos:
 
@@ -637,7 +639,7 @@ Ya hecho por el arquitecto y **compartido** (no se toca sin avisar a la presiden
 | `Content/wwwroot/css/app.css` | Estilos de la puerta (agregar al final, bloque «sesión») |
 | `tools/UICascaron.Receptor/**` | JwtBearer, dueño guardado con la respuesta (§5) |
 | `scripts/guion.sh` | Si hace falta: `servir` con `--oidc-*` y `apk` con `FcOidcAutoridad` (bloques nuevos, sin tocar los existentes) |
-| `infra/keycloak/**` | Ajustes del realm si el recorrido lo pide |
+| `tools/UICascaron.Receptor/IngresoApi/**` | Ajustes del receptor si el recorrido lo pide |
 | `tests/UICascaron.Core.Tests/Auth/**` | Pruebas de §10.1 |
 | `puente-simulado.js` y `recorrido.mjs`, **sección «sesión»** | Simulación y comprobaciones |
 
@@ -649,42 +651,38 @@ no necesita nada de red salvo `IMonitorDeRed.Actual.ConServidor` si quiere evita
 usan el mismo `bin/obj` de la demo, así que no se compila en paralelo sobre la misma carpeta **[arq: dos `dotnet build`
 simultáneos sobre el mismo `obj/` no son seguros; no se midió acá]**.
 
-## 9. Emisor de ensayo: Keycloak en contenedor **[P4 D-07 = I1]**
+## 9. Ingreso Api con el receptor didáctico
 
-`infra/keycloak/keycloak.sh` (documentado en su cabecera) y `infra/keycloak/realm-fc-demo.json`:
+**[ADR-0002]** El receptor atiende el ingreso `Api` con `--ingreso-api <cuentas.json>`. Es excluyente con
+`--oidc-emisor`, que queda sin verificar. No es una referencia para producción.
 
-| Pieza | Valor |
+| Tema | Receptor didáctico |
 | --- | --- |
-| Imagen | `quay.io/keycloak/keycloak:26.7.5` fijada por digest (publicada el 2026-09-30) |
-| Contenedor | `fc-keycloak`, `start-dev --import-realm`, sólo HTTPS en `:8443` |
-| Emisor | `https://203.0.113.10:8443/realms/fc-demo` |
-| TLS | `claves/tls/keycloak.{crt,key}` firmados por la CA de demostración existente (`guion.sh tls`); SAN `localhost`, `127.0.0.1`, `203.0.113.10` |
-| Cliente | `fc-demo-app`, público, sólo authorization code, PKCE `S256` obligatorio, redirect `com.uicascaron.demo://callback`, mapper de audiencia `fc-receptor` |
-| Tiempos | access 5 min; sesión 30 min sin uso, 10 h máximo (`refresh_expires_in` = 1799 s) |
-| Usuarios | `encuestador` / `demo-encuestador`, `supervisora` / `demo-supervisora` (dos dueños, para P4) |
-| Admin | `admin`, clave aleatoria en `salida/keycloak/admin.txt` (no se versiona) |
+| Cuentas | `uicascaron-receptor cuenta-nueva --cuentas <archivo> --usuario <u> [--nombre <n>]` genera la clave y la muestra una sola vez |
+| Claves | PBKDF2-HMAC-SHA256, 600 000 iteraciones, sal de 16 bytes |
+| Tokens | Opacos. Acceso de 5 min, renovación de 8 h con rotación |
+| Renovación reusada | Si vuelve una renovación ya rotada, revoca toda la sesión (RFC 9700 §4.14.2) |
+| Intentos | 5 claves mal dan 429 durante 30 s, con `Retry-After` |
+| Caché | Las respuestas con tokens llevan `Cache-Control: no-store` |
 
-**Verificado el 2026-10-26** (`keycloak.sh levantar`, `estado`, `probar`): listo en 33 s; descubrimiento con
-`code_challenge_methods_supported` `S256`; JWKS con clave `RS256`; `probar` recorre ingreso → redirect al esquema
-privado con el mismo `state` → canje **sin** `code_verifier` rechazado (`400 invalid_grant «PKCE code verifier not
-specified»`) → canje con verificador: `aud = [fc-receptor]`, `iss` = el emisor, mismo `sub` en access e id token,
-`refresh_expires_in = 1799`; igual con `supervisora`. Desde el emulador `fc-android-emu-hpdev`: el puerto 8443 de
-`203.0.113.10` acepta conexión y responde una alerta TLS a un saludo inválido (servidor TLS vivo); el 8444 rechaza.
-**NO VERIFICADO:** que Chrome del emulador acepte el certificado (§3.3).
-
-Uso para ensayar el modo Oidc:
+Con `guion.sh`:
 
 ```bash
-FC_TLS_IPS=203.0.113.10 scripts/guion.sh tls        # si no existe la CA
-infra/keycloak/keycloak.sh levantar
-infra/keycloak/keycloak.sh probar                      # flujo completo por curl
-scripts/contenedor.sh dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-x64 \
-  -p:AndroidPackageFormat=apk -p:FcCanalUrl=https://203.0.113.10:8099 \
-  -p:FcOidcAutoridad=https://203.0.113.10:8443/realms/fc-demo
-infra/keycloak/keycloak.sh parar
+Demo/scripts/guion.sh cuenta-nueva encuestador "Encuestador de prueba"   # anotá la clave: se muestra una vez
+FC_INGRESO=Api Demo/scripts/guion.sh apk      # -p:FcIngreso=Api contra el receptor (o FC_API_URL)
+FC_INGRESO=Api Demo/scripts/guion.sh servir   # el receptor con --ingreso-api $FC_CUENTAS
 ```
 
+`FC_CUENTAS` es el archivo de cuentas (por defecto `salida/cuentas.json`, no se versiona). `FC_INGRESO=Oidc` pide
+`FC_OIDC_AUTORIDAD` y queda sin verificar.
+
+> **Historia.** Hasta la ADR-0002 la demo traía un emisor OIDC de ensayo en contenedor (Keycloak), con el canje con
+> clave habilitado sólo en su realm. Salió de la demo junto con ese canje y con `FC_OIDC_EMISOR`.
+
 ## 10. Plan de pruebas
+
+> **Historia.** Este plan se corrió con el emisor de ensayo que la demo traía antes de la ADR-0002 (`keycloak.sh`). Hoy el
+> ingreso con cuenta se prueba con el receptor (§9).
 
 ### 10.1 Unitarias de la lógica pura (`tests/UICascaron.Core.Tests/Red/` y `Auth/`)
 

@@ -9,11 +9,25 @@ namespace UICascaron.Core.Auth;
 /// </summary>
 public sealed class ExcepcionDeAutenticacion(int codigo, string mensaje, Exception? causa = null) : Exception(mensaje, causa)
 {
-    /// <summary><see cref="CodigosDeError.AutenticacionCancelada"/> o <see cref="CodigosDeError.AutenticacionFallida"/>.</summary>
+    /// <summary>
+    /// <see cref="CodigosDeError.AutenticacionCancelada"/>, <see cref="CodigosDeError.AutenticacionFallida"/> o, para un
+    /// ingreso que este cascarón no tiene, <see cref="CodigosDeError.CapacidadNoDisponible"/>.
+    /// </summary>
     public int Codigo { get; } = codigo;
 
     public static ExcepcionDeAutenticacion Cancelada(string mensaje) => new(CodigosDeError.AutenticacionCancelada, mensaje);
 
     public static ExcepcionDeAutenticacion Fallida(string mensaje, Exception? causa = null) =>
         new(CodigosDeError.AutenticacionFallida, mensaje, causa);
+
+    /// <summary>
+    /// ADR-0002 — auth.signInWithPassword en un cascarón sin -p:FcIngreso=Api: el ingreso con usuario y clave sólo existe
+    /// contra la API del producto (no hay canje de clave contra un emisor OIDC, RFC 9700 §2.4).
+    /// </summary>
+    public static ExcepcionDeAutenticacion SinIngresoConClave() =>
+        new(CodigosDeError.CapacidadNoDisponible, ParametrosDeSesion.MotivoSinIngresoConClave);
+
+    /// <summary>auth.enableUnlock con -p:FcIngreso=Api, hasta la pieza A de la ADR-0002.</summary>
+    public static ExcepcionDeAutenticacion DesbloqueoNoDisponibleConApi() =>
+        new(CodigosDeError.CapacidadNoDisponible, ParametrosDeSesion.MotivoDesbloqueoConApi);
 }

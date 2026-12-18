@@ -231,19 +231,17 @@ En el paso 8 el puente decía 1.0.0 porque E02 es anterior al incremento de red 
 
 ### 5.4 Sin red y con cuenta
 
-Con el APK compilado contra el emisor de ensayo (Keycloak en contenedor), E03 mostró el ingreso por el navegador del
+Con el APK compilado contra el emisor de ensayo que la demo traía antes de la ADR-0002 (es historia), E03 mostró el ingreso por el navegador del
 sistema, el desbloqueo con huella y con PIN, la banda «Sin conexión», la banda «Sin acceso al servidor», la reconexión
 automática en 6,4 s con el outbox vaciándose solo, y el cierre de sesión que conserva lo pendiente. Se explica en
 [`FC-TEM-07`](07-Red-Y-Autenticacion.md).
 
-Lo vigente en `main`: por defecto el ingreso y el desbloqueo son pantallas del contenido
-(`-p:FcPantallasDeSesion=Contenido`) con formulario propio (`-p:FcModoDeIngreso=Formulario`). El contenido pide
-`auth.signInWithPassword`. El cascarón canjea la clave con Direct Access Grant (ROPC), que sólo habilita el emisor de
-ensayo; en producción corresponde OAuth 2.0 for First-Party Applications o el modo Navegador (RFC 8252). El contenido
-nunca ve tokens: el cascarón los guarda, el refresh queda sellado en el Keystore (`BIOMETRIC_STRONG|DEVICE_CREDENTIAL`)
-y el contenido sólo recibe `auth.session`. «Bloquear» (`auth.lock`) activa antes el desbloqueo si falta. La app se
-bloquea en frío y al volver de segundo plano después de 5 min. E03 midió la variante de navegador; el formulario rige
-desde el 2026-10-30. Para repetir E03 tal cual: `-p:FcModoDeIngreso=Navegador`.
+Lo vigente: el ingreso se elige al compilar con `FcIngreso`
+([ADR-0002](Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)). Por defecto es `Ninguno`, la sesión por dispositivo.
+Con `Api`, el contenido manda usuario y clave una vez por `auth.signInWithPassword` y el cascarón habla con la API del
+producto. El token y la renovación no cruzan el puente; el contenido sólo recibe `auth.session`. `Oidc` (RFC 8252)
+compila y queda sin verificar. Ya no hay canje de clave contra un emisor (RFC 9700 §2.4). «Bloquear» (`auth.lock`)
+activa antes el desbloqueo si falta. La app se bloquea en frío y al volver de segundo plano después de 5 min.
 
 ### 5.5 El PR que protege lo que funcionaba
 
@@ -270,7 +268,7 @@ rsync -a --exclude bin --exclude obj --exclude salida ./ ../Demo-copia/ && cd ..
 ```
 
 Si ya copiaste con `cp -r`, `scripts/guion.sh limpiar` borra `salida/`, `bin/` y `obj/` y no toca `claves/` ni
-`semilla/` ([`guion.sh`](Demo/scripts/guion.sh) L37 y
+`semilla/` ([`guion.sh`](Demo/scripts/guion.sh) L39 y
 L540–L544).
 
 ### Ejercicio 1 — Compilar sin instalar nada
@@ -431,59 +429,24 @@ semilla antes del APK, el cascarón dice «semilla: firma rechazada» y arranca 
 
 ### Ejercicio 10 — Red y cuenta
 
-Con el emisor de ensayo, después de `guion.sh tls`:
+Con el ingreso `Api` y el receptor didáctico como API, después de `guion.sh tls`:
 
 ```bash
-EMISOR=https://<IP>:8443/realms/fc-demo
-infra/keycloak/keycloak.sh certificado
-infra/keycloak/keycloak.sh levantar
-infra/keycloak/keycloak.sh probar
-FC_OIDC_EMISOR=$EMISOR scripts/guion.sh servir
-FC_RID=android-x64 FC_URL_CANAL=https://<IP>:8099 FC_OIDC_EMISOR=$EMISOR scripts/guion.sh apk
+scripts/guion.sh cuenta-nueva encuestador "Encuestador"   # anotá la clave: se muestra una sola vez
+FC_INGRESO=Api scripts/guion.sh servir
+FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<IP>:8099 scripts/guion.sh apk
 ```
 
-La app arranca con «Cargando…» y muestra su formulario. Ingresá como `encuestador` / `demo-encuestador`
-(credenciales públicas de prueba, sólo para este emisor), aceptá «¿Usar la seguridad del teléfono?» con «Sí, usarla»,
-tocá «Bloquear» y después «Desbloquear» (el diálogo es del sistema). Si el ingreso responde «El emisor no permite el
-ingreso con clave», el realm es viejo: pará y volvé a levantar Keycloak para reimportarlo.
+Ingresá con esa cuenta, aceptá el desbloqueo y probá la red:
 
-**Modos de compilación.**
-
-| `FcPantallasDeSesion` | `FcModoDeIngreso` | Qué se ve |
-| --- | --- | --- |
-| `Contenido` (por defecto) | `Formulario` (por defecto) | Formulario del contenido → `auth.signInWithPassword` |
-| `Contenido` | `Navegador` | Panel del contenido → Custom Tab, code + PKCE (lo que midió E03) |
-| `Cascaron` | `Formulario` | Pantallas XAML; ingresan siempre por navegador |
-| `Cascaron` | `Navegador` | Pantallas XAML con Custom Tab |
-
-`guion.sh apk` no reenvía esas dos propiedades. Para un modo distinto del de por defecto, el comando completo:
-
-```bash
-dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk \
-  -p:FcCanal=dev -p:FcCanalUrl=<url> -p:FcOidcAutoridad=<emisor> -p:FcModoDeIngreso=Navegador
-```
-
-Pendiente: que el guion acepte `FC_MODO_DE_INGRESO` y `FC_PANTALLAS_DE_SESION`.
-
-Después:
-
-| Acción | Qué tiene que pasar (E03) |
+| Acción | Qué tiene que pasar |
 | --- | --- |
 | `adb shell cmd connectivity airplane-mode enable` | Banda «Sin conexión»; la encuesta queda «Por enviar: 1»; «Enviar ahora» deshabilitado con su motivo |
 | `scripts/guion.sh parar` y `airplane-mode disable` | «Sin acceso al servidor. Hay red pero el servidor no responde. Reintentando…» |
-| `FC_OIDC_EMISOR=$EMISOR scripts/guion.sh servir` | Vuelve sola a «En línea»; el outbox se vacía con el dueño `encuestador` |
+| `FC_INGRESO=Api scripts/guion.sh servir` | Vuelve sola a «En línea»; el outbox se vacía con el dueño `api:{id}` |
 
-**En un teléfono real (por túnel).** El teléfono no alcanza la máquina, así que el emisor se anuncia con la URL
-pública del túnel:
-
-- `FC_KC_HOSTNAME=https://<host-publico> infra/keycloak/keycloak.sh levantar`;
-- `FC_URL_CANAL=https://<host-publico>` y `FC_RID=android-arm64` al compilar;
-- `-p:FcOidcAutoridad` a juego con ese emisor;
-- el dispositivo, preparado como dice «Preparar el dispositivo» en el
-  [README de la demo](Demo/README.md) (CA de usuario,
-  bloqueo de pantalla).
-
-Al terminar: `infra/keycloak/keycloak.sh parar`, `scripts/guion.sh parar` y, si querés, `scripts/guion.sh limpiar`.
+El detalle (variables, dispositivo, desbloqueo y la limitación declarada) está en el [README de la demo](Demo/README.md).
+Al terminar: `scripts/guion.sh parar` y, si querés, `scripts/guion.sh limpiar`.
 
 ## 7. Los rojos provocados
 

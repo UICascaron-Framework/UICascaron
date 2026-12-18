@@ -85,9 +85,29 @@ public sealed class Actualizador(
         var puntero = leido ?? new PunteroDeContenido(null, null, null);
         var fallidas = new HashSet<VersionSemantica>(await almacen.LeerFallidasAsync(ct));
 
+        // ADR-0002 §3 — Un cascarón nuevo (por tienda) puede traer otro mayor del puente u otras piezas de autenticación:
+        // lo instalado se vuelve a evaluar con el predicado del contrato (puente y requires; el motor ya se miró en el
+        // paso 2). Lo que no cumple deja de estar sano: se vuelve a previous, a la semilla o, si no hay ninguna, a la
+        // pantalla propia con el motivo (las notas). Un manifiesto ausente o ilegible falla cerrado: no se sabe si cumple.
+        var incompatibles = new HashSet<VersionSemantica>();
+        foreach (var instalada in new[] { puntero.Current, puntero.Previous })
+        {
+            if (instalada is null || !almacen.ExisteVersion(instalada)) continue;
+            if (await LeerManifiestoAsync(instalada, ct) is not { } manifiesto)
+            {
+                incompatibles.Add(instalada);
+                notas.Add($"incompatible con este cascarón: {instalada} (manifiesto ausente o ilegible)");
+                continue;
+            }
+            var contrato = predicado.EvaluarContrato(manifiesto, entorno);
+            if (contrato.EsCompatible) continue;
+            incompatibles.Add(instalada);
+            notas.Add($"incompatible con este cascarón: {instalada} ({string.Join("; ", contrato.Motivos)})");
+        }
+
         bool Retirada(VersionSemantica v) => indice is not null && PorPrecedencia(indice.Retiradas, v);
         bool Sana(VersionSemantica? v) =>
-            v is not null && !PorPrecedencia(fallidas, v) && !Retirada(v) && almacen.ExisteVersion(v);
+            v is not null && !PorPrecedencia(fallidas, v) && !Retirada(v) && almacen.ExisteVersion(v) && !incompatibles.Contains(v);
 
         // 3. P2 — Rollback por marca: el contenido activado no llamó a Listo(version). Cuenta como falla sólo si el
         //    WebView llegó a cargarlo (CargasSinListo, que anota AnotarCargaIniciadaAsync) en CargasSinListoParaFallar
@@ -140,7 +160,8 @@ public sealed class Actualizador(
         //    Mientras current espera su Listo, lo nuevo queda en staging/: si se activara, previous sería una versión
         //    sin confirmar y el rollback no tendría a dónde volver con seguridad.
         var activada = false;
-        var esperaListo = puntero.Pendiente is not null;
+        // Una pendiente incompatible no espera nada: no se va a cargar.
+        var esperaListo = puntero.Pendiente is { } pendienteDeListo && !incompatibles.Contains(pendienteDeListo);
         if (esperaListo && await almacen.VersionEnStagingAsync(ct) is { } enEspera)
         {
             notas.Add($"staging {enEspera} espera: {puntero.Pendiente} todavía no confirmó Listo");
@@ -170,11 +191,14 @@ public sealed class Actualizador(
         var semilla = revisarSemilla ? await fuenteDeSemilla!.CargarAsync(ct) : null;
         if (!revisarSemilla && fuenteDeSemilla is not null)
             notas.Add("semilla: ya revisada para esta instalación del cascarón; no se carga");
+        //    ADR-0002 §3 — Si lo instalado no es compatible con este cascarón (y previous tampoco), la semilla del APK,
+        //    que viene con él, se instala aunque no sea más nueva: el anti-rollback cuida lo que baja del canal.
+        var currentIncompatible = puntero.Current is { } enUso && incompatibles.Contains(enUso);
         if (!activada && !esperaListo && semilla is not null
-            && (primerArranque || (puntero.Current is not null && semilla.Version > puntero.Current)))
+            && (primerArranque || (puntero.Current is not null && (semilla.Version > puntero.Current || currentIncompatible))))
         {
             var motivo = await InstalarSemillaEnStagingAsync(semilla, fallidas, ct)
-                ?? await MotivoParaNoActivarAsync(semilla.Version, puntero.Current, fallidas, Retirada, ct);
+                ?? await MotivoParaNoActivarAsync(semilla.Version, currentIncompatible ? null : puntero.Current, fallidas, Retirada, ct);
             if (motivo is null)
             {
                 puntero = await ActivarAsync(semilla.Version, puntero, Sana, ct);

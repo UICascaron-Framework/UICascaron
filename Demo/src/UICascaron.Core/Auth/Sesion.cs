@@ -1,16 +1,22 @@
 namespace UICascaron.Core.Auth;
 
-// P4 (folio 035) — Entrada local y sesión con el servidor, separadas. Entrar es el desbloqueo local; la sesión
-// con el servidor es el token. El refresh token nunca cruza el puente (P3): al contenido sólo le llega
-// SesionInformada. Diseño: DISENO-RED-Y-AUTENTICACION.md §3.
+// P4 — Entrada local y sesión con el servidor, separadas. Entrar es el desbloqueo local; la sesión con el servidor
+// es el token. El refresh token (con Oidc) y la renovación (con Api, ADR-0002) nunca cruzan el puente (P3): al
+// contenido sólo le llega SesionInformada. Diseño: DISENO-RED-Y-AUTENTICACION.md §3.
 
 /// <summary>De dónde sale la identidad del dueño de las filas del outbox.</summary>
 public enum ModoDeSesion
 {
-    /// <summary>Sin emisor configurado (-p:FcOidcAutoridad vacío): la sesión por dispositivo del caso base (A1–A3).</summary>
+    /// <summary>Sin ingreso con cuenta (-p:FcIngreso=Ninguno, por defecto): la sesión por dispositivo del caso base (A1–A3).</summary>
     Dispositivo,
 
-    /// <summary>Con emisor OIDC (D-07 = I1; en el ensayo, Keycloak en contenedor).</summary>
+    /// <summary>
+    /// ADR-0002, pieza B — Ingreso sencillo (-p:FcIngreso=Api): usuario y clave contra la API del producto, que emite su
+    /// propio token de sesión y el identificador estable del usuario. En el puente viaja como «api» (auth.session 2.0.0).
+    /// </summary>
+    Api,
+
+    /// <summary>ADR-0002, pieza B — Code + PKCE en el navegador del sistema contra un emisor OIDC (-p:FcIngreso=Oidc). Compila y queda sin verificar en la demo.</summary>
     Oidc
 }
 
@@ -37,12 +43,12 @@ public enum EstadoDeSesion
 }
 
 /// <summary>
-/// Cómo se ingresa con la cuenta (-p:FcModoDeIngreso, login tradicional 2026-10-30). Si falta en SesionInformada
-/// (cascarón 1.1), el contenido lo toma como Navegador: ese cascarón no tiene auth.signInWithPassword.
+/// Cómo se ingresa con la cuenta. ADR-0002: ya no se configura aparte, sale de -p:FcIngreso (Api → Formulario,
+/// Oidc → Navegador, Ninguno → null). Si falta en SesionInformada (cascarón 1.1), el contenido lo toma como Navegador.
 /// </summary>
 public enum ModoDeIngreso
 {
-    /// <summary>Formulario propio de la app (usuario y clave); el cascarón canjea en el emisor (first-party).</summary>
+    /// <summary>Formulario con usuario y clave (auth.signInWithPassword); el cascarón los manda a la API del producto (-p:FcIngreso=Api).</summary>
     Formulario,
 
     /// <summary>OIDC code + PKCE en el navegador del sistema (Custom Tab, RFC 8252).</summary>
@@ -66,12 +72,12 @@ public enum DesbloqueoLocal
 /// Lo que el contenido sabe de la sesión: forma «SesionInformada» del puente (auth.status, auth.changed…).
 /// Nunca lleva tokens (P3).
 /// </summary>
-/// <param name="Modo">Dispositivo u Oidc.</param>
+/// <param name="Modo">Dispositivo, Api u Oidc («dispositivo», «api», «oidc» en el puente; «api» desde auth.session 2.0.0).</param>
 /// <param name="Estado">Estado de la máquina.</param>
-/// <param name="Usuario">preferred_username del id_token, si hay identidad.</param>
+/// <param name="Usuario">Con Api, usuario.nombre de la API; con Oidc, preferred_username del id_token. null sin identidad.</param>
 /// <param name="DesbloqueoLocal">Si se ofrece, o si está activado.</param>
 /// <param name="Motivo">Texto para la persona (por qué está bloqueada, vencida o revocada; por qué no se ofrece el desbloqueo).</param>
-/// <param name="ModoDeIngreso">Puente 1.2: formulario propio o navegador. null en modo Dispositivo o con un cascarón 1.1.</param>
+/// <param name="ModoDeIngreso">Puente 1.2: Formulario con Api, Navegador con Oidc. null en modo Dispositivo o con un cascarón 1.1.</param>
 public sealed record SesionInformada(
     ModoDeSesion Modo,
     EstadoDeSesion Estado,
@@ -105,7 +111,7 @@ public enum EventoDeSesion
     /// <summary>KeyPermanentlyInvalidatedException (huella nueva, bloqueo quitado): borra la clave y va a Revocada.</summary>
     ClaveInvalidada,
 
-    /// <summary>El emisor contestó invalid_grant a la renovación antes del vencimiento conocido.</summary>
+    /// <summary>El emisor contestó invalid_grant, o la API del producto 401, a la renovación antes del vencimiento conocido.</summary>
     RenovacionRechazada,
 
     /// <summary>Pasó refresh_expires_in, o el proceso arrancó sin refresh token recuperable.</summary>
@@ -195,6 +201,11 @@ public static class PropiedadDelOutbox
 
     public static string DuenoOidc(string sub) => PrefijoOidc + sub;
 
+    /// <summary>ADR-0002 — Prefijo del dueño con el ingreso Api: «api:{usuario.id}», el identificador estable que da la API.</summary>
+    public const string PrefijoApi = ContratoDeLaApi.PrefijoDelDueno;
+
+    public static string DuenoApi(string usuarioId) => PrefijoApi + usuarioId;
+
     /// <param name="duenoDeLaFila">FilaDeOutbox.Dueno.</param>
     /// <param name="duenoActivo">El dueño de la identidad presente (null si no hay).</param>
     /// <param name="sesion">La sesión del momento.</param>
@@ -202,6 +213,6 @@ public static class PropiedadDelOutbox
         // Sólo la identidad presente envía sus propias filas, nunca las de otro dueño…
         duenoActivo is not null
         && string.Equals(duenoDeLaFila, duenoActivo, StringComparison.Ordinal)
-        // …y sólo con sesión válida: en modo Dispositivo siempre; con cuenta, Activa (Vencida, Revocada, Bloqueada no).
+        // …y sólo con sesión válida: en modo Dispositivo siempre; con cuenta (Api u Oidc), Activa (Vencida, Revocada, Bloqueada no).
         && (sesion.Modo == ModoDeSesion.Dispositivo || sesion.Estado == EstadoDeSesion.Activa);
 }

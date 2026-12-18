@@ -11,6 +11,36 @@ public class PropiedadDelOutboxTests
 
     private static SesionInformada Oidc(EstadoDeSesion estado) => new(ModoDeSesion.Oidc, estado, "x", DesbloqueoLocal.Disponible);
 
+    private static SesionInformada Api(EstadoDeSesion estado) => new(ModoDeSesion.Api, estado, "x", DesbloqueoLocal.NoDisponible, null, ModoDeIngreso.Formulario);
+
+    [Test]
+    [Description("ADR-0002 — Con el ingreso Api el dueño es «api:{usuario.id}», distinto del de Oidc con el mismo identificador")]
+    public void ElDuenoConApiEsElIdentificadorDeLaApi()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(PropiedadDelOutbox.DuenoApi("u-42"), Is.EqualTo("api:u-42"));
+            Assert.That(PropiedadDelOutbox.DuenoApi("u-42"), Is.Not.EqualTo(PropiedadDelOutbox.DuenoOidc("u-42")));
+        });
+    }
+
+    [TestCase(EstadoDeSesion.Activa, true)]
+    [TestCase(EstadoDeSesion.Vencida, false)]
+    [TestCase(EstadoDeSesion.Revocada, false)]
+    [TestCase(EstadoDeSesion.Bloqueada, false)]
+    [TestCase(EstadoDeSesion.SinCuenta, false)]
+    [Description("ADR-0002 — Con Api rige la misma regla que con Oidc: sólo su dueño y con la sesión Activa")]
+    public void ConApiSaleSoloConSuDuenoYSesionActiva(EstadoDeSesion estado, bool sale)
+    {
+        var dueno = PropiedadDelOutbox.DuenoApi("u-42");
+        Assert.Multiple(() =>
+        {
+            Assert.That(PropiedadDelOutbox.PuedeEnviarse(dueno, dueno, Api(estado)), Is.EqualTo(sale));
+            Assert.That(PropiedadDelOutbox.PuedeEnviarse(dueno, PropiedadDelOutbox.DuenoApi("u-7"), Api(estado)), Is.False, "nunca con otro dueño");
+            Assert.That(PropiedadDelOutbox.PuedeEnviarse(PropiedadDelOutbox.DuenoOidc("u-42"), dueno, Api(estado)), Is.False, "ni una fila de Oidc");
+        });
+    }
+
     [Test]
     public void ElDuenoOidcLlevaElPrefijo() =>
         Assert.That(Encuestador, Is.EqualTo("oidc:sub-encuestador"));

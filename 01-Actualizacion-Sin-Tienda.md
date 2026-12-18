@@ -188,7 +188,7 @@ Listo; queda como fallida», «vuelve a previous 1.1.0». El fragmento que lo de
             }
 ```
 
-*Fuente: [`Demo/src/UICascaron.Core/Update/Actualizador.cs`](Demo/src/UICascaron.Core/Update/Actualizador.cs) L97–L106, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` fc9cc0056217 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/src/UICascaron.Core/Update/Actualizador.cs`](Demo/src/UICascaron.Core/Update/Actualizador.cs) L117–L126, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` fc9cc0056217 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 `CargasSinListoParaFallar = 2` (línea 39) es criterio de la demo, no un valor de producto (README de la demo,
 «Cuándo una versión cuenta como fallida»).

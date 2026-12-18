@@ -1,4 +1,5 @@
 using UICascaron.Core.Contracts;
+using UICascaron.Core.Contracts.Contenido;
 using UICascaron.Core.Update;
 using static UICascaron.Update.Tests.Banco;
 
@@ -368,6 +369,104 @@ public class ArranqueTests
 
         Assert.That(arranque.Version, Is.EqualTo(V("1.0.1")));
         Assert.That(_banco.Almacen.Staging, Is.Empty);
+    }
+
+    // ───────────── ADR-0002 §3: lo instalado se reevalúa con el contrato de ESTE cascarón ─────────────
+
+    /// <summary>Instala una versión con su manifiesto (como si la hubiera activado un cascarón anterior).</summary>
+    private void InstalarCon(string version, string puente, params RequisitoDeCapacidad[] requires) =>
+        _banco.Almacen.Versiones[V(version)] = Paquetes.Archivos(Paquetes.Zip(V(version),
+            Paquetes.Manifiesto(V(version), puente: puente, requires: requires.Length == 0 ? null : requires)));
+
+    private static RequisitoDeCapacidad Requiere(string id, string rango) => new(id, RangoDeVersion.Parse(rango));
+
+    [Test]
+    [Description("Un cascarón de otro mayor del puente no muestra el current viejo: vuelve al previous que sí cumple")]
+    public async Task CurrentIncompatibleConElPuente_VuelveAlPrevious()
+    {
+        InstalarCon("1.0.1", ">=2.0.0 <3.0.0");
+        InstalarCon("1.0.2", ">=1.0.0 <2.0.0");
+        _banco.Almacen.Puntero = new PunteroDeContenido(V("1.0.2"), V("1.0.1"), null);
+        _banco.Entorno.VersionDelPuente = V("2.0.0");
+
+        var arranque = await Arrancar();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(arranque.Estado, Is.EqualTo(EstadoDeArranque.ContenidoListo));
+            Assert.That(arranque.Version, Is.EqualTo(V("1.0.1")));
+            Assert.That(arranque.Notas, Has.Some.Contains("incompatible con este cascarón: 1.0.2"));
+        });
+    }
+
+    [Test]
+    [Description("Con el ingreso Api, lo instalado sin auth.session 2.0.0 en requires no se muestra: entra la semilla del APK, aunque no sea más nueva")]
+    public async Task ConApiSinRequires_UsaLaSemillaAunqueNoSeaMasNueva()
+    {
+        InstalarCon("1.0.1", ">=2.0.0 <3.0.0");
+        _banco.Almacen.Puntero = new PunteroDeContenido(V("1.0.1"), null, null);
+        _banco.Entorno.VersionDelPuente = V("2.0.0");
+        _banco.Entorno.RequisitosPropios = new Core.Auth.PiezasDeAutenticacion(Core.Auth.ModoDeSesion.Api).RequisitosDelContenido;
+        _banco.Semilla = new SemillaDePrueba(V("1.0.1+semilla"), Paquetes.Zip(V("1.0.1+semilla"), Paquetes.Manifiesto(V("1.0.1+semilla"),
+            puente: ">=2.0.0 <3.0.0", requires: [Requiere("auth.session", ">=2.0.0 <3.0.0")])));
+
+        var arranque = await Arrancar();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(arranque.Estado, Is.EqualTo(EstadoDeArranque.ContenidoListo));
+            Assert.That(arranque.Version, Is.EqualTo(V("1.0.1+semilla")));
+            Assert.That(_banco.Almacen.Puntero!.Previous, Is.Null, "lo incompatible no queda como previous");
+            Assert.That(arranque.Notas, Has.Some.Contains("auth.session"));
+        });
+    }
+
+    [Test]
+    [Description("Sin ninguna versión compatible ni semilla: pantalla propia, con el motivo en las notas")]
+    public async Task NadaCompatible_SinContenidoSanoConElMotivo()
+    {
+        InstalarCon("1.0.1", ">=1.0.0 <2.0.0");
+        _banco.Almacen.Puntero = new PunteroDeContenido(V("1.0.1"), null, null);
+        _banco.Entorno.VersionDelPuente = V("2.0.0");
+
+        var arranque = await Arrancar();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(arranque.Estado, Is.EqualTo(EstadoDeArranque.SinContenidoSano));
+            Assert.That(arranque.Notas, Has.Some.Contains("puente 2.0.0 fuera de >=1.0.0 <2.0.0"));
+        });
+    }
+
+    [Test]
+    [Description("Si el contrato no cambió, lo instalado sigue como estaba (la reevaluación no toca el caso de siempre)")]
+    public async Task ContratoIgual_SigueElCurrent()
+    {
+        _banco.Instalar("1.0.2", previous: "1.0.1");
+
+        var arranque = await Arrancar();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(arranque.Version, Is.EqualTo(V("1.0.2")));
+            Assert.That(arranque.Notas, Has.None.Contains("incompatible"));
+        });
+    }
+
+    [Test]
+    [Description("Un manifiesto ilegible de lo instalado falla cerrado: vuelve al previous")]
+    public async Task ManifiestoIlegible_VuelveAlPrevious()
+    {
+        _banco.Instalar("1.0.2", previous: "1.0.1");
+        _banco.Almacen.Versiones[V("1.0.2")][Core.Contracts.Contenido.ManifiestoContenido.NombreDeArchivo] = System.Text.Encoding.UTF8.GetBytes("{ no es json");
+
+        var arranque = await Arrancar();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(arranque.Version, Is.EqualTo(V("1.0.1")));
+            Assert.That(arranque.Notas, Has.Some.Contains("manifiesto ausente o ilegible"));
+        });
     }
 
     // ───────────── Pantallas propias del cascarón ─────────────

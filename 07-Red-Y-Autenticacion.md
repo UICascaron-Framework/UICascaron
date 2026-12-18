@@ -34,13 +34,14 @@ Una app de campo trabaja con red intermitente. El cascarón combina lo que dice 
 salud propio y llega a cuatro estados (`EnLinea`, `EnLineaMedida`, `RedSinServidor`, `SinRed`), que muestra en una banda
 permanente mientras dure el problema y que usa para reconectar solo. Cada acción del usuario está declarada como
 `SoloLocal`, `Encolable` o `SoloEnLinea`; el cascarón decide si se permite, si queda pendiente o si se bloquea, y el
-botón dice por qué. La identidad entra una vez. Por defecto lo hace con un formulario propio del contenido:
-`auth.signInWithPassword`, el cascarón canjea la clave y el contenido nunca ve tokens. Con `-p:FcModoDeIngreso=Navegador`
-entra con OIDC code + PKCE en el navegador del sistema (RFC 8252). El canje con clave usa ROPC sólo porque el emisor es
-de ensayo; en producción correspondería OAuth 2.0 for First-Party Applications. Después se desbloquea con la seguridad
-del teléfono (huella, rostro, PIN o patrón), que protege el refresh token en el Keystore. Cerrar o
-vencer la sesión nunca borra lo pendiente. Todo esto entró en la demo por pedido del PO (folio 038) y se ensayó en el
-emulador (E03).
+botón dice por qué. La autenticación se arma con piezas que se eligen al compilar
+([ADR-0002](Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)). Por defecto no hay cuenta: la sesión es del dispositivo.
+Con `-p:FcIngreso=Api` la identidad entra una vez por un formulario propio: el contenido manda usuario y clave con
+`auth.signInWithPassword`, el cascarón habla con la API del producto y el contenido nunca ve tokens. `Oidc` (code +
+PKCE en el navegador del sistema, RFC 8252) queda como teoría: compila, pero la demo no trae emisor. No hay canje de
+clave contra un emisor OIDC (RFC 9700 §2.4). El desbloqueo con la seguridad del teléfono (huella, rostro, PIN o patrón)
+protege la renovación en el Keystore. Cerrar o vencer la sesión nunca borra lo pendiente. La primera versión entró en
+la demo por pedido del PO (folio 038) y se ensayó en el emulador (E03).
 
 ## 2. Definición
 
@@ -76,7 +77,7 @@ navegador.
 segundo plano: la página se desmonta, el despachador rechaza los datos con -32005 y se suelta el access token de
 memoria, pero no el refresh. No protege contra quien ya controle el proceso. Si el desbloqueo no está activado, el botón
 lo activa antes (`auth.enableUnlock`). La app se bloquea en frío y al volver de segundo plano después de 5 min
-(`ParametrosDeSesion.BloqueoTrasSegundoPlano`, `Oidc.cs` L249). Con `-p:FcPantallasDeSesion=Cascaron` las pantallas de
+(`ParametrosDeSesion.BloqueoTrasSegundoPlano`, `Oidc.cs` L228). Con `-p:FcPantallasDeSesion=Cascaron` las pantallas de
 ingreso y desbloqueo son XAML del cascarón (DISENO §3.7).
 
 ### 2.2 Qué problema resuelve
@@ -90,83 +91,146 @@ testimonio literal).
 
 | Se confunde con | Por qué no |
 | --- | --- |
-| La biometría como login | La biometría es la llave del refresh token guardado; la identidad la da el emisor (DISENO §3.1) |
-| Un login en el WebView sin control | En modo Formulario la clave se escribe en el contenido (WebView), viaja una sola vez por el puente, se borra del componente y no se registra; el contenido llega por OTA firmado. Es un apartamiento declarado de RFC 8252 §5 que pidió el PO; el modo Navegador sí lo cumple |
-| ROPC como solución de producto | No: se usa sólo con el emisor de ensayo (RFC 9700 §2.4 lo desaconseja) |
+| La biometría como login | La biometría es la llave de la renovación guardada; la identidad la da la API del producto o el emisor (DISENO §3.1) |
+| Un login en el WebView sin control | Con `FcIngreso=Api` la clave se escribe en el contenido (WebView), viaja una sola vez por el puente, se borra del componente y no se registra; el contenido llega por OTA firmado. Es un apartamiento declarado de RFC 8252 §5 que pidió el PO; el modo Navegador sí lo cumple |
+| Un canje de clave contra un emisor OIDC (ROPC) | No: el RFC 9700 §2.4 lo prohíbe. El formulario habla con la API del producto (§2.4.1) |
 | Un toast de «sin red» | Es una banda permanente mientras dure, que desaparece sola (DISENO §2.6) |
 | Un período de gracia local | No existe: sin red se opera sin límite; al vencer la sesión se reingresa con red antes de sincronizar (P4). El trabajo local no depende de que el refresh siga vigente: al reconectar, si el emisor lo rechaza, la sesión pasa a `Vencida`/`Revocada` y se reingresa sin perder el outbox. Con alcances `openid profile` el refresh vence según la sesión SSO; en producción se evalúa `offline_access` (*offline tokens*) |
 | El contenido decide qué se bloquea | Decide el cascarón; el despachador del puente rechaza con `AccionBloqueada` (-32005) aunque el contenido se equivoque |
 
-### 2.4 RFC 8252: la cita y su código
+### 2.4 Las piezas de la autenticación
+
+La [ADR-0002](Decisiones/ADR-0002-Autenticacion-Por-Piezas.md) separa la autenticación en piezas independientes:
+
+| Pieza | Valores | Estado |
+| --- | --- | --- |
+| A. Desbloqueo con la seguridad del sistema | `Ninguno` (por defecto) · `Sistema` | Se implementa |
+| B. Ingreso con cuenta | `Ninguno` (por defecto) · `Api` · `Oidc` | `Ninguno` y `Api` se implementan; `Oidc` compila y queda sin verificar |
+| C. Manejador de cuentas del sistema | — | Idea (§2.4.4) |
+| D. Doble autenticación | — | Propuesta teórica (§2.4.5) |
+
+**No hay canje de clave contra un emisor OIDC.** RFC 9700 (*Best Current Practice for OAuth 2.0 Security*), §2.4:
+
+> «The resource owner password credentials grant [RFC6749] MUST NOT be used.»
+
+El formulario propio no le habla a un emisor OIDC: le habla a la API del producto, que es la dueña de sus cuentas.
+
+### 2.4.1 El ingreso `Api`
+
+Un formulario propio con usuario y clave contra la API del producto. La API devuelve su propio token, con vencimiento y
+renovación, y un identificador estable del usuario. El contrato del lado del teléfono:
+
+| Pedido | Cuerpo | Respuestas |
+| --- | --- | --- |
+| `POST {api}/sesion/ingreso` | `{"usuario","clave"}` | 200 con la sesión · 401 `{"error":"credenciales"}` · 429 `{"error":"demasiados-intentos"}` con `Retry-After` |
+| `POST {api}/sesion/renovacion` | `{"renovacion"}` | 200 con la sesión, y la renovación rota · 401 `{"error":"renovacion"}` |
+| `POST {api}/sesion/cierre` | `{"renovacion"}` | 204, de mejor esfuerzo |
+
+La sesión es `{"accessToken","expiraEn","renovacion","renovacionExpiraEn","usuario":{"id","nombre"}}`.
+
+*Fuente: [`Demo/src/UICascaron.Core/Auth/IngresoApi.cs`](Demo/src/UICascaron.Core/Auth/IngresoApi.cs) L14–L18.*
+
+**Reglas del token.**
+
+- Los pedidos de datos llevan `Authorization: Bearer {accessToken}`.
+- El token y la renovación viven en memoria y **no cruzan el puente**. La clave cruza una sola vez, en
+  `auth.signInWithPassword`, y no se guarda.
+- Cada renovación devuelve una renovación nueva. El cascarón guarda la última y descarta la anterior.
+- El dueño de lo pendiente es `api:{id}`, con el `id` que devuelve la API. Cerrar o vencer la sesión no lo borra.
+- Sin la pieza A, después de un arranque en frío hace falta red para volver a entrar.
+
+**Errores.**
+
+| Respuesta | Qué hace el cascarón |
+| --- | --- |
+| 401 en el ingreso | Usuario o clave incorrectos. La sesión sigue sin cuenta |
+| 429 en el ingreso | Demasiados intentos (RFC 6585 §4). Dice cuánto esperar si vino `Retry-After` |
+| 401 en la renovación | La sesión pasa a Revocada y hay que volver a ingresar. Lo pendiente queda |
+| Sin red o sin servidor | Ingresar es `SoloEnLinea`: el botón dice por qué |
+| `auth.signInWithPassword` sin `Api` | El puente responde -32002 |
+
+**Lo que el framework no asegura.** La API del producto emite el token, lo vence, lo revoca y limita los intentos de
+clave. Las razones del RFC 9700 §2.4 también valen para este formulario: la clave pasa por el cliente y no admite doble
+factor. Para producción conviene el borrador *OAuth 2.0 for First-Party Applications* o `Oidc` con doble factor.
+Referencia para el servidor: OWASP ASVS 5.0.0, el capítulo de gestión de sesión.
+
+### 2.4.2 Ensayo y producción
+
+| Tema | Ensayo (receptor didáctico) | Producción |
+| --- | --- | --- |
+| Quién emite el token | El receptor, con `--ingreso-api <cuentas.json>` | La API del producto |
+| Cuentas | `uicascaron-receptor cuenta-nueva`: genera la clave y la muestra una sola vez | Las del producto |
+| Claves guardadas | PBKDF2-HMAC-SHA256, 600 000 iteraciones, sal de 16 bytes | Política del producto (OWASP ASVS 5.0.0) |
+| Tokens | Opacos. Acceso de 5 min, renovación de 8 h con rotación | Política del producto |
+| Renovación reusada | Revoca toda la sesión (RFC 9700 §4.14.2) | Lo mismo |
+| Intentos | 5 claves mal dan 429 durante 30 s | Política del producto |
+| Caché | Las respuestas con tokens llevan `Cache-Control: no-store` | Lo mismo |
+| `Oidc` | `--oidc-emisor` queda, sin verificar. La demo no trae emisor | Emisor real con certificado público |
+
+El receptor didáctico no es una referencia para producción. Los tiempos de la política (5 min de segundo plano,
+backoff, caché) también son criterio de la demo.
+
+*Fuente: [`Demo/tools/UICascaron.Receptor/IngresoApi/`](Demo/tools/UICascaron.Receptor/IngresoApi/).*
+
+### 2.4.3 Propiedades de compilación y modo de ingreso
+
+| Propiedad | Valores | Qué cambia |
+| --- | --- | --- |
+| `FcIngreso` | `Ninguno` (por defecto) · `Api` · `Oidc`, sin distinguir mayúsculas | La pieza B. El modo de ingreso sale de acá: `Api` es formulario (`auth.signInWithPassword`); `Oidc` es navegador (`auth.signIn`) |
+| `FcApiUrl` | URL | Con `Api`, la raíz de la API del producto. Por defecto, `FcReceptorUrl` |
+| `FcOidcAutoridad` · `FcOidcClienteId` | URL · texto | Con `Oidc`. La autoridad es obligatoria |
+| `FcPantallasDeSesion` | `Contenido` (por defecto) · `Cascaron` | Quién dibuja el ingreso y el desbloqueo: la puerta del contenido o las pantallas XAML del cascarón |
+
+La compilación falla y dice el motivo si llega `FcModoDeIngreso` (ya no existe), si llega `FcOidcAutoridad` sin
+`FcIngreso` o con `Api`, si el valor es desconocido, si `Oidc` no tiene autoridad o si `Api` no tiene URL.
+
+*Fuente: [`Demo/src/UICascaron.Shell/IngresoDelCascaron.targets`](Demo/src/UICascaron.Shell/IngresoDelCascaron.targets) L26–L37.*
+
+El puente 2.0.0 trae `auth.session` 2.0.0: `SesionInformada.modo` admite `"api"`. Con `Api`, además, el cascarón sólo
+activa un contenido que declare `auth.session >=2.0.0` en `requires` ([FC-TEM-02](02-Cascaron-Puente-Y-Capacidades.md)).
+Detalle en [DISENO §3.7](Demo/DISENO-RED-Y-AUTENTICACION.md#37-contenido-la-puerta-de-la-sesión-p4-038) y
+[DISENO §6](Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional).
+
+**Limitación declarada.** Con `Api`, el desbloqueo con la seguridad del teléfono **todavía no se ofrece**: la sesión
+informa `DesbloqueoLocal.NoDisponible` con el motivo, y `auth.enableUnlock` responde -32002. El cofre de hoy sella la
+renovación, y una API que la rota la dejaría vieja: después de un arranque en frío y el desbloqueo, la renovación vieja
+volvería 401 y la sesión pasaría a Revocada. Sellar de nuevo en cada rotación pediría la huella o el PIN cada vez. Se
+resuelve con la pieza A, que rehace el cofre. Mientras tanto, una app con `Api` que necesite entrar sin red después de un
+arranque en frío no lo puede hacer (ADR-0002 §4).
+
+### 2.4.4 `Oidc`: la teoría
 
 RFC 8252 (*OAuth 2.0 for Native Apps*, BCP 212, 2017), §5, en la síntesis del dossier N2:
 
 > «native apps MUST use an external user-agent»
 
-**Qué implica.** En modo Navegador, la app no ve la clave de la persona: el formulario del emisor corre en el navegador del sistema (Custom
+**Qué implica.** La app no ve la clave de la persona. El formulario del emisor corre en el navegador del sistema (Custom
 Tab en Android) y vuelve a la app por un esquema propio con un `code` que sólo sirve junto al `code_verifier` de PKCE
-(RFC 7636). La demo lo hace con `WebAuthenticator` de MAUI Essentials y arma el pedido así:
+(RFC 7636). El cascarón lo arma con `WebAuthenticator` de MAUI Essentials y pide `prompt=login` en cada ingreso
+interactivo (OIDC Core §3.1.2.1), para que la sesión viva del emisor no entre sola después de un cierre.
 
-```csharp
-            ("state", state),
-            ("code_challenge", desafio),
-            ("code_challenge_method", "S256"),
-            // Corrector E03 (P0) — Cada ingreso interactivo vuelve a pedir las credenciales (OIDC Core §3.1.2.1). Sin
-            // esto, la sesión SSO viva del emisor en el navegador entra sola después de un Cierre o de una Revocada.
-            ("prompt", ParametrosDeSesion.PromptDelIngreso)
-```
+*Fuente: [`Demo/src/UICascaron.Core/Auth/Oidc.cs`](Demo/src/UICascaron.Core/Auth/Oidc.cs) L74–L79.*
 
-*Fuente: [`Demo/src/UICascaron.Core/Auth/Oidc.cs`](Demo/src/UICascaron.Core/Auth/Oidc.cs) L74–L79, commit 5b7c230.*
+`Oidc` compila y queda sin verificar: la demo ya no trae emisor de ensayo. Sirve contra cualquier emisor que cumpla
+OpenID Connect y deja el doble factor en manos del emisor.
 
-El modo Formulario arma otro cuerpo, y el comentario dice por qué es sólo de ensayo:
+**Pieza C — manejador de cuentas del sistema. Idea, no se implementa.** El teléfono ya guarda cuentas y llaves de
+acceso (*passkeys*): Credential Manager en Android y AuthenticationServices en iOS. La idea es que el formulario ofrezca
+esas cuentas en vez de pedir la clave, y que una llave de acceso reemplace la clave. Hace falta que la API del producto
+acepte llaves de acceso. iOS no se puede probar en el entorno del proyecto.
 
-```csharp
-    /// El estándar para el login propio de una app first-party es el borrador IETF «OAuth 2.0 for First-Party
-    /// Applications» (draft-ietf-oauth-first-party-apps: endpoint de autorización por desafío, que devuelve un code
-    /// canjeable con PKCE y admite pasos extra como MFA). ROPC (RFC 6749 §4.3) está desaconsejado por el BCP de
-    /// seguridad (RFC 9700 §2.4) y se usa acá SÓLO porque Keycloak no trae ese endpoint y este es un emisor de ensayo
-    /// (Direct Access Grant habilitado en infra/keycloak/realm-fc-demo.json). Cambiar de emisor cambia este cuerpo y
-    /// nada más: el contenido sigue mandando usuario y clave por auth.signInWithPassword.
-    /// La clave no se registra: esta lista vive lo que dura el POST.
-    /// </summary>
-    public static IReadOnlyList<KeyValuePair<string, string>> CuerpoDelIngresoConClave(ConfiguracionOidc configuracion, string usuario, string clave) =>
-    [
-        new("grant_type", "password"),
-        new("client_id", configuracion.ClienteId),
-        new("username", usuario),
-        new("password", clave),
-        new("scope", configuracion.Alcances)
-    ];
-```
+### 2.4.5 Pieza D — doble autenticación. Propuesta teórica
 
-*Fuente: [`Demo/src/UICascaron.Core/Auth/Oidc.cs`](Demo/src/UICascaron.Core/Auth/Oidc.cs) L100–L115, commit 5b7c230.*
+El formulario de `Api` no admite un segundo factor. Tres caminos, sin implementar:
 
-### 2.4.1 Ensayo y producción
+- **`Oidc` con un emisor que pida el segundo factor.** El teléfono no cambia: el emisor decide los pasos.
+- **El borrador *OAuth 2.0 for First-Party Applications*.** El endpoint de autorización por desafío admite pasos extra,
+  como un segundo factor, y devuelve un `code` que se canjea con PKCE.
+- **Una llave de acceso con verificación del usuario** (pieza C). Une algo que se tiene, el teléfono, con algo que se
+  sabe o se es, el PIN o la huella. Puede valer por dos factores si la política del producto lo acepta.
 
-| Tema | Ensayo | Producción |
-| --- | --- | --- |
-| Canje con clave | ROPC, con `directAccessGrantsEnabled` sólo en `realm-fc-demo.json` | draft-ietf-oauth-first-party-apps o modo Navegador (RFC 8252), con MFA |
-| Emisor | Keycloak 26.7.5 en contenedor con la CA de demostración | Emisor real con certificado público |
-| Alcances | `openid profile`: el refresh vence a los 30 min sin uso o a las 10 h (sesión SSO del realm) | Evaluar `offline_access` (*offline tokens*) |
-| Tiempos (5 min de segundo plano, backoff, caché) | Criterio de la demo | Política de producto |
-| `FC_KC_HOSTNAME` | Herramienta para teléfonos que llegan por túnel | — |
-
-*Fuentes: `infra/keycloak/keycloak.sh` L13–L33, `realm-fc-demo.json` (`ssoSessionIdleTimeout` 1800,
-`ssoSessionMaxLifespan` 36000), `Oidc.cs` L249 y L259.*
-
-### 2.4.2 Cara del ingreso y modo de ingreso
-
-Dos propiedades de compilación del cascarón eligen cómo se ve y cómo se hace el ingreso:
-
-| Propiedad | Valores | Qué cambia |
-| --- | --- | --- |
-| `FcPantallasDeSesion` | `Contenido` (por defecto) / `Cascaron` | Quién dibuja el ingreso y el desbloqueo: la puerta de sesión del contenido o pantallas XAML del cascarón. Con `Cascaron` el ingreso es siempre por navegador |
-| `FcModoDeIngreso` | `Formulario` (por defecto) / `Navegador` | Formulario propio con `auth.signInWithPassword`, o code + PKCE en la Custom Tab (`WebAuthenticator`, RFC 8252) con `auth.signIn` |
-
-El puente 1.2.0 suma `auth.signInWithPassword` y `auth.lock`, con `auth.session` 1.1.0. El Direct Access Grant que usa
-el modo Formulario sólo está habilitado en el emisor de ensayo: con un emisor real hay que cambiar el canje (tabla de
-§2.4.1) o compilar con `Navegador`. Detalle en [DISENO §3.7](Demo/DISENO-RED-Y-AUTENTICACION.md#37-contenido-la-puerta-de-la-sesión-p4-038) y
-[DISENO §6](Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional).
+La pieza A no es un segundo factor del servidor: prueba que la persona tiene el teléfono desbloqueado, no quién es para
+la API.
 
 ### 2.5 Las dos máquinas de estado
 
@@ -207,20 +271,22 @@ Las dos son funciones puras en `Core` (`TransicionesDeRed.Siguiente`, `Transicio
 ### 2.6 La política de la demo
 
 ```csharp
-    public static IReadOnlyList<AccionDeclarada> Acciones { get; } =
+    public static IReadOnlyList<AccionDeclarada> Todas { get; } =
     [
-        new("localidades.guardar", ClaseDeAccion.SoloLocal, ["documents.put", "documents.delete"],
-            "Alta, modificación y baja de localidades: documentos del teléfono."),
-        new("encuesta.enviar", ClaseDeAccion.Encolable, ["encuestas.enqueueRespuesta"],
-            "Registrar una encuesta: se guarda con su fila del outbox y sale cuando haya red y sesión (P5)."),
-        new("outbox.enviarAhora", ClaseDeAccion.SoloEnLinea, ["outbox.sendNow"],
+        new(GuardarDocumentos, ClaseDeAccion.SoloLocal, ["documents.put", "documents.delete"],
+            "Alta, modificación y baja de documentos del teléfono: no necesita red."),
+        new(EnviarFormulario, ClaseDeAccion.Encolable, ["encuestas.enqueueRespuesta"],
+            "Registrar un formulario: se guarda con su fila del outbox y sale cuando haya red y sesión (P5)."),
+        new(EnviarAhora, ClaseDeAccion.SoloEnLinea, ["outbox.sendNow"],
             "«Enviar ahora»: fuerza una pasada del sincronizador. Sin servidor no tiene sentido: se bloquea con motivo."),
         new(Ingresar, ClaseDeAccion.SoloEnLinea, ["auth.signIn", "auth.signInWithPassword"],
-            "Ingresar con la cuenta (formulario propio o navegador del sistema): necesita llegar al emisor.")
+            "Ingresar con la cuenta (formulario propio o navegador del sistema): necesita llegar al emisor."),
+        new(ActualizarReferencias, ClaseDeAccion.SoloEnLinea, ["referencias.actualizar"],
+            "Bajar un conjunto de datos de referencia (el plan del día, las zonas): necesita el servidor.")
     ];
 ```
 
-*Fuente: [`Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs`](Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs) L41–L51 (Ingresar en L49–L50), commit 5b7c230.*
+*Fuente: [`Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs`](Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs) L90–L102 (Ingresar en L98–L99).*
 
 | Clase | Permitida si | Queda pendiente si |
 | --- | --- | --- |
@@ -254,11 +320,11 @@ demo declara:
 
 | Escenario | Qué aporta | Según el contexto |
 | --- | --- | --- |
-| `ESC-1` | Sin cuenta todavía: `SinCuenta`, o modo Dispositivo | `CTX-4`: no hay ingreso; `CTX-5`: «Ingresar con tu cuenta» |
+| `ESC-1` | Sin cuenta todavía: `SinCuenta`, o `FcIngreso=Ninguno` (sesión por dispositivo) | `CTX-4`: no hay ingreso; `CTX-5`: «Ingresar con tu cuenta» |
 | `ESC-2` | No aplica: la activación del contenido no depende de la sesión | — |
 | `ESC-3` | `auth.session` es una capacidad del catálogo; un contenido que la pide como `requires` no se activa sin ella | — |
 | `ESC-4` | Banda permanente, `Encolable` pendiente, reconexión automática que vacía el outbox | `CTX-6`: `EnLineaMedida` no verificado en dispositivo |
-| `ESC-5` | `SinTokensEnElPuenteTests` en la compuerta: el refresh token nunca cruza el puente | — |
+| `ESC-5` | `SinTokensEnElPuenteTests` en la compuerta: ni el token ni la renovación cruzan el puente | — |
 | `ESC-6` | El ingreso con cuenta es disparador de la consulta del canal (P2) | No observado en la demo |
 | `ESC-7` | La versión mínima del cascarón se evalúa también al ingresar (P4) | Diseño, no ejecutado |
 
@@ -305,7 +371,7 @@ cita el tema; no es una decisión de la mesa. Donde una fila repite una decisió
 | Distingue «sin red» de «hay red pero el servidor no responde» | Sólo mira `Connectivity` |
 | La política la evalúa el cascarón y el puente la hace cumplir | El contenido decide y nadie lo controla |
 | El botón bloqueado dice por qué | Un botón gris sin explicación |
-| El refresh token vive sellado en el Keystore o en memoria | El token en texto plano en la base o en el puente |
+| La renovación vive sellada en el Keystore o en memoria | El token en texto plano en la base o en el puente |
 | Cerrar sesión borra tokens y clave, conserva pendientes con su dueño | Borrar la base al cerrar sesión |
 
 ## 7. Anexo — Plantilla comentada
@@ -344,4 +410,9 @@ new("<area>.<accion>",                 // ¿El id es estable y en el formato de 
 
 - Denniss y Bradley (2017), *RFC 8252: OAuth 2.0 for Native Apps*: https://www.rfc-editor.org/rfc/rfc8252 (consultada el 2026-10-25, N2).
 - Sakimura y otros (2015), *RFC 7636: PKCE*: https://www.rfc-editor.org/rfc/rfc7636 (citada a través de N2; el texto propio no se leyó).
+- Lodderstedt y otros (2025), *RFC 9700: Best Current Practice for OAuth 2.0 Security*: https://www.rfc-editor.org/rfc/rfc9700.html (§2.4, el *password grant*; §4.14.2, la rotación de la renovación).
+- Nottingham y Fielding (2012), *RFC 6585: Additional HTTP Status Codes*, §4 (429): https://www.rfc-editor.org/rfc/rfc6585.html.
+- Borrador *OAuth 2.0 for First-Party Applications*: https://datatracker.ietf.org/doc/draft-ietf-oauth-first-party-apps/.
+- OWASP, *Application Security Verification Standard 5.0.0*, el capítulo de gestión de sesión: https://asvs.owasp.org/.
+- [ADR-0002 — Autenticación por piezas opcionales](Decisiones/ADR-0002-Autenticacion-Por-Piezas.md).
 - [DISENO-RED-Y-AUTENTICACION](Demo/DISENO-RED-Y-AUTENTICACION.md); ensayo [E03](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/INFORME.md) y sus [correcciones](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Ensayos/E03-Red-Y-Autenticacion/correcciones.md); dictamen P4, P5 del [folio 035](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/035-informe-r2-jurado-veredicto.md).

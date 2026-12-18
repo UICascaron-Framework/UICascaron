@@ -9,10 +9,11 @@
                                                documentos antes de saber si hay sesión)
       auth.status falló                      → «Reintentar», sin la página
       sin «auth.session» o modo Dispositivo  → la página, como en A3
-      SinCuenta                              → modo Formulario: usuario y clave (auth.signInWithPassword); modo
-                                               Navegador: «Ingresar con tu cuenta» (auth.signIn). sesion.ingresar: sin
-                                               servidor, deshabilitado + motivo
-      Ingresando                             → «Ingresando…» o «Completá el ingreso en el navegador…»
+      SinCuenta                              → modo Api (formulario): usuario y clave (auth.signInWithPassword); modo
+                                               Oidc (navegador): «Ingresar con tu cuenta» (auth.signIn). sesion.ingresar:
+                                               sin servidor, deshabilitado + motivo
+      Ingresando                             → Api: el formulario ocupado («Ingresando…»); Oidc: «Completá el ingreso en
+                                               el navegador…»
       Bloqueada                              → «Desbloquear» (el diálogo es del sistema; nunca lo dibuja el contenido)
       Activa                                 → la página; «Bloquear» (auth.lock; si falta, activa antes el desbloqueo); si se
                                                puede, ofrece la seguridad del teléfono

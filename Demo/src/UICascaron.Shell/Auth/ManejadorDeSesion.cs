@@ -25,9 +25,9 @@ public sealed class ManejadorDeSesion(ISesionDelUsuario sesion) : DelegatingHand
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        // Corrector E03 — Con cuenta, nada sale sin token: un receptor sin --oidc-emisor lo aceptaría sin dueño.
-        // Se contesta 401 local (ClienteDelReceptor → reintentar), sin tocar la red.
-        if (token is null && sesion.Actual.Modo == ModoDeSesion.Oidc)
+        // Corrector E03 — Con cuenta (Api u Oidc), nada sale sin token: un receptor sin autenticación lo aceptaría sin
+        // dueño. Se contesta 401 local (ClienteDelReceptor → reintentar), sin tocar la red.
+        if (token is null && sesion.Actual.Modo != ModoDeSesion.Dispositivo)
             return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized) { RequestMessage = request, ReasonPhrase = "sin token de sesión (local)" };
 
         var respuesta = await base.SendAsync(request, cancellationToken);

@@ -7,11 +7,11 @@ namespace UICascaron.Core.Auth;
 
 // P4 — Primer ingreso: OIDC authorization code + PKCE en el navegador del sistema (RFC 8252). El cliente es
 // PÚBLICO: no tiene secreto; PKCE (RFC 7636, S256) ata el code al teléfono que lo pidió. D-07 = I1: cualquier
-// emisor OIDC, por eso los endpoints salen del documento de descubrimiento y no de rutas de Keycloak.
+// emisor OIDC, por eso los endpoints salen del documento de descubrimiento y no de rutas de un emisor en particular.
 
 /// <summary>Lo que el cascarón sabe del emisor, fijado al compilar (-p:FcOidcAutoridad, -p:FcOidcClienteId).</summary>
-/// <param name="Autoridad">El issuer, p. ej. https://203.0.113.10:8443/realms/fc-demo.</param>
-/// <param name="ClienteId">Cliente público del realm (fc-demo-app).</param>
+/// <param name="Autoridad">El issuer del emisor (OIDC Discovery §4.3), p. ej. https://emisor.example/realms/demo.</param>
+/// <param name="ClienteId">Cliente público registrado en el emisor (fc-demo-app por defecto).</param>
 /// <param name="Redireccion">com.uicascaron.demo://callback (esquema privado, RFC 8252 §7.1).</param>
 /// <param name="Alcances">openid profile.</param>
 public sealed record ConfiguracionOidc(Uri Autoridad, string ClienteId, Uri Redireccion, string Alcances);
@@ -24,7 +24,7 @@ public sealed record DescubrimientoOidc(string Issuer, Uri AuthorizationEndpoint
 /// <param name="RefreshToken">NUNCA cruza el puente (P3). Sólo en memoria o sellado por el Keystore.</param>
 /// <param name="IdToken">De acá salen sub y preferred_username.</param>
 /// <param name="ExpiraEn">Vencimiento del access token.</param>
-/// <param name="RefreshExpiraEn">Vencimiento del refresh token (refresh_expires_in de Keycloak; null si el emisor no lo da).</param>
+/// <param name="RefreshExpiraEn">Vencimiento del refresh token (refresh_expires_in, extensión de algunos emisores; null si el emisor no lo da).</param>
 public sealed record RespuestaDeTokens(string AccessToken, string? RefreshToken, string? IdToken, DateTimeOffset ExpiraEn, DateTimeOffset? RefreshExpiraEn);
 
 /// <summary>El emisor contestó un error OAuth (RFC 6749 §5.2) en el token endpoint.</summary>
@@ -93,27 +93,6 @@ public static class FlujoOidc
         new("code_verifier", verificador)
     ];
 
-    /// <summary>
-    /// Cuerpo del ingreso con usuario y clave (login tradicional, 2026-10-30): grant_type=password, cliente público
-    /// sin secreto, scope = Alcances.
-    ///
-    /// El estándar para el login propio de una app first-party es el borrador IETF «OAuth 2.0 for First-Party
-    /// Applications» (draft-ietf-oauth-first-party-apps: endpoint de autorización por desafío, que devuelve un code
-    /// canjeable con PKCE y admite pasos extra como MFA). ROPC (RFC 6749 §4.3) está desaconsejado por el BCP de
-    /// seguridad (RFC 9700 §2.4) y se usa acá SÓLO porque Keycloak no trae ese endpoint y este es un emisor de ensayo
-    /// (Direct Access Grant habilitado en infra/keycloak/realm-fc-demo.json). Cambiar de emisor cambia este cuerpo y
-    /// nada más: el contenido sigue mandando usuario y clave por auth.signInWithPassword.
-    /// La clave no se registra: esta lista vive lo que dura el POST.
-    /// </summary>
-    public static IReadOnlyList<KeyValuePair<string, string>> CuerpoDelIngresoConClave(ConfiguracionOidc configuracion, string usuario, string clave) =>
-    [
-        new("grant_type", "password"),
-        new("client_id", configuracion.ClienteId),
-        new("username", usuario),
-        new("password", clave),
-        new("scope", configuracion.Alcances)
-    ];
-
     /// <summary>Cuerpo de la renovación (RFC 6749 §6).</summary>
     public static IReadOnlyList<KeyValuePair<string, string>> CuerpoDeRenovacion(ConfiguracionOidc configuracion, string refreshToken) =>
     [
@@ -150,7 +129,7 @@ public static class FlujoOidc
 
         var access = Texto(r, "access_token") ?? throw new FormatException("La respuesta del emisor no trae access_token.");
         var expiraEn = ahora.AddSeconds(Segundos(r, "expires_in") ?? 0);
-        // Keycloak informa refresh_expires_in; 0 quiere decir «sin vencimiento propio» (offline). Otro emisor puede no
+        // Algunos emisores informan refresh_expires_in; 0 quiere decir «sin vencimiento propio» (offline). Otro emisor puede no
         // informarlo: entonces el vencimiento se conoce sólo cuando el emisor rechaza la renovación.
         var refreshSegundos = Segundos(r, "refresh_expires_in");
         DateTimeOffset? refreshExpiraEn = refreshSegundos is > 0 ? ahora.AddSeconds(refreshSegundos.Value) : null;
@@ -251,19 +230,31 @@ public static class ParametrosDeSesion
     /// <summary>El access token se renueva en segundo plano cuando le falta menos que esto.</summary>
     public static readonly TimeSpan RenovarConAnticipacion = TimeSpan.FromSeconds(30);
 
-    /// <summary>Redirect URI registrado en el realm de ensayo (infra/keycloak/realm-fc-demo.json).</summary>
+    /// <summary>Redirect URI que el cliente público registra en el emisor (esquema privado, RFC 8252 §7.1).</summary>
     public const string Redireccion = "com.uicascaron.demo://callback";
 
     public const string ClienteIdPorDefecto = "fc-demo-app";
 
     public const string Alcances = "openid profile";
 
-    /// <summary>invalid_grant al ingreso con clave (login tradicional).</summary>
+    /// <summary>ADR-0002 — 401 de la API del producto al ingreso con usuario y clave: el mismo texto para usuario o clave mal.</summary>
     public const string MotivoClaveIncorrecta = "Usuario o clave incorrectos.";
+
+    /// <summary>
+    /// ADR-0002 — auth.signInWithPassword sólo vale con -p:FcIngreso=Api. En otro modo el puente contesta
+    /// CapacidadNoDisponible (-32002) con este texto: no hay canje de clave contra un emisor OIDC (RFC 9700 §2.4).
+    /// </summary>
+    public const string MotivoSinIngresoConClave = "Este cascarón no ingresa con usuario y clave.";
+
+    /// <summary>
+    /// ADR-0002, pieza A (pendiente) — Con -p:FcIngreso=Api el desbloqueo con cuenta no se ofrece: lo sellado en el cofre
+    /// quedaría viejo en la primera rotación de la renovación. Vuelve cuando la pieza A rehaga el cofre.
+    /// </summary>
+    public const string MotivoDesbloqueoConApi = "Con este ingreso, el desbloqueo con la seguridad del teléfono todavía no está disponible.";
 
     /// <summary>prompt=login: el emisor re-autentica aunque tenga una sesión SSO viva (corrector E03, P0).</summary>
     public const string PromptDelIngreso = "login";
 
-    /// <summary>Audiencia que el receptor exige en el access token (mapper de audiencia del realm).</summary>
+    /// <summary>Audiencia que el receptor exige en el access token (el emisor la agrega con su configuración de audiencia).</summary>
     public const string AudienciaDelReceptor = "fc-receptor";
 }

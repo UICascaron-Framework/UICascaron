@@ -114,7 +114,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '1.4.0', 'v1: Inicio muestra puente 1.4.0')
+            & comprobar(await texto(p, 'inicio-version-puente') === '2.0.0', 'v1: Inicio muestra puente 2.0.0')
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -122,12 +122,12 @@ try {
         const llamadas = await sim(p, () => window.puenteSimulado.llamadas.map(s => s.method));
         comprobar(llamadas[0] === 'bridge.handshake', `el primer sobre es bridge.handshake (${llamadas.slice(0, 3).join(', ')})`);
         const sobre = await sim(p, () => window.puenteSimulado.llamadas[0]);
-        comprobar(sobre.jsonrpc === '2.0' && sobre.v === '1.4.0' && typeof sobre.id === 'string', 'sobre JSON-RPC 2.0 con v=1.4.0 e id');
+        comprobar(sobre.jsonrpc === '2.0' && sobre.v === '2.0.0' && typeof sobre.id === 'string', 'sobre JSON-RPC 2.0 con v=2.0.0 e id');
         comprobar(await hay(p, 'estado-red'), 'network.status presente → se muestra el estado de red');
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 1.4.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / 2.0.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -211,26 +211,27 @@ try {
     }
 
     // 5. Capacidades opcionales que faltan: se ocultan o se explican ------------------------------------------
+    // auth.session es obligatoria desde la 2.0.0 (requires del contenido): el catálogo trae sólo esa.
     {
-        const p = await abrir(V1, '?reiniciar=1&catalogo=ninguno');
+        const p = await abrir(V1, '?reiniciar=1&catalogo=auth.session');
         await p.waitForSelector('[data-testid="capacidad-device.info"]');
         comprobar(!(await hay(p, 'estado-red')), 'Sin network.status: el indicador de red se oculta');
         comprobar(!(await hay(p, 'inicio-dispositivo')), 'Sin device.info: no se llama ni se muestra el dispositivo');
         comprobar((await texto(p, 'capacidad-network.status')).includes('no trae'), 'Sin network.status: se explica por qué');
         const metodos = await sim(p, () => window.puenteSimulado.llamadas.map(s => s.method));
         comprobar(!metodos.includes('device.info') && !metodos.includes('network.status'), 'Capacidades faltantes: el contenido no las llama');
-        await capturar(p, '07-capacidades-faltantes', 'Cascarón simulado con catálogo vacío: las capacidades opcionales se ocultan (red) o se explican (Inicio).',
+        await capturar(p, '07-capacidades-faltantes', 'Cascarón simulado sólo con auth.session (la obligatoria): las capacidades opcionales se ocultan (red) o se explican (Inicio).',
             'Comprobado: sin llamadas a device.info ni network.status, sin indicador de red, motivo visible por capacidad.');
         await p.context().close();
     }
 
     // 6. Puente incompatible: no se muestran pantallas y NO se avisa Listo (el cascarón vuelve a previous) ----
     {
-        const p = await abrir(V1, '?reiniciar=1&puente=2.0.0');
-        comprobar((await texto(p, 'estado-puente')).includes('no es compatible'), 'Puente 2.0.0: el contenido dice que no es compatible');
+        const p = await abrir(V1, '?reiniciar=1&puente=3.0.0');
+        comprobar((await texto(p, 'estado-puente')).includes('no es compatible'), 'Puente 3.0.0: el contenido dice que no es compatible');
         await p.waitForTimeout(500);
         comprobar(await sim(p, () => window.puenteSimulado.listo()) === null, 'Puente incompatible: NO avisa Listo (P2: rollback por marca)');
-        await capturar(p, '08-puente-incompatible', 'El cascarón informa puente 2.0.0; el contenido (compatible >=1.1.0 <2.0.0) no muestra pantallas.',
+        await capturar(p, '08-puente-incompatible', 'El cascarón informa puente 3.0.0; el contenido (compatible >=2.0.0 <3.0.0) no muestra pantallas.',
             'Comprobado: mensaje de incompatibilidad y bridge.ready NO llamado, para que el próximo arranque vuelva a previous.');
         await p.context().close();
     }
@@ -291,7 +292,7 @@ try {
         comprobar(cartel.trim().startsWith('Sólo consulta: estas acciones necesitan el servidor') && cartel.includes('Faltan los datos'), `Actas sin red ni plan: cartel «sólo consulta» con motivos (${cartel.replace(/\s+/g, ' ')})`);
         comprobar(await p.locator('[data-testid=acta-alta]').isDisabled() && (await motivo(p, 'actas.alta')) === 'Sin conexión', 'Actas: «Dar de alta» (SoloEnLinea) deshabilitado con «Sin conexión»');
         comprobar((await motivo(p, 'actas.altaConPlan')).startsWith('Faltan los datos'), 'Actas: «según el plan» bloqueado porque falta el plan');
-        const directo = await sim(p, () => window.puente.llamar('1.4.0', 'acciones.ejecutar',
+        const directo = await sim(p, () => window.puente.llamar('2.0.0', 'acciones.ejecutar',
             JSON.stringify({ accion: 'actas.alta', coleccion: 'actas', id: 'x', datos: {} })).then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)));
         comprobar(String(directo).includes('-32005'), `Actas: el doble cerrojo rechaza acciones.ejecutar con AccionBloqueada (${String(directo).slice(0, 120)})`);
         await capturar(p, '11-actas-sin-red', 'Actas sin red y sin el plan: cartel «Sólo consulta» (el estado lo dice el aviso) y los tres botones con su motivo.',
@@ -388,7 +389,7 @@ try {
 
         // Doble cerrojo: aunque el contenido llamara igual, el puente rechaza con AccionBloqueada (-32005).
         const rechazo = await p.evaluate(async () => JSON.parse(await window.HybridWebView.InvokeDotNet('Call',
-            [JSON.stringify({ jsonrpc: '2.0', v: '1.1.0', id: 'red-1', method: 'outbox.sendNow' })])));
+            [JSON.stringify({ jsonrpc: '2.0', v: '2.0.0', id: 'red-1', method: 'outbox.sendNow' })])));
         comprobar(rechazo.error?.code === -32005, `Red: outbox.sendNow sin red se rechaza con AccionBloqueada (${rechazo.error?.code} ${rechazo.error?.message})`);
 
         // R3. Hay red pero el servidor no responde.
@@ -446,9 +447,10 @@ try {
 }
 
 // --- Folio 038: sesión (constructor de autenticación) --------------------------------------------------------
-// Puerta de sesión (DISENO §3.7) en modo dispositivo y oidc: ingreso (y su botón deshabilitado sin servidor),
-// desbloqueo, vencida con banda de reingreso sin cortar el trabajo local, cierre que conserva pendientes, y que
-// ningún sobre lleve tokens (P3). Abre su propio navegador y servidor.
+// Puerta de sesión (DISENO §3.7) en modo dispositivo, oidc (ingreso en el navegador) y api (formulario propio con
+// usuario y clave): ingreso (y su botón deshabilitado sin servidor), desbloqueo, vencida con banda de reingreso sin
+// cortar el trabajo local, cierre que conserva pendientes, y que ningún sobre lleve tokens (P3). El modo de ingreso
+// sale del modo de la sesión («auth.session» 2.0.0): no hay ?ingreso=. Abre su propio navegador y servidor.
 {
     const navegadorSesion = await chromium.launch({ args: ['--no-sandbox'] });
     const servidorSesion = await servir(process.env.V1, 5112);
@@ -469,15 +471,18 @@ try {
         llamadas: window.puenteSimulado.llamadas, sesion: window.puenteSimulado.sesion()
     }))).match(/token/i);
     try {
-        // S1. Modo dispositivo (APK sin -p:FcOidcAutoridad): la página como en A3, sin puerta ni usuario.
+        // S1. Modo dispositivo (APK sin cuenta, FcIngreso=Ninguno): la página como en A3, sin puerta ni usuario.
         p = await abrirSesion('?reiniciar=1&definicion=1&sesion=dispositivo&estado=enLinea');
         await p.waitForSelector('[data-testid=aviso-red]');
         comprobar(!(await hay(p, 'puerta')) && !(await hay(p, 'sesion-usuario')), 'Sesión: en modo dispositivo no hay puerta ni usuario (como A3)');
         await p.context().close();
 
         // S2. Oidc sin cuenta y sin conexión: «Ingresar» deshabilitado con motivo (sesion.ingresar es SoloEnLinea).
-        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=oidc-sinCuenta&estado=sinRed&ingreso=navegador');
+        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=oidc-sinCuenta&estado=sinRed');
         await p.waitForSelector('[data-testid=puerta][data-estado=sinCuenta]');
+        comprobar((await p.locator('#puerta-titulo').innerText()).trim().startsWith('Ingresá con tu cuenta')
+            && await hay(p, 'puerta-ingresar') && !(await hay(p, 'puerta-formulario')) && !(await hay(p, 'puerta-usuario')),
+            'Oidc: sin cuenta, «Ingresá con tu cuenta» con el botón del navegador y sin formulario de usuario y clave');
         comprobar(await p.locator('[data-testid=puerta-ingresar]').isDisabled(), 'Sesión: sin cuenta y sin red «Ingresar» está deshabilitado');
         comprobar((await texto(p, 'motivo-sesion.ingresar')).includes('Sin conexión'), 'Sesión: «Ingresar» dice por qué (Sin conexión)');
         comprobar(!(await hay(p, 'paso-1')) && !(await hay(p, 'sesion-usuario')), 'Sesión: sin cuenta la página no se muestra');
@@ -546,30 +551,37 @@ try {
         await p.context().close();
 
         // S7. Ingreso cancelado (la persona cierra el navegador): sigue sin cuenta y dice por qué.
-        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=oidc-sinCuenta&estado=enLinea&sesionFalla=cancelar&ingreso=navegador');
+        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=oidc-sinCuenta&estado=enLinea&sesionFalla=cancelar');
         await p.waitForSelector('[data-testid=puerta-ingresar]:not([disabled])');
         await p.click('[data-testid=puerta-ingresar]');
         await p.waitForSelector('[data-testid=sesion-error]');
         comprobar((await texto(p, 'sesion-error')).includes('Cerraste el navegador'), 'Sesión: ingreso cancelado (-32006) se explica y sigue sin cuenta');
         await p.context().close();
 
-        // S8. Login tradicional (puente 1.2): formulario propio, clave incorrecta, ingreso, «Bloquear» y desbloqueo.
-        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=oidc-sinCuenta&estado=sinRed&ingreso=formulario');
+        // S8. Ingreso Api (usuario y clave contra la API del producto): formulario propio, clave incorrecta, ingreso
+        // y el desbloqueo que todavía no se ofrece. El par de demostración es el del puente simulado (ver su cabecera).
+        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta&estado=sinRed');
         await p.waitForSelector('[data-testid=puerta-usuario]');
-        comprobar(await hay(p, 'puerta-clave') && !(await hay(p, 'inicio-version-puente')), 'Login tradicional: formulario visible y la página sin montar');
-        comprobar(await hay(p, 'puerta-tarjeta') && await hay(p, 'puerta-emblema'), 'Login tradicional: tarjeta con emblema');
-        await capturar(p, '26a-login-vacio', 'Login tradicional rediseñado: tarjeta, campos con ícono, ojito y «Ingresar» (sin red: deshabilitado con su motivo).',
+        const sesionApi = await sim(p, () => window.puenteSimulado.sesion());
+        comprobar(sesionApi.modo === 'api' && sesionApi.modoDeIngreso === 'formulario',
+            `Ingreso Api: el simulador informa modo api con ingreso por formulario (${sesionApi.modo}/${sesionApi.modoDeIngreso})`);
+        comprobar((await p.locator('#puerta-titulo').innerText()).trim().startsWith('Ingresá con tu cuenta')
+            && await hay(p, 'puerta-formulario') && await p.getAttribute('[data-testid=puerta]', 'data-estado') === 'sinCuenta',
+            'Ingreso Api: sin cuenta, la puerta «Ingresá con tu cuenta» muestra el formulario');
+        comprobar(await hay(p, 'puerta-clave') && !(await hay(p, 'inicio-version-puente')), 'Ingreso Api: formulario visible y la página sin montar');
+        comprobar(await hay(p, 'puerta-tarjeta') && await hay(p, 'puerta-emblema'), 'Ingreso Api: tarjeta con emblema');
+        await capturar(p, '26a-login-vacio', 'Ingreso Api: tarjeta, campos con ícono, ojito y «Ingresar» (sin red: deshabilitado con su motivo).',
             'Comprobado: puerta-tarjeta, puerta-emblema, puerta-usuario, puerta-clave.');
         await p.fill('[data-testid=puerta-usuario]', 'encuestador');
         await p.fill('[data-testid=puerta-clave]', 'mal');
-        comprobar(await p.locator('[data-testid=puerta-ingresar]').isDisabled(), 'Login tradicional: sin red «Ingresar» está deshabilitado');
-        comprobar(await p.getAttribute('[data-testid=puerta-clave]', 'type') === 'password', 'Login tradicional: la clave va oculta');
+        comprobar(await p.locator('[data-testid=puerta-ingresar]').isDisabled(), 'Ingreso Api: sin red «Ingresar» está deshabilitado');
+        comprobar(await p.getAttribute('[data-testid=puerta-clave]', 'type') === 'password', 'Ingreso Api: la clave va oculta');
         await p.click('[data-testid=puerta-mostrar-clave]');
-        comprobar(await p.getAttribute('[data-testid=puerta-clave]', 'type') === 'text', 'Login tradicional: «Mostrar» deja ver la clave');
+        comprobar(await p.getAttribute('[data-testid=puerta-clave]', 'type') === 'text', 'Ingreso Api: «Mostrar» deja ver la clave');
         comprobar(await p.getAttribute('[data-testid=puerta-mostrar-clave]', 'aria-pressed') === 'true'
             && await p.getAttribute('[data-testid=puerta-icono-ojo]', 'data-estado') === 'visible'
-            && (await texto(p, 'puerta-clave-visible')).includes('visible'), 'Login tradicional: el ojito alterna aria-pressed, ícono y aviso');
-        await capturar(p, '26b-login-ojito', 'Login tradicional: ojito activo, la clave se ve en monoespaciada.',
+            && (await texto(p, 'puerta-clave-visible')).includes('visible'), 'Ingreso Api: el ojito alterna aria-pressed, ícono y aviso');
+        await capturar(p, '26b-login-ojito', 'Ingreso Api: ojito activo, la clave se ve en monoespaciada.',
             'Comprobado: aria-pressed=true, puerta-icono-ojo data-estado=visible, puerta-clave-visible.');
         await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('enLinea'));
         await p.waitForSelector('[data-testid=puerta-ingresar]:not([disabled])');
@@ -581,41 +593,60 @@ try {
         comprobar(await hay(p, 'puerta-clave-error') && !(await hay(p, 'sesion-error'))
             && await sim(p, () => window.puenteSimulado.llamadas.length) === llamadasAntes
             && await p.evaluate(() => document.activeElement?.id) === 'puerta-usuario',
-            'Login tradicional: vacío muestra el error junto al campo, enfoca el usuario y no llama a la sesión');
-        await capturar(p, '26c-login-campos-vacios', 'Login tradicional: enviar vacío marca los dos campos y dice qué falta.',
+            'Ingreso Api: vacío muestra el error junto al campo, enfoca el usuario y no llama a la sesión');
+        await capturar(p, '26c-login-campos-vacios', 'Ingreso Api: enviar vacío marca los dos campos y dice qué falta.',
             'Comprobado: puerta-usuario-error, puerta-clave-error, foco en el usuario, sin llamadas al puente.');
         await p.fill('[data-testid=puerta-usuario]', 'encuestador');
         await p.fill('[data-testid=puerta-clave]', 'mal');
         await p.click('[data-testid=puerta-ingresar]');
         await p.waitForSelector('[data-testid=sesion-error]');
         comprobar(await p.getAttribute('[data-testid=sesion-error]', 'role') === 'alert' && await p.inputValue('[data-testid=puerta-usuario]') === 'encuestador'
-            && await p.evaluate(() => document.activeElement?.id) === 'puerta-clave', 'Login tradicional: el error tiene role=alert, conserva el usuario y enfoca la clave');
-        await capturar(p, '26d-login-error', 'Login tradicional: credenciales rechazadas, banda de error y la clave vacía con foco.',
+            && await p.evaluate(() => document.activeElement?.id) === 'puerta-clave', 'Ingreso Api: el error tiene role=alert, conserva el usuario y enfoca la clave');
+        await capturar(p, '26d-login-error', 'Ingreso Api: credenciales rechazadas, banda de error y la clave vacía con foco.',
             'Comprobado: sesion-error role=alert, usuario conservado, foco en puerta-clave.');
-        comprobar((await texto(p, 'sesion-error')).includes('incorrectos') && await p.inputValue('[data-testid=puerta-clave]') === '',
-            'Login tradicional: clave incorrecta se explica y el campo de la clave queda vacío');
+        comprobar((await texto(p, 'sesion-error')).trim().startsWith('El usuario o la clave') && await p.inputValue('[data-testid=puerta-clave]') === '',
+            'Ingreso Api: clave incorrecta se explica y el campo de la clave queda vacío');
         await p.fill('[data-testid=puerta-clave]', 'demo-encuestador');
-        await capturar(p, '26-login-tradicional', 'Login tradicional: formulario propio de la app (usuario y clave), sin navegador.',
+        await capturar(p, '26-login-tradicional', 'Ingreso Api: formulario propio de la app (usuario y clave), sin navegador.',
             'Comprobado: puerta-usuario, puerta-clave (oculta/mostrar), «Ingresar» deshabilitado sin red, error legible con clave incorrecta.');
         await p.click('[data-testid=puerta-ingresar]');
-        if (await hay(p, 'puerta-spinner')) await capturar(p, '26e-login-ingresando', 'Login tradicional: ingresando, el formulario queda y el botón muestra el spinner.',
+        if (await hay(p, 'puerta-spinner')) await capturar(p, '26e-login-ingresando', 'Ingreso Api: ingresando, el formulario queda y el botón muestra el spinner.',
             'Captura oportunista inmediatamente después del clic (el puente simulado responde enseguida).');
         await p.waitForSelector('[data-testid=sesion-usuario]');
-        comprobar(!(await hay(p, 'sesion-bloquear')), 'Login tradicional: sin desbloqueo activado no hay «Bloquear»');
-        await p.click('[data-testid=sesion-activar-desbloqueo]');
-        await p.waitForSelector('[data-testid=sesion-bloquear]');
-        await capturar(p, '27-login-tradicional-activa', 'Sesión activa con «Bloquear» junto a «Cerrar sesión».',
-            'Comprobado: auth.signInWithPassword simulado, desbloqueo activado, sesion-bloquear visible.');
-        await p.click('[data-testid=sesion-bloquear]');
-        await p.waitForSelector('[data-testid=puerta][data-estado=bloqueada]');
-        comprobar(true, 'Login tradicional: «Bloquear» llama auth.lock y la puerta pasa a bloqueada');
-        await capturar(p, '28-login-tradicional-bloqueada', 'Login tradicional bloqueado: tarjeta con candado, leyenda de la seguridad del teléfono y «Desbloquear».',
-            'Comprobado: puerta data-estado=bloqueada, puerta-desbloquear.');
-        await p.click('[data-testid=puerta-desbloquear]');
-        await p.waitForSelector('[data-testid=sesion-usuario]');
+        // ADR-0002, pieza A (pendiente): con el ingreso api el desbloqueo con cuenta no se ofrece y se dice por qué.
+        // El flujo de activar, bloquear y desbloquear sigue cubierto con oidc (S3 a S5).
+        comprobar(!(await hay(p, 'sesion-bloquear')) && !(await hay(p, 'sesion-ofrecer-desbloqueo')),
+            'Ingreso Api: no hay «Bloquear» ni oferta de la seguridad del teléfono');
+        await p.waitForSelector('[data-testid=sesion-desbloqueo-no-disponible]');
+        comprobar((await texto(p, 'sesion-desbloqueo-no-disponible')).includes('todavía no está disponible'),
+            'Ingreso Api: la banda dice por qué no se ofrece el desbloqueo');
+        await capturar(p, '27-login-tradicional-activa', 'Ingreso Api activo: usuario arriba, «Cerrar sesión» y la banda de por qué no se ofrece el desbloqueo.',
+            'Comprobado: auth.signInWithPassword simulado, sin sesion-bloquear ni oferta, sesion-desbloqueo-no-disponible.');
         comprobar(!JSON.stringify(await sim(p, () => window.puenteSimulado.sesion())).includes('demo-encuestador'),
-            'Login tradicional: la clave no vuelve en la sesión informada');
-        comprobar(p.errores.length === 0, `Login tradicional: sin errores de consola (${p.errores.join(' | ')})`);
+            'Ingreso Api: la clave no vuelve en la sesión informada');
+
+        // S9. Ingreso Api: con la sesión activa y sin conexión se registra una encuesta (queda en el outbox; con red
+        // saldría enseguida, como en el cascarón), y cerrar sesión la conserva y vuelve al formulario de ingreso.
+        await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('sinRed'));
+        await p.click('a[href=formulario]');
+        await p.waitForSelector('[data-testid=paso-1]');
+        await completarPaso1(p, 'Ana Api');
+        await completarPaso2(p);
+        await p.click('[data-testid=boton-siguiente]');
+        await p.waitForSelector('[data-testid=resumen]');
+        const pendientesApi = await sim(p, () => window.puenteSimulado.outbox().length);
+        comprobar(pendientesApi === 1, `Ingreso Api: la encuesta registrada queda en el outbox (${pendientesApi})`);
+        await p.click('[data-testid=sesion-cerrar]');
+        await p.click('[data-testid=sesion-cerrar-confirmar]');
+        await p.waitForSelector('[data-testid=puerta][data-estado=sinCuenta]');
+        comprobar((await texto(p, 'sesion-pendientes-conservados')).trim().startsWith('Quedó 1 pendiente')
+            && await hay(p, 'puerta-formulario'), 'Ingreso Api: al cerrar sesión vuelve el formulario y avisa «Quedó 1 pendiente guardado»');
+        const filasApi = await sim(p, () => window.puenteSimulado.outbox().length);
+        comprobar(filasApi === 1, `Ingreso Api: cerrar sesión no borra la fila pendiente (outbox ${filasApi})`);
+        comprobar(await sinTokens(p), 'Ingreso Api: ningún sobre ni la sesión informada llevan tokens (P3)');
+        await capturar(p, '29-api-cerrada-conserva', 'Ingreso Api cerrado: vuelve el formulario de ingreso y avisa que el pendiente quedó guardado para esa cuenta.',
+            'Comprobado: auth.signOut simulado en modo api → sinCuenta, puerta-formulario, sesion-pendientes-conservados «Quedó 1…», outbox con 1 fila.');
+        comprobar(p.errores.length === 0, `Ingreso Api: sin errores de consola (${p.errores.join(' | ')})`);
         await p.context().close();
     } catch (e) {
         fallas.push('excepción (sesión): ' + e.message);

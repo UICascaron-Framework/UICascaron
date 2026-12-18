@@ -47,4 +47,11 @@
     <Using Include="NUnit.Framework" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- ADR-0002 — Lo puro del ingreso Api del receptor didáctico (sin ASP.NET), compilado acá para probarlo sin
+         levantar el servidor (Receptor/IngresoApiDelReceptorTests.cs). -->
+    <Compile Include="../../tools/UICascaron.Receptor/IngresoApi/CuentasDelReceptor.cs" Link="Receptor/CuentasDelReceptor.cs" />
+    <Compile Include="../../tools/UICascaron.Receptor/IngresoApi/SesionesDelReceptor.cs" Link="Receptor/SesionesDelReceptor.cs" />
+  </ItemGroup>
+
 </Project>

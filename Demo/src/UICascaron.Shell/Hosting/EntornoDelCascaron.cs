@@ -18,6 +18,9 @@ public sealed class EntornoDelCascaron(ConfiguracionDelCascaron configuracion, M
 
     public int? VersionMayorDelWebView => motor.VersionMayor;
 
+    /// <summary>ADR-0002 §3 — Con el ingreso Api, el contenido tiene que declarar auth.session ≥2.0.0 en requires.</summary>
+    public IReadOnlyList<RequisitoDelCascaron> RequisitosPropios => configuracion.Piezas.RequisitosDelContenido;
+
     public VersionSemantica VersionDelCascaron =>
         VersionSemantica.TryParse(AppInfo.Current.VersionString, out var v) ? v : VersionSemantica.Crear(0, 0, 0);
 }

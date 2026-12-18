@@ -62,14 +62,14 @@ las del resto, en el tema que cita cada fila.
 | **Desbloqueo local** | Entrada con la seguridad del teléfono que abre el refresh token sellado | No es el login | *local authentication*, *app lock* | P4 |
 | **Refresh sellado** | Refresh token cifrado con una clave del Keystore (`BIOMETRIC_STRONG\|DEVICE_CREDENTIAL`) | No es un *offline token* salvo que se pida `offline_access` | *offline token* (con `offline_access`) | P4 |
 | **Puerta de sesión** | Componente del contenido que muestra ingreso, desbloqueo o la página según el estado de la sesión | No ve tokens: sólo recibe `auth.session` | — | DISENO §3.7 |
-| **Formulario (modo de ingreso)** | Ingreso con usuario y clave en el contenido (`auth.signInWithPassword`); el cascarón canjea con Direct Access Grant (ROPC), habilitado sólo en el emisor de ensayo | No es una solución de producción | *Direct Access Grant*, ROPC | DISENO §3.7 |
-| **OAuth 2.0 for First-Party Applications** | Borrador IETF para el login propio de una app first-party: desafío, `code` con PKCE y pasos extra como MFA | No es ROPC | draft-ietf-oauth-first-party-apps | `Oidc.cs` L100–L106 |
+| **Formulario (modo de ingreso)** | Ingreso con usuario y clave en el contenido (`auth.signInWithPassword`). Con `FcIngreso=Api` el cascarón los manda a la API del producto (ADR-0002) | No es un canje con clave contra un emisor OIDC (RFC 9700 §2.4 lo prohíbe) | *First-party login* | DISENO §3.7 |
+| **OAuth 2.0 for First-Party Applications** | Borrador IETF para el login propio de una app first-party: desafío, `code` con PKCE y pasos extra como MFA | No es ROPC | draft-ietf-oauth-first-party-apps | `07-Red-Y-Autenticacion.md` §2.4.1 |
 | **Cascarón** | El binario nativo MAUI que se instala por tienda y aloja el contenido | No se actualiza por canal | *native shell*, *native binary* | P1 |
 | **Contenido (paquete)** | Blazor WASM firmado que llega por canal | No es el cascarón | *update bundle* | P2 |
 | **Actualización sin tienda** | Bajar, verificar y activar contenido nuevo sin pasar por la tienda | No cambia el binario nativo | OTA, *live updates*, *code push* (Expo EAS Update, CodePush, Capawesome) | P2 |
 | **Mayor del puente** | Identidad del contrato entre cascarón y contenido | — | *runtime version* (EAS Update) | P3, P7 |
 | **Offline-first + outbox** | Se trabaja local y lo que necesita servidor sale después, desde el outbox | No es un período de gracia | *offline-first* | P5 |
-| **Arranque en frío** | Abrir la app con su proceso cerrado (`am force-stop` y volver a abrir); es cuando se activa lo que quedó en staging | No es volver a la app desde las recientes | — | P2; `guion.sh` L329 |
+| **Arranque en frío** | Abrir la app con su proceso cerrado (`am force-stop` y volver a abrir); es cuando se activa lo que quedó en staging | No es volver a la app desde las recientes | — | P2; `guion.sh` L367 |
 | **PO** | El dueño del producto: pidió la guía y decide lo que la mesa le eleva | No es un miembro de la mesa | *product owner* | [Folio 001](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/001-presentacion-pedido-del-po.md) |
 | **Folio** | Cada actuación numerada del expediente 0001 (informes, providencias, resoluciones) | No es una sección de la guía | actuación | §4 |
 | **P1…P13** | Las trece decisiones de la mesa evaluadora, en la tabla del folio 037 | No son prioridades | decisiones | [Folio 037](https://github.com/hdcm-dev/Lab-Documentos.Documentacion/blob/7803109ae7fe9bc309de652139d5528252aff931/PROMPTs/Concepts/01-Framework-Concept/OUTPUTs/Expedientes/0001-Framework-Concept-Maui-Autoactualizable/actuaciones/037-resolucion-plan-de-aplicacion-y-cierre-de-la-mesa.md) |
@@ -185,7 +185,7 @@ en el de la guía: estos enlaces son URL fijas de GitHub, atadas a un commit, y 
 | Encuestas | `definiciones/encuesta-movilidad/`, `Content/Survey/`, `Core/Application/Definiciones/DefinicionValidator.cs` |
 | Base y outbox | `Shell/Data/`, `Shell/Sync/` |
 | Red y acciones | `Core/Red/`, `Shell/Red/`, `Content/Red/` |
-| Sesión | `Core/Auth/`, `Shell/Auth/`, `Content/Auth/`, `infra/keycloak/` |
+| Sesión | `Core/Auth/`, `Shell/Auth/`, `Content/Auth/`, `tools/UICascaron.Receptor/IngresoApi/` |
 | Versionado | `versionado/`, `Contracts/VersionSemantica.cs`, `Contracts/RangoDeVersion.cs` |
 | Compuerta | `tests/`, `scripts/ci-local.sh`, `etapas/`, workflow en `.github/workflows/` de la raíz del repositorio |
 | Valores de producto | `Contracts/ParametrosDeProducto.cs` |

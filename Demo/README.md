@@ -169,8 +169,8 @@ En Android cambió una sola cosa: los eventos del puente salen por el mismo cami
 ver la tabla de abajo).
 
 - **Verificado en el simulador (iOS 26, Face ID simulado):** arranque con TPR, contenido local, puente y eventos, login
-  por formulario y por navegador (`-p:FcModoDeIngreso=Navegador`: ASWebAuthenticationSession efímera, sin el diálogo
-  «quiere utilizar … para iniciar sesión», contra `infra/keycloak/`), sellar en el Keychain, bloquear (botón y segundo
+  por formulario y por navegador (ASWebAuthenticationSession efímera, sin el diálogo «quiere utilizar … para iniciar
+  sesión», contra el emisor de ensayo que la demo traía antes de la ADR-0002; es historia: hoy `Oidc` queda sin verificar), sellar en el Keychain, bloquear (botón y segundo
   plano pasado `BloqueoTrasSegundoPlano`), desbloquear (también al reabrir y sin red), cancelar el desbloqueo, cerrar
   sesión, el error del emisor en la vuelta del navegador, y Localidades y Encuesta con red y sin red.
 - **NO VERIFICADO:** cerrar la hoja del navegador con la X (la VM no deja tocarla) y todo lo que corre en un teléfono
@@ -192,8 +192,8 @@ en línea, y eso lo decide el chequeo de salud del contenedor nativo contra `GET
 `FcCanalUrl`). Con la URL por defecto (`https://canal.invalid`) el contenedor nativo queda «sin acceso al servidor» y el botón
 de ingresar, deshabilitado. Hay que levantar el receptor didáctico (`scripts/guion.sh servir`, con un certificado
 cuyo nombre incluya la dirección con la que lo alcanza la Mac) y compilar con
-`-p:FcCanalUrl=https://<receptor>:8099 -p:FcOidcAutoridad=https://<emisor>/realms/fc-demo`. La semilla
-(`semilla/`) ya trae el contenido con el formulario de ingreso y el puente 1.3.0: con `FcOidcAutoridad` configurada, el
+`-p:FcCanalUrl=https://<receptor>:8099 -p:FcIngreso=Api` (el receptor con `--ingreso-api`). La semilla
+(`semilla/`) ya trae el contenido con el formulario de ingreso: con `FcIngreso=Api`, el
 primer arranque sin canal muestra el formulario, con «Ingresar» deshabilitado hasta que el receptor conteste.
 
 El `.csproj` arma la lista de destinos según la máquina (`FcDestinos`): Linux y Windows compilan sólo Android; macOS
@@ -279,7 +279,6 @@ Medido en el simulador (Release, sin intérprete, 2026-11-02): TPR 3,2 s el prim
 | `scripts/` | `contenedor.sh` e `imagen.sh` (el contenedor de compilación), `guion.sh` (el guion único), `ci-local.sh` (la compuerta en local) y `modelo-compilado.sh` (regenera el modelo compilado de la base) |
 | `contenedor/` | La receta del contenedor de compilación (`Dockerfile`) |
 | `etapas/` | Los parches de rojo provocado de P8: M-validador-largo-minimo (reemplaza a M-13 desde el corte), un aviso promovido a error y un error de compilación del contenedor nativo |
-| `infra/keycloak/` | Emisor OIDC de ensayo (Keycloak en contenedor, realm `fc-demo`) para el modo con cuenta del incremento de red y autenticación (folio 038) |
 
 ## Dónde está cada decisión en el código
 
@@ -437,9 +436,10 @@ Diseño completo en `DISENO-RED-Y-AUTENTICACION.md`:
 
 - estado de red combinado, con chequeo de salud propio y reconexión automática;
 - política de acciones evaluada por el contenedor nativo (`SoloLocal`, `Encolable`, `SoloEnLinea`);
-- sesión OIDC (code + PKCE en el navegador del sistema) con desbloqueo por la seguridad del teléfono;
+- sesión con cuenta y desbloqueo por la seguridad del teléfono;
 - outbox con dueño;
-- un Keycloak de ensayo.
+- el ingreso con cuenta por piezas ([ADR-0002](../Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)): `Api` contra la API del
+  producto, que en la demo es el receptor, y `Oidc` como teoría.
 
 Contrato del puente **1.1.0**. Todo el cambio es MENOR:
 
@@ -450,81 +450,78 @@ Contrato del puente **1.1.0**. Todo el cambio es MENOR:
 Catálogo: `network.status` 1.1.0 y `auth.session` 1.0.0, nueva. El manifiesto declara `USE_BIOMETRIC` y `<queries>`.
 
 Desde el login tradicional el contrato es **1.2.0** (`auth.signInWithPassword`, `auth.lock`; `auth.session` 1.1.0).
-Por defecto se ingresa con el formulario propio; `-p:FcModoDeIngreso=Navegador` vuelve a code + PKCE en la Custom Tab.
+Con la ADR-0002 el contrato es **2.0.0**: `auth.session` 2.0.0 (MAYOR), `SesionInformada.modo` admite `"api"` y, con
+`Api`, el contenido tiene que declarar `auth.session >=2.0.0`. El modo de ingreso sale de `FcIngreso`: `Api` es el
+formulario propio y `Oidc` es code + PKCE en la Custom Tab.
 
-#### Cómo se levanta con cuenta (emisor de ensayo)
+#### Cómo se levanta con cuenta (ingreso Api)
 
-Desde esta carpeta, después de `guion.sh tls` (la CA de demostración firma también el certificado del emisor):
+Desde esta carpeta, después de `guion.sh tls`. El receptor hace de API del producto: no es una referencia para
+producción.
 
 ```bash
-IP=203.0.113.10
-EMISOR=https://$IP:8443/realms/fc-demo
-infra/keycloak/keycloak.sh certificado              # claves/tls/keycloak.{crt,key}, no se versiona
-infra/keycloak/keycloak.sh levantar                 # contenedor fc-keycloak, realm fc-demo importado al arrancar
-infra/keycloak/keycloak.sh probar                   # code + PKCE por curl; rechaza el canje sin verificador
-FC_OIDC_EMISOR=$EMISOR scripts/guion.sh servir      # el receptor exige un JWT válido del emisor
-FC_RID=android-x64 FC_URL_CANAL=https://$IP:8099 FC_OIDC_EMISOR=$EMISOR scripts/guion.sh apk
+scripts/guion.sh cuenta-nueva encuestador "Encuestador"   # genera la clave y la muestra una sola vez
+FC_INGRESO=Api scripts/guion.sh servir                    # el receptor con --ingreso-api $FC_CUENTAS
+FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<receptor>:8099 scripts/guion.sh apk   # -p:FcIngreso=Api
 ```
 
-En un teléfono real que llega por un túnel: `FC_KC_HOSTNAME=https://<host-publico> infra/keycloak/keycloak.sh levantar`,
-con `FC_URL_CANAL=https://<host-publico>`, `FC_RID=android-arm64` y `-p:FcOidcAutoridad` a juego con ese emisor.
+| Variable | Qué hace |
+| --- | --- |
+| `FC_INGRESO` | `Ninguno` (por defecto, sesión por dispositivo como en A3), `Api` u `Oidc` |
+| `FC_CUENTAS` | Archivo de cuentas del receptor. Por defecto `salida/cuentas.json`; guarda sólo hashes y no se versiona |
+| `FC_API_URL` | Con `Api`, la raíz de la API si no es el receptor (`-p:FcApiUrl`) |
+| `FC_OIDC_AUTORIDAD` | Con `Oidc`, la autoridad del emisor (`-p:FcOidcAutoridad`). Queda sin verificar: la demo no trae emisor |
 
-Sin `FC_OIDC_EMISOR` el APK queda en modo Dispositivo (sin cuenta, como en A3) y el receptor no pide token.
+`FC_OIDC_EMISOR` ya no existe: el guion corta y dice el reemplazo. Sin `FC_INGRESO` el APK queda sin cuenta y el
+receptor no pide token. `guion.sh cuenta-nueva` con un usuario que ya existe le da una clave nueva.
 
-**Credenciales de PRUEBA, sólo para este emisor de ensayo.** Son públicas a propósito y no sirven para nada más:
-
-| Usuario | Clave | Para qué |
-| --- | --- | --- |
-| `encuestador` | `demo-encuestador` | dueño de las encuestas del recorrido |
-| `supervisora` | `demo-supervisora` | segundo dueño (P4: una cuenta no ve ni envía filas ajenas) |
-
-El usuario `admin` de Keycloak tiene una clave aleatoria en `salida/keycloak/admin.txt`, que no se versiona.
-
-Al terminar: `infra/keycloak/keycloak.sh parar` (el realm se reimporta al levantar) y `scripts/guion.sh parar`.
+El receptor didáctico guarda las claves con PBKDF2-HMAC-SHA256 (600 000 iteraciones, sal de 16 bytes). Emite tokens
+opacos: el de acceso dura 5 min y la renovación 8 h, con rotación. Si vuelve una renovación ya rotada, revoca toda la
+sesión. Cinco claves mal dan 429 durante 30 s. Detalle en `DISENO-RED-Y-AUTENTICACION.md` §9.
 
 #### Preparar el dispositivo
 
-- **CA de demostración en el navegador del sistema.** El formulario de Keycloak se abre en Chrome (Custom Tab), que no
-  lee la configuración de red del APK. Hay que instalar `claves/tls/ca_demo_tls.crt` como CA de usuario, desde los Ajustes
-  de seguridad del teléfono (la ruta exacta cambia según la versión; no se verificó por pantalla). En el emulador de la integración se copió a
-  `/data/misc/user/0/cacerts-added/` con `adb root`.
 - **Bloqueo de pantalla.** Sin bloqueo, el desbloqueo con la seguridad del teléfono no se ofrece y la app dice por qué
   (D-03 = T1). En un emulador: `adb shell locksettings set-pin 1234`. Después se enrola una huella en Ajustes,
   apoyando el dedo simulado con `adb emu finger touch 1` cuando lo pide.
+- **Con `Oidc`**, el navegador del sistema no lee la configuración de red del APK: la CA del emisor tiene que ser de
+  confianza para el teléfono.
 
-#### Login tradicional (por defecto)
+#### Ingreso Api
 
-El APK se compila con `-p:FcModoDeIngreso=Formulario` (es el valor por defecto; `Navegador` vuelve a la Custom Tab). Con `-p:FcPantallasDeSesion=Cascaron` las pantallas XAML ingresan siempre por navegador.
-`guion.sh apk` no pasa `FcModoDeIngreso` ni `FcPantallasDeSesion`; para otro modo, el comando completo:
-`dotnet build src/UICascaron.Shell -c Debug -p:RuntimeIdentifier=android-arm64 -p:AndroidPackageFormat=apk -p:FcCanal=dev -p:FcCanalUrl=<url> -p:FcOidcAutoridad=<emisor> -p:FcModoDeIngreso=Navegador`.
-La app arranca con «Cargando…» y muestra su propio formulario: usuario **`encuestador`**, clave
-**`demo-encuestador`**, «Ingresar». Después:
+La app arranca con «Cargando…» y muestra su propio formulario: el usuario y la clave que dio `cuenta-nueva`,
+«Ingresar». Con una clave mal la app lo dice; con cinco seguidas el receptor responde 429 y hay que esperar 30 s. Después:
 
 1. Acepta «¿Usar la seguridad del teléfono?» → «Sí, usarla» → patrón (o PIN, o huella). Sin este paso no aparece el
    botón «Bloquear».
 2. «Bloquear», junto a «Cerrar sesión», bloquea la app ya, igual que al volver de segundo plano.
-3. «Desbloquear» abre el diálogo del sistema: en el moto g42, el patrón.
+3. «Desbloquear» abre el diálogo del sistema.
 
-El realm tiene que tener el Direct Access Grant habilitado (`infra/keycloak/realm-fc-demo.json`, sólo para este
-emisor de ensayo). Un Keycloak levantado con el realm anterior contesta «El emisor no permite el ingreso con clave para
-esta app.»: `infra/keycloak/keycloak.sh parar` y `levantar` para reimportarlo.
+Con `-p:FcPantallasDeSesion=Cascaron` el formulario es la pantalla XAML del cascarón. `guion.sh apk` no pasa
+`FcPantallasDeSesion`; para eso, el `dotnet build` completo con `-p:FcIngreso=Api -p:FcPantallasDeSesion=Cascaron`.
 
-#### Cómo se prueba el desbloqueo (modo Navegador)
+#### Cómo se prueba el desbloqueo
 
-1. Abrir la app → «Ingresar con tu cuenta» → formulario de Keycloak en el navegador del sistema → vuelve a la app
-   como `encuestador` y pregunta «¿Usar la seguridad del teléfono para entrar?» → «Sí, usarla» → diálogo del sistema
-   (huella o PIN).
+> **Hoy no aplica con `FC_INGRESO=Api`:** con el ingreso Api el desbloqueo con la seguridad del teléfono todavía no se
+> ofrece (la app dice por qué), hasta que la pieza A de la [ADR-0002](../Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)
+> rehaga el cofre. Ver la limitación declarada en el [capítulo 07](../07-Red-Y-Autenticacion.md). Los pasos de abajo
+> quedan para cuando vuelva.
+
+1. Ingresar con el formulario. La app pregunta «¿Usar la seguridad del teléfono para entrar?» → «Sí, usarla» →
+   diálogo del sistema (huella o PIN).
 2. Cerrar la app (`adb shell am force-stop com.uicascaron.demo`) y abrirla: aparece la pantalla «Desbloquear»
    con el diálogo del sistema.
    - Con huella: `adb emu finger touch 1`. Ese comando va a la consola del emulador; si el servidor adb es remoto,
      se corre en la máquina del emulador.
    - Con PIN: «Use PIN» y `adb shell input text 1234` + Enter.
-   - En los dos casos entra sin pedir cuenta.
+   - **Limitación declarada.** Si la API ya rotó la renovación (el acceso dura 5 min y cada renovación la rota), la que quedó
+     sellada en el cofre es vieja: después del desbloqueo la sesión pasa a «Revocada» y hay que volver a ingresar. Lo
+     pendiente no se pierde. Se resuelve con la pieza A de la ADR-0002.
 3. «Cerrar sesión» pide confirmación y avisa que lo pendiente se conserva. Después, la app vuelve a pedir cuenta.
 4. Con el desbloqueo activado, quitar el bloqueo (`adb shell locksettings clear --old 1234`) y reabrir: la sesión
    queda «Revocada» («La seguridad del teléfono cambió…») y hay que ingresar con cuenta.
-5. La sesión del emisor vence a los 30 min sin uso: la app abre «Vencida», con la banda de reingreso. Se sigue
-   trabajando local.
+5. La renovación del receptor vence a las 8 h: la app abre «Vencida», con la banda de reingreso. Se sigue trabajando
+   local.
 
 #### Cómo se prueba la red
 
@@ -532,7 +529,7 @@ esta app.»: `infra/keycloak/keycloak.sh parar` y `levantar` para reimportarlo.
 | --- | --- |
 | `adb shell cmd connectivity airplane-mode enable` | Banda «Sin conexión». Una encuesta registrada queda pendiente («Por enviar: 1»). «Enviar ahora» se deshabilita con su motivo |
 | `scripts/guion.sh parar` (o `docker stop fc-demo-receptor`) y `airplane-mode disable` | «Sin acceso al servidor. Hay red pero el servidor no responde. Reintentando…» |
-| `FC_OIDC_EMISOR=$EMISOR scripts/guion.sh servir`, sin tocar la app | Vuelve sola a «En línea» y el outbox se vacía. `scripts/guion.sh respuestas` muestra cada respuesta con su `dueno` |
+| `FC_INGRESO=Api scripts/guion.sh servir`, sin tocar la app | Vuelve sola a «En línea» y el outbox se vacía. `scripts/guion.sh respuestas` muestra cada respuesta con su `dueno` |
 
 #### Estado
 

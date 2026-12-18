@@ -1,20 +1,36 @@
 using System.Globalization;
 using UICascaron.Core.Update;
 using UICascaron.Receptor;
+using UICascaron.Receptor.IngresoApi;
 
-// «Receptor didáctico» (P11): un doble de prueba del lado servidor de la demo. Hace dos cosas:
-//   1. sirve el canal estático /{canal}/puente-{mayor}/… desde una carpeta (CanalEstatico.cs);
-//   2. recibe las respuestas del outbox en POST /respuestas y las muestra en GET /respuestas
-//      (RecepcionDeRespuestas.cs).
-// NO es un servidor de producción: un archivo como base. HTTPS con la CA de demostración («guion.sh tls»);
-// autenticación opcional con un emisor OIDC de ensayo (--oidc-emisor, folio 038).
-//
-// Uso (desde la raíz de la demo):
-//   dotnet tools/UICascaron.Receptor/bin/Release/net10.0/UICascaron.Receptor.dll \
-//     --urls http://0.0.0.0:8099 --canal salida/canal --datos salida/receptor [--referencias referencias] [--ahora 2026-12-01T00:00:00Z]
-//
-// --ahora fija el reloj del receptor: sirve para ver qué pasa con una respuesta DESPUÉS de la fecha de retiro
-// de su definición, sin esperar los 30 días de aviso (P13.5).
+// «Receptor didáctico» (P11): un doble de prueba del lado servidor de la demo. Sirve el canal estático
+// (CanalEstatico.cs), recibe las respuestas del outbox (RecepcionDeRespuestas.cs) y, con --ingreso-api, hace de API del
+// producto para el ingreso con usuario y clave de la ADR-0002 (IngresoApi/). NO es un servidor de producción.
+// La ayuda completa: «uicascaron-receptor --help» (Ayuda.Texto, abajo).
+
+if (args.Length > 0 && args[0] is "--help" or "-h" or "ayuda")
+{
+    Console.WriteLine(Ayuda.Texto);
+    return 0;
+}
+
+// ADR-0002 — «cuenta-nueva»: crea (o renueva la clave de) una cuenta de demo para --ingreso-api. La clave se genera
+// acá, se muestra UNA vez al operador y en el archivo queda sólo su hash (PBKDF2-HMAC-SHA256).
+if (args.Length > 0 && args[0] == "cuenta-nueva")
+{
+    var opciones = new ConfigurationBuilder().AddCommandLine(args[1..]).Build();
+    var archivo = opciones["cuentas"];
+    var usuario = opciones["usuario"];
+    if (string.IsNullOrWhiteSpace(archivo) || string.IsNullOrWhiteSpace(usuario))
+    {
+        Console.Error.WriteLine("uso: uicascaron-receptor cuenta-nueva --cuentas <archivo.json> --usuario <usuario> [--nombre <nombre visible>]");
+        return 2;
+    }
+    var (cuenta, clave) = CuentasDelReceptor.CrearCuenta(archivo, usuario, opciones["nombre"]);
+    Console.WriteLine($"cuenta «{cuenta.Usuario}» (id {cuenta.Id}) guardada en {Path.GetFullPath(archivo)}");
+    Console.WriteLine($"clave (se muestra una sola vez; si se pierde, se vuelve a correr este comando): {clave}");
+    return 0;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 var raizDelCanal = builder.Configuration["canal"] ?? "salida/canal";
@@ -25,8 +41,8 @@ IReloj reloj = builder.Configuration["ahora"] is { } ahora
     ? new RelojFijo(DateTimeOffset.Parse(ahora, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal))
     : new RelojDelSistema();
 
-// Folio 038 — Con --oidc-emisor, las respuestas exigen un access token válido del emisor (AutenticacionDelReceptor.cs).
-var conAutenticacion = AutenticacionDelReceptor.Configurar(builder);
+// Con --ingreso-api (ADR-0002) o --oidc-emisor, las respuestas exigen un token válido (AutenticacionDelReceptor.cs).
+var conAutenticacion = AutenticacionDelReceptor.Configurar(builder, reloj);
 
 var app = builder.Build();
 AutenticacionDelReceptor.Usar(app, conAutenticacion);
@@ -39,6 +55,7 @@ RecepcionDeAcciones.Mapear(app, carpetaDeReferencias, carpetaDeDatos, reloj, con
 app.Logger.LogInformation("receptor didáctico: canal en {Canal}, respuestas en {Datos}, reloj {Ahora:yyyy-MM-dd HH:mm}Z",
     Path.GetFullPath(raizDelCanal), Path.GetFullPath(carpetaDeDatos), reloj.Ahora);
 app.Run();
+return 0;
 
 internal sealed class RelojDelSistema : IReloj
 {
@@ -48,6 +65,41 @@ internal sealed class RelojDelSistema : IReloj
 internal sealed class RelojFijo(DateTimeOffset ahora) : IReloj
 {
     public DateTimeOffset Ahora { get; } = ahora;
+}
+
+internal static class Ayuda
+{
+    public const string Texto = """
+        uicascaron-receptor — receptor didáctico de DESARROLLO de UICascaron. NO es un servidor de producción.
+
+        Uso:
+          uicascaron-receptor [--urls http://0.0.0.0:8099] [--canal salida/canal] [--datos salida/receptor]
+                              [--referencias referencias] [--ahora 2026-12-01T00:00:00Z]
+                              [--ingreso-api <cuentas.json> | --oidc-emisor <url> [--oidc-audiencia fc-receptor] [--oidc-ca <ca.crt>]]
+          uicascaron-receptor cuenta-nueva --cuentas <cuentas.json> --usuario <usuario> [--nombre <nombre visible>]
+          uicascaron-receptor --help
+
+        Opciones:
+          --canal         carpeta del canal estático /{canal}/puente-{mayor}/… (por defecto salida/canal)
+          --datos         carpeta donde se guardan las respuestas recibidas (por defecto salida/receptor)
+          --referencias   conjuntos de datos de referencia para GET /referencias/{conjunto} (por defecto referencias)
+          --ahora         fija el reloj del receptor (para ver qué pasa después del retiro de una definición)
+          --ingreso-api   ingreso con usuario y clave de la ADR-0002 (el cascarón compilado con -p:FcIngreso=Api):
+                          atiende POST /sesion/ingreso, /sesion/renovacion y /sesion/cierre con las cuentas del archivo,
+                          emite tokens opacos en memoria (acceso 5 min, renovación 8 h con rotación; se pierden al
+                          reiniciar), frena 30 s después de 5 claves mal seguidas (429 con Retry-After) y exige
+                          «Authorization: Bearer» en POST /respuestas y en los GET de respuestas («sub» = id de la cuenta)
+          --oidc-emisor   valida el JWT de un emisor OIDC (-p:FcIngreso=Oidc; sin verificar en la demo). Excluyente
+                          con --ingreso-api
+
+        Cuentas de demo (--ingreso-api):
+          «cuenta-nueva» genera una clave aleatoria, la muestra UNA vez y guarda en el archivo sólo su hash
+          (PBKDF2-HMAC-SHA256, 600 000 iteraciones, sal por cuenta). Volver a correrlo con el mismo usuario le da una
+          clave nueva y conserva su id (el dueño de lo pendiente en el teléfono es «api:{id}»). No commitees ese archivo.
+
+        Para producción, la API del producto tiene que emitir, vencer, revocar y limitar sus tokens por su cuenta
+        (ADR-0002 §5); este receptor sólo muestra el contrato del lado del teléfono.
+        """;
 }
 
 // Hace visible el tipo Program para ILogger<Program>.

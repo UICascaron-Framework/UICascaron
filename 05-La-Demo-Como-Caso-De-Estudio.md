@@ -103,7 +103,6 @@ flowchart LR
 | `semilla/` | Contenido 1.0.0 y definición v1 embebidos en el APK |
 | `claves/` | Sólo `publica-demo.pem` se versiona |
 | `etapas/` | Los tres parches de rojo provocado |
-| `infra/keycloak/` | Emisor OIDC de ensayo, realm `fc-demo` |
 
 ### 2.5 El contenedor de compilación
 
@@ -120,7 +119,7 @@ guía la imagen vigente era `fc-demo-build:f327f6144f9b`.
 | `ESC-3` | Contenido headless (capturas 07–09 de E02) y `Update.Tests` | Verificado fuera del dispositivo |
 | `ESC-4` | Pasos 2 y 5; pasos `d`–`f` de E03 | Verificado en el emulador; la red cortada en el **dispositivo** (no sólo el receptor) se ensayó en E03 con modo avión |
 | `ESC-5` | `ci-local.sh` y `etapas/` | Verificado en local; runner NO VERIFICADO (A5) |
-| `ESC-6` | Ingreso con Keycloak (E03) | La consulta disparada por el ingreso no se observó |
+| `ESC-6` | Ingreso con cuenta (E03, con el emisor de ensayo que la demo traía antes de la ADR-0002; hoy, ingreso `Api` con el receptor) | La consulta disparada por el ingreso no se observó |
 | `ESC-7` | — | No ejecutado |
 
 El folio 054 propone (no implementado) un flujo que nunca bloquea, dos niveles normal/obligatoria, consulta al
@@ -157,7 +156,7 @@ demo, «Qué hace falta»).
 2. ¿Puedo correr lo que quiero probar sin dispositivo (`humo`, headless, `ci-local.sh`)?
 3. ¿Con qué nombre llega el dispositivo al receptor (en Android, el completo)? ¿Está en el certificado (`FC_TLS_DNS`, o `FC_TLS_IPS` si llega por IP)?
 4. ¿Generé claves nuevas? Entonces ¿rehíce `publicar v1`, `definicion v1`, `firmar` y `semilla` antes del APK?
-5. ¿Dejé el entorno limpio (`guion.sh parar`, `limpiar`, `keycloak.sh parar`)?
+5. ¿Dejé el entorno limpio (`guion.sh parar` y `limpiar`)?
 
 ## 6. Criterios de calidad
 
