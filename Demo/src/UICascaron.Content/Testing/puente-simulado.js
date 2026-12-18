@@ -196,7 +196,8 @@
                 throw new ErrorDelPuente(-32007, 'El usuario o la clave no son correctos. Revisalos y probá de nuevo.');
             }
             intentosFallidos = 0;
-            return { sesion: cambiarSesion({ estado: 'activa', usuario: p.usuario, motivo: undefined }) };
+            // Con api, el motivo de por qué no se ofrece el desbloqueo (el cascarón lo informa igual).
+            return { sesion: cambiarSesion({ estado: 'activa', usuario: p.usuario, motivo: MOTIVO_DESBLOQUEO_CON_API }) };
         },
         'auth.lock': () => {
             exigirCuenta();
@@ -207,6 +208,8 @@
         },
         'auth.enableUnlock': () => {
             exigirCuenta();
+            // Como el cascarón: con el ingreso api el desbloqueo con cuenta todavía no se ofrece (ADR-0002, pieza A).
+            if (sesionSimulada().modo === 'api') throw new ErrorDelPuente(-32002, MOTIVO_DESBLOQUEO_CON_API);
             return { sesion: cambiarSesion({ desbloqueoLocal: 'activado' }) };
         },
         'auth.unlock': () => {
@@ -219,7 +222,8 @@
             exigirCuenta();
             // P4 — Cerrar sesión no borra pendientes: quedan con su dueño.
             const pendientesConservados = datos.outbox.length;
-            return { sesion: cambiarSesion({ estado: 'sinCuenta', usuario: undefined, desbloqueoLocal: 'disponible' }), pendientesConservados };
+            const desbloqueoLocal = sesionSimulada().modo === 'api' ? 'noDisponible' : 'disponible';
+            return { sesion: cambiarSesion({ estado: 'sinCuenta', usuario: undefined, desbloqueoLocal, motivo: undefined }), pendientesConservados };
         }
     };
     const capacidadDe = {
@@ -352,6 +356,8 @@
     const PAR_DE_DEMOSTRACION = { usuario: 'encuestador', clave: 'demo-encuestador' };   // no es una credencial real
     const MAXIMO_DE_INTENTOS = 5;
     let intentosFallidos = 0;
+    // ParametrosDeSesion.MotivoDesbloqueoConApi (Core/Auth/Oidc.cs).
+    const MOTIVO_DESBLOQUEO_CON_API = 'Con este ingreso, el desbloqueo con la seguridad del teléfono todavía no está disponible.';
     function sesionSimulada() {
         if (sesion) return sesion;
         if (config.sesion === 'dispositivo') return (sesion = { modo: 'dispositivo', estado: 'activa', desbloqueoLocal: 'noDisponible' });
@@ -361,7 +367,8 @@
         const motivos = { vencida: 'Tu sesión venció: ingresá para enviar lo pendiente.', revocada: 'El servidor cerró tu sesión: ingresá de nuevo para enviar lo pendiente.' };
         return (sesion = {
             modo: modo, estado: estado, usuario: estado === 'sinCuenta' ? undefined : 'encuestador',
-            desbloqueoLocal: estado === 'bloqueada' ? 'activado' : 'disponible', motivo: motivos[estado],
+            desbloqueoLocal: estado === 'bloqueada' ? 'activado' : modo === 'api' ? 'noDisponible' : 'disponible',
+            motivo: motivos[estado] ?? (modo === 'api' && estado !== 'sinCuenta' ? MOTIVO_DESBLOQUEO_CON_API : undefined),
             modoDeIngreso: modo === 'api' ? 'formulario' : 'navegador'
         });
     }

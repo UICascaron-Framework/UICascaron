@@ -35,6 +35,13 @@
            Text="FcOidcAutoridad sólo vale con -p:FcIngreso=Oidc; llegó con FcIngreso=$(FcIngreso) (ADR-0002)." />
     <Error Condition="'$(FcIngreso)' == 'Api' and '$(FcApiUrl)' == ''"
            Text="-p:FcIngreso=Api necesita -p:FcApiUrl (o -p:FcReceptorUrl) con la raíz de la API del producto (ADR-0002)." />
+    <!-- El csproj siempre llena FcCanalUrl (https://canal.invalid) y de ahí salen FcReceptorUrl y FcApiUrl: sin esta
+         regla, Api sin URL compila contra un host que no existe (RFC 6761 §6.4, «.invalid»). -->
+    <Error Condition="'$(FcIngreso)' == 'Api' and '$(FcApiUrl)' != '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(FcApiUrl)', '(?i)^[a-z]+://[^/:]*\.invalid([:/]|$)'))"
+           Text="-p:FcIngreso=Api necesita -p:FcApiUrl (o -p:FcReceptorUrl) con la raíz de la API del producto: «$(FcApiUrl)» es el valor por defecto, que no existe (ADR-0002)." />
+    <!-- La clave viaja en el cuerpo del ingreso: sólo HTTPS. -->
+    <Error Condition="'$(FcIngreso)' == 'Api' and '$(FcApiUrl)' != '' and '$(FcApiUrl.ToLowerInvariant().StartsWith(`https://`))' != 'true'"
+           Text="-p:FcApiUrl tiene que ser https:// (la clave viaja en el ingreso); llegó «$(FcApiUrl)» (ADR-0002)." />
   </Target>
 
 </Project>

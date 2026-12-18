@@ -48,9 +48,13 @@ public class IngresoApiDelReceptorTests
         {
             Assert.That(a, Does.StartWith("pbkdf2-sha256$1000$").And.Not.Contain("clave-buena"));
             Assert.That(a, Is.Not.EqualTo(b), "misma clave, sal distinta");
-            Assert.That(CuentasDelReceptor.CoincideLaClave("clave-buena", a), Is.True);
-            Assert.That(CuentasDelReceptor.CoincideLaClave("clave-mala", a), Is.False);
-            Assert.That(CuentasDelReceptor.CoincideLaClave("clave-buena", "clave-buena"), Is.False, "un valor sin formato no coincide nunca");
+            Assert.That(CuentasDelReceptor.CoincideLaClave("clave-buena", a, Iteraciones), Is.True);
+            Assert.That(CuentasDelReceptor.CoincideLaClave("clave-mala", a, Iteraciones), Is.False);
+            Assert.That(CuentasDelReceptor.CoincideLaClave("clave-buena", "clave-buena", Iteraciones), Is.False, "un valor sin formato no coincide nunca");
+            // Un hash editado a mano: con menos iteraciones que el piso, o sin hash, no coincide nunca.
+            Assert.That(CuentasDelReceptor.CoincideLaClave("clave-buena", a), Is.False, "1 000 iteraciones no llegan al piso de 100 000");
+            var partes = a.Split('$');
+            Assert.That(CuentasDelReceptor.CoincideLaClave("cualquiera", $"{partes[0]}${partes[1]}${partes[2]}$", Iteraciones), Is.False, "un hash vacío no acepta cualquier clave");
             Assert.That(CuentasDelReceptor.Hashear("x").Split('$')[1], Is.EqualTo("600000"), "por defecto, 600 000 iteraciones (OWASP)");
         });
     }
@@ -65,7 +69,9 @@ public class IngresoApiDelReceptorTests
             var (primera, clave) = CuentasDelReceptor.CrearCuenta(archivo, "Supervisora", "Supervisora", Iteraciones);
             var (segunda, otraClave) = CuentasDelReceptor.CrearCuenta(archivo, "supervisora", null, Iteraciones);
             var texto = File.ReadAllText(archivo);
-            var cuentas = CuentasDelReceptor.Leer(archivo);
+            if (!OperatingSystem.IsWindows())
+                Assert.That(File.GetUnixFileMode(archivo), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite), "cuentas.json queda 600");
+            var cuentas = new CuentasDelReceptor(CuentasDelReceptor.LeerCuentas(archivo), Iteraciones);
             Assert.Multiple(() =>
             {
                 Assert.That(texto, Does.Not.Contain(clave).And.Not.Contain(otraClave));

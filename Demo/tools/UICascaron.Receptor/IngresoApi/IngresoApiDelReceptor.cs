@@ -37,6 +37,12 @@ internal static class IngresoApiDelReceptor
 
     public static void Mapear(WebApplication app, SesionesDelReceptor sesiones)
     {
+        // RFC 6749 §5.1 y §5.2 — Las respuestas de /sesion/* (también 401 y 429) no se guardan en ningún caché.
+        app.Use(async (http, siguiente) =>
+        {
+            if (http.Request.Path.StartsWithSegments("/sesion")) http.Response.Headers.CacheControl = "no-store";
+            await siguiente();
+        });
         app.MapPost("/sesion/ingreso", async (HttpContext http) =>
         {
             var cuerpo = await LeerAsync(http);

@@ -435,6 +435,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     public async Task<SesionInformada> ActivarDesbloqueoAsync(CancellationToken ct)
     {
         if (!ConCuenta) throw ExcepcionDeAutenticacion.Fallida("Esta app no usa cuenta.");
+        if (_api is not null) throw ExcepcionDeAutenticacion.DesbloqueoNoDisponibleConApi();
         var (desbloqueo, motivo) = _cofre.Evaluar(_desbloqueoActivado);
         if (desbloqueo == DesbloqueoLocal.Activado) return Actual;
         if (desbloqueo == DesbloqueoLocal.NoDisponible || !CofreDeSesion.SistemaAdmite)
@@ -442,8 +443,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         if (_estado != EstadoDeSesion.Activa || _refresh is null)
             throw ExcepcionDeAutenticacion.Fallida("Ingresá con tu cuenta antes de activar la seguridad del teléfono.");
 
-        // ADR-0002, pieza A (pendiente): con una API que rota la renovación (-p:FcIngreso=Api), lo sellado acá queda viejo
-        // en la primera renovación, y sellar de nuevo pide la seguridad del teléfono. El cofre se rehace con la pieza A.
+        // ADR-0002, pieza A (pendiente): con una API que rota la renovación (-p:FcIngreso=Api), lo sellado acá quedaría
+        // viejo en la primera renovación, y sellar de nuevo pide la seguridad del teléfono. Por eso con Api no se llega
+        // acá (ver arriba); el cofre se rehace con la pieza A.
         var sellado = await _cofre.SellarAsync(_refresh, ct);
         await _db.EscribirConfiguracionAsync(ClaveRefreshSellado, sellado, ct);
         await _db.EscribirConfiguracionAsync(ClaveRefreshExpira,
@@ -659,7 +661,10 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
 
     private SesionInformada Informar()
     {
-        var (desbloqueo, motivoDelDesbloqueo) = _cofre.Evaluar(_desbloqueoActivado);
+        // ADR-0002, pieza A (pendiente) — Con Api el desbloqueo con cuenta no se ofrece (ver ActivarDesbloqueoAsync).
+        var (desbloqueo, motivoDelDesbloqueo) = _api is not null
+            ? (DesbloqueoLocal.NoDisponible, ParametrosDeSesion.MotivoDesbloqueoConApi)
+            : _cofre.Evaluar(_desbloqueoActivado);
         var usuario = _estado == EstadoDeSesion.SinCuenta ? null : _usuario;
         // El motivo del estado manda; sin él, por qué no se ofrece el desbloqueo (D-03 = T1). Corrector E03: en SinCuenta
         // sólo el del estado (por qué se pide la cuenta), así la pantalla de ingreso lo puede mostrar.

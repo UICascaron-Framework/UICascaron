@@ -557,8 +557,8 @@ try {
         comprobar((await texto(p, 'sesion-error')).includes('Cerraste el navegador'), 'Sesión: ingreso cancelado (-32006) se explica y sigue sin cuenta');
         await p.context().close();
 
-        // S8. Ingreso Api (usuario y clave contra la API del producto): formulario propio, clave incorrecta, ingreso,
-        // «Bloquear» y desbloqueo. El par de demostración es el del puente simulado (ver su cabecera).
+        // S8. Ingreso Api (usuario y clave contra la API del producto): formulario propio, clave incorrecta, ingreso
+        // y el desbloqueo que todavía no se ofrece. El par de demostración es el del puente simulado (ver su cabecera).
         p = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta&estado=sinRed');
         await p.waitForSelector('[data-testid=puerta-usuario]');
         const sesionApi = await sim(p, () => window.puenteSimulado.sesion());
@@ -612,18 +612,15 @@ try {
         if (await hay(p, 'puerta-spinner')) await capturar(p, '26e-login-ingresando', 'Ingreso Api: ingresando, el formulario queda y el botón muestra el spinner.',
             'Captura oportunista inmediatamente después del clic (el puente simulado responde enseguida).');
         await p.waitForSelector('[data-testid=sesion-usuario]');
-        comprobar(!(await hay(p, 'sesion-bloquear')), 'Ingreso Api: sin desbloqueo activado no hay «Bloquear»');
-        await p.click('[data-testid=sesion-activar-desbloqueo]');
-        await p.waitForSelector('[data-testid=sesion-bloquear]');
-        await capturar(p, '27-login-tradicional-activa', 'Sesión activa con «Bloquear» junto a «Cerrar sesión».',
-            'Comprobado: auth.signInWithPassword simulado, desbloqueo activado, sesion-bloquear visible.');
-        await p.click('[data-testid=sesion-bloquear]');
-        await p.waitForSelector('[data-testid=puerta][data-estado=bloqueada]');
-        comprobar(true, 'Ingreso Api: «Bloquear» llama auth.lock y la puerta pasa a bloqueada');
-        await capturar(p, '28-login-tradicional-bloqueada', 'Ingreso Api bloqueado: tarjeta con candado, leyenda de la seguridad del teléfono y «Desbloquear».',
-            'Comprobado: puerta data-estado=bloqueada, puerta-desbloquear.');
-        await p.click('[data-testid=puerta-desbloquear]');
-        await p.waitForSelector('[data-testid=sesion-usuario]');
+        // ADR-0002, pieza A (pendiente): con el ingreso api el desbloqueo con cuenta no se ofrece y se dice por qué.
+        // El flujo de activar, bloquear y desbloquear sigue cubierto con oidc (S3 a S5).
+        comprobar(!(await hay(p, 'sesion-bloquear')) && !(await hay(p, 'sesion-ofrecer-desbloqueo')),
+            'Ingreso Api: no hay «Bloquear» ni oferta de la seguridad del teléfono');
+        await p.waitForSelector('[data-testid=sesion-desbloqueo-no-disponible]');
+        comprobar((await texto(p, 'sesion-desbloqueo-no-disponible')).includes('todavía no está disponible'),
+            'Ingreso Api: la banda dice por qué no se ofrece el desbloqueo');
+        await capturar(p, '27-login-tradicional-activa', 'Ingreso Api activo: usuario arriba, «Cerrar sesión» y la banda de por qué no se ofrece el desbloqueo.',
+            'Comprobado: auth.signInWithPassword simulado, sin sesion-bloquear ni oferta, sesion-desbloqueo-no-disponible.');
         comprobar(!JSON.stringify(await sim(p, () => window.puenteSimulado.sesion())).includes('demo-encuestador'),
             'Ingreso Api: la clave no vuelve en la sesión informada');
 

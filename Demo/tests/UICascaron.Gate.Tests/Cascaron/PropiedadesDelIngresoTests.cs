@@ -57,6 +57,10 @@ public class PropiedadesDelIngresoTests
     [TestCase(new[] { "FcIngreso=Oidc" }, "necesita -p:FcOidcAutoridad", "FcIngreso=Oidc")]
     [TestCase(new[] { "FcIngreso=Api", "FcOidcAutoridad=https://emisor.example" }, "sólo vale con -p:FcIngreso=Oidc", "FcIngreso=Api")]
     [TestCase(new[] { "FcIngreso=Api", "FcReceptorUrl=" }, "necesita -p:FcApiUrl", "FcReceptorUrl")]
+    // Los valores por defecto del csproj real: FcReceptorUrl sale de FcCanalUrl = https://canal.invalid.
+    [TestCase(new[] { "FcIngreso=Api", "FcReceptorUrl=https://canal.invalid/" }, "es el valor por defecto", "-p:FcApiUrl")]
+    [TestCase(new[] { "FcIngreso=Api", "FcApiUrl=https://API.Canal.Invalid:8443/v1" }, "es el valor por defecto", "-p:FcApiUrl")]
+    [TestCase(new[] { "FcIngreso=Api", "FcApiUrl=http://api.example" }, "tiene que ser https://", "http://api.example")]
     [Description("Migración y errores: la compilación falla y dice el reemplazo (ADR-0002 §3)")]
     public void LoViejoOInvalidoFallaYDiceElReemplazo(string[] propiedades, string error, string reemplazo)
     {

@@ -26,4 +26,8 @@ public sealed class ExcepcionDeAutenticacion(int codigo, string mensaje, Excepti
     /// </summary>
     public static ExcepcionDeAutenticacion SinIngresoConClave() =>
         new(CodigosDeError.CapacidadNoDisponible, ParametrosDeSesion.MotivoSinIngresoConClave);
+
+    /// <summary>auth.enableUnlock con -p:FcIngreso=Api, hasta la pieza A de la ADR-0002.</summary>
+    public static ExcepcionDeAutenticacion DesbloqueoNoDisponibleConApi() =>
+        new(CodigosDeError.CapacidadNoDisponible, ParametrosDeSesion.MotivoDesbloqueoConApi);
 }
