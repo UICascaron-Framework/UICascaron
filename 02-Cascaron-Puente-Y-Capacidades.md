@@ -223,11 +223,11 @@ fila `Domain/Entities/RespuestaDeEncuesta.cs`, «Adaptado»).
 
 **Qué falta.** Hoy el puente informa sólo cuentas: `outbox.status` y `outbox.changed` dicen cuántas filas esperan y
 cuántas quedaron en carta muerta
-([`TablaDeMetodos.cs`](Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs) L65–L68 y L166). Con eso, una
+([`TablaDeMetodos.cs`](Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs) L66–L69 y L180). Con eso, una
 pantalla no puede decir si *su* registro salió: con dos pendientes, la cuenta en 0 puede venir del otro. El cascarón sí
 lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error`) y la hora en que se aceptó
 ([`Tablas.cs`](Demo/src/UICascaron.Shell/Data/Tablas.cs) L57–L66;
-[`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L162–L164).
+[`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L186–L188).
 
 **Propuesta de contrato**, por clave de envío (la clave de idempotencia de la fila):
 

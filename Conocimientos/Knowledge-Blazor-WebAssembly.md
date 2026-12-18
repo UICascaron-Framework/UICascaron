@@ -98,7 +98,7 @@ Una app hecha con la plantilla lo recibe como paquete.
   Un servicio con estado por usuario no necesita nada más.
 - **El puente es un solo método.** `BridgeClient` arma los parámetros, y `puente.js` los mete en un sobre JSON-RPC 2.0
   que entrega a `window.HybridWebView.InvokeDotNet('Call', …)`. La respuesta vuelve con `result` o con `error`
-  [`../Demo/src/UICascaron.Content.Kit/Bridge/BridgeClient.cs:11-13`]
+  [`../Demo/src/UICascaron.Content.Kit/Bridge/BridgeClient.cs:12-14`]
   [`../Demo/src/UICascaron.Content.Kit/wwwroot/js/puente.js:5-6`].
 - **Lo que hace el contenido por el puente:**
   - **la red:** guardar, enviar, consultar referencias;
@@ -321,8 +321,8 @@ El contenido no se entera de la diferencia
 [`../Demo/src/UICascaron.Content/Testing/recorrido.mjs:28-34`].
 
 **Estados por la dirección**, sin tocar código. El simulador los recuerda en `sessionStorage` y guarda los datos en
-`localStorage`. [`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:11-38`]
-[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:59-67`]
+`localStorage`. [`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:11-53`]
+[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:74-82`]
 
 | Parámetro | Estado |
 |---|---|
@@ -370,7 +370,7 @@ La historia 1 decía «verla salir cuando vuelve la red», pero la nota es `Solo
 la historia 2.
 
 **El simulador y la recuperación.** Hoy el puente simulado vacía la salida sólo ante un cambio de red en vivo
-[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:350-360`]: al recargar con red y pendientes, no sale nada.
+[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:400-410`]: al recargar con red y pendientes, no sale nada.
 La recuperación (`../07-Red-Y-Autenticacion.md` §2.6) se mide en el emulador, contando lo que llega al receptor.
 
 **Lo que este medio no mide:**

@@ -322,7 +322,7 @@ demo declara:
 - **De dónde salen los números.** Al volver la red, el chequeo de salud sale enseguida y tarda 3 s como mucho
   ([`TransicionesDeRed.cs`](Demo/src/UICascaron.Core/Red/TransicionesDeRed.cs) L59). Al confirmar el servidor, la
   pasada salta el backoff
-  ([`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L47–L61), y entre
+  ([`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L71–L85), y entre
   pasadas espera 30 s (L23).
 - **Lo que falta verificar.** Que la primera pasada después de abrir salte el backoff: depende de que el monitor pase a
   «con servidor» después de que arranca el sincronizador. **NO VERIFICADO.**

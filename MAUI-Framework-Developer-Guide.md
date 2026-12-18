@@ -362,7 +362,7 @@ sincronizador las envía cuando hay red. En la demo hace una pasada cada 30 segu
 (*backoff*) entre 5 segundos y 10 minutos:
 
 ```csharp
-// Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:23-25
+// Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:29-31
 private static readonly TimeSpan EsperaEntrePasadas = TimeSpan.FromSeconds(30);
 private static readonly TimeSpan BackoffInicial = TimeSpan.FromSeconds(5);
 private static readonly TimeSpan BackoffMaximo = TimeSpan.FromMinutes(10);
@@ -696,7 +696,7 @@ Figura 3.2. Consulta, staging y activación. Los disparadores de la consulta son
 
 #### 3.5 Rollback por evidencia
 
-Una versión recién activada puede estar rota: un error de JavaScript, un recurso faltante, una excepción al iniciar Blazor. El contenedor nativo no puede inspeccionar el contenido por dentro, así que exige una prueba positiva: el contenido llama `bridge.ready` con su versión cuando terminó el primer render con el puente sano [Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs:27-30] [Demo/src/UICascaron.Content/Bridge/BridgeSession.cs:123-135].
+Una versión recién activada puede estar rota: un error de JavaScript, un recurso faltante, una excepción al iniciar Blazor. El contenedor nativo no puede inspeccionar el contenido por dentro, así que exige una prueba positiva: el contenido llama `bridge.ready` con su versión cuando terminó el primer render con el puente sano [Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs:28-31] [Demo/src/UICascaron.Content/Bridge/BridgeSession.cs:123-135].
 
 ##### 3.5.1 Qué cuenta como falla
 
@@ -760,7 +760,7 @@ Se activa en dos casos [Actualizador.cs:197-198]:
 
 La semilla **no** es destino de rollback: si no queda versión sana, no se vuelve a ella (§3.4). Leerla y verificarla cuesta segundos, así que se carga sólo en el primer arranque o cuando cambió la huella de la instalación del contenedor nativo [Actualizador.cs:187-192].
 
-Un clon nuevo del repositorio no tiene claves de firma: `scripts/guion.sh claves` las genera y la semilla se firma con ellas al compilar [Demo/scripts/guion.sh:632].
+Un clon nuevo del repositorio no tiene claves de firma: `scripts/guion.sh claves` las genera y la semilla se firma con ellas al compilar [Demo/scripts/guion.sh:646].
 
 **Variante ensayada, no fusionada.** El ensayo E04 probó un **arranque superpuesto**: el WebView sirve la versión por adelantado y el contenedor nativo retiene el saludo hasta que el actualizador decide; una subvariante sirve la semilla directo desde el APK [E04] [folio 053]. Vive en ramas descartables sin fusionar y **no** es el comportamiento de `main`. Adoptarla es una decisión abierta.
 
@@ -810,7 +810,7 @@ scripts/guion.sh publicar sin-listo
 scripts/guion.sh firmar           # abrir en frío cuatro veces (Tabla 3.2)
 ```
 
-La variante `sin-listo` publica una versión que se dibuja pero no avisa `Listo` [Demo/scripts/guion.sh:131] [BridgeSession.cs:133-135]. Para retirar una versión publicada, `scripts/guion.sh retirar` [Demo/scripts/guion.sh:640].
+La variante `sin-listo` publica una versión que se dibuja pero no avisa `Listo` [Demo/scripts/guion.sh:131] [BridgeSession.cs:133-135]. Para retirar una versión publicada, `scripts/guion.sh retirar` [Demo/scripts/guion.sh:654].
 
 #### 3.10 Lista de verificación de publicación
 
@@ -948,19 +948,19 @@ En la versión 1.2.0, `contrato.json` tiene 21 métodos, 4 eventos y 3 entradas 
 
 ##### 4.4.2 Qué se comparte y qué cruza
 
-En **ejecución** sólo cruza texto: `Call(string)`. No hay interfaces C# que el contenido invoque. En **compilación**, en cambio, el proyecto del contenido referencia a Core [Demo/src/UICascaron.Content/UICascaron.Content.csproj:80] y comparte los tipos del contrato (records, `CodigosDeError`). Por eso el `v` que manda el contenido es la versión del puente contra la que se compiló [Demo/src/UICascaron.Content/Bridge/BridgeClient.cs:27]. Si algún día llega contenido que no sea .NET, el camino es generar el cliente desde `contrato.json`.
+En **ejecución** sólo cruza texto: `Call(string)`. No hay interfaces C# que el contenido invoque. En **compilación**, en cambio, el proyecto del contenido referencia a Core [Demo/src/UICascaron.Content/UICascaron.Content.csproj:80] y comparte los tipos del contrato (records, `CodigosDeError`). Por eso el `v` que manda el contenido es la versión del puente contra la que se compiló [Demo/src/UICascaron.Content/Bridge/BridgeClient.cs:28]. Si algún día llega contenido que no sea .NET, el camino es generar el cliente desde `contrato.json`.
 
 #### 4.5 Servicios del contenedor nativo y capacidades del dispositivo
 
 No toda fila de la tabla es igual:
 
 - Un **servicio del contenedor nativo** es una operación que el contenedor nativo siempre ofrece, sin permiso del sistema: `documents.*`, `outbox.*`, `bridge.*`. No lleva capacidad.
-- Una **capacidad** (*capability*) es una función del dispositivo con id estable y versión propia, declarada en el catálogo con sus permisos de Android, claves de `Info.plist` y `<queries>` [Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:28-59].
+- Una **capacidad** (*capability*) es una función del dispositivo con id estable y versión propia, declarada en el catálogo con sus permisos de Android, claves de `Info.plist` y `<queries>` [Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:28-71].
 
 El catálogo de la demo tiene tres entradas, y ninguna exige un permiso de tiempo de ejecución:
 
 ```csharp
-// Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:37-58
+// Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:36-71
 new("device.info", VersionSemantica.Parse("1.0.0"), [], []),
 new("network.status", VersionSemantica.Parse("1.1.0"), ["android.permission.ACCESS_NETWORK_STATE"], []),
 new("auth.session", VersionSemantica.Parse("1.1.0"), ["android.permission.USE_BIOMETRIC"], ["NSFaceIDUsageDescription"],
@@ -1022,21 +1022,21 @@ flowchart TB
 Figura 4.2. Las tres capas de compatibilidad. Seguí cada flecha «no»: cada capa atrapa un desfase distinto.
 
 1. **Predicado, antes de activar.** Un paquete se activa sólo si el puente está en `compatibleConPuente`, cada `requires` está en el catálogo y en rango, y el WebView alcanza el mínimo (nunca menos de 94). Evalúa las tres dimensiones aunque la primera falle, para que el diagnóstico diga todo lo que falta. `optional` no entra [Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs:6-70].
-2. **Despachador, en cada llamada.** Valida el sobre en orden: forma JSON-RPC, mayor de `v`, método en la tabla, capacidad en el catálogo e implementada, parámetros obligatorios y política de acciones [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:21-30] [DespachadorDelPuente.cs:105-121].
+2. **Despachador, en cada llamada.** Valida el sobre en orden: forma JSON-RPC, mayor de `v`, método en la tabla, capacidad en el catálogo e implementada, parámetros obligatorios y política de acciones [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:22-31] [DespachadorDelPuente.cs:115-131].
 3. **Contenido, después del handshake.** Vuelve a comprobar `compatibleConPuente`, porque es barato y porque el contenido pudo abrirse por otro camino (la semilla, una prueba) [BridgeSession.cs:78-84].
 
 #### 4.7 Evolución del contrato
 
 ##### 4.7.1 Menor o mayor
 
-Tabla 4.2. Clasificación de un cambio [TablaDeMetodos.cs:9-11] [02-Cascaron-Puente-Y-Capacidades.md:168].
+Tabla 4.2. Clasificación de un cambio [TablaDeMetodos.cs:10-12] [02-Cascaron-Puente-Y-Capacidades.md:168].
 
 | Cambio | Clase | Consecuencia |
 |---|---|---|
 | Método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta | **Menor** | Sube el menor del puente; el contenido viejo sigue andando. |
 | Método quitado, parámetro obligatorio nuevo, cambio de tipo o forma, cambio del transporte (incluido el mayor de MAUI) | **Mayor** | Nuevo mayor del puente, índice nuevo `/canal/puente-N+1/` con su semilla, contenedor nativo por tienda. |
 
-Un ejemplo real de cambio menor: de 1.1.0 a 1.2.0 se sumaron `auth.signInWithPassword` y `auth.lock`, y la entrada `auth.session` subió a 1.1.0 [CatalogoDeCapacidades.cs:47] [TablaDeMetodos.cs:4-5].
+Un ejemplo real de cambio menor: de 1.1.0 a 1.2.0 se sumaron `auth.signInWithPassword` y `auth.lock`, y la entrada `auth.session` subió a 1.1.0 [CatalogoDeCapacidades.cs:48] [TablaDeMetodos.cs:4-5].
 
 El índice por mayor es lo que une este capítulo con el anterior: cada contenedor nativo lee sólo el índice de su mayor del puente [IndiceDelCanal.cs:6-7], así que un contenido escrito para otro mayor nunca le llega.
 
@@ -1070,7 +1070,7 @@ En el ensayo E02 se cambió la forma de un método sin subir la versión y la co
 
 Dos límites conviene decirlos:
 
-1. **El puente simulado puede desfasarse.** Para probar el contenido en un navegador, `puente-simulado.js` escribe a mano las versiones del catálogo y la del puente [Demo/src/UICascaron.Content/Testing/puente-simulado.js:53] [puente-simulado.js:68]. Ninguna prueba las ata a `CatalogoDeCapacidades.cs`.
+1. **El puente simulado puede desfasarse.** Para probar el contenido en un navegador, `puente-simulado.js` escribe a mano las versiones del catálogo y la del puente [Demo/src/UICascaron.Content/Testing/puente-simulado.js:68] [puente-simulado.js:83]. Ninguna prueba las ata a `CatalogoDeCapacidades.cs`.
 2. **`requires` no se ejercitó en el dispositivo.** La demo declara `requires: []`; un `requires` faltante se prueba sólo en el predicado y en el navegador, no en un teléfono.
 
 #### 4.9 Plantilla de método nuevo
@@ -1216,16 +1216,16 @@ Cada fila lleva una `ClaveIdempotencia` única y el receptor deduplica por ella,
 
 ##### 5.4.2 Dueño
 
-Cada fila tiene un `Dueno` [Tablas.cs:17-18]. El sincronizador sólo mira las filas cuyo dueño es la identidad presente con sesión válida, y las filtra **antes** de aplicar el orden por entidad, para que una fila ajena no trabe a nadie [Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:128-130]. Justo antes de enviar, vuelve a validar al dueño y toma *su* token, porque la sesión pudo cambiar durante la pasada [SincronizadorDelOutbox.cs:142-153].
+Cada fila tiene un `Dueno` [Tablas.cs:17-18]. El sincronizador sólo mira las filas cuyo dueño es la identidad presente con sesión válida, y las filtra **antes** de aplicar el orden por entidad, para que una fila ajena no trabe a nadie [Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:152-154]. Justo antes de enviar, vuelve a validar al dueño y toma *su* token, porque la sesión pudo cambiar durante la pasada [SincronizadorDelOutbox.cs:166-177].
 
 > **Nota de coherencia.** El comentario de `Dueno` todavía dice «la sesión por dispositivo (no hay login)» [Tablas.cs:17]. Con el modo con cuenta, el dueño es el `sub` de la cuenta; en modo Dispositivo, el id de instalación. La corrección del comentario queda para un PR de código.
 
 ##### 5.4.3 Orden por entidad
 
-El orden se respeta **por entidad**, no globalmente. En cada pasada sale como mucho la primera fila pendiente de cada entidad, y si la primera fila de una entidad está en carta muerta, esa entidad queda trabada [SincronizadorDelOutbox.cs:131-136]:
+El orden se respeta **por entidad**, no globalmente. En cada pasada sale como mucho la primera fila pendiente de cada entidad, y si la primera fila de una entidad está en carta muerta, esa entidad queda trabada [SincronizadorDelOutbox.cs:155-160]:
 
 ```csharp
-// Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:130-136
+// Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs:154-160
 foreach (var fila in sinEnviar.Where(f => sesion.PuedeEnviarFilaDe(f.Dueno)))
 {
     // La primera fila sin enviar de cada entidad decide: si está en carta muerta, la entidad queda trabada;
@@ -1239,11 +1239,11 @@ El beneficio es que un problema queda acotado: una encuesta rechazada no frena l
 
 ##### 5.4.4 Reintentos con backoff exponencial
 
-Ante una falla de red o del servidor, la fila espera antes del próximo intento: 5 s, 10 s, 20 s y así hasta un máximo de 10 min, sin límite de intentos [SincronizadorDelOutbox.cs:15,24-25,170]. Este **backoff por fila** es distinto del reintento del chequeo de salud (véase §6.1 y la Tabla 6.3).
+Ante una falla de red o del servidor, la fila espera antes del próximo intento: 5 s, 10 s, 20 s y así hasta un máximo de 10 min, sin límite de intentos [SincronizadorDelOutbox.cs:17,30-31,194]. Este **backoff por fila** es distinto del reintento del chequeo de salud (véase §6.1 y la Tabla 6.3).
 
 ##### 5.4.5 Cuándo corre una pasada
 
-Corre una pasada en cuatro casos: cada 30 s [SincronizadorDelOutbox.cs:23,90], al volver la red a un estado con servidor, al volver la sesión a `Activa` [SincronizadorDelOutbox.cs:17-19] y cuando la persona toca **«Enviar ahora»** (`outbox.sendNow`). En la reconexión y en «Enviar ahora», la pasada ignora el backoff de las filas. Un semáforo garantiza que corra una sola pasada a la vez [SincronizadorDelOutbox.cs:28-29,99-112].
+Corre una pasada en cuatro casos: cada 30 s [SincronizadorDelOutbox.cs:29,114], al volver la red a un estado con servidor, al volver la sesión a `Activa` [SincronizadorDelOutbox.cs:19-21] y cuando la persona toca **«Enviar ahora»** (`outbox.sendNow`). En la reconexión y en «Enviar ahora», la pasada ignora el backoff de las filas. Un semáforo garantiza que corra una sola pasada a la vez [SincronizadorDelOutbox.cs:34-35,123-136].
 
 ##### 5.4.6 Carta muerta
 
@@ -1263,7 +1263,7 @@ Figura 5.2. Estados de una fila del outbox. Lo que hay que notar es que de `Rech
 
 #### 5.5 Encuestas y versiones de definición en vuelo
 
-Las encuestas viajan como **datos**, no como código [02-Cascaron-Puente-Y-Capacidades.md:37]. Cada respuesta registra con qué definición se tomó (`EncuestaId` y `VersionDefinicion`) [Tablas.cs:31-35]. Antes de encolar, el despachador comprueba que esa versión de la definición esté en el teléfono [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:224-225].
+Las encuestas viajan como **datos**, no como código [02-Cascaron-Puente-Y-Capacidades.md:37]. Cada respuesta registra con qué definición se tomó (`EncuestaId` y `VersionDefinicion`) [Tablas.cs:31-35]. Antes de encolar, el despachador comprueba que esa versión de la definición esté en el teléfono [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:240-241].
 
 El problema que esto resuelve es el de la **versión de definición en vuelo**: una persona completa una encuesta con la versión 3, sin red, y mientras tanto el servidor publica la versión 4. La respuesta guardada sigue siendo de la 3 y debe interpretarse como tal. Por eso la tabla `Definiciones` conserva las versiones que tienen respuestas sin enviar [Tablas.cs:83], y la carta muerta de Diagnóstico muestra la versión con que se tomó cada fila [Demo/src/UICascaron.Shell/Pages/DiagnosticoPage.xaml.cs:131].
 
@@ -1364,7 +1364,7 @@ public static IReadOnlyList<AccionDeclarada> Acciones { get; } =
 La política se aplica en dos lugares, y ninguno reemplaza al otro:
 
 1. **En el contenido**, que consulta la evaluación (`actions.policy`, `actions.check`, evento `actions.changed`) y deshabilita el botón con su motivo [PoliticaDeAcciones.cs:58-69].
-2. **En el despachador del puente**, que evalúa cada método que es una acción del negocio y, si no está permitida, responde con `AccionBloqueada` (-32005) [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:29][Demo/src/UICascaron.Core/Contracts/Puente/Sobre.cs:64].
+2. **En el despachador del puente**, que evalúa cada método que es una acción del negocio y, si no está permitida, responde con `AccionBloqueada` (-32005) [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:30][Demo/src/UICascaron.Core/Contracts/Puente/Sobre.cs:64].
 
 El contenido puede tener un error y el despachador no. Esa es la frontera de confianza del capítulo 4.
 
@@ -1468,8 +1468,8 @@ Tabla 6.3. Tiempos de red y sesión.
 | Timeout de salud | 3 s | No colgar el chequeo | [TransicionesDeRed.cs:59] | demo |
 | Caché de salud | 10 s | No preguntar dos veces seguidas | [TransicionesDeRed.cs:62] | demo |
 | Reintento de salud | de 5 a 60 s; en línea, cada 60 s | Volver a alcanzar el servidor | [TransicionesDeRed.cs:65-71] | demo |
-| Backoff por fila del outbox | de 5 s a 10 min, exponencial | Que el servidor acepte la fila | [SincronizadorDelOutbox.cs:24-25,170] | demo |
-| Pasada del sincronizador | cada 30 s | Barrido periódico | [SincronizadorDelOutbox.cs:23] | demo |
+| Backoff por fila del outbox | de 5 s a 10 min, exponencial | Que el servidor acepte la fila | [SincronizadorDelOutbox.cs:30-31,194] | demo |
+| Pasada del sincronizador | cada 30 s | Barrido periódico | [SincronizadorDelOutbox.cs:29] | demo |
 | Bloqueo tras segundo plano | 5 min | Volver a pedir la seguridad del teléfono | [Oidc.cs:228] | demo |
 | Renovación anticipada del access | 30 s antes de vencer | Evitar llamadas con token vencido | [Oidc.cs:231] | demo |
 | Reanudación con consulta OTA | 15 min | Buscar versión nueva del contenido | [ParametrosDeProducto.cs:21-22] [99-Anexos.md:219] | producto [folio 036] |
@@ -2152,7 +2152,7 @@ La regla que enseña es la del capítulo 7: **si pasa en local, pasa en el PR**,
 
 #### 10.4 El recorrido guiado con `scripts/guion.sh`
 
-`scripts/guion.sh` es el **guion único** de la demo: un subcomando por acción, sin pasos escondidos [Demo/scripts/guion.sh:632-653]. Sin argumentos, lista los subcomandos.
+`scripts/guion.sh` es el **guion único** de la demo: un subcomando por acción, sin pasos escondidos [Demo/scripts/guion.sh:646-667]. Sin argumentos, lista los subcomandos.
 
 ##### 10.4.1 Preparación
 
@@ -2176,7 +2176,7 @@ FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 scripts/guion.sh apk
 
 ##### 10.4.2 Los siete pasos
 
-`guion.sh demo` encadena todo; sólo el paso 2 es manual [Demo/scripts/guion.sh:430-467].
+`guion.sh demo` encadena todo; sólo el paso 2 es manual [Demo/scripts/guion.sh:444-481].
 
 Tabla 10.3. Recorrido v1 → v2 y qué tiene que pasar [Demo/README.md, tabla del recorrido].
 
@@ -2218,11 +2218,11 @@ public const int CargasSinListoParaFallar = 2;
 
 Es un parámetro de la demo, no un valor de producto (véase §3.5).
 
-**Cuidado con las esperas.** El guion espera un tiempo fijo por arranque (`FC_ESPERA`, 50 s por defecto). Una espera menor que lo que tarda `Listo` corta la app con la carga empezada, y dos cortes así seguidos dejan como fallida una versión sana [Demo/scripts/guion.sh:449-452]. Es el mismo fenómeno que motivó el parámetro.
+**Cuidado con las esperas.** El guion espera un tiempo fijo por arranque (`FC_ESPERA`, 50 s por defecto). Una espera menor que lo que tarda `Listo` corta la app con la carga empezada, y dos cortes así seguidos dejan como fallida una versión sana [Demo/scripts/guion.sh:463-466]. Es el mismo fenómeno que motivó el parámetro.
 
 ##### 10.4.3 Pruebas sin dispositivo
 
-- `scripts/guion.sh humo` prueba las herramientas y el receptor con claves propias en `salida/humo/`, sin tocar `claves/` ni `semilla/` [Demo/scripts/guion.sh:485-487].
+- `scripts/guion.sh humo` prueba las herramientas y el receptor con claves propias en `salida/humo/`, sin tocar `claves/` ni `semilla/` [Demo/scripts/guion.sh:499-501].
 - `src/UICascaron.Content/Testing/probar-en-navegador.sh` prueba el contenido en Chromium headless con el puente simulado [Demo/README.md].
 
 El dispositivo usado en las mediciones es un **emulador de ensayo** con Android 13 y WebView 155, y un **teléfono de medida** con Android 13 (API 33) [Demo/README.md:19-21] [folio 049]. El contenido Blazor exige Android System WebView 94 o mayor [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:10].

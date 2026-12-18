@@ -58,13 +58,13 @@ El contenedor nativo **se actualiza sólo por tienda**; el contenido, por el can
 
 - **Singletons.** Hay una sola instancia de cada pieza por proceso: una base, un actualizador, un puente y un
   `HybridWebView`. Las pantallas son transitorias y se crean cada vez
-  [`../Demo/src/UICascaron.Shell/MauiProgram.cs:15-18`] [`../Demo/src/UICascaron.Shell/MauiProgram.cs:80-85`].
+  [`../Demo/src/UICascaron.Shell/MauiProgram.cs:17-20`] [`../Demo/src/UICascaron.Shell/MauiProgram.cs:86-91`].
 - **EF Core en Android e iOS.** Por defecto, EF arma el modelo compilado en un hilo aparte. En el runtime de Mono, ese
   hilo queda esperando al constructor estático y la app no pasa de la pantalla de presentación, sin error. El
   interruptor `Microsoft.EntityFrameworkCore.Issue31751` lo arma en el mismo hilo
-  [`../Demo/src/UICascaron.Shell/MauiProgram.cs:30-39`].
+  [`../Demo/src/UICascaron.Shell/MauiProgram.cs:32-41`].
 - **Las acciones del negocio las declara la app.** Una app hecha con la plantilla reemplaza la declaración de la PoC
-  por la suya [`../Demo/src/UICascaron.Shell/MauiProgram.cs:58-61`].
+  por la suya [`../Demo/src/UICascaron.Shell/MauiProgram.cs:60-63`].
 - **`App`:**
   - suma los tokens (`Estilo.Tokens`) antes de la primera pantalla y fija el tema claro, porque los tokens son sólo
     claros [`../Demo/src/UICascaron.Shell/App.cs:20-24`];
@@ -226,7 +226,7 @@ ventana no es un dispositivo (`Juicio-De-Interfaces-En-Navegador-Real` §2.3, po
 | Síntoma | Causa | Arreglo |
 |---|---|---|
 | Aborta al abrir: «No assemblies found … Fast Deployment» | APK sin ensamblados | `EmbedAssembliesIntoApk` [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:48-51`] |
-| Se queda en la pantalla de presentación, sin error | Hilo del modelo de EF bloqueado en Mono | Interruptor `Issue31751` [`../Demo/src/UICascaron.Shell/MauiProgram.cs:32-37`] |
+| Se queda en la pantalla de presentación, sin error | Hilo del modelo de EF bloqueado en Mono | Interruptor `Issue31751` [`../Demo/src/UICascaron.Shell/MauiProgram.cs:34-39`] |
 | Release de iOS aborta: «Model building is not supported…» | Modelo de EF armado en ejecución | Modelo compilado [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:69-73`] |
 | `SecItemAdd` devuelve -34018 en el simulador | Sin grupo de llavero firmado | *Entitlements* [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:64-67`] |
 | «Actualizá el WebView» en el emulador | WebView menor que 94 | Imagen de emulador con un WebView más nuevo |
