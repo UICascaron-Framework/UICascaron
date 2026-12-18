@@ -83,7 +83,8 @@ internal static class RecepcionDeRespuestas
                     var modificada = Nueva(envio, clasificacion, existente.Version + 1, existente.RecibidaEn, ahora, existente.Reenvios) with
                     {
                         Dueno = existente.Dueno,
-                        Usuario = existente.Usuario ?? usuario
+                        Usuario = existente.Usuario ?? usuario,
+                        FotosRecibidas = existente.FotosRecibidas
                     };
                     respuestas[modificada.Clave] = modificada;
                     return ((StatusDe(modificada, 200), modificada, false), true);

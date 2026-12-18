@@ -5,7 +5,8 @@ namespace UICascaron.Core.Contracts.Puente;
 /// folio 038; 1.2: login tradicional, auth.signInWithPassword y auth.lock; ver DISENO-RED-Y-AUTENTICACION.md §6;
 /// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6; 2.0: auth.session 2.0.0,
 /// ingreso Api de la ADR-0002: el mayor de una entrada del catálogo es mayor del puente, P7; 2.1: auth.session 2.1.0,
-/// desbloqueo con la seguridad del teléfono también sin cuenta, pieza A de la ADR-0002).
+/// desbloqueo con la seguridad del teléfono también sin cuenta, pieza A de la ADR-0002; 2.2: camera.capture 1.0.0,
+/// métodos camera.capture y camera.discard).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;
@@ -58,7 +59,7 @@ public static class TablaDeMetodos
             [C("definicion", "DefinicionEncuesta")]),
 
         new("encuestas.enqueueRespuesta",
-            "Guarda la respuesta y su fila del outbox en la misma transacción (P5). Idempotente por claveIdempotencia.",
+            "Guarda la respuesta y su fila del outbox en la misma transacción (P5). Idempotente por claveIdempotencia. Desde 2.2, envio.fotos nombra fotos de camera.capture: se adjuntan a la fila y la fila cuenta como enviada cuando llegaron la respuesta y todas sus fotos.",
             [C("envio", "EnvioDeRespuesta")],
             [C("claveIdempotencia", "string"), C("encolada", "bool")]),
 
@@ -79,6 +80,19 @@ public static class TablaDeMetodos
             [],
             [C("conectado", "bool"), C("estado", "EstadoDeRed", opcional: true), C("motivo", "string", opcional: true)],
             Capacidad: "network.status"),
+
+        // --- Cámara (camera.capture 1.0.0; puente 2.2). La foto completa nunca cruza el puente: queda en el cascarón. ---
+        new("camera.capture",
+            "Abre la cámara del sistema. La foto queda en el almacenamiento propio del cascarón, reescalada a maxLado (1600 por defecto), en JPEG con calidad (80) y sin metadatos de ubicación; cruza sólo su id, tamaño y una miniatura (data URL de 256 px y 32 KB como mucho). Si la persona cancela, foto va null. Permiso negado: PermisoDenegado, con el mensaje para la persona. Los ids van en envio.fotos de encuestas.enqueueRespuesta.",
+            [C("maxLado", "int", opcional: true), C("calidad", "int", opcional: true)],
+            [C("foto", "FotoCapturada", opcional: true)],
+            Capacidad: "camera.capture"),
+
+        new("camera.discard",
+            "Borra una foto sacada que no se usó. Una foto ya adjuntada a una respuesta encolada no se toca.",
+            [C("id", "string")],
+            [],
+            Capacidad: "camera.capture"),
 
         // --- Política de acciones según la red (borrador §7; puente 1.1). La evalúa el cascarón. ---
         new("actions.policy",
