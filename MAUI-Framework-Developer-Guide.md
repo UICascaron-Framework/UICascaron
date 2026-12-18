@@ -250,7 +250,7 @@ propósito declarado en la ficha de la tienda tiene que salir por tienda; la pla
 Una **actualización OTA** (*over-the-air*, *live update*) reemplaza el contenido web sin reinstalar el binario. En la
 demo, el contenedor nativo consulta el canal en segundo plano, baja a `staging/`, verifica firma y hash, activa en el próximo
 arranque en frío y vuelve atrás si la versión no confirma `Listo` [Demo/src/UICascaron.Shell/Actualizacion/ConsultasDelCanal.cs:5-7]
-[Demo/src/UICascaron.Core/Update/Actualizador.cs:35-39,107-176]. La industria ofrece lo mismo como servicio:
+[Demo/src/UICascaron.Core/Update/Actualizador.cs:35-39,112-181]. La industria ofrece lo mismo como servicio:
 Expo EAS Update, Ionic Appflow, Capawesome, CodePush (capítulo 12) [R18] [R19].
 
 ##### 1.3.1 Índice del canal frente a manifiesto del paquete
@@ -288,7 +288,7 @@ Una versión de contenido pasa por estos estados:
 3. **Current.** Si el contenido llama `Listo(v)`, queda confirmada y la anterior pasa a `previous`. El teléfono guarda
    dos versiones, `current` y `previous` [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:30-31].
 4. **Fallida.** Si la versión acumula `CargasSinListoParaFallar` cargas empezadas sin `Listo` (hoy, 2), el contenedor nativo la
-   anota como fallida y vuelve a `previous` [Demo/src/UICascaron.Core/Update/Actualizador.cs:39,107-124]. Sólo
+   anota como fallida y vuelve a `previous` [Demo/src/UICascaron.Core/Update/Actualizador.cs:39,112-129]. Sólo
    cuenta una carga que llegó a pedir `_framework/dotnet.js`, la evidencia de que el contenido empezó a cargar
    [Demo/src/UICascaron.Shell/Hosting/ServidorDeContenido.cs:19-32]. El criterio es un conteo, no un tiempo; el
    borrador decía «si no avisa en X segundos» [Framework-APP.md §3].
@@ -611,10 +611,10 @@ Tabla 3.1. Términos de la actualización.
 | **Archivos planos** | Los archivos que quedan *adentro* del zip, sin precompresión `.br` ni `.gz`. Lo plano es el contenido, no el transporte. | [IndiceDelCanal.cs:44] |
 | **Staging** | Directorio donde la versión bajada y verificada espera su activación. Hay una sola a la vez. | [Demo/src/UICascaron.Core/Update/AlmacenDeContenidoEnDisco.cs:61-78] |
 | **Puntero** | Archivo con `current`, `previous`, `pendiente` y `CargasSinListo`. Es la única fuente de verdad sobre qué versión se muestra. | [Demo/src/UICascaron.Core/Update/IAlmacenDeContenido.cs:68] |
-| **Marca pendiente** | Estado de una versión recién activada hasta que el contenido confirma `Listo(version)` por el puente. | [Actualizador.cs:312-326] |
-| **Fallida** | Versión que *el teléfono* descarta porque no llegó a `Listo`. Nunca se vuelve a activar. | [Actualizador.cs:112-121] |
-| **Retirada** | Versión que *el servidor* descarta, anunciándola en el índice firmado; el teléfono la trata como fallida. | [Actualizador.cs:128-134] |
-| **Semilla** (*seed*) | Versión completa embebida en el APK, firmada igual que el canal. | [Actualizador.cs:180-193] |
+| **Marca pendiente** | Estado de una versión recién activada hasta que el contenido confirma `Listo(version)` por el puente. | [Actualizador.cs:317-331] |
+| **Fallida** | Versión que *el teléfono* descarta porque no llegó a `Listo`. Nunca se vuelve a activar. | [Actualizador.cs:117-126] |
+| **Retirada** | Versión que *el servidor* descarta, anunciándola en el índice firmado; el teléfono la trata como fallida. | [Actualizador.cs:133-139] |
+| **Semilla** (*seed*) | Versión completa embebida en el APK, firmada igual que el canal. | [Actualizador.cs:185-198] |
 
 Una aclaración de vocabulario: «manifiesto» a secas no se usa. Hay tres archivos que la industria llama así y son distintos: el índice del canal, el manifiesto del paquete y el manifiesto de la app (`AndroidManifest.xml` o `Info.plist`), que sólo cambia por tienda [IndiceDelCanal.cs:10-12].
 
@@ -649,7 +649,7 @@ El contenedor nativo trae embebido un conjunto de claves públicas, cada una con
 
 #### 3.4 El ciclo de vida de una versión
 
-Una versión pasa por estados bien definidos. El punto clave es que **bajar no es aplicar**: lo verificado espera en staging y se activa recién en el próximo arranque en frío, antes de mostrar nada. Nunca se activa en caliente [Actualizador.cs:154-156].
+Una versión pasa por estados bien definidos. El punto clave es que **bajar no es aplicar**: lo verificado espera en staging y se activa recién en el próximo arranque en frío, antes de mostrar nada. Nunca se activa en caliente [Actualizador.cs:159-161].
 
 ```mermaid
 stateDiagram-v2
@@ -666,12 +666,12 @@ stateDiagram-v2
     PreviousPendiente --> SinVersionSana: tampoco confirma
 ```
 
-Figura 3.1. Estados de una versión de contenido. Mirá que de `Fallida` no se vuelve directo a mostrar: volver a `previous` es otra activación, con su propia marca pendiente, y si también falla queda el estado terminal «sin versión sana» [Actualizador.cs:136-152].
+Figura 3.1. Estados de una versión de contenido. Mirá que de `Fallida` no se vuelve directo a mostrar: volver a `previous` es otra activación, con su propia marca pendiente, y si también falla queda el estado terminal «sin versión sana» [Actualizador.cs:141-157].
 
 Dos detalles del código que la figura resume:
 
-- **Mientras hay una marca pendiente, staging espera.** Si se activara lo nuevo, `previous` sería una versión sin confirmar y el rollback no tendría a dónde volver con seguridad [Actualizador.cs:154-164].
-- **No se vuelve a la semilla.** Si ninguna versión está sana, el puntero queda como está, con las versiones a la vista para la pantalla terminal [Actualizador.cs:136-138].
+- **Mientras hay una marca pendiente, staging espera.** Si se activara lo nuevo, `previous` sería una versión sin confirmar y el rollback no tendría a dónde volver con seguridad [Actualizador.cs:159-169].
+- **No se vuelve a la semilla.** Si ninguna versión está sana, el puntero queda como está, con las versiones a la vista para la pantalla terminal [Actualizador.cs:141-143].
 
 La consulta al canal y la activación ocurren en momentos distintos:
 
@@ -726,14 +726,14 @@ Tabla 3.2. Arranques del rollback con `CargasSinListoParaFallar = 2`.
 | 3 | Sigue pendiente (1 de 2): se reintenta; carga 2 sin `Listo`. |
 | 4 | 2 cargas sin `Listo`: 1.2.0 queda fallida y se vuelve a 1.1.0, con su propia marca. |
 
-Cuando eso ocurre, el contenedor nativo deja en su bitácora la nota «rollback: 1.2.0 empezó a cargar 2 veces sin confirmar Listo; queda como fallida» [Actualizador.cs:118].
+Cuando eso ocurre, el contenedor nativo deja en su bitácora la nota «rollback: 1.2.0 empezó a cargar 2 veces sin confirmar Listo; queda como fallida» [Actualizador.cs:123].
 
 ##### 3.5.3 Idempotencia frente a un corte
 
 El orden de las escrituras es deliberado:
 
 ```csharp
-// Demo/src/UICascaron.Core/Update/Actualizador.cs:112-120
+// Demo/src/UICascaron.Core/Update/Actualizador.cs:117-125
 if (puntero.Pendiente is { } pendiente)
 {
     if (puntero.CargasSinListo >= CargasSinListoParaFallar)
@@ -745,20 +745,20 @@ if (puntero.Pendiente is { } pendiente)
         await almacen.ReemplazarPunteroAsync(puntero, ct);
 ```
 
-Primero se anota la fallida y después se mueve el puntero. Si el proceso se corta entre las dos escrituras, el próximo arranque encuentra la misma marca y repite el paso, sin reinstalar la versión mala [Actualizador.cs:110-111]. Las escrituras se hacen con escritura a temporal y renombre [AlmacenDeContenidoEnDisco.cs:58], y dos candados ordenados evitan que el arranque, la consulta y `Listo` se pisen [Actualizador.cs:41-44]. `Listo` sólo borra la marca de *esa* versión: un `Listo` viejo o de otra versión no confirma nada [Actualizador.cs:318-320].
+Primero se anota la fallida y después se mueve el puntero. Si el proceso se corta entre las dos escrituras, el próximo arranque encuentra la misma marca y repite el paso, sin reinstalar la versión mala [Actualizador.cs:115-116]. Las escrituras se hacen con escritura a temporal y renombre [AlmacenDeContenidoEnDisco.cs:58], y dos candados ordenados evitan que el arranque, la consulta y `Listo` se pisen [Actualizador.cs:41-44]. `Listo` sólo borra la marca de *esa* versión: un `Listo` viejo o de otra versión no confirma nada [Actualizador.cs:323-325].
 
 **En la industria.** Las actualizaciones A/B de Android usan dos ranuras y una marca de «arranque exitoso»: si el sistema nuevo no la pone, el cargador vuelve a la ranura anterior [R45]. `current`/`previous` más `Listo` es la misma idea llevada al contenido. Expo EAS Update también vuelve a la versión embebida cuando una actualización falla al arrancar [R18].
 
 #### 3.6 La semilla
 
-La semilla resuelve el primer arranque: una app recién instalada, sin red, tiene que mostrar algo. Por eso el APK trae una versión completa, firmada igual que el canal, que se instala **por el mismo camino que un paquete bajado** [Actualizador.cs:180-181].
+La semilla resuelve el primer arranque: una app recién instalada, sin red, tiene que mostrar algo. Por eso el APK trae una versión completa, firmada igual que el canal, que se instala **por el mismo camino que un paquete bajado** [Actualizador.cs:185-186].
 
-Se activa en dos casos [Actualizador.cs:192-193]:
+Se activa en dos casos [Actualizador.cs:197-198]:
 
 1. **Primer arranque**, cuando nunca hubo puntero.
 2. **Contenedor nativo nuevo con una semilla más nueva que `current`**: si la tienda instala un contenedor nativo cuya semilla supera lo instalado, esa semilla actualiza. Así, una actualización por tienda nunca deja al teléfono atrás del contenido que trae.
 
-La semilla **no** es destino de rollback: si no queda versión sana, no se vuelve a ella (§3.4). Leerla y verificarla cuesta segundos, así que se carga sólo en el primer arranque o cuando cambió la huella de la instalación del contenedor nativo [Actualizador.cs:182-187].
+La semilla **no** es destino de rollback: si no queda versión sana, no se vuelve a ella (§3.4). Leerla y verificarla cuesta segundos, así que se carga sólo en el primer arranque o cuando cambió la huella de la instalación del contenedor nativo [Actualizador.cs:187-192].
 
 Un clon nuevo del repositorio no tiene claves de firma: `scripts/guion.sh claves` las genera y la semilla se firma con ellas al compilar [Demo/scripts/guion.sh:624].
 
@@ -774,7 +774,7 @@ Tabla 3.3. Parámetros de retención y forzado.
 | Paquetes firmados en el servidor, por canal y mayor del puente | al menos 3 | [ParametrosDeProducto.cs:27-28] |
 | Arranques hasta aplicar una obligatoria | 1 | [ParametrosDeProducto.cs:33-34] |
 
-**No hay «bajar de versión» remoto.** Una versión mala se corrige hacia adelante, con una versión mayor, o se **retira**: el servidor la lista en `retiradas` del índice firmado y el próximo arranque en frío la trata como fallida local [01-Actualizacion-Sin-Tienda.md:66] [IndiceDelCanal.cs:21] [Actualizador.cs:128-134].
+**No hay «bajar de versión» remoto.** Una versión mala se corrige hacia adelante, con una versión mayor, o se **retira**: el servidor la lista en `retiradas` del índice firmado y el próximo arranque en frío la trata como fallida local [01-Actualizacion-Sin-Tienda.md:66] [IndiceDelCanal.cs:21] [Actualizador.cs:133-139].
 
 **Versión obligatoria.** Una entrada con `Mandatory = true` se activa en el próximo arranque en frío, igual que las demás [IndiceDelCanal.cs:49]. La política es coherente, pero no se ejercitó en la demo: **NO EJECUTADO**.
 
@@ -2432,7 +2432,7 @@ Tabla 12.2. Mecanismos de la demo y su equivalente de la industria. Equivalentes
 | Mayor del puente | `Demo/versionado/puente.json`, `contrato.json` | *Runtime version* de EAS Update; versión de plugins en Capacitor |
 | Canal `dev`/`beta`/`prod` con índice firmado | `Demo/src/UICascaron.Core/Contracts/Canal/IndiceDelCanal.cs`; `FirmaEs256.cs` | *Channels* de EAS y Appflow; metadatos firmados con expiración de TUF [R27] |
 | Índice con `expires` (30 días) | [Demo/tools/UICascaron.Tools/Indexador.cs:18]; [ParametrosDeProducto.cs:16] | Expiración de metadatos en TUF |
-| Staging y activación en el próximo arranque en frío | [Demo/src/UICascaron.Core/Update/Actualizador.cs:154-176] | Política «al próximo arranque» de EAS y CodePush |
+| Staging y activación en el próximo arranque en frío | [Demo/src/UICascaron.Core/Update/Actualizador.cs:159-181] | Política «al próximo arranque» de EAS y CodePush |
 | Rollback por cargas sin `Listo` | [Actualizador.cs:34-39] | `notifyAppReady` de los plugins de Capacitor; rollback automático de CodePush |
 | Semilla embebida | `Demo/semilla/` | *Embedded update* de Expo |
 | Retirada en el índice | `IndiceDelCanal.cs` (`retiradas`) | Republicación o rollback de EAS |
@@ -2806,7 +2806,7 @@ Tabla G.1. Borrador frente a demo.
 
 | Tema | Borrador | Demo | Evidencia |
 | --- | --- | --- | --- |
-| Activación | Consulta antes de mostrar y activa en el mismo arranque | Consulta en segundo plano; activa en el **próximo** arranque en frío | `Framework-APP.md` §3; [ConsultasDelCanal.cs:5-7]; [Actualizador.cs:154-176] |
+| Activación | Consulta antes de mostrar y activa en el mismo arranque | Consulta en segundo plano; activa en el **próximo** arranque en frío | `Framework-APP.md` §3; [ConsultasDelCanal.cs:5-7]; [Actualizador.cs:159-181] |
 | Rollback | «Si no avisa en X segundos» | Cuenta cargas empezadas sin `Listo` (`CargasSinListoParaFallar`); no usa tiempo | [Actualizador.cs:34-39] |
 | Artefacto | `manifest.json` | `indice.json` (índice del canal) por canal y mayor del puente, más el manifiesto del paquete | `IndiceDelCanal.cs`; `ManifiestoContenido.cs` |
 | Firma | Ed25519 o RSA | ECDSA P-256 (ES256) con `keyId` y `expires` | `FirmaEs256.cs` |

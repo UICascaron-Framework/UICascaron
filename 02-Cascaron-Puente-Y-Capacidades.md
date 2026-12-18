@@ -154,7 +154,7 @@ sequenceDiagram
         }
 ```
 
-*Fuente: [`Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs`](Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs) L44–L54, en `MotivosDelContrato`; versión fijada por `sha256` 62702aac9be5 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs`](Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs) L44–L54, en `MotivosDelContrato`; versión fijada por `sha256` 9e8a3322e995 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 El predicado evalúa siempre las tres dimensiones (puente, `requires`, motor), aunque la primera falle, para que el
 diagnóstico diga todo lo que falta (comentario de la L14). El motor mínimo nunca baja de
