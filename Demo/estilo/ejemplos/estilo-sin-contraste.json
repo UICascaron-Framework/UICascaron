@@ -1,0 +1,9 @@
+{
+  "_que_es": "ADR-0003 — Ejemplo que NO llega a los pisos: una marca clara con letra blanca encima (1.4.3). tokens.py --verificar comprueba que el reemplazo lo rechaza; en la compilación de un producto sería un error UIC0002.",
+  "marca": {
+    "vigente": "clara",
+    "opciones": {
+      "clara": { "nombre": "Celeste claro", "primario": "#8EC5E8", "primario-deep": "#5D9CC4", "primario-tint": "#EEF6FC", "primario-tint-2": "#F6FAFD" }
+    }
+  }
+}

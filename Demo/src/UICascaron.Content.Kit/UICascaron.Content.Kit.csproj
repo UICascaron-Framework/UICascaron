@@ -34,6 +34,9 @@
          <PackageId>.targets en el proyecto que consume el paquete: build/ para una referencia directa y buildTransitive/
          también cuando la app lo recibe por otro proyecto o paquete (build/ no pasa al proyecto padre). -->
     <None Include="build/UICascaron.Content.Kit.targets" Pack="true" PackagePath="build/;buildTransitive/" />
+    <!-- ADR-0003 — El reemplazo del estilo: el tokens.json por defecto (copia que genera scripts/tokens.py) y el script. -->
+    <None Include="build/estilo/tokens.json" Pack="true" PackagePath="build/estilo/;buildTransitive/estilo/" />
+    <None Include="../../scripts/tokens.py" Pack="true" PackagePath="build/estilo/;buildTransitive/estilo/" />
   </ItemGroup>
 
 </Project>

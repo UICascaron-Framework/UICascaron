@@ -53,6 +53,19 @@ pasos() {
   titulo "1. Build sin el cascarón MAUI, avisos como error"
   dotnet build UICascaron.Demo.SinMaui.slnf -c Release
 
+  titulo "Reemplazo del estilo por MSBuild (ADR-0003): el alternativo cambia la hoja; el sin contraste falla"
+  estilo_tmp=$(mktemp -d)
+  dotnet msbuild src/UICascaron.Content/UICascaron.Content.csproj -nologo -v:m -t:UICascaronEstiloDelProducto \
+    -p:UICascaronEstilo="$PWD/estilo/ejemplos/estilo-alternativo.json" -p:UICascaronEstiloCss="$estilo_tmp/estilo.css"
+  grep -q -- '--primario: #2E6B3F;' "$estilo_tmp/estilo.css" || { echo "el reemplazo no cambió la marca en la hoja" >&2; exit 1; }
+  if dotnet msbuild src/UICascaron.Content/UICascaron.Content.csproj -nologo -v:m -t:UICascaronEstiloDelProducto \
+       -p:UICascaronEstilo="$PWD/estilo/ejemplos/estilo-sin-contraste.json" -p:UICascaronEstiloCss="$estilo_tmp/malo.css" > "$estilo_tmp/malo.log" 2>&1; then
+    echo "un estilo sin contraste compiló: tenía que fallar con UIC0002" >&2; exit 1
+  fi
+  grep -q 'UIC0002' "$estilo_tmp/malo.log" || { echo "falló, pero no por el contraste (UIC0002)" >&2; cat "$estilo_tmp/malo.log" >&2; exit 1; }
+  echo "reemplazo: el alternativo cambió --primario a #2E6B3F; el sin contraste falló con UIC0002"
+  rm -rf "$estilo_tmp"
+
   titulo "2. Core.Tests"
   dotnet test tests/UICascaron.Core.Tests -c Release --no-build
 

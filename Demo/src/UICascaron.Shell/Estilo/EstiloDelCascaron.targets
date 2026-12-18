@@ -1,0 +1,28 @@
+<!--
+  ADR-0003 — El cascarón toma el mismo estilo que el contenido. Sin UICascaronEstilo usa Estilo/Tokens.xaml, el del
+  framework (generado por scripts/tokens.py desde estilo/tokens.json). Con
+
+    -p:UICascaronEstilo=ruta/al/tokens.json     el tokens.json del producto, el mismo que usa su contenido
+
+  antes de compilar se genera $(UICascaronEstiloXaml) desde ese estilo montado sobre el del framework, y ese archivo
+  reemplaza a Estilo/Tokens.xaml como recurso (misma clase, mismas claves: {StaticResource Primario} no cambia). Un
+  par por debajo de su piso falla la compilación (UIC0002), o avisa con UICascaronEstiloSoloAviso=true. Lo importa
+  UICascaron.Shell.csproj.
+-->
+<Project>
+  <PropertyGroup>
+    <UICascaronPython Condition="'$(UICascaronPython)' == ''">python3</UICascaronPython>
+    <UICascaronEstiloXaml Condition="'$(UICascaronEstiloXaml)' == ''">$(MSBuildProjectDirectory)/obj/estilo/Tokens.xaml</UICascaronEstiloXaml>
+    <_UICascaronTokensPyCascaron>$(MSBuildThisFileDirectory)../../../scripts/tokens.py</_UICascaronTokensPyCascaron>
+    <_UICascaronSoloAvisoCascaron Condition="'$(UICascaronEstiloSoloAviso)' == 'true'">--solo-aviso</_UICascaronSoloAvisoCascaron>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UICascaronEstilo)' != ''">
+    <MauiXaml Remove="Estilo/Tokens.xaml" />
+    <MauiXaml Include="$(UICascaronEstiloXaml)" Link="Estilo/Tokens.xaml" />
+  </ItemGroup>
+  <Target Name="UICascaronEstiloDelCascaron" BeforeTargets="BeforeBuild" Condition="'$(UICascaronEstilo)' != ''">
+    <Error Condition="!Exists('$(UICascaronEstilo)')" Code="UIC0001" Text="UICascaronEstilo apunta a «$(UICascaronEstilo)», que no existe (ADR-0003)." />
+    <Exec Command="&quot;$(UICascaronPython)&quot; &quot;$(_UICascaronTokensPyCascaron)&quot; --estilo &quot;$(UICascaronEstilo)&quot; --xaml &quot;$(UICascaronEstiloXaml)&quot; $(_UICascaronSoloAvisoCascaron)"
+          EnvironmentVariables="PYTHONDONTWRITEBYTECODE=1" />
+  </Target>
+</Project>

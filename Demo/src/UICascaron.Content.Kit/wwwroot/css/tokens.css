@@ -1,20 +1,20 @@
 /* GENERADO por Demo/scripts/tokens.py desde Demo/estilo/tokens.json: no se edita a mano.
-   Tokens 0.2.0 de UICascaron. Marca vigente: «c» (Ciruela, D14).
+   Tokens 0.3.0 de UICascaron. Marca vigente: «d» (Azul de la propuesta (#699)).
    Tema claro: sin atributo. El oscuro, cuando exista, va en html[data-theme="dark"] (Guia-De-Estilo.md). */
 
 :root {
-    --ink: #1B1D21;
-    --ink-soft: #3E434B;
-    --muted: #5F6570;
-    --line: #E1E4E8;
-    --line-strong: #8A909A;
-    --bg: #F4F5F7;
+    --ink: #0D2622;
+    --ink-soft: #2C4440;
+    --muted: #465C58;
+    --line: #E3EAE7;
+    --line-strong: #71827E;
+    --bg: #EEF3F1;
     --surface: #FFFFFF;
     --on-color: #FFFFFF;
-    --secundario: #1F5FA6;
-    --secundario-deep: #174A82;
-    --secundario-tint: #E4EEF8;
-    --secundario-tint-2: #F1F6FC;
+    --secundario: #57534E;
+    --secundario-deep: #3F3C38;
+    --secundario-tint: #EFEDEA;
+    --secundario-tint-2: #F7F6F4;
     --terciario: #5B4BA6;
     --terciario-deep: #46398A;
     --terciario-tint: #ECE9F7;
@@ -22,36 +22,43 @@
     --danger: #B3261E;
     --danger-tint: #FBE9E7;
     --success: #1E7034;
-    --success-tint: #E3F3E6;
-    --warning: #8A4B00;
-    --warning-tint: #FBEFDB;
-    --primario: #7B3A7A;
-    --primario-deep: #5C2A5B;
-    --primario-tint: #F3E5F2;
-    --primario-tint-2: #F9F2F9;
+    --success-tint: #D0F4DD;
+    --warning: #7A4A00;
+    --warning-tint: #FFF4E0;
+    --primario: #1D5E84;
+    --primario-deep: #154A6A;
+    --primario-tint: #E3EEF5;
+    --primario-tint-2: #F1F7FA;
 
-    --radius: 12px;
-    --radius-sm: 8px;
+    --radius: 16px;
+    --radius-sm: 12px;
+    --radius-pill: 999px;
 
-    --shadow-sm: 0 1px 2px rgba(27, 29, 33, .08);
-    --shadow: 0 2px 8px rgba(27, 29, 33, .10);
-    --shadow-hover: 0 6px 18px rgba(27, 29, 33, .14);
+    --shadow-sm: 0 1px 2px rgba(13, 38, 34, .04);
+    --shadow: 0 2px 8px rgba(13, 38, 34, .08);
+    --shadow-hover: 0 6px 18px rgba(13, 38, 34, .12);
 
     --ease: cubic-bezier(.22, .61, .36, 1);
 
     --font: "Segoe UI", system-ui, -apple-system, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
     --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Liberation Mono", monospace;
-    --text-xs: 12px;
-    --text-sm: 13px;
-    --text: 15px;
-    --text-lg: 17px;
-    --text-xl: 22px;
+    --text-xs: 0.75rem;
+    --text-sm: 0.8125rem;
+    --text: 0.9375rem;
+    --text-lg: 1.0625rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
 
-    --space-1: 4px;
-    --space-2: 8px;
-    --space-3: 12px;
-    --space-4: 16px;
-    --space-5: 24px;
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
 
     --tap-min: 48px;
+    --control-h: 52px;
+    --topbar-h: 60px;
+    --bottomnav-h: 72px;
+    --rail-w: 88px;
 }
