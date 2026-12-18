@@ -7,9 +7,11 @@
     <!-- P3 — CSP del dictamen: sólo el origen local; WebAssembly sin eval de JS ('wasm-unsafe-eval');
          connect-src acotado al origen local (la red del contenido pasa por el puente, no por fetch);
          sin plugins. No hay 'unsafe-inline': ni scripts ni estilos en línea en este archivo ni en las
-         páginas (por eso el .csproj apaga las huellas, que traerían un importmap en línea). -->
+         páginas (por eso el .csproj apaga las huellas, que traerían un importmap en línea).
+         img-src suma data: para la miniatura que devuelve camera.capture (puente 2.2): es un data URL JPEG que arma el
+         cascarón; data: no sale a la red ni ejecuta código. -->
     <meta http-equiv="Content-Security-Policy"
-          content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'" />
+          content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data:; object-src 'none'" />
     <title>UICascaron PoC</title>
     <!-- C-2 de E01 — <base href="/"> y la etiqueta de _framework/hybridwebview.js. Ese archivo NO viene en
          el paquete: lo sirve el HybridWebView del cascarón (es el transporte del puente, P3). -->

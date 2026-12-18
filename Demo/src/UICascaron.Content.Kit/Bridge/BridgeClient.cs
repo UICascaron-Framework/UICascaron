@@ -100,8 +100,10 @@ public sealed partial class BridgeClient(IJSRuntime js)
         ?? throw new BridgeException("encuestas.getDefinicion", CodigosDeError.ErrorInterno, "Sin definición.");
 
     /// <summary>P5, P13 — Guarda la respuesta y su fila del outbox en una sola transacción del cascarón.</summary>
-    public Task<RespuestaDeEncolado> EnqueueRespuestaAsync(Core.Contracts.Encuestas.EnvioDeRespuesta envio) =>
-        CallAsync<RespuestaDeEncolado>("encuestas.enqueueRespuesta", new { envio });
+    /// <param name="fotos">Puente 2.2: ids de <c>camera.capture</c> que van con la respuesta. El cascarón la da por
+    /// enviada recién cuando salieron la respuesta y sus fotos. Null o vacío: el sobre no lleva «fotos», como antes.</param>
+    public Task<RespuestaDeEncolado> EnqueueRespuestaAsync(Core.Contracts.Encuestas.EnvioDeRespuesta envio, IReadOnlyList<string>? fotos = null) =>
+        CallAsync<RespuestaDeEncolado>("encuestas.enqueueRespuesta", fotos is { Count: > 0 } ? new { envio, fotos } : (object)new { envio });
 
     public Task<EstadoDelOutbox> OutboxStatusAsync() => CallAsync<EstadoDelOutbox>("outbox.status");
 
