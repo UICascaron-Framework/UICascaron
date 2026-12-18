@@ -7,10 +7,16 @@ namespace UICascaron.Core.Auth;
 /// <summary>De dónde sale la identidad del dueño de las filas del outbox.</summary>
 public enum ModoDeSesion
 {
-    /// <summary>Sin emisor configurado (-p:FcOidcAutoridad vacío): la sesión por dispositivo del caso base (A1–A3).</summary>
+    /// <summary>Sin ingreso con cuenta (-p:FcIngreso=Ninguno, por defecto): la sesión por dispositivo del caso base (A1–A3).</summary>
     Dispositivo,
 
-    /// <summary>Con emisor OIDC (D-07 = I1; en el ensayo, Keycloak en contenedor).</summary>
+    /// <summary>
+    /// ADR-0002, pieza B — Ingreso sencillo (-p:FcIngreso=Api): usuario y clave contra la API del producto, que emite su
+    /// propio token de sesión y el identificador estable del usuario. En el puente viaja como «api» (auth.session 2.0.0).
+    /// </summary>
+    Api,
+
+    /// <summary>ADR-0002, pieza B — Code + PKCE en el navegador del sistema contra un emisor OIDC (-p:FcIngreso=Oidc). Compila y queda sin verificar en la demo.</summary>
     Oidc
 }
 
