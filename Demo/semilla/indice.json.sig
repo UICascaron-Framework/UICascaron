@@ -1,5 +1,5 @@
 {
   "keyId": "demo-2026",
   "algoritmo": "ES256",
-  "firma": "6R/KltTgdqPzf+kPDxmDTTn3/j3YeFtVJftL5YZlyTggC8b9sgEAqSnuKaiGtuwVaPycAybRfuOsGfpX7YA38g=="
+  "firma": "tMo4vzj1dt91CDvM81WTDG02wRuVtZUTgGCSdmb/H2PWX2MtJDMmALpdogcPn85Bk9c4Dfnd3ddqFrarMMnVAg=="
 }
