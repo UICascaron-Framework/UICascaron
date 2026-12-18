@@ -100,6 +100,20 @@ que pide `auth.session <2.0.0` dejaría de encontrarla y se abriría sin puerta.
 (con `Api` y el desbloqueo con cuenta, la renovación sellada quedaría vieja cuando la API la rota) pasa a la pieza A: hasta
 entonces, con `Api` el desbloqueo con cuenta no se ofrece.
 
+**Nota de implementación de la pieza A.** El cofre de dos claves resuelve esa limitación: una clave de datos sellada por
+la clave del sistema cifra la renovación, y cada rotación se vuelve a cifrar sin diálogo. Con `Api` + `Sistema` el
+desbloqueo anda. Puente 2.1.0 y `auth.session` 2.1.0. Dos apartamientos y una observación:
+
+- **Apartamiento 1: con cuenta, el cofre se activa al primer ingreso.** Antes del ingreso no hay qué proteger: no hay
+  renovación ni identidad. Sin cuenta, se activa en el primer arranque, como dice la tabla.
+- **Apartamiento 2: con `Sistema` se informa `activado` desde el arranque.** La tabla dice que la puerta sin cuenta pasa
+  por `Disponible` hasta activarse; la implementación no informa nunca `disponible`, porque el desbloqueo es obligatorio
+  y no hay nada que el contenido pueda ofrecer ni rechazar.
+- **Observación, para revisar:** la clave del cofre en Android sigue con `SetInvalidatedByBiometricEnrollment(true)`, y
+  §5 dice que enrolar una huella nueva no la invalida. Con `DEVICE_CREDENTIAL` permitido, Android sólo invalida por
+  enrolamiento las claves exclusivamente biométricas; falta medirlo en un teléfono y decidir si se saca la marca o se
+  corrige §5.
+
 No cambia la política de acciones por estado de red. Sí cambia lo que depende de la sesión: la entrada abierta de
 `Dispositivo` pasa a depender de la puerta.
 

@@ -148,7 +148,7 @@ flowchart TD
 ### Modelo
 
 1. **Primer ingreso:** el usuario entra con **su cuenta** (la API del producto o un emisor OIDC; ver la ADR-0002). Se obtienen access token + refresh token.
-2. **Vinculación:** se le ofrece "usar la seguridad del teléfono para entrar". Si acepta, el **refresh token** se guarda protegido por el hardware y atado a la autenticación del dispositivo.
+2. **Vinculación:** (modelo original; en la demo de hoy, con `-p:FcDesbloqueo=Sistema` el desbloqueo es obligatorio y el cofre se configura al primer ingreso, sin pregunta: ver el [capítulo 07](07-Red-Y-Autenticacion.md)). Se le ofrecía "usar la seguridad del teléfono para entrar". Si acepta, el **refresh token** se guarda protegido por el hardware y atado a la autenticación del dispositivo.
 3. **Ingresos siguientes:** la app pide la **autenticación del sistema** (huella / rostro / patrón / PIN / clave). Si pasa, se libera el refresh token, se renueva la sesión y se entra.
 4. **Si falla o se revoca:** volver al login con cuenta.
 

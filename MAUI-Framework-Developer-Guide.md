@@ -1426,7 +1426,7 @@ var especificacion = new KeyGenParameterSpec.Builder(Alias, KeyStorePurpose.Encr
     .Build();
 ```
 
-La clave sólo se puede usar dentro de un `CryptoObject` de `BiometricPrompt`, el diálogo de la plataforma, sin paquete AndroidX [CofreDeSesion.cs:150-163][R35]. El desbloqueo se ofrece sólo con API 30 o superior y con bloqueo de pantalla configurado [CofreDeSesion.cs:24-26][Oidc.cs:225]. Si el Keystore invalida la clave (por ejemplo, porque se quitó el bloqueo de pantalla), la clave se borra y hay que volver a ingresar con la cuenta [CofreDeSesion.cs:15-16,27].
+La clave sólo se puede usar dentro de un `CryptoObject` de `BiometricPrompt`, el diálogo de la plataforma, sin paquete AndroidX [CofreDeSesion.cs:150-163][R35]. Con `-p:FcDesbloqueo=Sistema` el desbloqueo es obligatorio y pide API 30 o superior con bloqueo de pantalla configurado; si no, la app no abre y muestra el motivo [CofreDeSesion.cs:24-26][Oidc.cs:225]. Si el Keystore invalida la clave (por ejemplo, porque se quitó el bloqueo de pantalla), la clave se borra y hay que volver a ingresar con la cuenta [CofreDeSesion.cs:15-16,27].
 
 ```mermaid
 flowchart LR
