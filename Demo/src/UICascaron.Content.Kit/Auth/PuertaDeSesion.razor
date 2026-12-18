@@ -8,22 +8,29 @@
       todavía sin auth.status                → «Cargando…» y NO la página (login tradicional, D: ninguna página toca
                                                documentos antes de saber si hay sesión)
       auth.status falló                      → «Reintentar», sin la página
-      sin «auth.session» o modo Dispositivo  → la página, como en A3
+      sin «auth.session» o modo Dispositivo  → la página, como en A3 (salvo Dispositivo bloqueada: ver Bloqueada)
       SinCuenta                              → modo Api (formulario): usuario y clave (auth.signInWithPassword); modo
                                                Oidc (navegador): «Ingresar con tu cuenta» (auth.signIn). sesion.ingresar:
                                                sin servidor, deshabilitado + motivo
       Ingresando                             → Api: el formulario ocupado («Ingresando…»); Oidc: «Completá el ingreso en
                                                el navegador…»
-      Bloqueada                              → «Desbloquear» (el diálogo es del sistema; nunca lo dibuja el contenido)
-      Activa                                 → la página; «Bloquear» (auth.lock; si falta, activa antes el desbloqueo); si se
-                                               puede, ofrece la seguridad del teléfono
+      Bloqueada                              → «Desbloquear» (el diálogo es del sistema; nunca lo dibuja el contenido), con
+                                               cuenta («Hola, usuario») o sin ella (modo Dispositivo con el desbloqueo del
+                                               sistema: «Desbloqueá la app con la seguridad del teléfono»)
+      Activa                                 → la página; «Bloquear» (auth.lock) si el desbloqueo está activado; si el
+                                               desbloqueo no está disponible y el cascarón dice por qué, el aviso, una vez
       Vencida, Revocada                      → la página MÁS una banda de reingreso: se sigue trabajando local (P4)
 
     En la app, el cascarón además pone sus pantallas propias de ingreso y desbloqueo encima (Shell/Auth/*.xaml); esta
     puerta es lo que ve un contenido que corre sin ellas (prueba en navegador) y lo que queda debajo.
+
+    El desbloqueo con la seguridad del teléfono es una pieza del cascarón (ADR-0002, pieza A): con «Sistema» lo activa
+    él solo en el primer arranque y el contenido no ofrece nada; sin la pieza queda «noDisponible». No hay oferta ni
+    «Ahora no». Mientras está bloqueada, el cascarón rechaza los métodos de datos (-32005).
     data-testid: puerta-cargando, puerta-reintentar, puerta-usuario, puerta-clave, puerta-mostrar-clave, puerta-ingresar,
-    puerta-desbloquear, puerta-sincuenta, puerta-tarjeta, puerta-emblema, puerta-campo-*, puerta-icono-ojo, puerta-*-error,
-    puerta-clave-visible, puerta-spinner, puerta-leyenda-seguridad, puerta-reingresar, sesion-usuario, sesion-bloquear, sesion-cerrar.
+    puerta-desbloquear, puerta-desbloqueo-sin-cuenta, puerta-sincuenta, puerta-tarjeta, puerta-emblema, puerta-campo-*, puerta-icono-ojo, puerta-*-error,
+    puerta-clave-visible, puerta-spinner, puerta-leyenda-seguridad, puerta-reingresar, sesion-usuario, sesion-bloquear, sesion-cerrar,
+    sesion-desbloqueo-no-disponible.
 *@
 @if (!SesionDelUsuario.Conocida)
 {
@@ -39,7 +46,7 @@ else if (SesionDelUsuario.FallaDeLectura is { } falla && Sesion is null)
         <button type="button" class="fc-boton" data-testid="puerta-reintentar" @onclick="SesionDelUsuario.ReintentarAsync">Reintentar</button>
     </section>
 }
-else if (Sesion is null || Sesion.Modo == ModoDeSesion.Dispositivo)
+else if (Sesion is null || (Sesion.Modo == ModoDeSesion.Dispositivo && Sesion.Estado != EstadoDeSesion.Bloqueada))
 {
     @ChildContent
 }
@@ -110,6 +117,11 @@ else
                         {
                             <p class="fc-puerta__subtitulo">Hola, <strong>@usuario</strong>.</p>
                         }
+                        else
+                        {
+                            @* Sin cuenta (modo Dispositivo con el desbloqueo del sistema): la misma puerta, sin usuario. *@
+                            <p class="fc-puerta__subtitulo" data-testid="puerta-desbloqueo-sin-cuenta">Desbloqueá la app con la seguridad del teléfono.</p>
+                        }
                     </header>
                     @ErrorDeSesion
                     <button type="button" class="fc-boton fc-boton--bloque" data-testid="puerta-desbloquear" disabled="@SesionDelUsuario.Ocupada"
@@ -148,13 +160,12 @@ else
                 }
                 else
                 {
-                    @* «Bloquear» sólo con el desbloqueo ACTIVADO: con «disponible» el cascarón rechaza auth.lock («Activá la seguridad del teléfono»). Lo encontró la CI de navegador. *@
+                    @* «Bloquear» sólo con el desbloqueo ACTIVADO: sin el desbloqueo activado el cascarón rechaza auth.lock. Lo encontró la CI de navegador. *@
                     @if (Sesion.Estado == EstadoDeSesion.Activa && Sesion.DesbloqueoLocal == DesbloqueoLocal.Activado && SesionDelUsuario.PuedeBloquear)
                     {
-                        @* Prueba de concepto del bloqueo, al lado de «Cerrar sesión»: si la seguridad del teléfono todavía no está
-                           activada, primero la activa (el sistema pide el patrón en el g42) y después bloquea. *@
+                        @* Bloquear ya, al lado de «Cerrar sesión». La activación del desbloqueo es del cascarón (pieza A). *@
                         <button type="button" class="fc-boton fc-boton--fila" data-testid="sesion-bloquear"
-                                disabled="@SesionDelUsuario.Ocupada" @onclick="SesionDelUsuario.BloquearAhoraAsync"><span class="fc-boton__icono" aria-hidden="true">@Icono(SvgCandado)</span><span>Bloquear</span></button>
+                                disabled="@SesionDelUsuario.Ocupada" @onclick="SesionDelUsuario.BloquearAsync"><span class="fc-boton__icono" aria-hidden="true">@Icono(SvgCandado)</span><span>Bloquear</span></button>
                     }
                     <button type="button" class="fc-boton fc-boton--fila" data-testid="sesion-cerrar"
                             @onclick="() => _confirmandoCierre = true"><span class="fc-boton__icono" aria-hidden="true">@Icono(SvgSalir)</span><span>Cerrar sesión</span></button>
@@ -180,28 +191,15 @@ else
                     @ErrorDeSesion
                 </section>
             }
-            else if (Sesion.DesbloqueoLocal == DesbloqueoLocal.Disponible && !SesionDelUsuario.DesbloqueoRechazado)
-            {
-                @* Borrador §4 paso 2 — después del primer ingreso. *@
-                <section class="fc-banda fc-banda--info" data-testid="sesion-ofrecer-desbloqueo">
-                    <strong>¿Usar la seguridad del teléfono para entrar?</strong>
-                    <span>La próxima vez entrás con tu huella, rostro, PIN o patrón, sin escribir la clave.</span>
-                    <span class="fc-acciones fc-acciones--inicio">
-                        <button type="button" class="fc-boton" data-testid="sesion-activar-desbloqueo" disabled="@SesionDelUsuario.Ocupada"
-                                @onclick="SesionDelUsuario.ActivarDesbloqueoAsync">Sí, usarla</button>
-                        <button type="button" class="fc-boton fc-boton--secundario" @onclick="SesionDelUsuario.RechazarDesbloqueo">Ahora no</button>
-                    </span>
-                    @ErrorDeSesion
-                </section>
-            }
             else if (Sesion.DesbloqueoLocal == DesbloqueoLocal.NoDisponible && Sesion.Motivo is { Length: > 0 } porQue
-                     && !SesionDelUsuario.DesbloqueoRechazado)
+                     && !SesionDelUsuario.AvisoDeDesbloqueoCerrado)
             {
-                @* D-03 = T1 — sin bloqueo de pantalla (o Android < 11) no se ofrece: se dice por qué, una vez. *@
+                @* D-03 = T1 — el cascarón informa por qué el desbloqueo no está disponible (sin bloqueo de pantalla, Android
+                   < 11): se dice, una vez. Sin motivo (la pieza A no está en el cascarón) no se muestra nada. *@
                 <section class="fc-banda fc-banda--info" data-testid="sesion-desbloqueo-no-disponible">
                     <span>@porQue</span>
                     <span class="fc-acciones fc-acciones--inicio">
-                        <button type="button" class="fc-boton fc-boton--secundario" @onclick="SesionDelUsuario.RechazarDesbloqueo">Entendido</button>
+                        <button type="button" class="fc-boton fc-boton--secundario" @onclick="SesionDelUsuario.CerrarAvisoDeDesbloqueo">Entendido</button>
                     </span>
                 </section>
             }
