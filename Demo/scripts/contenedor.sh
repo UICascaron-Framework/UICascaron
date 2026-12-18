@@ -21,7 +21,7 @@
 #   (un contenedor corto, también los archivos ocultos); «docker volume rm» lo recrea etiquetado. Uno con la etiqueta de
 #   otro usuario no se toca: se pide un volumen propio (FC_NUGET, FC_HOME).
 #   Las etiquetas de FC_DOCKER (--label, -l, --label-file) van también a ese contenedor corto.
-#   FC_NOMBRE   nombre del contenedor           (por defecto fc-demo-<pid>)
+#   FC_NOMBRE   nombre del contenedor           (por defecto ${FC_PREFIJO:-fc-demo}-<pid>)
 #   FC_DOCKER   opciones extra para docker run  (por ejemplo «-p 8099:8099»)
 #   GITHUB_PACKAGES_TOKEN, GITHUB_PACKAGES_USUARIO  si están definidas, pasan al contenedor POR NOMBRE (el valor no
 #               queda en la línea de comandos): las usa el nuget.config de una app hecha con la plantilla (T1-8).
@@ -36,7 +36,7 @@ DEMO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # R-0020: imagen.sh se llama con bash, así corre aunque le falte el permiso de ejecución.
 IMAGEN="${FC_IMAGEN:-$(bash "$DEMO/scripts/imagen.sh")}"
 NUGET="${FC_NUGET:-fc-nuget}"
-NOMBRE="${FC_NOMBRE:-fc-demo-$$}"
+NOMBRE="${FC_NOMBRE:-${FC_PREFIJO:-fc-demo}-$$}"
 
 HOGAR="${FC_HOME:-fc-home}"
 DUENO="$(id -u):$(id -g)"

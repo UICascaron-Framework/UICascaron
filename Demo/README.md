@@ -461,6 +461,7 @@ producción.
 
 ```bash
 scripts/guion.sh cuenta-nueva encuestador "Encuestador"   # genera la clave y la muestra una sola vez
+FC_CLAVE=1234 scripts/guion.sh cuenta-nueva prueba        # cuenta de prueba con clave elegida (sólo desarrollo)
 FC_INGRESO=Api scripts/guion.sh servir                    # el receptor con --ingreso-api $FC_CUENTAS
 FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<receptor>:8099 scripts/guion.sh apk   # -p:FcIngreso=Api
 ```
@@ -470,11 +471,13 @@ FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<receptor>:8099 scripts/g
 | `FC_INGRESO` | `Ninguno` (por defecto, sesión por dispositivo como en A3), `Api` u `Oidc` |
 | `FC_DESBLOQUEO` | `Ninguno` (por defecto) o `Sistema` (`-p:FcDesbloqueo`). `Sistema` hace obligatorio el desbloqueo con la seguridad del teléfono, con cuenta o sin ella, y pide Android 11 o más con bloqueo de pantalla |
 | `FC_CUENTAS` | Archivo de cuentas del receptor. Por defecto `salida/cuentas.json`; guarda sólo hashes y no se versiona |
+| `FC_CLAVE` | Con `cuenta-nueva`, usa esa clave en vez de generar una (`--clave` del receptor) y no la muestra. Es para cuentas de prueba en desarrollo, por ejemplo `1234`; una clave corta no sirve fuera de ahí |
 | `FC_API_URL` | Con `Api`, la raíz de la API si no es el receptor (`-p:FcApiUrl`) |
 | `FC_OIDC_AUTORIDAD` | Con `Oidc`, la autoridad del emisor (`-p:FcOidcAutoridad`). Queda sin verificar: la demo no trae emisor |
 
 `FC_OIDC_EMISOR` ya no existe: el guion corta y dice el reemplazo. Sin `FC_INGRESO` el APK queda sin cuenta y el
-receptor no pide token. `guion.sh cuenta-nueva` con un usuario que ya existe le da una clave nueva.
+receptor no pide token. `guion.sh cuenta-nueva` con un usuario que ya existe le da una clave nueva (la elegida, con
+`FC_CLAVE`) y conserva su id.
 
 El receptor didáctico guarda las claves con PBKDF2-HMAC-SHA256 (600 000 iteraciones, sal de 16 bytes). Emite tokens
 opacos: el de acceso dura 5 min y la renovación 8 h, con rotación. Si vuelve una renovación ya rotada, revoca toda la
@@ -540,7 +543,7 @@ FC_DESBLOQUEO=Sistema FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<re
 | Acción | Qué se ve |
 | --- | --- |
 | `adb shell cmd connectivity airplane-mode enable` | Banda «Sin conexión». Una encuesta registrada queda pendiente («Por enviar: 1»). «Enviar ahora» se deshabilita con su motivo |
-| `scripts/guion.sh parar` (o `docker stop fc-demo-receptor`) y `airplane-mode disable` | «Sin acceso al servidor. Hay red pero el servidor no responde. Reintentando…» |
+| `scripts/guion.sh parar` (o `docker stop fc-demo-receptor`; con `FC_PREFIJO`, `<prefijo>-receptor`) y `airplane-mode disable` | «Sin acceso al servidor. Hay red pero el servidor no responde. Reintentando…» |
 | `FC_INGRESO=Api scripts/guion.sh servir`, sin tocar la app | Vuelve sola a «En línea» y el outbox se vacía. `scripts/guion.sh respuestas` muestra cada respuesta con su `dueno` |
 
 #### Estado

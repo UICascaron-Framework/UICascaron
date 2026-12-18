@@ -90,6 +90,34 @@ public class IngresoApiDelReceptorTests
     }
 
     [Test]
+    [Description("cuenta-nueva --clave: usa la clave elegida (cuentas de prueba en desarrollo), guarda sólo su hash y conserva el id")]
+    public void CrearCuentaConClaveElegidaUsaEsaClave()
+    {
+        var archivo = Path.Combine(Directory.CreateTempSubdirectory("fc-cuentas-").FullName, "cuentas.json");
+        try
+        {
+            var (generada, claveGenerada) = CuentasDelReceptor.CrearCuenta(archivo, "Prueba", "Prueba", Iteraciones);
+            var (elegida, clave) = CuentasDelReceptor.CrearCuenta(archivo, "prueba", null, Iteraciones, claveElegida: "1234");
+            var texto = File.ReadAllText(archivo);
+            var cuentas = new CuentasDelReceptor(CuentasDelReceptor.LeerCuentas(archivo), Iteraciones);
+            Assert.Multiple(() =>
+            {
+                Assert.That(clave, Is.EqualTo("1234"));
+                Assert.That(texto, Does.Not.Contain("\"1234\""), "el archivo guarda el hash, no la clave");
+                Assert.That(elegida.Id, Is.EqualTo(generada.Id));
+                Assert.That(cuentas.Verificar("Prueba", "1234")?.Id, Is.EqualTo(generada.Id));
+                Assert.That(cuentas.Verificar("prueba", claveGenerada), Is.Null, "la clave generada antes ya no vale");
+                Assert.That(cuentas.Verificar("prueba", "12345"), Is.Null);
+                Assert.Throws<ArgumentException>(() => CuentasDelReceptor.CrearCuenta(archivo, "otra", null, Iteraciones, claveElegida: ""));
+            });
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(archivo)!, recursive: true);
+        }
+    }
+
+    [Test]
     [Description("Ingreso: tokens opacos distintos, acceso 5 min, renovación 8 h, identidad estable; el acceso valida")]
     public void ElIngresoEmiteTokensYElAccesoValida()
     {

@@ -30,7 +30,8 @@
 #   tunel                   túnel efímero de cloudflared hacia el receptor (opcional; ver la nota P11 abajo)
 #   parar                   baja el receptor y el túnel
 #   cuenta-nueva <usuario> [nombre]   ADR-0002: crea una cuenta de demo del ingreso Api en $FC_CUENTAS (o le da una
-#                           clave nueva). La clave se genera y se muestra UNA vez; en el archivo queda sólo su hash
+#                           clave nueva). La clave se genera y se muestra UNA vez; en el archivo queda sólo su hash.
+#                           Con FC_CLAVE usa esa clave (--clave del receptor) y no la muestra
 #   apk                     compila el APK del cascarón ($FC_RID, por defecto android-arm64) apuntando a $FC_URL_CANAL
 #                           (o al túnel). Para un emulador x86_64: FC_RID=android-x64
 #   dispositivo [-H h -P p -s serie]   modelo, Android y versión del WebView del proveedor activo (P3, C-3)
@@ -69,6 +70,24 @@
 #   FC_API_URL      con FC_INGRESO=Api: raíz de la API del producto, si no es el receptor (-p:FcApiUrl)
 #   FC_DESBLOQUEO   desbloqueo con la seguridad del teléfono (ADR-0002, pieza A): Ninguno (por defecto) o Sistema
 #                   (obligatorio, con cuenta o sin ella; pide Android 11 o más y bloqueo de pantalla). -p:FcDesbloqueo
+#   FC_CLAVE        con «cuenta-nueva»: la clave de la cuenta, en vez de una generada (por ejemplo 1234). No se muestra.
+#                   Sólo para cuentas de prueba en desarrollo: una clave corta no sirve fuera de ahí
+#   FC_PREFIJO      prefijo de los nombres en Docker (por defecto fc-demo): «servir» crea $FC_PREFIJO-receptor,
+#                   «tunel» $FC_PREFIJO-tunel, «humo» $FC_PREFIJO-receptor-humo y «apk» guarda la clave de firma en el
+#                   volumen $FC_PREFIJO-keystore. Si dos personas o sesiones corren la demo en el mismo Docker, cada
+#                   una usa el suyo, por ejemplo FC_PREFIJO=<sesion>-<fase> (letras, dígitos, «_», «.» y «-»).
+#                   OJO: cambiar el prefijo cambia el volumen y con él la llave de firma del APK. Un APK firmado con
+#                   otra llave no se instala encima de la app que ya está en el teléfono (Android rechaza la
+#                   actualización): hay que desinstalarla antes, y se pierde lo que tenga guardado
+#   FC_SESION       opcional: nombre de quien corre la demo; va en la etiqueta uicascaron.sesion de sus contenedores
+#
+# Borrar sólo lo propio. Todo contenedor que crea este guion lleva la etiqueta uicascaron.dueno=<uid>:<gid> (la de los
+# volúmenes de contenedor.sh) y, con FC_SESION, uicascaron.sesion=$FC_SESION. Antes de borrar uno («servir», «tunel»,
+# «parar», «humo»), el guion mira las etiquetas del que tiene ese nombre:
+#   - si no existe, o si tiene el mismo uid y la misma FC_SESION (las dos vacías cuentan como iguales), lo borra;
+#   - si es de otro uid o de otra FC_SESION, NO lo borra: corta, dice de quién es y propone otro FC_PREFIJO;
+#   - si no tiene etiqueta de dueño (es de antes de este cambio), lo borra como antes, con aviso, pero sólo si no hay
+#     FC_SESION definida; con FC_SESION corta, porque no puede saber de quién es.
 #
 # P11 — «Un solo camino de red, medido antes de escribirlo; el túnel público queda excluido». El camino medido
 # (E02, 2026-10-26): el dispositivo llega al receptor por la IP de Tailscale de la máquina que lo corre, en HTTPS con
@@ -93,7 +112,19 @@ PUERTO="${FC_PUERTO:-8099}"
 DEFINICION="${FC_DEFINICION:-poc-formulario}"     # carpeta de definiciones/ que publican «definicion» y «humo»
 RAIZ=salida/canal                                    # relativo a la demo (= /work dentro del contenedor)
 DATOS=salida/receptor                                # donde el receptor guarda las respuestas recibidas
-RECEPTOR=fc-demo-receptor                            # nombre del contenedor del receptor
+PREFIJO="${FC_PREFIJO:-fc-demo}"                     # prefijo de los nombres en Docker (ver FC_PREFIJO arriba)
+case "$PREFIJO" in
+  [A-Za-z0-9]*) case "$PREFIJO" in *[!A-Za-z0-9_.-]*) echo "guion: FC_PREFIJO «$PREFIJO» sólo admite letras, dígitos, «_», «.» y «-»" >&2; exit 2 ;; esac ;;
+  *) echo "guion: FC_PREFIJO «$PREFIJO» tiene que empezar con una letra o un dígito" >&2; exit 2 ;;
+esac
+case "${FC_SESION:-}" in *[!A-Za-z0-9_.-]*) echo "guion: FC_SESION «$FC_SESION» sólo admite letras, dígitos, «_», «.» y «-»" >&2; exit 2 ;; esac
+RECEPTOR="$PREFIJO-receptor"                         # nombre del contenedor del receptor
+TUNEL="$PREFIJO-tunel"                               # nombre del contenedor del túnel
+KEYSTORE="$PREFIJO-keystore"                         # volumen con la clave de firma de depuración del APK
+DUENO="$(id -u):$(id -g)"
+ETIQUETAS="--label uicascaron.dueno=$DUENO${FC_SESION:+ --label uicascaron.sesion=$FC_SESION}"
+# Los contenedores que crea contenedor.sh llevan las etiquetas por FC_DOCKER (que también las pasa a su contenedor corto).
+export FC_DOCKER="$ETIQUETAS${FC_DOCKER:+ $FC_DOCKER}"
 PUENTE_MAYOR="$(sed -n 's/.*"version" *: *"\([0-9]*\)\..*/\1/p' versionado/puente.json | head -1)"
 CARPETA="$RAIZ/$CANAL/puente-$PUENTE_MAYOR"
 # T1-7b — Los proyectos de la app. En el repo del framework, los de la PoC; una app hecha con la plantilla
@@ -163,6 +194,24 @@ version_de() {  # v1 → la de versionado/contenido.json; v2 → el menor siguie
     sin-listo) echo "$base" | awk -F. '{ printf "%d.%d.0\n", $1, $2 + 2 }' ;;
     *) falla "versión «$1»: v1, v2 o sin-listo" ;;
   esac
+}
+
+# Antes de cada «docker rm -f»: sigue sólo si el contenedor no existe o es propio (regla en la cabecera).
+contenedor_propio() {
+  local nombre="$1" salida dueno sesion
+  if ! salida="$(docker container inspect -f '{{index .Config.Labels "uicascaron.dueno"}}|{{index .Config.Labels "uicascaron.sesion"}}' "$nombre" 2>&1)"; then
+    case "$salida" in *"No such"*) return 0 ;; esac
+    falla "no pude leer las etiquetas de «$nombre»: $salida"
+  fi
+  dueno="${salida%%|*}"; sesion="${salida#*|}"
+  if [ -z "$dueno" ]; then
+    [ -z "${FC_SESION:-}" ] || falla "«$nombre» no tiene etiqueta de dueño (es de antes de las etiquetas) y hay FC_SESION=$FC_SESION: no se borra, porque puede ser de otra sesión. Usá un prefijo propio: FC_PREFIJO=<sesion>-<fase>"
+    echo "guion: aviso: «$nombre» no tiene etiqueta de dueño (es de antes de las etiquetas); se borra como antes" >&2
+    return 0
+  fi
+  if [ "${dueno%%:*}" != "$(id -u)" ] || [ "$sesion" != "${FC_SESION:-}" ]; then
+    falla "«$nombre» es de otro: uid ${dueno%%:*}, sesión «${sesion:-ninguna}» (vos: uid $(id -u), sesión «${FC_SESION:-ninguna}»). No se borra. Usá un prefijo propio: FC_PREFIJO=<sesion>-<fase>"
+  fi
 }
 
 commit_corto() { git -C "$DEMO" rev-parse --short HEAD 2>/dev/null || echo local; }
@@ -274,8 +323,9 @@ preparar_receptor() {
 cmd_cuenta_nueva() {
   [ -n "${1:-}" ] || falla "uso: guion.sh cuenta-nueva <usuario> [nombre visible]"
   preparar_receptor
-  paso "cuenta-nueva: «$1» en $CUENTAS (anotá la clave: se muestra una sola vez)"
-  "${C[@]}" "${RECEPTOR_CMD[@]}" cuenta-nueva --cuentas "$CUENTAS" --usuario "$1" ${2:+--nombre "$2"}
+  if [ -n "${FC_CLAVE:-}" ]; then paso "cuenta-nueva: «$1» en $CUENTAS, con la clave de FC_CLAVE (sólo para desarrollo)"
+  else paso "cuenta-nueva: «$1» en $CUENTAS (anotá la clave: se muestra una sola vez)"; fi
+  "${C[@]}" "${RECEPTOR_CMD[@]}" cuenta-nueva --cuentas "$CUENTAS" --usuario "$1" ${2:+--nombre "$2"} ${FC_CLAVE:+--clave "$FC_CLAVE"}
 }
 
 cmd_servir() {
@@ -290,6 +340,7 @@ cmd_servir() {
     Oidc) [ -n "${FC_OIDC_AUTORIDAD:-}" ] || falla "FC_INGRESO=Oidc necesita FC_OIDC_AUTORIDAD (el emisor; sin verificar en la demo)"
           ingreso=(--oidc-emisor "$FC_OIDC_AUTORIDAD" --oidc-ca "$TLS/ca_demo_tls.crt") ;;
   esac
+  contenedor_propio "$RECEPTOR"
   docker rm -f "$RECEPTOR" >/dev/null 2>&1 || true
   local esquema=http opciones="" curl_tls=()
   if [ -f "$TLS/receptor.crt" ]; then
@@ -328,28 +379,32 @@ cmd_respuestas() {
 
 cmd_tunel() {
   solo_en_el_framework tunel
-  docker rm -f fc-demo-tunel >/dev/null 2>&1 || true
+  contenedor_propio "$TUNEL"
+  docker rm -f "$TUNEL" >/dev/null 2>&1 || true
   # Si el receptor escucha en HTTPS («tls»), el túnel le habla en HTTPS. --no-tls-verify: el certificado es de la CA
   # de demostración, que cloudflared no conoce; el tramo es local (127.0.0.1). El teléfono ve el certificado público
   # de trycloudflare.com, no el de la demo.
   local origen="http://127.0.0.1:$PUERTO" tls=()
   if [ -f "$TLS/receptor.crt" ]; then origen="https://127.0.0.1:$PUERTO"; tls=(--no-tls-verify); fi
   paso "tunel: cloudflared efímero → $origen (medio de laboratorio: desvío declarado de P11)"
-  docker run -d --name fc-demo-tunel --network host "$IMAGEN_TUNEL" \
+  # shellcheck disable=SC2086  # ETIQUETAS son palabras sin espacios (FC_SESION se valida arriba)
+  docker run -d --name "$TUNEL" $ETIQUETAS --network host "$IMAGEN_TUNEL" \
     tunnel --no-autoupdate "${tls[@]}" --url "$origen" >/dev/null
   local i url=""
   for i in $(seq 1 40); do
-    url="$(docker logs fc-demo-tunel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | head -1 || true)"
+    url="$(docker logs "$TUNEL" 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | head -1 || true)"
     [ -n "$url" ] && break
     sleep 1
   done
-  [ -n "$url" ] || { docker logs fc-demo-tunel 2>&1 | tail -20; falla "el túnel no informó su URL"; }
+  [ -n "$url" ] || { docker logs "$TUNEL" 2>&1 | tail -20; falla "el túnel no informó su URL"; }
   mkdir -p salida && echo "$url" > salida/url-del-canal.txt
   echo "$url  (guardada en salida/url-del-canal.txt)"
 }
 
 cmd_parar() {
-  docker rm -f "$RECEPTOR" fc-demo-tunel 2>/dev/null || true
+  contenedor_propio "$RECEPTOR"
+  contenedor_propio "$TUNEL"
+  docker rm -f "$RECEPTOR" "$TUNEL" 2>/dev/null || true
   rm -f salida/url-del-canal.txt   # la URL de un túnel efímero no sirve después de bajarlo
 }
 
@@ -370,8 +425,8 @@ cmd_apk() {
   paso "apk: cascarón $RID con el canal en $url (ingreso $INGRESO, desbloqueo $DESBLOQUEO)"
   # XDG_DATA_HOME lleva la carpeta de datos (donde el SDK de Android guarda debug.keystore) al volumen.
   # R-0001: contenedor.sh crea el volumen del keystore con el dueño de quien llama (FC_VOLUMENES_PROPIOS).
-  FC_VOLUMENES_PROPIOS="${FC_VOLUMENES_PROPIOS:-} fc-demo-keystore" \
-  FC_DOCKER="${FC_DOCKER:-} -v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "${C[@]}" \
+  FC_VOLUMENES_PROPIOS="${FC_VOLUMENES_PROPIOS:-} $KEYSTORE" \
+  FC_DOCKER="${FC_DOCKER:-} -v $KEYSTORE:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "${C[@]}" \
     dotnet build "$CASCARON" -c Debug -f net10.0-android -p:FcDestinos=net10.0-android -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
     -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" -p:FcIngreso="$INGRESO" -p:FcDesbloqueo="$DESBLOQUEO" ${FC_API_URL:+-p:FcApiUrl="$FC_API_URL"} \
     ${FC_OIDC_AUTORIDAD:+-p:FcOidcAutoridad="$FC_OIDC_AUTORIDAD"}
@@ -565,7 +620,7 @@ cmd_humo() {
   local DEFINICION=poc-formulario
   local raiz_demo="$RAIZ"
   RAIZ=salida/humo/canal; CARPETA="$RAIZ/$CANAL/puente-$PUENTE_MAYOR"; PUERTO="${FC_PUERTO_HUMO:-8098}"
-  DATOS=salida/humo/receptor; RECEPTOR=fc-demo-receptor-humo
+  DATOS=salida/humo/receptor; RECEPTOR="$PREFIJO-receptor-humo"
   TLS=salida/humo/sin-tls   # el humo prueba el receptor en HTTP, aunque la demo tenga su certificado
   rm -rf salida/humo && mkdir -p salida/humo
   export FC_SIN_BUILD=1
@@ -688,6 +743,7 @@ d = json.load(open(sys.argv[1]))
 print("   aceptadas:", [ (r["clave"], r["version"]) for r in d["aceptadas"] ])
 print("   cartaMuerta:", [ (r["clave"], r["motivo"]) for r in d["cartaMuerta"] ])
 print("   reenviosQueNoSeDuplicaron:", d["reenviosQueNoSeDuplicaron"])' salida/humo/cuerpo.json
+  contenedor_propio "$RECEPTOR"
   docker rm -f "$RECEPTOR" >/dev/null
   RAIZ="$raiz_demo"
 
