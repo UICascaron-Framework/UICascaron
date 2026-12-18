@@ -235,8 +235,9 @@ cambia.
    firmas es el receptor (§5). **2026-10-30:** sí se validan `iss` (el del descubrimiento), `aud`/`azp`
    (`fc-demo-app`) y `exp` (`FlujoOidc.ValidarIdToken`, §3.1.3.7 puntos 2, 3 y 9), en los dos ingresos; el de
    usuario y clave no manda `nonce` y esto es lo que ata el id_token al canje.
-7. Estado `Activa`. Si `DesbloqueoLocal = Disponible`, el contenido ofrece **«¿Usar la seguridad del teléfono para
-   entrar?»** **[§4 paso 2]**.
+7. Estado `Activa`. Con `-p:FcDesbloqueo=Sistema`, el cascarón configura el cofre con el diálogo del sistema, sin
+   preguntarle al contenido (§3.4). Antes de la pieza A, el contenido ofrecía «¿Usar la seguridad del teléfono para
+   entrar?»; esa oferta ya no existe. **[§4 paso 2]**
 
 `auth.signIn` es la acción `sesion.ingresar`, `SoloEnLinea` (§4): sin servidor, el botón dice por qué.
 
@@ -761,7 +762,7 @@ Cada paso deja captura (`exec-out screencap -p`) con su `.txt` de tres líneas y
 | R5 | `svc wifi disable` (datos móviles del emulador activos) | `EnLineaMedida` (chip «Datos móviles»); `svc wifi enable` → `EnLinea` |
 | A0 | `keycloak.sh levantar`; CA de demostración como CA de usuario en el emulador; `locksettings set-pin 1234`; huella enrolada en Ajustes con `adb emu finger touch 1` | Precondiciones (D-03: hay bloqueo de pantalla) |
 | A1 | APK x64 **con** `FcOidcAutoridad`; receptor con `--oidc-emisor`; abrir | `SinCuenta`: panel de ingreso. Con modo avión: «Ingresar» deshabilitado con motivo |
-| A2 | Ingresar como `encuestador` | Custom Tab o navegador; vuelta por el redirect; `Activa`; se ofrece la seguridad del teléfono |
+| A2 | Ingresar como `encuestador` | Custom Tab o navegador; vuelta por el redirect; `Activa`; se ofrece la seguridad del teléfono (así era en E03; hoy, con `Sistema`, el cofre se configura sin pregunta) |
 | A3 | Aceptar; `adb emu finger touch 1` | `DesbloqueoLocal = Activado` |
 | A4 | Encuesta y envío | `guion.sh respuestas` muestra la respuesta con el `sub` de `encuestador` |
 | A5 | `am force-stop` y abrir | `Bloqueada`; desbloquear con huella (o PIN `1234` con `input text`) → `Activa` sin pedir red |
