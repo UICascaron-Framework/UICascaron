@@ -32,6 +32,8 @@ internal sealed class FotosRecibidas(AlmacenDeRespuestas almacen, string carpeta
         if (tipo is null || !tipo.StartsWith("image/jpeg", StringComparison.OrdinalIgnoreCase)) return (415, "la foto va como image/jpeg");
         if (cuerpo.Length > LimiteDeBytes) return (413, $"la foto pasa de {LimiteDeBytes / (1024 * 1024)} MB");
         if (!Jpeg.EsJpeg(cuerpo) || Jpeg.LeerDimensiones(cuerpo) is null) return (422, "el cuerpo no es un JPEG legible");
+        // Un solo JPEG entero y nada después: detrás de un byte basura o del fin de imagen puede esconderse otro Exif.
+        if (!Jpeg.EstaCompleto(cuerpo)) return (422, "el JPEG tiene bytes fuera de lugar o algo después del fin de imagen");
         if (Jpeg.TieneUbicacion(cuerpo)) return (422, "la foto trae la ubicación en sus metadatos: el cascarón la tiene que limpiar");
 
         var huella = Convert.ToHexString(SHA256.HashData(cuerpo)).ToLowerInvariant();
@@ -54,6 +56,20 @@ internal sealed class FotosRecibidas(AlmacenDeRespuestas almacen, string carpeta
             };
             return ((201, "recibida"), true);
         });
+    }
+
+    /// <summary>
+    /// Lo que se puede decidir sin el cuerpo: id, que la respuesta exista y sea del dueño, y que nombre la foto. La capa
+    /// HTTP lo mira ANTES de leer el cuerpo, para no juntar en memoria una foto que igual se rechaza. null = seguir.
+    /// </summary>
+    public (int Status, string Detalle)? Revisar(string clave, string id, string? dueno)
+    {
+        if (!IdDeFoto.EsValido(id)) return (400, "el id de la foto no tiene la forma del cascarón (32 hex en minúscula)");
+        var respuesta = almacen.Todas().FirstOrDefault(r => r.Clave == clave);
+        if (respuesta is null) return (404, "no hay una respuesta con esa clave: primero va la respuesta");
+        if (!string.Equals(respuesta.Dueno, dueno, StringComparison.Ordinal)) return (403, "la respuesta con esa clave es de otra identidad");
+        if (respuesta.Envio.Fotos?.Contains(id, StringComparer.Ordinal) != true) return (422, "la respuesta no nombra esa foto");
+        return null;
     }
 
     /// <summary>El archivo de una foto recibida, si es de <paramref name="dueno"/> (o si el receptor corre sin cuentas).</summary>

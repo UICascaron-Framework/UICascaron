@@ -28,7 +28,8 @@ public sealed record TramoDeEnvio(ResultadoDeEnvio Resultado, string Detalle);
 ///      así que en un reintento se vuelve a mandar y el receptor no la duplica.
 ///   3. Después cada foto pendiente (PUT respuestas/{clave}/fotos/{id}). La que el receptor acepta se borra del teléfono
 ///      enseguida y deja su marca: un reintento manda sólo las que faltan.
-///   4. La fila cuenta como ENVIADA sólo cuando llegaron la respuesta y todas sus fotos. Entonces se borra su carpeta.
+///   4. La fila cuenta como ENVIADA sólo cuando llegaron la respuesta y todas sus fotos. Su carpeta la borra quien guarda
+///      la fila, DESPUÉS de guardarla (AlmacenDeFotos.BorrarEnvio); una carpeta que quedó se limpia al arrancar.
 /// Una falla en cualquier paso deja la fila como la deja ese pedido: Reintentar con el backoff de siempre, o Rechazada.
 /// </summary>
 public static class EnvioConFotos
@@ -86,7 +87,8 @@ public static class EnvioConFotos
             almacen.MarcarEnviada(clave, id);
         }
 
-        almacen.BorrarEnvio(clave);
+        // La carpeta (con las marcas) NO se borra acá: la borra el sincronizador después de guardar la fila como enviada.
+        // Si la app se corta antes, el próximo intento ve todas las fotos como enviadas y la fila sale aceptada.
         return respuesta with { Detalle = $"{respuesta.Detalle} + {unicas.Count} foto(s)" };
     }
 }

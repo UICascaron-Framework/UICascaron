@@ -97,6 +97,20 @@ public class FotosDelReceptorTests
     }
 
     [Test]
+    [Description("Antes de leer el cuerpo: id (400), respuesta (404), dueño (403) y que la nombre (422); null = seguir")]
+    public void RevisarAntesDelCuerpo()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(_fotos.Revisar("clave-1", _foto, "u-1"), Is.Null);
+            Assert.That(_fotos.Revisar("no-existe", _foto, "u-1")?.Status, Is.EqualTo(404));
+            Assert.That(_fotos.Revisar("clave-1", _foto, "u-2")?.Status, Is.EqualTo(403));
+            Assert.That(_fotos.Revisar("clave-1", IdDeFoto.Nuevo(), "u-1")?.Status, Is.EqualTo(422));
+            Assert.That(_fotos.Revisar("clave-1", "x", "u-1")?.Status, Is.EqualTo(400));
+        });
+    }
+
+    [Test]
     [Description("image/jpeg (415), hasta 10 MB (413), un JPEG legible y sin ubicación (422), id con la forma del cascarón (400)")]
     public void ElCuerpo()
     {
@@ -110,6 +124,9 @@ public class FotosDelReceptorTests
             Assert.That(Subir(cuerpo: [1, 2, 3, 4]).Status, Is.EqualTo(422));
             Assert.That(Subir(cuerpo: MuestrasJpeg.Con).Status, Is.EqualTo(422), "con GPS no se acepta");
             Assert.That(Subir(id: "../../respuestas").Status, Is.EqualTo(400));
+            // Revisión: algo después del fin de imagen, o un byte basura con un Exif escondido detrás.
+            Assert.That(Subir(cuerpo: [.. MuestrasJpeg.Sin, 0xFF, 0xD8, 0xFF, 0xD9]).Status, Is.EqualTo(422));
+            Assert.That(Subir(cuerpo: MuestrasJpeg.ConBasuraAntesDelSos()).Status, Is.EqualTo(422));
             Assert.That(Directory.Exists(Path.Combine(_datos, "fotos")), Is.False, "nada rechazado llegó al disco");
         });
     }

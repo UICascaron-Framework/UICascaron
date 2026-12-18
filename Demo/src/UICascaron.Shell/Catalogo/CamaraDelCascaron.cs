@@ -104,13 +104,13 @@ public sealed class CamaraDelCascaron(AlmacenDeFotos almacen)
     /// <summary>P12 — Permiso en el uso, con el motivo antes del diálogo del sistema cuando el sistema dice que conviene.</summary>
     private static async Task PedirPermisosAsync()
     {
-        await PedirAsync<Permissions.Camera>();
+        await PedirAsync<Permissions.Camera>(almacenamiento: false);
         // MediaPicker.CapturePhotoAsync de MAUI 10 exige StorageWrite debajo de Android 13 (API 33).
         if (DeviceInfo.Current.Platform == DevicePlatform.Android && !OperatingSystem.IsAndroidVersionAtLeast(33))
-            await PedirAsync<Permissions.StorageWrite>();
+            await PedirAsync<Permissions.StorageWrite>(almacenamiento: true);
     }
 
-    private static async Task PedirAsync<TPermiso>() where TPermiso : Permissions.BasePermission, new()
+    private static async Task PedirAsync<TPermiso>(bool almacenamiento) where TPermiso : Permissions.BasePermission, new()
     {
         if (await Permissions.CheckStatusAsync<TPermiso>() == PermissionStatus.Granted) return;
 
@@ -118,13 +118,13 @@ public sealed class CamaraDelCascaron(AlmacenDeFotos almacen)
             && Application.Current?.Windows.FirstOrDefault()?.Page is { } pagina
             && !await pagina.DisplayAlertAsync(PermisoDeCamara.TituloDelMotivo, PermisoDeCamara.Motivo, "Continuar", "Ahora no"))
         {
-            throw PermisoDeCamara.Error(ResultadoDelPermiso.Negado);
+            throw PermisoDeCamara.Error(ResultadoDelPermiso.Negado, almacenamiento);
         }
 
         var estado = await Permissions.RequestAsync<TPermiso>();
         var resultado = PermisoDeCamara.TrasPedirlo(estado == PermissionStatus.Granted, Permissions.ShouldShowRationale<TPermiso>());
         Bitacora.Log($"cámara: permiso {typeof(TPermiso).Name} → {resultado}");
-        if (resultado != ResultadoDelPermiso.Concedido) throw PermisoDeCamara.Error(resultado);
+        if (resultado != ResultadoDelPermiso.Concedido) throw PermisoDeCamara.Error(resultado, almacenamiento);
     }
 
     /// <summary>JPEG dentro de maxLado y sin metadatos. Recodifica sólo si hace falta.</summary>

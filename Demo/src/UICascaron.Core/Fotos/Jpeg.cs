@@ -20,7 +20,21 @@ public static class Jpeg
     private const byte Soi = 0xD8, Eoi = 0xD9, Sos = 0xDA;
     private const byte App0 = 0xE0, App1 = 0xE1, App2 = 0xE2, App13 = 0xED, App14 = 0xEE, Com = 0xFE;
 
+    /// <summary>Cuántas imágenes pegadas después del fin de imagen se miran como mucho (MPF trae una o dos).</summary>
+    public const int ImagenesSecundariasMaximas = 8;
+
     public static bool EsJpeg(ReadOnlySpan<byte> b) => b.Length >= 4 && b[0] == Marca && b[1] == Soi && b[2] == Marca;
+
+    /// <summary>
+    /// ¿Un solo JPEG entero y nada más? Los segmentos se recorren sin cortes hasta el fin de imagen, y el fin de imagen es
+    /// lo último del archivo. Lo que el cascarón guarda pasa siempre (QuitarMetadatos corta en el fin de imagen); el
+    /// receptor rechaza lo demás, porque detrás de un byte basura o del fin de imagen puede esconderse otro Exif.
+    /// </summary>
+    public static bool EstaCompleto(ReadOnlySpan<byte> b)
+    {
+        var (lista, limpio) = Recorrer(b);
+        return limpio && lista[^1].Inicio + 2 == b.Length;
+    }
 
     /// <summary>Ancho y alto del primer SOF (base, progresivo o sin pérdida); null si no es un JPEG legible.</summary>
     public static (int Ancho, int Alto)? LeerDimensiones(ReadOnlySpan<byte> b)
@@ -51,18 +65,25 @@ public static class Jpeg
     /// </summary>
     public static bool TieneUbicacion(ReadOnlySpan<byte> b)
     {
-        var fin = 0;
-        foreach (var s in Segmentos(b))
+        // Un bucle con tope y no recursión: una cola de «FF D8 FF D9» repetida no puede agotar la pila.
+        for (var imagen = 0; imagen <= ImagenesSecundariasMaximas && !b.IsEmpty; imagen++)
         {
-            fin = s.Inicio + 2 + s.Largo;
-            if (s.Marcador != App1) continue;
-            var datos = b.Slice(s.Inicio + 4, s.Largo - 2);
-            if (ExifConGps(datos) || XmpConGps(datos)) return true;
+            var fin = 0;
+            foreach (var s in Segmentos(b))
+            {
+                fin = s.Inicio + 2 + s.Largo + s.DatosComprimidos;
+                if (s.Marcador != App1) continue;
+                var datos = b.Slice(s.Inicio + 4, s.Largo - 2);
+                if (ExifConGps(datos) || XmpConGps(datos)) return true;
+            }
+            // Lo que sigue (MPF): otro JPEG completo, con su Exif.
+            if (fin <= 0 || fin >= b.Length) return false;
+            var resto = b[fin..];
+            var otro = resto.IndexOf(new byte[] { Marca, Soi, Marca });
+            if (otro < 0) return false;
+            b = resto[otro..];
         }
-        // Lo que sigue al EOI (MPF): otro JPEG completo, con su Exif.
-        var resto = fin > 0 && fin < b.Length ? b[fin..] : default;
-        var otro = resto.IndexOf(new byte[] { Marca, Soi, Marca });
-        return otro >= 0 && TieneUbicacion(resto[otro..]);
+        return false;
     }
 
     /// <summary>
@@ -105,6 +126,7 @@ public static class Jpeg
     private static bool ExifConGps(ReadOnlySpan<byte> datos)
     {
         if (!Empieza(datos, "Exif\0\0") || datos.Length < 14) return false;
+        // Las posiciones del Exif vienen del archivo: se comparan en long para que un valor enorme no dé la vuelta.
         var tiff = datos[6..];
         bool little;
         if (tiff[0] == 'I' && tiff[1] == 'I') little = true;
@@ -113,13 +135,13 @@ public static class Jpeg
         uint U32(ReadOnlySpan<byte> x) => little ? BinaryPrimitives.ReadUInt32LittleEndian(x) : BinaryPrimitives.ReadUInt32BigEndian(x);
         ushort U16(ReadOnlySpan<byte> x) => little ? BinaryPrimitives.ReadUInt16LittleEndian(x) : BinaryPrimitives.ReadUInt16BigEndian(x);
         var ifd0 = U32(tiff[4..]);
-        if (ifd0 + 2 > tiff.Length) return false;
+        if ((long)ifd0 + 2 > tiff.Length) return false;
         var entradas = U16(tiff[(int)ifd0..]);
         for (var i = 0; i < entradas; i++)
         {
-            var en = (int)ifd0 + 2 + i * 12;
+            var en = (long)ifd0 + 2 + (long)i * 12;
             if (en + 12 > tiff.Length) return false;
-            if (U16(tiff[en..]) == 0x8825) return true;   // GPSInfo IFD pointer (Exif 2.3, tabla 4)
+            if (U16(tiff[(int)en..]) == 0x8825) return true;   // GPSInfo IFD pointer (Exif 2.3, tabla 4)
         }
         return false;
     }
@@ -129,23 +151,26 @@ public static class Jpeg
     /// <param name="DatosComprimidos">Bytes de datos comprimidos que siguen a un SOS, hasta el próximo marcador.</param>
     private readonly record struct Segmento(byte Marcador, int Inicio, int Largo, int DatosComprimidos);
 
-    /// <summary>Los segmentos después del SOI, hasta el EOI incluido. Se corta en silencio si el archivo está roto.</summary>
-    private static List<Segmento> Segmentos(ReadOnlySpan<byte> b)
+    /// <summary>Los segmentos después del SOI, hasta el EOI incluido, o hasta donde el archivo deja de tener forma.</summary>
+    private static List<Segmento> Segmentos(ReadOnlySpan<byte> b) => Recorrer(b).Lista;
+
+    /// <summary>Como <see cref="Segmentos"/>, y además si el recorrido llegó limpio al EOI (sin bytes fuera de lugar).</summary>
+    private static (List<Segmento> Lista, bool Limpio) Recorrer(ReadOnlySpan<byte> b)
     {
         var lista = new List<Segmento>();
-        if (!EsJpeg(b)) return lista;
+        if (!EsJpeg(b)) return (lista, false);
         var i = 2;
         while (i + 1 < b.Length)
         {
-            if (b[i] != Marca) return lista;
+            if (b[i] != Marca) return (lista, false);   // un byte que no es marcador: corte sucio
             while (i + 1 < b.Length && b[i + 1] == Marca) i++;   // bytes de relleno 0xFF
-            if (i + 1 >= b.Length) return lista;
+            if (i + 1 >= b.Length) return (lista, false);
             var m = b[i + 1];
-            if (m == Eoi) { lista.Add(new(m, i, 0, 0)); return lista; }
+            if (m == Eoi) { lista.Add(new(m, i, 0, 0)); return (lista, true); }
             if (m is 0x01 or >= 0xD0 and <= 0xD7) { i += 2; continue; }   // marcadores sin largo
-            if (i + 4 > b.Length) return lista;
+            if (i + 4 > b.Length) return (lista, false);
             int largo = BinaryPrimitives.ReadUInt16BigEndian(b[(i + 2)..]);
-            if (largo < 2 || i + 2 + largo > b.Length) return lista;
+            if (largo < 2 || i + 2 + largo > b.Length) return (lista, false);
             var comprimidos = 0;
             if (m == Sos)
             {
@@ -159,6 +184,6 @@ public static class Jpeg
             lista.Add(new(m, i, largo, comprimidos));
             i += 2 + largo + comprimidos;
         }
-        return lista;
+        return (lista, false);
     }
 }

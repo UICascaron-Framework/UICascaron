@@ -64,6 +64,9 @@ public class EnvioConFotosTests
             Assert.That(_almacen.Descartar(b), Is.True);
             Assert.That(_almacen.Descartar(b), Is.False, "descartar dos veces no falla");
             Assert.That(_almacen.Asociar("clave-1", [a, otra]), Is.EqualTo(new[] { otra }), "devuelve las que no encontró");
+            Assert.That(_almacen.ExisteSuelta(a), Is.True, "todo o nada: si falta una, no se mueve ninguna");
+            Assert.That(_almacen.Estado("clave-1", a), Is.EqualTo(EstadoDeLaFoto.Falta));
+            Assert.That(_almacen.Asociar("clave-1", [a]), Is.Empty);
             Assert.That(_almacen.ExisteSuelta(a), Is.False);
             Assert.That(_almacen.Estado("clave-1", a), Is.EqualTo(EstadoDeLaFoto.Pendiente));
             Assert.That(_almacen.Asociar("clave-1", [a]), Is.Empty, "asociar de nuevo no la pierde");
@@ -166,7 +169,34 @@ public class EnvioConFotosTests
             Assert.That(segundo.Resultado, Is.EqualTo(ResultadoDeEnvio.Aceptada));
             Assert.That(_pedidos, Is.EqualTo(new[] { "POST respuesta", $"PUT {b} ({MuestrasJpeg.Sin.Length})" }),
                 "la respuesta se repite (el receptor no duplica) y sólo sale la foto que faltaba");
-            Assert.That(Directory.Exists(Path.Combine(_raiz, "envios", "clave-1")), Is.False, "enviada: se borra su carpeta");
+            Assert.That(_almacen.Estado("clave-1", b), Is.EqualTo(EstadoDeLaFoto.Enviada));
+            Assert.That(Directory.Exists(Path.Combine(_raiz, "envios", "clave-1")), Is.True,
+                "la carpeta la borra el sincronizador DESPUÉS de guardar la fila");
+        });
+
+        // La app se cortó antes de guardar la fila como enviada: el próximo intento no la rechaza.
+        var trasElCorte = await EnvioConFotos.EnviarAsync("clave-1", [a, b], _almacen, Respuesta(ResultadoDeEnvio.Aceptada), fotos, default);
+        Assert.That(trasElCorte.Resultado, Is.EqualTo(ResultadoDeEnvio.Aceptada));
+        _almacen.BorrarEnvio("clave-1");
+        Assert.That(Directory.Exists(Path.Combine(_raiz, "envios", "clave-1")), Is.False);
+    }
+
+    [Test]
+    [Description("Al arrancar: se borran las carpetas de envío viejas sin fila sin enviar; las de filas vivas y las nuevas quedan")]
+    public async Task LimpiarEnviosHuerfanos()
+    {
+        foreach (var clave in new[] { "huerfana", "viva", "nueva" })
+            _almacen.Asociar(clave, [await SacarAsync()]);
+        var arranque = DateTimeOffset.UtcNow;
+        foreach (var clave in new[] { "huerfana", "viva" })
+            Directory.SetLastWriteTimeUtc(Path.Combine(_raiz, "envios", clave), arranque.UtcDateTime.AddHours(-2));
+        Directory.SetLastWriteTimeUtc(Path.Combine(_raiz, "envios", "nueva"), arranque.UtcDateTime.AddSeconds(5));
+        Assert.Multiple(() =>
+        {
+            Assert.That(_almacen.LimpiarEnvios(["viva", "otra-sin-carpeta"], arranque), Is.EqualTo(1));
+            Assert.That(Directory.Exists(Path.Combine(_raiz, "envios", "huerfana")), Is.False);
+            Assert.That(Directory.Exists(Path.Combine(_raiz, "envios", "viva")), Is.True);
+            Assert.That(Directory.Exists(Path.Combine(_raiz, "envios", "nueva")), Is.True, "puede ser de una respuesta que se encola ahora");
         });
     }
 

@@ -64,22 +64,37 @@ public sealed class AlmacenDeFotos
 
     /// <summary>
     /// Adjunta las fotos a la fila de <paramref name="clave"/>: las mueve de «sueltas» a la carpeta de la clave. Se llama
-    /// ANTES de guardar la fila, para que el sincronizador nunca vea una fila sin sus fotos. Es idempotente: una foto que
-    /// ya está en la carpeta (o ya se envió) se deja como está. Devuelve los ids que no encontró en ningún lado.
+    /// ANTES de guardar la fila, para que el sincronizador nunca vea una fila sin sus fotos. Todo o nada: si falta una (no
+    /// se sacó, se descartó, o camera.discard la borró en el medio), las que ya se movieron vuelven a «sueltas» y no queda
+    /// nada a medias. Idempotente: una foto que ya está en la carpeta (o ya se envió) se deja como está. Devuelve los ids
+    /// que no encontró; vacío si las adjuntó todas.
     /// </summary>
     public IReadOnlyList<string> Asociar(string clave, IEnumerable<string> ids)
     {
-        var faltan = new List<string>();
         var carpeta = CarpetaDe(clave);
-        foreach (var id in ids.Select(IdDeFoto.Validar).Distinct(StringComparer.Ordinal))
+        var porMover = ids.Select(IdDeFoto.Validar).Distinct(StringComparer.Ordinal)
+            .Where(id => Estado(clave, id) == EstadoDeLaFoto.Falta).ToList();
+        var faltan = porMover.Where(id => !File.Exists(RutaSuelta(id))).ToList();
+        if (faltan.Count > 0) return faltan;
+
+        var movidas = new List<string>();
+        foreach (var id in porMover)
         {
-            if (Estado(clave, id) != EstadoDeLaFoto.Falta) continue;
-            var suelta = RutaSuelta(id);
-            if (!File.Exists(suelta)) { faltan.Add(id); continue; }
-            Directory.CreateDirectory(carpeta);
-            File.Move(suelta, Path.Combine(carpeta, id + Extension), overwrite: true);
+            try
+            {
+                Directory.CreateDirectory(carpeta);
+                File.Move(RutaSuelta(id), Path.Combine(carpeta, id + Extension), overwrite: true);
+                movidas.Add(id);
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // Carrera con camera.discard: se borró entre la mirada y el movimiento. Se deshace lo movido.
+                foreach (var movida in movidas)
+                    File.Move(Path.Combine(carpeta, movida + Extension), RutaSuelta(movida), overwrite: true);
+                return [id];
+            }
         }
-        return faltan;
+        return [];
     }
 
     public EstadoDeLaFoto Estado(string clave, string id)
@@ -136,6 +151,28 @@ public sealed class AlmacenDeFotos
         {
             if (File.GetLastWriteTimeUtc(archivo) >= anterioresA.UtcDateTime) continue;
             File.Delete(archivo);
+            borradas++;
+        }
+        return borradas;
+    }
+
+    /// <summary>
+    /// Carpetas de envío huérfanas: las de una fila que no llegó a guardarse (falló la base después de adjuntar) o que
+    /// quedó enviada sin que se borrara su carpeta (la app se cerró en el medio). Se borra toda carpeta de antes de
+    /// <paramref name="anterioresA"/> que no sea de una fila sin enviar (pendiente o en carta muerta: ésas se conservan,
+    /// nunca se borran). Las de después no se tocan: pueden ser de una respuesta que se está encolando ahora.
+    /// </summary>
+    public int LimpiarEnvios(IEnumerable<string> clavesSinEnviar, DateTimeOffset anterioresA)
+    {
+        var raiz = Path.Combine(Raiz, Envios);
+        if (!Directory.Exists(raiz)) return 0;
+        var vivas = clavesSinEnviar.Where(c => !string.IsNullOrWhiteSpace(c)).Select(NombreSeguro).ToHashSet(StringComparer.Ordinal);
+        var borradas = 0;
+        foreach (var carpeta in Directory.EnumerateDirectories(raiz))
+        {
+            if (vivas.Contains(Path.GetFileName(carpeta))) continue;
+            if (Directory.GetLastWriteTimeUtc(carpeta) >= anterioresA.UtcDateTime) continue;
+            Directory.Delete(carpeta, recursive: true);
             borradas++;
         }
         return borradas;

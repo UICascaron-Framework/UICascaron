@@ -5,6 +5,32 @@ namespace UICascaron.Core.Tests.Fotos;
 
 internal static class MuestrasJpeg
 {
+    /// <summary>
+    /// «Sin» con un byte basura y un Exif con GPS justo antes del SOS: el tamaño se lee (el SOF va antes), pero el
+    /// recorrido corta sucio en el byte basura y no llega a ver el Exif escondido.
+    /// </summary>
+    public static byte[] ConBasuraAntesDelSos()
+    {
+        var sin = Sin;
+        var k = 2;
+        while (!(sin[k] == 0xFF && sin[k + 1] == 0xDA)) k++;
+        return [.. sin[..k], 0x00, .. App1Exif(), .. sin[k..]];
+    }
+
+    /// <summary>Un APP1 Exif armado a mano: IFD0 en <paramref name="ifd0"/> y, si <paramref name="conGps"/>, la etiqueta 0x8825.</summary>
+    public static byte[] App1Exif(uint ifd0 = 8, bool conGps = true)
+    {
+        byte[] tiff =
+        [
+            (byte)'I', (byte)'I', 0x2A, 0x00, (byte)ifd0, (byte)(ifd0 >> 8), (byte)(ifd0 >> 16), (byte)(ifd0 >> 24),
+            0x01, 0x00, (byte)(conGps ? 0x25 : 0x0F), (byte)(conGps ? 0x88 : 0x01), 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        ];
+        byte[] datos = [.. "Exif\0\0"u8, .. tiff];
+        var largo = datos.Length + 2;
+        return [0xFF, 0xE1, (byte)(largo >> 8), (byte)largo, .. datos];
+    }
+
     public static byte[] Con => Convert.FromBase64String(B64Con);
 
     private const string B64Con =

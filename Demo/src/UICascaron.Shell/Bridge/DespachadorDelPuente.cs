@@ -299,15 +299,12 @@ public sealed class DespachadorDelPuente(
     {
         if (envio.Fotos is not { Count: > 0 } ids) return;
         foreach (var id in ids) IdDeFoto.Validar(id);
-        // Primero se mira y después se mueve: si falta una, no queda ninguna movida a una carpeta sin fila.
-        var faltan = ids.Where(id => !fotos.ExisteSuelta(id) && fotos.Estado(envio.ClaveIdempotencia, id) == EstadoDeLaFoto.Falta).ToList();
-        if (faltan.Count > 0)
-        {
-            if (await db.ObtenerDocumentoAsync(ColeccionDeRespuestas, envio.ClaveIdempotencia) is null)
-                throw new ArgumentException($"La foto {string.Join(", ", faltan)} no está en el teléfono (no se sacó o ya se descartó).");
-            Bitacora.Log($"outbox: {envio.ClaveIdempotencia} ya estaba; fotos que ya no están en el teléfono: {string.Join(", ", faltan)}");
-        }
-        fotos.Asociar(envio.ClaveIdempotencia, ids);
+        // Todo o nada (AlmacenDeFotos.Asociar): si falta una, no queda ninguna movida a una carpeta sin fila.
+        var faltan = fotos.Asociar(envio.ClaveIdempotencia, ids);
+        if (faltan.Count == 0) return;
+        if (await db.ObtenerDocumentoAsync(ColeccionDeRespuestas, envio.ClaveIdempotencia) is null)
+            throw new ArgumentException($"La foto {string.Join(", ", faltan)} no está en el teléfono (no se sacó o ya se descartó).");
+        Bitacora.Log($"outbox: {envio.ClaveIdempotencia} ya estaba; fotos que ya no están en el teléfono: {string.Join(", ", faltan)}");
     }
 
     private static Documento ADocumento(FilaDeDocumento f)

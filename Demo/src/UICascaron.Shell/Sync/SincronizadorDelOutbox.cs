@@ -53,12 +53,17 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         // camera.capture — Fotos huérfanas: el contenido tiene los ids de las sueltas sólo en la memoria de la página, así
         // que las que quedaron de antes de este arranque ya no tienen quién las nombre. Las adjuntadas a una fila no se tocan.
         var arranque = DateTimeOffset.UtcNow;
-        _ = Task.Run(() =>
+        // También las carpetas de envío de antes del arranque sin una fila sin enviar (fila que no llegó a guardarse, o
+        // enviada sin que se borrara su carpeta). Las de filas pendientes o en carta muerta se conservan.
+        _ = Task.Run(async () =>
         {
             try
             {
                 var borradas = fotos.LimpiarSueltas(arranque);
                 if (borradas > 0) Bitacora.Log($"cámara: {borradas} foto(s) sin usar de antes de este arranque, borradas");
+                var sinEnviar = (await db.ListarOutboxSinEnviarAsync()).Select(f => f.ClaveIdempotencia);
+                var carpetas = fotos.LimpiarEnvios(sinEnviar, arranque);
+                if (carpetas > 0) Bitacora.Log($"cámara: {carpetas} carpeta(s) de envío sin fila pendiente, borradas");
             }
             catch (Exception ex) { Bitacora.Error("cámara: limpieza de fotos sueltas", ex); }
         });
@@ -193,6 +198,13 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
 
         await db.ActualizarFilaAsync(fila, ct);
         Bitacora.Log($"outbox: {fila.ClaveIdempotencia} intento {fila.Intentos} → {fila.Estado} ({detalle})");
+        // camera.capture — Las fotos de una fila enviada (sus marcas) se borran DESPUÉS de guardarla: si la app se corta
+        // antes, el próximo intento ve las fotos como enviadas y no la manda a carta muerta.
+        if (fila.Estado == EstadoDeFila.Enviada)
+        {
+            try { fotos.BorrarEnvio(fila.ClaveIdempotencia); }
+            catch (Exception ex) { Bitacora.Error($"cámara: borrar las fotos enviadas de {fila.ClaveIdempotencia}", ex); }
+        }
         return resultado;
     }
 

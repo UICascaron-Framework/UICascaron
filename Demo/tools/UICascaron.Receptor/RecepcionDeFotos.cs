@@ -15,6 +15,8 @@ internal static class RecepcionDeFotos
         var subir = app.MapPut("/respuestas/{clave}/fotos/{id}", async (string clave, string id, HttpContext http, ILogger<Program> log) =>
         {
             var dueno = http.User.FindFirst("sub")?.Value;
+            if (fotos.Revisar(clave, id, dueno) is { } antes)
+                return Resultado(antes.Status, antes.Detalle, clave, id);
             if (http.Request.ContentLength > FotosRecibidas.LimiteDeBytes)
                 return Resultado(413, $"la foto pasa de {FotosRecibidas.LimiteDeBytes / (1024 * 1024)} MB", clave, id);
 

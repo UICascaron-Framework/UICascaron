@@ -139,6 +139,12 @@ public static class PermisoDeCamara
     public const string MensajeNegadoParaSiempre =
         "La app no tiene permiso para usar la cámara. Para sacar la foto, activalo en Ajustes > Apps > esta app > Permisos > Cámara.";
 
+    public const string MensajeAlmacenamientoNegado =
+        "Sin permiso para guardar archivos, este teléfono no deja sacar la foto. Podés volver a intentarlo.";
+
+    public const string MensajeAlmacenamientoNegadoParaSiempre =
+        "La app no tiene permiso para guardar archivos, y este teléfono lo pide para sacar fotos. Activalo en Ajustes > Apps > esta app > Permisos > Archivos.";
+
     public const string MensajeSinCamara = "Este teléfono no tiene una cámara que la app pueda usar.";
 
     /// <summary>
@@ -151,11 +157,15 @@ public static class PermisoDeCamara
         : sePuedeVolverAPedir ? ResultadoDelPermiso.Negado
         : ResultadoDelPermiso.NegadoParaSiempre;
 
-    /// <summary>El error del sobre para un permiso que no se concedió (-32003 PermisoDenegado).</summary>
-    public static ExcepcionDeCapacidad Error(ResultadoDelPermiso resultado) => resultado switch
+    /// <summary>
+    /// El error del sobre para un permiso que no se concedió (-32003 PermisoDenegado). <paramref name="almacenamiento"/>:
+    /// el negado fue el de almacenamiento que MediaPicker exige hasta Android 12, no el de la cámara.
+    /// </summary>
+    public static ExcepcionDeCapacidad Error(ResultadoDelPermiso resultado, bool almacenamiento = false) => resultado switch
     {
-        ResultadoDelPermiso.Negado => new(CodigosDeError.PermisoDenegado, MensajeNegado),
-        ResultadoDelPermiso.NegadoParaSiempre => new(CodigosDeError.PermisoDenegado, MensajeNegadoParaSiempre),
+        ResultadoDelPermiso.Negado => new(CodigosDeError.PermisoDenegado, almacenamiento ? MensajeAlmacenamientoNegado : MensajeNegado),
+        ResultadoDelPermiso.NegadoParaSiempre => new(CodigosDeError.PermisoDenegado,
+            almacenamiento ? MensajeAlmacenamientoNegadoParaSiempre : MensajeNegadoParaSiempre),
         _ => throw new ArgumentOutOfRangeException(nameof(resultado), "Un permiso concedido no es un error.")
     };
 

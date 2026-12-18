@@ -66,6 +66,33 @@ public class JpegYCapturaTests
         });
     }
 
+    [Test]
+    [Description("Revisión: una cola de «FF D8 FF D9» repetida no agota la pila; un IFD0 enorme no desborda; un corte sucio se ve")]
+    public void EntradasHostiles()
+    {
+        var cola = new byte[4 * 200_000];
+        for (var i = 0; i < cola.Length; i += 4) { cola[i] = 0xFF; cola[i + 1] = 0xD8; cola[i + 2] = 0xFF; cola[i + 3] = 0xD9; }
+        byte[] conCola = [.. MuestrasJpeg.Sin, .. cola];
+        byte[] soloGps = [0xFF, 0xD8, .. MuestrasJpeg.App1Exif(), 0xFF, 0xD9];
+        byte[] ifdEnorme = [0xFF, 0xD8, .. MuestrasJpeg.App1Exif(ifd0: 0xFFFFFFFE), 0xFF, 0xD9];
+        // Un byte basura donde iba un marcador, y detrás un Exif con GPS: el recorrido corta sucio.
+        var basura = MuestrasJpeg.ConBasuraAntesDelSos();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Jpeg.TieneUbicacion(conCola), Is.False);
+            Assert.That(Jpeg.EstaCompleto(conCola), Is.False, "algo después del fin de imagen");
+            Assert.That(Jpeg.TieneUbicacion(soloGps), Is.True, "el Exif armado a mano sí tiene GPS");
+            Assert.That(Jpeg.TieneUbicacion(ifdEnorme), Is.False);
+            Assert.That(Jpeg.LeerDimensiones(basura), Is.EqualTo((40, 30)), "el tamaño se lee igual");
+            Assert.That(Jpeg.TieneUbicacion(basura), Is.False, "el Exif escondido no se ve...");
+            Assert.That(Jpeg.EstaCompleto(basura), Is.False, "...por eso el corte sucio se informa");
+            Assert.That(() => Jpeg.QuitarMetadatos(basura), Throws.ArgumentException);
+            Assert.That(Jpeg.EstaCompleto(MuestrasJpeg.Sin), Is.True);
+            Assert.That(Jpeg.EstaCompleto(Jpeg.QuitarMetadatos(conCola)), Is.True, "limpiar corta en el fin de imagen");
+            Assert.That(Jpeg.EstaCompleto(Jpeg.QuitarMetadatos(MuestrasJpeg.Con)), Is.True);
+        });
+    }
+
     private static JsonElement Json(string texto) => JsonDocument.Parse(texto).RootElement.Clone();
 
     [Test]
@@ -162,6 +189,10 @@ public class JpegYCapturaTests
             Assert.That(siempre.Message, Does.Contain("Ajustes"));
             Assert.That(negado.Message, Does.Not.Contain("Ajustes"));
             Assert.That(PermisoDeCamara.SinCamara().Codigo, Is.EqualTo(CodigosDeError.CapacidadNoDisponible));
+            var almacenamiento = PermisoDeCamara.Error(ResultadoDelPermiso.NegadoParaSiempre, almacenamiento: true);
+            Assert.That(almacenamiento.Codigo, Is.EqualTo(-32003));
+            Assert.That(almacenamiento.Message, Does.Contain("guardar archivos").And.Contain("Ajustes"));
+            Assert.That(PermisoDeCamara.Error(ResultadoDelPermiso.Negado, almacenamiento: true).Message, Does.Not.Contain("cámara"));
             Assert.That(() => PermisoDeCamara.Error(ResultadoDelPermiso.Concedido), Throws.TypeOf<ArgumentOutOfRangeException>());
         });
     }
