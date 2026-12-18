@@ -147,7 +147,7 @@ flowchart TD
 
 ### Modelo
 
-1. **Primer ingreso:** el usuario entra con **su cuenta** (OIDC — p. ej. Keycloak — o el backend propio). Se obtienen access token + refresh token.
+1. **Primer ingreso:** el usuario entra con **su cuenta** (la API del producto o un emisor OIDC; ver la ADR-0002). Se obtienen access token + refresh token.
 2. **Vinculación:** se le ofrece "usar la seguridad del teléfono para entrar". Si acepta, el **refresh token** se guarda protegido por el hardware y atado a la autenticación del dispositivo.
 3. **Ingresos siguientes:** la app pide la **autenticación del sistema** (huella / rostro / patrón / PIN / clave). Si pasa, se libera el refresh token, se renueva la sesión y se entra.
 4. **Si falla o se revoca:** volver al login con cuenta.
@@ -371,7 +371,7 @@ Si pasa → seguir con A. Si no → B.
 | D-04 | Resolución de conflictos del outbox | Pendiente, por acción |
 | D-05 | sqlite-net-pcl vs EF Core | Inclinación: sqlite-net-pcl |
 | D-06 | Dónde se compila y firma iOS | Pendiente |
-| D-07 | Proveedor de identidad (Keycloak / backend propio / otro) | Pendiente |
+| D-07 | Proveedor de identidad | Resuelto por la [ADR-0002](Decisiones/ADR-0002-Autenticacion-Por-Piezas.md): `FcIngreso` = `Ninguno`, `Api` u `Oidc` |
 
 ## 14. Riesgos
 
