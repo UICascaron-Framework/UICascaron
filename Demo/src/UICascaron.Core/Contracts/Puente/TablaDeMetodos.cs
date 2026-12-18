@@ -3,7 +3,8 @@ namespace UICascaron.Core.Contracts.Puente;
 /// <summary>
 /// La tabla de métodos del puente, versión 1 del contrato (1.1: red combinada, política de acciones y sesión,
 /// folio 038; 1.2: login tradicional, auth.signInWithPassword y auth.lock; ver DISENO-RED-Y-AUTENTICACION.md §6;
-/// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6).
+/// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6; 1.5: auth.session 2.0.0,
+/// ingreso Api de la ADR-0002).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;
@@ -127,7 +128,7 @@ public static class TablaDeMetodos
         // un parámetro nuevo cambia la forma del sobre (MAYOR, ClasificadorDeCambios) y la credencial cruza una sola
         // vez y por un método propio. auth.signIn sigue siendo el modo Navegador.
         new("auth.signInWithPassword",
-            "Ingreso first-party: el cascarón canjea usuario y clave en el emisor y los descarta. Nunca se registran ni se guardan. Acción sesion.ingresar (SoloEnLinea).",
+            "Ingreso Api (ADR-0002): el cascarón manda usuario y clave a la API del producto y los descarta. Nunca se registran ni se guardan. Sólo con -p:FcIngreso=Api; si no, CapacidadNoDisponible. Acción sesion.ingresar (SoloEnLinea).",
             [C("usuario", "string"), C("clave", "string")],
             [C("sesion", "SesionInformada")],
             Capacidad: "auth.session"),

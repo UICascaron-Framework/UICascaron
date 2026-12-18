@@ -61,11 +61,28 @@ public interface IEntornoDelCascaron
 
     /// <summary>ApplicationDisplayVersion del cascarón, para la política de soporte.</summary>
     VersionSemantica VersionDelCascaron { get; }
+
+    /// <summary>
+    /// ADR-0002 §3 «El puente» — Lo que ESTE cascarón exige que el contenido declare en <c>requires</c>, por las piezas
+    /// de autenticación con que se compiló (<see cref="UICascaron.Core.Auth.PiezasDeAutenticacion.RequisitosDelContenido"/>). Por
+    /// defecto, nada: el predicado queda como estaba.
+    /// </summary>
+    IReadOnlyList<RequisitoDelCascaron> RequisitosPropios => [];
 }
 
 /// <summary>
+/// ADR-0002 §3 — Una capacidad que el contenido tiene que declarar en <c>requires</c> con un piso de al menos
+/// <paramref name="Minima"/>. Si no la declara (u <c>optional</c>, que el predicado no mira), el cascarón no lo activa.
+/// </summary>
+/// <param name="Id">Entrada del catálogo, p. ej. auth.session.</param>
+/// <param name="Minima">El piso que tiene que tener el rango declarado (2.0.0 para auth.session con el ingreso Api).</param>
+/// <param name="Motivo">Por qué la exige este cascarón; va al diagnóstico del rechazo.</param>
+public sealed record RequisitoDelCascaron(string Id, VersionSemantica Minima, string Motivo);
+
+/// <summary>
 /// P3 — Un solo predicado, evaluado antes de activar:
-///   puente ∈ compatibleConPuente ∧ ∀ r ∈ requires: versión(catálogo[r.id]) ∈ r.rango ∧ motor ≥ mínimo.
+///   puente ∈ compatibleConPuente ∧ ∀ r ∈ requires: versión(catálogo[r.id]) ∈ r.rango ∧ motor ≥ mínimo
+///   ∧ (ADR-0002) ∀ p ∈ requisitos propios del cascarón: p.id ∈ requires con piso ≥ p.mínima.
 /// <c>optional</c> no entra: lo resuelve el contenido con el handshake.
 /// </summary>
 public interface IPredicadoDeCompatibilidad

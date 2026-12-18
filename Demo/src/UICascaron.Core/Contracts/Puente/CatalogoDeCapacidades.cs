@@ -45,7 +45,11 @@ public static class CatalogoDeCapacidades
         //   (visibilidad de paquetes); WebAuthenticator abre el navegador del sistema (RFC 8252).
         //   NSFaceIDUsageDescription: rama iOS, diseño (P9, NO VERIFICADO).
         // 1.1.0 (login tradicional, 2026-10-30): signInWithPassword, lock y modoDeIngreso. Menor de la entrada.
-        new("auth.session", VersionSemantica.Parse("1.1.0"), ["android.permission.USE_BIOMETRIC"], ["NSFaceIDUsageDescription"],
+        // 2.0.0 (ADR-0002, pieza B): SesionInformada.modo admite «api» y signInWithPassword habla con la API del
+        //   producto, no con un emisor. Mayor de la entrada: los enums del puente son estrictos y un contenido 1.x no
+        //   sabe leer el valor nuevo. Con -p:FcIngreso=Api el predicado exige auth.session ≥2.0.0 en requires
+        //   (PiezasDeAutenticacion.RequisitosDelContenido).
+        new("auth.session", VersionSemantica.Parse("2.0.0"), ["android.permission.USE_BIOMETRIC"], ["NSFaceIDUsageDescription"],
             ["android.support.customtabs.action.CustomTabsService"])
     ];
 
