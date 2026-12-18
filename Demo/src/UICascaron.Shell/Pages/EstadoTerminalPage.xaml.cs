@@ -16,6 +16,9 @@ public enum MotivoTerminal
     /// <summary>C-1 — La base del teléfono tiene otro número de esquema.</summary>
     EsquemaIncompatible,
 
+    /// <summary>ADR-0002 §2 — Con -p:FcDesbloqueo=Sistema, el teléfono no cumple ReglaDelDesbloqueo: la app no abre.</summary>
+    SinDesbloqueoDelSistema,
+
     /// <summary>Un error inesperado del arranque.</summary>
     Error
 }
@@ -43,6 +46,8 @@ public partial class EstadoTerminalPage : ContentPage
                 "Esta versión de la app ya no está soportada. Instalá la versión nueva. Tus datos y las encuestas sin enviar siguen guardados."),
             MotivoTerminal.EsquemaIncompatible => ("La app no puede abrir sus datos",
                 "La base de datos del teléfono es de otra versión de la app. Reinstalá la versión que la creó o una más nueva."),
+            MotivoTerminal.SinDesbloqueoDelSistema => ("Esta app necesita la seguridad del teléfono",
+                "Para abrirse, la app pide la huella, el rostro, el PIN o el patrón del teléfono. Hace falta Android 11 o más nuevo y un bloqueo de pantalla. Tus datos y lo pendiente siguen guardados."),
             _ => ("Algo falló al arrancar", "Cerrá la app y volvé a abrirla. Si sigue pasando, mirá el diagnóstico.")
         };
         Detalle.Text = detalle;

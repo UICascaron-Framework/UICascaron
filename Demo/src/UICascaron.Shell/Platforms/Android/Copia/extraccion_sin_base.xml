@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ADR-0002 §5 — Con -p:FcDesbloqueo=Sistema la base de la app (FileSystem.AppDataDirectory/cascaron.db, el dominio
+     «file») no viaja ni a la copia en la nube ni a otro teléfono: una copia restaurada no abre los datos con el PIN del
+     teléfono nuevo. Android 12 o más lee estas reglas (android:dataExtractionRules); con Android 11, allowBackup="false"
+     ya corta las dos. Sólo entra al APK con Sistema (UICascaron.Shell.csproj). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="cascaron.db" />
+        <exclude domain="file" path="cascaron.db-wal" />
+        <exclude domain="file" path="cascaron.db-shm" />
+        <exclude domain="file" path="cascaron.db-journal" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="cascaron.db" />
+        <exclude domain="file" path="cascaron.db-wal" />
+        <exclude domain="file" path="cascaron.db-shm" />
+        <exclude domain="file" path="cascaron.db-journal" />
+    </device-transfer>
+</data-extraction-rules>

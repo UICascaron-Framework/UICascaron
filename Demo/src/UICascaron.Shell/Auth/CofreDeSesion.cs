@@ -12,24 +12,27 @@ using Exception = System.Exception;
 
 namespace UICascaron.Shell.Auth;
 
-/// <summary>La clave del Keystore ya no sirve (huella nueva, bloqueo quitado, copia restaurada): hay que ingresar con la cuenta.</summary>
-public sealed class ClaveInvalidadaException(string mensaje, Exception? causa = null) : Exception(mensaje, causa);
-
 /// <summary>
-/// P4 — El refresh token protegido por el hardware y atado a la autenticación del dispositivo (borrador §4 «Por
-/// plataforma», ajustado por P4: setUserAuthenticationParameters, API ≥ 30). DISENO-RED-Y-AUTENTICACION.md §3.4:
+/// ADR-0002, pieza A — La clave del sistema del cofre en Android (<see cref="ISelloDelSistema"/>): protegida por el
+/// hardware y atada a la autenticación del dispositivo (borrador §4 «Por plataforma», ajustado por P4:
+/// setUserAuthenticationParameters, API ≥ 30). Sella SÓLO la clave de datos de <see cref="CofreDeLaSesion"/> (Core):
+/// la renovación se cifra con la clave de datos, que queda en memoria mientras la app está desbloqueada, y así cada
+/// rotación se vuelve a cifrar sin pedir la huella. DISENO-RED-Y-AUTENTICACION.md §3.4:
 ///
 ///   — clave AES-256-GCM en AndroidKeyStore, alias «fc.sesion.refresh», con setUserAuthenticationRequired(true) +
 ///     setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL): timeout 0 = cada uso de la
 ///     clave (sellar o abrir) pide autenticación, y la clave sólo sirve dentro de un CryptoObject del BiometricPrompt;
 ///   — sellar y abrir con android.hardware.biometrics.BiometricPrompt (de la plataforma, sin paquete AndroidX) y
 ///     autenticadores BIOMETRIC_STRONG | DEVICE_CREDENTIAL: huella, rostro, PIN o patrón, lo que el teléfono tenga;
-///   — se ofrece sólo con API ≥ 30 y bloqueo de pantalla (D-03 = T1, <see cref="ReglaDelDesbloqueo"/>);
-///   — KeyPermanentlyInvalidatedException → <see cref="ClaveInvalidadaException"/>, y la clave se borra.
+///   — sólo con API ≥ 30 y bloqueo de pantalla (D-03 = T1, <see cref="ReglaDelDesbloqueo"/>); con -p:FcDesbloqueo=Sistema,
+///     si el teléfono no cumple, la app no abre;
+///   — KeyPermanentlyInvalidatedException → <see cref="ClaveInvalidadaException"/>, y la clave se borra. Sin cuenta, el
+///     cofre se vuelve a configurar después de autenticar; con cuenta, se pide la cuenta.
 ///
-/// El texto sellado («iv.datos» en base64) lo guarda SesionDelUsuario en la tabla de configuración; acá sólo vive la clave.
+/// La clave de datos sellada («iv.datos» en base64) la guarda SesionDelUsuario en la tabla de configuración; acá sólo
+/// vive la clave del Keystore.
 /// </summary>
-public sealed class CofreDeSesion
+public sealed class CofreDeSesion : ISelloDelSistema
 {
     /// <summary>Alias de la clave en AndroidKeyStore.</summary>
     public const string Alias = "fc.sesion.refresh";
@@ -56,7 +59,7 @@ public sealed class CofreDeSesion
         var cifrador = Cipher.GetInstance(Transformacion)!;
         cifrador.Init(CipherMode.EncryptMode, Clave());   // el Keystore elige el IV
         var autorizado = await PedirAutenticacionAsync(cifrador, "Usar la seguridad del teléfono",
-            "Confirmá para guardar tu sesión en este teléfono.", ct);
+            "Confirmá para proteger la app con la seguridad de este teléfono.", ct);
         var datos = autorizado.DoFinal(System.Text.Encoding.UTF8.GetBytes(texto))!;
         return Convert.ToBase64String(autorizado.GetIV()!) + "." + Convert.ToBase64String(datos);
     }
@@ -72,7 +75,8 @@ public sealed class CofreDeSesion
 
         var clave = Clave();
         if (clave is null)
-            // Hay texto sellado pero no clave: se restauró una copia de seguridad en otro teléfono (allowBackup) o se borró.
+            // Hay texto sellado pero no clave: se restauró una copia en otro teléfono o se borró. Con -p:FcDesbloqueo=Sistema
+            // la base queda fuera de la copia (ADR-0002 §5), así que esto es sobre todo una clave borrada.
             throw new ClaveInvalidadaException("La clave de este teléfono ya no está.");
 
         var cifrador = Cipher.GetInstance(Transformacion)!;
@@ -100,7 +104,7 @@ public sealed class CofreDeSesion
         }
     }
 
-    /// <summary>Cerrar sesión: borra la clave. Sin clave, el texto sellado que quede es ilegible.</summary>
+    /// <summary>Borra la clave (cofre invalidado, o pasar a configurarlo de nuevo). Sin clave, lo sellado que quede es ilegible.</summary>
     public void Borrar()
     {
         try

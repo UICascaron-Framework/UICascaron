@@ -24,7 +24,9 @@ namespace UICascaron.Shell.Bridge;
 ///   3. el método está en la tabla              → si no, MetodoInexistente (-32601)
 ///   4. su capacidad está en el catálogo        → si no, CapacidadNoDisponible (-32002)
 ///   5. vienen los parámetros obligatorios      → si no, ParametrosInvalidos (-32602)
-///   6. si el método es una acción del negocio  → la guardia la evalúa; si no está permitida, AccionBloqueada (-32005)
+///   6. la app está bloqueada (ADR-0002, pieza A) → todo lo que no esté en PuertaDelDesbloqueo (auth.*, el saludo y el
+///      aviso de listo del puente, device.info, network.status), AccionBloqueada (-32005), lecturas incluidas
+///   7. si el método es una acción del negocio  → la guardia la evalúa; si no está permitida, AccionBloqueada (-32005)
 ///      (borrador §7: el cascarón evalúa; la interfaz sólo deshabilita el botón)
 ///
 /// Folio 038 — Los métodos de red y acciones los resuelve Red/AtencionDeRed.cs; los auth.*, Auth/AtencionDeSesion.cs.
@@ -65,6 +67,11 @@ public sealed class DespachadorDelPuente(
         {
             var error = Validar(pedido);
             if (error is not null) return Responder(error);
+
+            // ADR-0002, pieza A — Bloqueada, con cuenta o sin ella: el cascarón tapa el contenido y acá le rechaza los
+            // datos. Va después de la versión, el método, la capacidad y los parámetros, y antes de la acción.
+            if (PuertaDelDesbloqueo.Rechaza(pedido.Method, sesion.Actual))
+                return Responder(Fallo(id, CodigosDeError.AccionBloqueada, PuertaDelDesbloqueo.Mensaje));
 
             var parametros = pedido.Params is { ValueKind: JsonValueKind.Object } p ? p : default;
 
@@ -156,6 +163,9 @@ public sealed class DespachadorDelPuente(
                 var aceptado = version.Equals(contenido.Version);
                 Bitacora.Log($"puente Listo({version}){(aceptado ? "" : $" — la activa es {contenido.Version}")}");
                 ListoRecibido?.Invoke(version);
+                // El contenido está a la vista aunque no pida auth.status (un contenido sin cuenta): desde acá la
+                // pantalla de desbloqueo del cascarón puede ir encima (ADR-0002, pieza A).
+                PresentadorDeSesion.ContenidoVisible(sesion.Actual);
                 return new { aceptado };
             }
 

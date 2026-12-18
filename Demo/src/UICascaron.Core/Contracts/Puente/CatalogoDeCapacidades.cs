@@ -50,7 +50,11 @@ public static class CatalogoDeCapacidades
         //   sabe leer el valor nuevo. Por eso el puente pasa a 2.0.0 (P7: un contenido que pide auth.session <2.0.0
         //   dejaría de encontrarla y se abriría sin puerta). Con -p:FcIngreso=Api, además, el predicado exige
         //   auth.session ≥2.0.0 en requires (PiezasDeAutenticacion.RequisitosDelContenido): segunda defensa.
-        new("auth.session", VersionSemantica.Parse("2.0.0"), ["android.permission.USE_BIOMETRIC"], ["NSFaceIDUsageDescription"],
+        // 2.1.0 (ADR-0002, pieza A): semántica nueva sin valores nuevos de enum. Con -p:FcDesbloqueo=Sistema la sesión
+        //   «dispositivo» puede estar «bloqueada» y tener el desbloqueo «activado»; auth.lock y auth.unlock andan sin
+        //   cuenta. Menor de la entrada (y del puente, P7). Un contenido 2.0.0 queda tapado por la pantalla de
+        //   desbloqueo del cascarón, y el predicado sigue exigiendo ≥2.0.0 con Sistema.
+        new("auth.session", VersionSemantica.Parse("2.1.0"), ["android.permission.USE_BIOMETRIC"], ["NSFaceIDUsageDescription"],
             ["android.support.customtabs.action.CustomTabsService"])
     ];
 

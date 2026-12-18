@@ -67,6 +67,8 @@
 #                   FC_OIDC_AUTORIDAD y queda sin verificar en la demo (no trae emisor de ensayo)
 #   FC_CUENTAS      archivo de cuentas del ingreso Api (por defecto salida/cuentas.json; NO se versiona)
 #   FC_API_URL      con FC_INGRESO=Api: raíz de la API del producto, si no es el receptor (-p:FcApiUrl)
+#   FC_DESBLOQUEO   desbloqueo con la seguridad del teléfono (ADR-0002, pieza A): Ninguno (por defecto) o Sistema
+#                   (obligatorio, con cuenta o sin ella; pide Android 11 o más y bloqueo de pantalla). -p:FcDesbloqueo
 #
 # P11 — «Un solo camino de red, medido antes de escribirlo; el túnel público queda excluido». El camino medido
 # (E02, 2026-10-26): el dispositivo llega al receptor por la IP de Tailscale de la máquina que lo corre, en HTTPS con
@@ -113,6 +115,12 @@ case "${FC_INGRESO:-Ninguno}" in
   [Aa]pi|API) INGRESO=Api ;;
   [Oo]idc|OIDC) INGRESO=Oidc ;;
   *) echo "guion: FC_INGRESO «$FC_INGRESO» no es Ninguno, Api ni Oidc" >&2; exit 2 ;;
+esac
+# ADR-0002 — FC_DESBLOQUEO elige la pieza A.
+case "${FC_DESBLOQUEO:-Ninguno}" in
+  [Nn]inguno) DESBLOQUEO=Ninguno ;;
+  [Ss]istema) DESBLOQUEO=Sistema ;;
+  *) echo "guion: FC_DESBLOQUEO «$FC_DESBLOQUEO» no es Ninguno ni Sistema" >&2; exit 2 ;;
 esac
 LOCK="${FC_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/uicascaron-adb.lock}"
 
@@ -359,13 +367,13 @@ cmd_apk() {
   [ -f claves/publica-demo.pem ] || falla "falta claves/publica-demo.pem: «claves» primero"
   # La clave de firma de depuración del APK vive en un volumen: así un APK nuevo se instala encima del anterior. Con
   # FC_CONTENEDOR=env no hay contenedor: la clave es la de la máquina (o la de XDG_DATA_HOME).
-  paso "apk: cascarón $RID con el canal en $url"
+  paso "apk: cascarón $RID con el canal en $url (ingreso $INGRESO, desbloqueo $DESBLOQUEO)"
   # XDG_DATA_HOME lleva la carpeta de datos (donde el SDK de Android guarda debug.keystore) al volumen.
   # R-0001: contenedor.sh crea el volumen del keystore con el dueño de quien llama (FC_VOLUMENES_PROPIOS).
   FC_VOLUMENES_PROPIOS="${FC_VOLUMENES_PROPIOS:-} fc-demo-keystore" \
   FC_DOCKER="${FC_DOCKER:-} -v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "${C[@]}" \
     dotnet build "$CASCARON" -c Debug -f net10.0-android -p:FcDestinos=net10.0-android -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
-    -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" -p:FcIngreso="$INGRESO" ${FC_API_URL:+-p:FcApiUrl="$FC_API_URL"} \
+    -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" -p:FcIngreso="$INGRESO" -p:FcDesbloqueo="$DESBLOQUEO" ${FC_API_URL:+-p:FcApiUrl="$FC_API_URL"} \
     ${FC_OIDC_AUTORIDAD:+-p:FcOidcAutoridad="$FC_OIDC_AUTORIDAD"}
   ls -l "$APK"
 }

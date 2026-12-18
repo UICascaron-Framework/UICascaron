@@ -4,7 +4,8 @@ namespace UICascaron.Core.Contracts.Puente;
 /// La tabla de métodos del puente, versión 1 del contrato (1.1: red combinada, política de acciones y sesión,
 /// folio 038; 1.2: login tradicional, auth.signInWithPassword y auth.lock; ver DISENO-RED-Y-AUTENTICACION.md §6;
 /// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6; 2.0: auth.session 2.0.0,
-/// ingreso Api de la ADR-0002: el mayor de una entrada del catálogo es mayor del puente, P7).
+/// ingreso Api de la ADR-0002: el mayor de una entrada del catálogo es mayor del puente, P7; 2.1: auth.session 2.1.0,
+/// desbloqueo con la seguridad del teléfono también sin cuenta, pieza A de la ADR-0002).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;
@@ -134,19 +135,19 @@ public static class TablaDeMetodos
             Capacidad: "auth.session"),
 
         new("auth.lock",
-            "Bloquea ya, igual que al volver de segundo plano. Exige el desbloqueo activado. Puente 1.2.",
+            "Bloquea ya, igual que al volver de segundo plano, con cuenta o sin ella (2.1). Exige -p:FcDesbloqueo=Sistema; con Ninguno, CapacidadNoDisponible. Puente 1.2.",
             [],
             [C("sesion", "SesionInformada")],
             Capacidad: "auth.session"),
 
         new("auth.enableUnlock",
-            "«Usar la seguridad del teléfono»: sella el refresh token con una clave del Keystore atada a la autenticación del dispositivo (API ≥ 30, D-03 = T1).",
+            "ADR-0002, pieza A: con -p:FcDesbloqueo=Sistema el desbloqueo es obligatorio y lo activa el cascarón; este método sólo lo completa si quedó a medias (idempotente). Con Ninguno, CapacidadNoDisponible.",
             [],
             [C("sesion", "SesionInformada")],
             Capacidad: "auth.session"),
 
         new("auth.unlock",
-            "Desbloqueo local: BiometricPrompt (huella, rostro, PIN o patrón) abre el refresh token y renueva la sesión en segundo plano.",
+            "Desbloqueo local, con cuenta o sin ella (2.1): BiometricPrompt (huella, rostro, PIN o patrón) abre la clave de datos del cofre; con cuenta, descifra la renovación y renueva la sesión en segundo plano.",
             [],
             [C("sesion", "SesionInformada")],
             Capacidad: "auth.session"),

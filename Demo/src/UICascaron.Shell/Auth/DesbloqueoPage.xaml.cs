@@ -19,7 +19,12 @@ public partial class DesbloqueoPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        Saludo.Text = _sesion.Actual.Usuario is { Length: > 0 } usuario ? $"Hola, {usuario}." : "";
+        var actual = _sesion.Actual;
+        // ADR-0002, pieza A — Sin cuenta es la puerta de la app: no hay saludo ni sesión que cerrar; se dice por qué
+        // está bloqueada (la primera vez, que hay que confirmar para abrirla).
+        var sinCuenta = actual.Modo == ModoDeSesion.Dispositivo;
+        Saludo.Text = sinCuenta ? actual.Motivo ?? "" : actual.Usuario is { Length: > 0 } usuario ? $"Hola, {usuario}." : "";
+        BotonCerrar.IsVisible = !sinCuenta;
         // La primera vez que aparece, el diálogo del sistema se abre solo: es lo que la persona viene a hacer.
         if (!_pedidoAlAparecer)
         {

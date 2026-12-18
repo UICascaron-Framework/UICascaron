@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- P4, folio 038 — Pantalla propia del cascarón: desbloquear con la seguridad del teléfono (huella, rostro, PIN o
      patrón). El diálogo es del sistema (BiometricPrompt); esta pantalla sólo lo pide y explica qué pasa.
-     La presenta PresentadorDeSesion encima del contenido mientras la sesión está Bloqueada. -->
+     La presenta PresentadorDeSesion encima del contenido mientras la sesión está Bloqueada. ADR-0002, pieza A: con
+     -p:FcDesbloqueo=Sistema también sin cuenta y aunque FcPantallasDeSesion sea Contenido; sin cuenta no muestra
+     «Cerrar sesión». -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UICascaron.Shell.Auth.DesbloqueoPage"

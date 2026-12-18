@@ -169,6 +169,64 @@ public class PredicadoTests
         });
     }
 
+    // --- ADR-0002, pieza A: -p:FcDesbloqueo=Sistema ----------------------------------------------------------------
+
+    private void ConDesbloqueo(Core.Auth.ModoDeSesion ingreso)
+    {
+        _entorno.RequisitosPropios = new Core.Auth.PiezasDeAutenticacion(ingreso, Core.Auth.PiezaDeDesbloqueo.Sistema).RequisitosDelContenido;
+        _entorno.Catalogo = CatalogoDeCapacidades.Entradas;
+    }
+
+    [TestCase(">=2.0.0 <3.0.0")]
+    [TestCase(">=2.1.0 <3.0.0")]
+    [Description("Con Sistema y sin cuenta, un contenido 2.0.0 o 2.1.0 en requires se activa (el 2.0.0 queda tapado por el cascarón)")]
+    public void ConSistema_RequiresAuthSession2_Compatible(string rango)
+    {
+        ConDesbloqueo(Core.Auth.ModoDeSesion.Dispositivo);
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), requires: [Requiere("auth.session", rango)]));
+        Assert.That(resultado.EsCompatible, Is.True, string.Join("; ", resultado.Motivos));
+    }
+
+    [Test]
+    [Description("Con Sistema y sin cuenta, un contenido sin auth.session en requires no se activa, y el motivo nombra el desbloqueo")]
+    public void ConSistema_SinAuthSessionEnRequires_Incompatible()
+    {
+        ConDesbloqueo(Core.Auth.ModoDeSesion.Dispositivo);
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0")));
+        Assert.Multiple(() =>
+        {
+            Assert.That(resultado.EsCompatible, Is.False);
+            Assert.That(resultado.Motivos, Has.Count.EqualTo(1));
+            Assert.That(string.Join("; ", resultado.Motivos), Does.Contain("auth.session").And.Contain("2.0.0"));
+        });
+    }
+
+    [Test]
+    [Description("Con Sistema, un contenido 1.x (auth.session <2.0.0) no se activa: no sabe de la puerta")]
+    public void ConSistema_RequiresAuthSession1_Incompatible()
+    {
+        ConDesbloqueo(Core.Auth.ModoDeSesion.Oidc);
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), requires: [Requiere("auth.session", ">=1.1.0 <2.0.0")]));
+        Assert.Multiple(() =>
+        {
+            Assert.That(resultado.EsCompatible, Is.False);
+            Assert.That(resultado.Motivos, Has.One.Contains("pide >=1.1.0 <2.0.0 y este cascarón exige 2.0.0 o más"));
+        });
+    }
+
+    [Test]
+    [Description("Con Api y Sistema, un solo motivo (no se repite el requisito)")]
+    public void ConApiYSistema_UnSoloMotivo()
+    {
+        ConDesbloqueo(Core.Auth.ModoDeSesion.Api);
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0")));
+        Assert.Multiple(() =>
+        {
+            Assert.That(resultado.EsCompatible, Is.False);
+            Assert.That(resultado.Motivos, Has.Count.EqualTo(1));
+        });
+    }
+
     [Test]
     [Description("Sin pieza nueva (Ninguno u Oidc) el predicado queda como estaba: un contenido sin requires se activa")]
     public void SinPiezaNueva_SinRequires_Compatible()
