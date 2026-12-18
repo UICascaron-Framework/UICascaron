@@ -211,15 +211,16 @@ try {
     }
 
     // 5. Capacidades opcionales que faltan: se ocultan o se explican ------------------------------------------
+    // auth.session es obligatoria desde la 2.0.0 (requires del contenido): el catálogo trae sólo esa.
     {
-        const p = await abrir(V1, '?reiniciar=1&catalogo=ninguno');
+        const p = await abrir(V1, '?reiniciar=1&catalogo=auth.session');
         await p.waitForSelector('[data-testid="capacidad-device.info"]');
         comprobar(!(await hay(p, 'estado-red')), 'Sin network.status: el indicador de red se oculta');
         comprobar(!(await hay(p, 'inicio-dispositivo')), 'Sin device.info: no se llama ni se muestra el dispositivo');
         comprobar((await texto(p, 'capacidad-network.status')).includes('no trae'), 'Sin network.status: se explica por qué');
         const metodos = await sim(p, () => window.puenteSimulado.llamadas.map(s => s.method));
         comprobar(!metodos.includes('device.info') && !metodos.includes('network.status'), 'Capacidades faltantes: el contenido no las llama');
-        await capturar(p, '07-capacidades-faltantes', 'Cascarón simulado con catálogo vacío: las capacidades opcionales se ocultan (red) o se explican (Inicio).',
+        await capturar(p, '07-capacidades-faltantes', 'Cascarón simulado sólo con auth.session (la obligatoria): las capacidades opcionales se ocultan (red) o se explican (Inicio).',
             'Comprobado: sin llamadas a device.info ni network.status, sin indicador de red, motivo visible por capacidad.');
         await p.context().close();
     }
