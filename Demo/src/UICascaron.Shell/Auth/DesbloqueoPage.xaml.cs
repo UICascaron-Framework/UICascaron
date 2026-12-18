@@ -43,9 +43,22 @@ public partial class DesbloqueoPage : ContentPage
         {
             await _sesion.DesbloquearAsync(CancellationToken.None);
         }
+        catch (TelefonoSinDesbloqueoException ex)
+        {
+            // ADR-0002 §2 — Se quitó el bloqueo de pantalla: la app no abre y dice el motivo.
+            Bitacora.Log("desbloqueo: el teléfono ya no admite la seguridad del sistema");
+            App.MostrarRaiz(App.Pantalla<Pages.EstadoTerminalPage>().Configurar(Pages.MotivoTerminal.SinDesbloqueoDelSistema, ex.Message));
+        }
         catch (ExcepcionDeAutenticacion ex)
         {
             Motivo.Text = ex.Message;
+            Motivo.IsVisible = true;
+        }
+        catch (Exception ex)
+        {
+            // async void: nada puede escapar de acá. Se registra sólo el tipo (sin el mensaje, que podría traer datos).
+            Bitacora.Log($"desbloqueo: falló ({ex.GetType().Name})");
+            Motivo.Text = "No se pudo desbloquear. Probá de nuevo.";
             Motivo.IsVisible = true;
         }
     }

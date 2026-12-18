@@ -28,6 +28,67 @@ public static class PresentadorDeSesion
 {
     private static bool _contenidoVisible;
 
+    // La cubierta del cascarón al pasar a segundo plano (con el desbloqueo activado): tapa el contenido hasta que, al
+    // volver, se decide si se saca o si va DesbloqueoPage. Mientras está, las actualizaciones esperan a AlVolver.
+    private static Page? _cubierta;
+
+    /// <summary>
+    /// ArranquePage acaba de poner el contenido. Si la app arranca Bloqueada con -p:FcDesbloqueo=Sistema, DesbloqueoPage
+    /// va ya, sin esperar a auth.status ni al aviso de listo: un contenido roto no deja la app sin pantalla de desbloqueo.
+    /// </summary>
+    public static void AlMostrarElContenido(SesionInformada actual)
+    {
+        if (actual.Estado == EstadoDeSesion.Bloqueada && ConDesbloqueo()) ContenidoVisible(actual);
+    }
+
+    /// <summary>
+    /// Window.Stopped — Con el desbloqueo activado, el cascarón pone su cubierta encima del contenido ya, antes de saber si
+    /// al volver va a estar bloqueada. Las capturas y la vista de recientes las corta FLAG_SECURE (MainActivity).
+    /// </summary>
+    public static void AlPasarASegundoPlano(SesionInformada actual)
+    {
+        if (!_contenidoVisible || !ConDesbloqueo() || actual.DesbloqueoLocal != DesbloqueoLocal.Activado) return;
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                if (_cubierta is not null || Application.Current?.Windows.FirstOrDefault()?.Page is not { } raiz) return;
+                _cubierta = new ContentPage { Content = new Label { Text = AppInfo.Current.Name, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center } };
+                await raiz.Navigation.PushModalAsync(_cubierta, animated: false);
+            }
+            catch (Exception ex)
+            {
+                Bitacora.Error("presentador de sesión: cubierta", ex);
+            }
+        });
+    }
+
+    /// <summary>Window.Resumed, después de AlVolverAlFrente: saca la cubierta y pone DesbloqueoPage si quedó Bloqueada.</summary>
+    public static void AlVolver(SesionInformada actual)
+    {
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                if (_cubierta is { } cubierta && Application.Current?.Windows.FirstOrDefault()?.Page is { } raiz)
+                {
+                    _cubierta = null;
+                    if (raiz.Navigation.ModalStack.LastOrDefault() == cubierta) await raiz.Navigation.PopModalAsync(animated: false);
+                }
+                _cubierta = null;
+                if (_contenidoVisible && IPlatformApplication.Current?.Services.GetService<ConfiguracionDelCascaron>() is { } configuracion)
+                    await AplicarAsync(PantallasDeSesion.Buscada(actual, configuracion.PantallasDeSesionEnElCascaron, configuracion.Piezas.ConDesbloqueo));
+            }
+            catch (Exception ex)
+            {
+                Bitacora.Error("presentador de sesión: al volver", ex);
+            }
+        });
+    }
+
+    private static bool ConDesbloqueo() =>
+        IPlatformApplication.Current?.Services.GetService<ConfiguracionDelCascaron>() is { Piezas.ConDesbloqueo: true };
+
     /// <summary>El contenido pidió auth.status o avisó que está listo: ya está a la vista.</summary>
     public static void ContenidoVisible(SesionInformada actual)
     {
@@ -55,6 +116,7 @@ public static class PresentadorDeSesion
 
     private static async Task AplicarAsync(PantallaDeSesion pantalla)
     {
+        if (_cubierta is not null) return;   // la decide AlVolver
         if (Application.Current?.Windows.FirstOrDefault()?.Page is not { } raiz) return;
         var navegacion = raiz.Navigation;
         // Cada pantalla propia va dentro de su NavigationPage (para el título): se mira la página de adentro.

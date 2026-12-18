@@ -62,6 +62,10 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     // Corrector E03 — Un solo cerrojo para la renovación Y para el cambio de identidad (ingreso, cierre): mientras se
     // elige el token de una fila nadie cambia de dueño, y una renovación en vuelo no pisa los tokens de otra cuenta.
     private readonly SemaphoreSlim _renovacion = new(1, 1);
+    // ADR-0002, pieza A — Un solo desbloqueo (o activación del cofre) a la vez: dos SellarAsync juntos borrarían y
+    // crearían la clave del sistema uno encima del otro (p. ej., auth.unlock del contenido y el pedido automático de
+    // DesbloqueoPage). El segundo espera y, si el primero ya desbloqueó, devuelve la sesión.
+    private readonly SemaphoreSlim _desbloqueo = new(1, 1);
     private readonly object _cerrojo = new();
 
     // Estado de la máquina y lo que se muestra.
@@ -468,6 +472,19 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     private async Task ActivarCofreTrasIngresarAsync(CancellationToken ct)
     {
         if (!_conDesbloqueo || _refresh is null) return;
+        await _desbloqueo.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await ActivarCofreConCerrojoAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _desbloqueo.Release();
+        }
+    }
+
+    private async Task ActivarCofreConCerrojoAsync(CancellationToken ct)
+    {
         try
         {
             if (!_cofre.Abierto)
@@ -526,6 +543,20 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     public async Task<SesionInformada> DesbloquearAsync(CancellationToken ct)
     {
         if (_estado != EstadoDeSesion.Bloqueada) return Actual;   // con Ninguno nunca se bloquea
+        await _desbloqueo.WaitAsync(ct);
+        try
+        {
+            return await DesbloquearConCerrojoAsync(ct);
+        }
+        finally
+        {
+            _desbloqueo.Release();
+        }
+    }
+
+    private async Task<SesionInformada> DesbloquearConCerrojoAsync(CancellationToken ct)
+    {
+        if (_estado != EstadoDeSesion.Bloqueada) return Actual;   // otro desbloqueo terminó mientras se esperaba
         if (!CofreDeSesion.SistemaAdmite) throw ExcepcionDeAutenticacion.Fallida(ReglaDelDesbloqueo.MotivoApiVieja);
         if (!ConCuenta) return await AbrirLaPuertaAsync(ct);
 
@@ -591,6 +622,11 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
             }
             catch (ClaveInvalidadaException ex)
             {
+                // Si se invalidó porque quitaron el bloqueo de pantalla, configurar de nuevo no puede andar: la app no
+                // abre y dice el motivo, como al arrancar (DesbloqueoPage pasa a EstadoTerminalPage).
+                var (desbloqueo, motivo) = _sello.Evaluar(activado: true);
+                if (desbloqueo == DesbloqueoLocal.NoDisponible)
+                    throw new TelefonoSinDesbloqueoException(motivo ?? ReglaDelDesbloqueo.MotivoSinBloqueo);
                 Bitacora.Log("sesión: clave invalidada sin cuenta — " + ex.Message + "; se configura el cofre de nuevo");
                 _desbloqueoActivado = false;
                 Transicionar(EventoDeSesion.ClaveInvalidada, "La seguridad del teléfono cambió: confirmá de nuevo para abrir la app. Lo pendiente se conserva.");

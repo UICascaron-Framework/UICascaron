@@ -406,8 +406,9 @@
     }
 
     // La puerta del cascarón: bloqueada, los métodos de datos (lecturas incluidas) se rechazan, con cuenta o sin ella.
+    // Como PuertaDelDesbloqueo.Rechaza: depende sólo del estado y del método, no de que el catálogo traiga auth.session.
     function exigirDesbloqueada(metodo) {
-        if (!tiene('auth.session') || metodo.startsWith('auth.') || PERMITIDOS_BLOQUEADA.includes(metodo)) return;
+        if (metodo.startsWith('auth.') || PERMITIDOS_BLOQUEADA.includes(metodo)) return;
         if (sesionSimulada().estado === 'bloqueada') throw new ErrorDelPuente(-32005, MENSAJE_BLOQUEADA);
     }
 

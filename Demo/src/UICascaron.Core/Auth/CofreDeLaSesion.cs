@@ -8,7 +8,10 @@ namespace UICascaron.Core.Auth;
 //   — la clave del sistema (Keystore en Android, Keychain en iOS), atada a la autenticación del usuario: cada uso pide
 //     la huella, el rostro, el PIN o el patrón. Sólo sella la clave de datos (ISelloDelSistema, en el Shell);
 //   — la clave de datos: AES-256-GCM al azar, 32 bytes. Sellada por la del sistema queda en la tabla de configuración;
-//     abierta queda SÓLO en memoria (CofreDeLaSesion) mientras la app está desbloqueada.
+//     abierta queda en memoria (CofreDeLaSesion) mientras la app está desbloqueada, y nunca en disco en claro. El
+//     arreglo de bytes se pone en cero al bloquear, pero al sellar y al abrir la clave cruza ISelloDelSistema como
+//     texto base64, y esos strings de .NET no se pueden poner en cero: quedan en memoria hasta que los junte el
+//     recolector. Es una limitación declarada (pasar el sello a byte[] la achica; no se hizo).
 //
 // Con cuenta, la renovación se guarda cifrada con la clave de datos (SobreDelCofre). Cuando la API o el emisor la rotan,
 // se vuelve a cifrar con la clave de memoria, sin pedir la huella. Sin cuenta no hay nada que cifrar: abrir la clave de

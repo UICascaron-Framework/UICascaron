@@ -86,9 +86,9 @@ public sealed class CofreDeSesion : ISelloDelSistema
         }
         catch (KeyPermanentlyInvalidatedException ex)
         {
-            // Borrador §4 «si se agrega una huella nueva, Android puede invalidar la clave».
+            // Bloqueo de pantalla quitado (una huella nueva no la invalida: SetInvalidatedByBiometricEnrollment(false)).
             Borrar();
-            throw new ClaveInvalidadaException("La seguridad del teléfono cambió (huella nueva o bloqueo de pantalla quitado).", ex);
+            throw new ClaveInvalidadaException("La seguridad del teléfono cambió (se quitó el bloqueo de pantalla).", ex);
         }
 
         var autorizado = await PedirAutenticacionAsync(cifrador, "Desbloquear",
@@ -129,8 +129,9 @@ public sealed class CofreDeSesion : ISelloDelSistema
             .SetUserAuthenticationRequired(true)!
             // P4 — timeout 0: cada uso pide autenticación; vale la biometría fuerte o la credencial del dispositivo.
             .SetUserAuthenticationParameters(0, (int)(KeyPropertiesAuthType.BiometricStrong | KeyPropertiesAuthType.DeviceCredential))!
-            // Una huella nueva invalida la clave (borrador §4).
-            .SetInvalidatedByBiometricEnrollment(true)!
+            // ADR-0002 §5 — Enrolar una huella nueva NO invalida la clave: vale también la credencial del dispositivo,
+            // igual que .userPresence en la rama iOS. La invalidan quitar el bloqueo de pantalla o una copia restaurada.
+            .SetInvalidatedByBiometricEnrollment(false)!
             .Build();
         var generador = KeyGenerator.GetInstance(KeyProperties.KeyAlgorithmAes, Proveedor)!;
         generador.Init(especificacion);

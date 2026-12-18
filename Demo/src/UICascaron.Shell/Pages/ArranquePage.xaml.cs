@@ -114,6 +114,7 @@ public partial class ArranquePage : ContentPage
                 // La consulta del arranque en frío la lanza la pantalla de contenido cuando el contenido avisa «Listo»:
                 // así queda fuera del camino crítico del primer render (P1, umbral TPR).
                 App.MostrarRaiz(App.Pantalla<ContenidoPage>());
+                Auth.PresentadorDeSesion.AlMostrarElContenido(_sesion.Actual);   // ADR-0002, pieza A
                 break;
 
             case EstadoDeArranque.MotorDesactualizado:
