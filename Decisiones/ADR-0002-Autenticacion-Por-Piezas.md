@@ -94,6 +94,11 @@ nativo. Cada una se puede usar sin las otras.
 | Documentos | Se actualizan en el PR que implementa cada pieza, no después. Al tocar el capítulo 07, en el mismo PR se re-apuntan sus citas por línea en el libro | `07-Red-Y-Autenticacion.md`, `Demo/README.md`, `Demo/DISENO-RED-Y-AUTENTICACION.md` y el libro |
 | Las piezas C y D | Sólo texto | Capítulo 07 |
 
+**Nota de implementación.** El puente subió de mayor, a 2.0.0, y no sólo `auth.session`: la regla P7 del clasificador
+de cambios dice que si una entrada del catálogo cambia de mayor, cambia de mayor el puente. Si no, el contenido publicado
+que pide `auth.session <2.0.0` dejaría de encontrarla y se abriría sin puerta. La limitación del cofre con la rotación
+(con `Api` y el desbloqueo con cuenta, la renovación sellada queda vieja cuando la API la rota) pasa a la pieza A.
+
 No cambia la política de acciones por estado de red. Sí cambia lo que depende de la sesión: la entrada abierta de
 `Dispositivo` pasa a depender de la puerta.
 

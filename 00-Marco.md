@@ -163,7 +163,7 @@ recorrido. `ParametrosDeProducto.ArranquesHastaAplicarUnaObligatoria = 1` fija l
 | `CTX-2` | **Android con WebView < 94** | El contenido Blazor no arranca: el cascarón muestra su pantalla «WebView viejo» | Medido en E01 (WebView 83 no arranca el runtime de .NET 10) |
 | `CTX-3` | **iOS** | Mismo diseño, otras API (Keychain, `app://`), otras reglas de tienda | Diseño sin ensayo, NO VERIFICADO — no hay Mac ni cuenta de Apple Developer (folio 023) |
 | `CTX-4` | **Modo Dispositivo** (APK sin emisor OIDC) | No hay cuenta: el dueño del outbox es el id de instalación | Verificado en E02 |
-| `CTX-5` | **Modo con cuenta** (APK con `FC_OIDC_EMISOR`) | Ingreso con el formulario del contenido (por defecto; variante: navegador RFC 8252), desbloqueo con la seguridad del teléfono, bloqueo a los 5 min en segundo plano, outbox con dueño | E03 lo verificó en el emulador con ingreso por navegador |
+| `CTX-5` | **Modo con cuenta** (APK con `FC_INGRESO=Api`) | Ingreso con el formulario del contenido contra la API del producto (`Oidc`, navegador RFC 8252, queda sin verificar), desbloqueo con la seguridad del teléfono, bloqueo a los 5 min en segundo plano, outbox con dueño | E03 lo verificó en el emulador con ingreso por navegador, contra el emisor de ensayo que la demo traía antes de la ADR-0002 |
 | `CTX-6` | **Estado de la red**: `EnLinea`, `EnLineaMedida`, `RedSinServidor`, `SinRed` | Qué acciones se permiten, cuáles quedan pendientes y cuáles se bloquean | Verificado en E03 salvo `EnLineaMedida` (el emulador no tiene datos móviles) |
 
 ## 5. Actores
@@ -214,7 +214,7 @@ flowchart LR
 | `ESC-3` | [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md) | `src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs` |
 | `ESC-4` | [`FC-TEM-02`](02-Cascaron-Puente-Y-Capacidades.md), [`FC-TEM-07`](07-Red-Y-Autenticacion.md) | `definiciones/encuesta-movilidad/`, `Shell/Sync/` |
 | `ESC-5` | [`FC-TEM-03`](03-Integracion-Y-Versionado.md), [`FC-TEM-04`](04-Estrategia-De-Pruebas.md), [`FC-TEM-06`](06-Procedimientos-PR-Integracion-Versionado.md) | `scripts/ci-local.sh`, `etapas/` |
-| `ESC-6` | [`FC-TEM-07`](07-Red-Y-Autenticacion.md) | `Shell/Auth/`, `infra/keycloak/` |
+| `ESC-6` | [`FC-TEM-07`](07-Red-Y-Autenticacion.md) | `Shell/Auth/`, `tools/UICascaron.Receptor/IngresoApi/` |
 | `ESC-7` | [`FC-TEM-01`](01-Actualizacion-Sin-Tienda.md) | `Contracts/ParametrosDeProducto.cs` |
 
 ### 6.2 Por contexto

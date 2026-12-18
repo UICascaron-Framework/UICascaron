@@ -1374,14 +1374,16 @@ El contenido puede tener un error y el despachador no. Esa es la frontera de con
 
 La identidad la da un **emisor OIDC** (*OpenID Provider*), no el teléfono. La sesión pasa por seis estados: `SinCuenta`, `Ingresando`, `Activa`, `Bloqueada`, `Vencida` y `Revocada` [Demo/src/UICascaron.Core/Auth/Sesion.cs:18-32]. `Bloqueada` significa que hay identidad pero el refresh token está sellado en el Keystore y falta el desbloqueo local (§6.4).
 
-El ingreso tiene dos modos, que se eligen al compilar con la propiedad `FcModoDeIngreso` [07-Red-Y-Autenticacion.md:157-164].
+El ingreso se elige al compilar con la propiedad `FcIngreso`: `Ninguno` (por defecto), `Api` u `Oidc` [07-Red-Y-Autenticacion.md §2.4.3]. `FcModoDeIngreso` ya no existe: el modo sale de `FcIngreso`.
 
 Tabla 6.2. Modos de ingreso.
 
-| Modo | Método del puente | Canje | Cuándo |
+| `FcIngreso` | Método del puente | Cómo entra | Estado |
 | --- | --- | --- | --- |
-| `Formulario` (por defecto) | `auth.signInWithPassword` | ROPC (`grant_type=password`) [Demo/src/UICascaron.Core/Auth/Oidc.cs:108-115] | Sólo con el emisor de ensayo |
-| `Navegador` | `auth.signIn` | Authorization code + PKCE S256 en la Custom Tab (`WebAuthenticator`) [Oidc.cs:70-80,86-93] | Producción |
+| `Api` | `auth.signInWithPassword` | `POST {api}/sesion/ingreso` contra la API del producto, que devuelve su token y la renovación [07-Red-Y-Autenticacion.md §2.4.1] | Se ensaya con el receptor didáctico |
+| `Oidc` | `auth.signIn` | Authorization code + PKCE S256 en la Custom Tab (`WebAuthenticator`) [Oidc.cs:70-80,86-93] | Compila; sin verificar, la demo no trae emisor |
+
+No hay canje de clave contra un emisor OIDC: el RFC 9700 §2.4 lo prohíbe.
 
 **Modo Navegador.** Sigue RFC 8252: la app nativa abre el navegador del sistema, nunca una WebView propia, para que la app no vea la clave [R6]. Usa PKCE con `code_challenge_method=S256`, porque la app es un cliente público sin secreto [R7][Oidc.cs:76,86]. Además manda `prompt` en cada ingreso interactivo, para que la sesión SSO viva en el navegador no entre sola después de un cierre de sesión [Oidc.cs:77-79].
 
@@ -1404,9 +1406,9 @@ sequenceDiagram
 
 Figura 6.2. Ingreso en modo Navegador. Mirá la última flecha: el contenido se entera de que hay sesión, pero no recibe ningún token.
 
-**Modo Formulario.** El contenido dibuja su propio formulario y la clave cruza el puente **una sola vez**, en un método específico. El contenedor nativo la canjea con ROPC. El propio código lo explica: el BCP de seguridad de OAuth (RFC 9700 §2.4) desaconseja ROPC, y la demo lo usa sólo porque el emisor de ensayo no trae el endpoint del borrador *OAuth 2.0 for First-Party Applications* [Oidc.cs:96-106][R39][R56]. Cambiar de emisor cambia ese cuerpo y nada más.
+**Ingreso `Api`.** El contenido dibuja su propio formulario y la clave cruza el puente **una sola vez**, en un método específico. El contenedor nativo la manda a la API del producto, que es la dueña de sus cuentas y devuelve su propio token. Ya no hay canje de clave contra un emisor OIDC: el BCP de seguridad de OAuth (RFC 9700 §2.4) lo prohíbe [R39][R56]. El contrato está en el capítulo 07, §2.4.1. Cambiar de emisor cambia ese cuerpo y nada más.
 
-**Recomendación para producción.** Modo Navegador por defecto: es el estándar maduro y trae MFA y SSO sin costo. Un formulario propio vale cuando el emisor implemente el borrador de apps first-party. ROPC, nunca en producción (D-N4-1, §6.8).
+**Recomendación para producción.** Modo Navegador por defecto: es el estándar maduro y trae MFA y SSO sin costo. El ingreso `Api` sirve a una app que ya tiene sus cuentas, pero no admite doble factor; el borrador de apps first-party lo resolvería. ROPC, nunca (D-N4-1, §6.8).
 
 #### 6.4 Desbloqueo local y Keystore
 
@@ -2073,7 +2075,6 @@ Tabla 10.1. Carpetas de la demo y su papel [Demo/README.md, «Qué hay en cada c
 | `scripts/` | `contenedor.sh`, `imagen.sh`, `guion.sh` y `ci-local.sh` | 7, 10 |
 | `contenedor/` | La receta del contenedor de compilación (`Dockerfile`) | 10 |
 | `etapas/` | Parches de rojo provocado | 8 |
-| `infra/keycloak/` | Emisor OIDC de ensayo para el modo con cuenta | 6 |
 
 ```mermaid
 flowchart LR
