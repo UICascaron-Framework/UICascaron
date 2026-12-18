@@ -200,7 +200,9 @@ sequenceDiagram
 - **Foto/video simple:** `MediaPicker.CapturePhotoAsync` (MAUI Essentials). Abre la cámara del sistema. Lo más robusto.
 - **Vista previa dentro de la pantalla, escaneo, control fino:** `CameraView` de **CommunityToolkit.Maui.Camera**; códigos de barra/QR con una librería de escaneo (evaluar `ZXing.Net.Maui` o `BarcodeScanning.Native.Maui`).
 - **Desde las páginas web/WASM:** dos caminos:
-  - Pedir al cascarón por el puente (`camera.capture()` → devuelve archivo/ruta) ⟵ recomendado.
+  - Pedir al cascarón por el puente (`camera.capture()` → devuelve archivo/ruta) ⟵ recomendado. La demo lo hizo
+    distinto: devuelve un id y una miniatura, y la foto completa nunca cruza el puente
+    ([FC-TEM-02 §2.9](02-Cascaron-Puente-Y-Capacidades.md#29-fotos)).
   - `getUserMedia` dentro del WebView: requiere manejar el pedido de permiso del WebView en cada plataforma (Android `WebChromeClient.onPermissionRequest`, iOS delegado de captura de WKWebView). Más frágil.
 - **Permisos:** `Permissions.Camera` en MAUI + `AndroidManifest.xml` (`CAMERA`) + `Info.plist` (`NSCameraUsageDescription`, y `NSPhotoLibraryUsageDescription` si se guarda en galería).
 - Las fotos van primero a almacenamiento local de la app (y a SQLite como referencia) y se suben según la política de red (§7).

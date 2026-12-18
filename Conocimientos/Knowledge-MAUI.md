@@ -44,7 +44,7 @@ El contenedor nativo **se actualiza sólo por tienda**; el contenido, por el can
 
 | Va en el contenedor nativo (MAUI) | Va en el contenido (Blazor WebAssembly) |
 |---|---|
-| Lo que toca el teléfono: base SQLite, outbox, red, sesión con el almacén seguro, cámara o GPS cuando existan | Las pantallas del negocio, sus textos y sus reglas de presentación |
+| Lo que toca el teléfono: base SQLite, outbox, red, sesión con el almacén seguro, cámara (desde el puente 2.2.0) o GPS cuando exista | Las pantallas del negocio, sus textos y sus reglas de presentación |
 | Las pantallas que se ven **antes** de que haya contenido o **cuando el contenido no puede correr**: arranque, WebView viejo, estado terminal y diagnóstico; ingreso y desbloqueo sólo si se compilan en el contenedor nativo (§4) | Todo lo que tiene que poder cambiar sin pasar por la tienda |
 | El actualizador, el servidor de contenido y el puente | Lo que pide al teléfono, siempre por el puente |
 
@@ -248,8 +248,10 @@ ventana no es un dispositivo (`Juicio-De-Interfaces-En-Navegador-Real` §2.3, po
 
 ## 9. Lo que esta pieza no cubre
 
-- **Cámara, audio, GPS y subida de archivos grandes.** No están en el catálogo del puente de la demo. Cuando se
-  construyan, se agregan acá: dónde se piden los permisos, qué pantalla nativa los explica y cómo se prueban.
+- **Audio, GPS y subida de archivos grandes.** No están en el catálogo del puente de la demo. Cuando se construyan,
+  se agregan acá: dónde se piden los permisos, qué pantalla nativa los explica y cómo se prueban. La cámara ya está
+  (`camera.capture`, puente 2.2.0): permiso en el uso con el motivo del cascarón antes del diálogo del sistema, y la
+  foto queda en el cascarón ([FC-TEM-02 §2.9](../02-Cascaron-Puente-Y-Capacidades.md#29-fotos)).
 - **El juicio automático de XAML.** No hay un medio que lo haga; queda el recorrido manual de §6.
 - **Tema oscuro.** Los tokens son sólo claros y el contenedor nativo fija el claro (§2).
 - **Windows y Mac Catalyst.** No son destinos.

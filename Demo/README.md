@@ -604,3 +604,44 @@ unos 10 ms.
 5 000 ms: se abre la condición de revisión (2) de P1. Con el APK Debug que arma la CI, el TPR fue de 8,1 a 14,1 s.
 
 El PO aprobó el dictamen 050: C-min no se adopta y se ensaya el arranque superpuesto. E04 (V1 dejó el régimen en ~4,8–5,2 s, pero el primer arranque siguió en 9,6 s) y V1S (V1 más la semilla firmada servida desde el APK: primer arranque recién instalado de 7,9 a 8,8 s) se midieron en ramas descartables que no se fusionaron (folios 052 y 053); `main` no contiene ninguno. Quedan abiertas para el PO: si la corrida recién instalada cuenta para el umbral, si V1 pasa a `main` y si se revisa el umbral o se mide C-min.
+
+### Incremento — foto con la cámara (`camera.capture`)
+
+El formulario suma «Agregar foto»: hasta 3 fotos por respuesta, cada una con su miniatura y «Quitar». La foto la saca
+el cascarón con la cámara del sistema; al contenido sólo le llega la miniatura (data URL de 32 KB como mucho), nunca
+la foto completa. Salir sin registrar descarta las fotos. Si se niega el permiso, aparece una banda con el mensaje y la
+respuesta se registra igual, sin foto. La CSP del contenido suma `img-src 'self' data:` para mostrar la miniatura.
+
+Puente 2.2.0, `camera.capture` 1.0.0, paquetes 0.4.0, contenedor 2.2.0. El contrato está en
+[FC-TEM-02 §2.9](../02-Cascaron-Puente-Y-Capacidades.md#29-fotos) y el envío, en
+[FC-TEM-07 §2.7](../07-Red-Y-Autenticacion.md#27-fotos-en-el-envío).
+
+#### Cómo se prueba la foto
+
+| Acción | Qué se ve |
+| --- | --- |
+| Instalar y abrir | Android no pide la cámara al instalar ni al arrancar |
+| «Agregar foto» la primera vez | «Permiso para la cámara» del cascarón con «Continuar / Ahora no»; con «Continuar», el diálogo de Android. En Android 12 o menos, también el de almacenamiento |
+| «Ahora no», o «No permitir» | Banda «Sin permiso para usar la cámara… Podés volver a intentarlo.» La respuesta se registra igual |
+| Negar dos veces («no volver a preguntar») | La banda manda a Ajustes > Apps > esta app > Permisos > Cámara |
+| Abrir la cámara y volver sin sacar | Nada: sin foto y sin error |
+| Sacar la foto | Aparece la miniatura con «Quitar». Con 3, el botón deja lugar a «Llegaste a 3 fotos, el máximo por formulario.» |
+| Registrar en modo avión | «Por enviar: 1». La foto queda en `fotos/envios/{clave}` hasta que vuelve la red |
+| Volver la red | Sale la respuesta y después cada foto; la fila pasa a «Enviado» sólo con todas |
+| Reintento parcial: `scripts/guion.sh parar` después de la primera foto, y `servir` | El reintento sube sólo las fotos que faltan; ninguna llega dos veces |
+| `scripts/guion.sh respuestas` | Cada respuesta y, debajo, sus fotos en `salida/receptor/fotos/{clave}/{id}.jpg` |
+
+El receptor guarda cada foto en `{datos}/fotos/{clave}/{id}.jpg` y rechaza la que trae ubicación (422), la que pasa de
+10 MB (413) y la que llega antes que su respuesta (404). Con `--ingreso-api` exige token. La tabla completa está en
+[DISENO §3.5](DISENO-RED-Y-AUTENTICACION.md#35-outbox-con-dueño-p4-p5).
+
+**En el navegador, con el puente simulado.** Por defecto el catálogo simulado no trae la cámara y el formulario
+muestra el texto de «versión próxima», como un cascarón 2.1.0. Con `?camara=1` la suma y saca una foto simulada. `?camaraFalla=` elige la respuesta:
+
+| Valor | Respuesta |
+| --- | --- |
+| `cancelar` | `{foto: null}`, sin error |
+| `negar` | -32003, con «Podés volver a intentarlo» |
+| `negarSiempre` | -32003, con el camino a Ajustes |
+| `sincamara` | -32002 |
+| `bloqueada` | -32005 |
