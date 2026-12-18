@@ -103,6 +103,9 @@
             const repetida = datos.outbox.some(f => f.claveIdempotencia === e.claveIdempotencia);
             if (!repetida) { datos.outbox.push(e); guardar(); }
             emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: 0 });
+            // Como el cascarón, que despierta al sincronizador al encolar: con servidor y sesión, sale enseguida.
+            const envio = politica().find(x => x.accion === 'formulario.enviar');
+            if (!repetida && envio && !evaluar(envio).quedaPendiente) setTimeout(vaciarOutbox, 300);
             return { claveIdempotencia: e.claveIdempotencia, encolada: !repetida };
         },
         'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: 0 }),

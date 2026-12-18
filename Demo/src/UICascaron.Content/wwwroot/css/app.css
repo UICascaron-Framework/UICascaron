@@ -33,6 +33,14 @@
     --e-4: var(--space-4);
     --e-5: var(--space-5);
     --radio: var(--radius-sm);
+
+    /* La letra, siempre por token. 14, 16 y 20 px no tienen token: quedan escritos hasta decidir la escala de letra
+       (guía de estilo §6.6); cambiarlos ahora movería la vista. */
+    --letra-mini: var(--text-xs);
+    --letra-chica: var(--text-sm);
+    --letra: var(--text);
+    --letra-grande: var(--text-lg);
+    --letra-titulo: var(--text-xl);
 }
 
 * { box-sizing: border-box; }
@@ -42,7 +50,7 @@ html, body {
     background: var(--color-fondo-3);
     color: var(--color-texto);
     font-family: var(--fuente);
-    font-size: 15px;
+    font-size: var(--letra);
     line-height: 1.45;
 }
 
@@ -58,10 +66,12 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 var(--e-3); display: flex; a
 }
 .fc-cabecera--novedades { background: var(--color-novedades); }
 .fc-cabecera__marca { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e-2); }
-.fc-cabecera__titulo { font-weight: 600; font-size: 17px; }
-.fc-cabecera__version { font-family: var(--fuente-mono); font-size: 12px; opacity: .9; }
+.fc-cabecera__titulo { font-weight: 600; font-size: var(--letra-grande); }
+.fc-cabecera__version { font-family: var(--fuente-mono); font-size: var(--letra-mini); opacity: .9; }
 
-.fc-nav { display: flex; gap: var(--e-1); margin-top: var(--e-2); }
+/* Con el texto agrandado, las pestañas se desplazan: ninguna queda cortada y fuera de alcance. */
+.fc-nav { display: flex; gap: var(--e-1); margin-top: var(--e-2); overflow-x: auto; }
+.fc-nav__enlace { flex: none; }
 .fc-nav__enlace {
     color: var(--on-color);
     text-decoration: none;
@@ -109,7 +119,7 @@ html, body { height: 100%; overflow: hidden; }
 .fc-chip {
     display: inline-block; padding: 2px var(--e-2);
     border-radius: 999px; background: var(--color-fondo-2); color: var(--color-texto-2);
-    font-size: 12px; font-weight: 600;
+    font-size: var(--letra-mini); font-weight: 600;
     align-self: center;   /* en el pie, una pieza de dos líneas no estira las demás */
 }
 .fc-chip--ok { background: var(--color-exito-fondo); color: var(--color-exito); }
@@ -123,9 +133,14 @@ html, body { height: 100%; overflow: hidden; }
 .fc-kv dd.fc-mono { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .fc-lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--e-2); }
-.fc-nota { color: var(--color-texto-2); font-size: 13px; }
-.fc-mono { font-family: var(--fuente-mono); font-size: 13px; }
+.fc-nota { color: var(--color-texto-2); font-size: var(--letra-chica); }
+.fc-mono { font-family: var(--fuente-mono); font-size: var(--letra-chica); }
 .fc-cargando { color: var(--color-texto-2); }
+
+/* «Detalle para soporte»: lo que sirve a soporte y no a la persona va plegado (Knowledge-Blazor-WebAssembly §6.5). */
+.fc-detalle { margin-top: var(--e-4); }
+.fc-detalle > summary { line-height: var(--tap-min); cursor: pointer; color: var(--color-texto-2); font-weight: 600; }
+.fc-detalle__dato { overflow-wrap: anywhere; }
 
 /* --- Formularios ---------------------------------------------------------------------------------- */
 
@@ -134,16 +149,17 @@ html, body { height: 100%; overflow: hidden; }
 
 .fc-campo { display: flex; flex-direction: column; gap: var(--e-1); margin-bottom: var(--e-4); }
 .fc-campo__etiqueta { font-weight: 600; }
-.fc-campo__requisito { color: var(--color-texto-2); font-size: 12px; }
-.fc-campo__mensaje { color: var(--color-error); font-size: 13px; font-weight: 600; }
+.fc-campo__requisito { color: var(--color-texto-2); font-size: var(--letra-mini); }
+.fc-campo__mensaje { color: var(--color-error); font-size: var(--letra-chica); font-weight: 600; }
 .fc-campo--error .fc-input { border-color: var(--color-error); }
 
 .fc-input {
     font: inherit; padding: var(--e-2) var(--e-3);
     border: 1px solid var(--color-borde-control); border-radius: var(--radio);
-    background: var(--color-fondo); width: 100%;
+    background: var(--color-fondo); color: var(--color-texto); width: 100%;
     min-height: var(--tap-min);
 }
+.fc-input:focus-visible { outline: none; border-color: var(--color-marca); box-shadow: 0 0 0 1px var(--color-marca), 0 0 0 4px var(--color-marca-tinte); }
 .fc-input--corto { max-width: 12em; }
 
 .fc-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--e-2); }
@@ -151,7 +167,21 @@ html, body { height: 100%; overflow: hidden; }
 
 .fc-capacidad { display: flex; flex-direction: column; gap: var(--e-1); padding: var(--e-3); background: var(--color-fondo-2); border-radius: var(--radio); margin-bottom: var(--e-4); }
 
-.fc-acciones { display: flex; justify-content: flex-end; gap: var(--e-2); flex-wrap: wrap; }
+/* Una fila de botones: el espacio entre botones es un borde transparente de cada botón, con el fondo recortado al
+   relleno. Se ve el espacio, pero el toque cae en el botón más cercano (guía de estilo §4; .btn-row de la maqueta). */
+.fc-acciones { display: flex; justify-content: flex-end; align-items: flex-start; gap: 0; flex-wrap: wrap; margin: calc(-1 * var(--e-1)); }
+.fc-acciones > .fc-boton, .fc-acciones > .fc-accion > .fc-boton {
+    border: var(--e-1) solid transparent; background-clip: padding-box;
+    min-height: calc(var(--tap-min) + 2 * var(--e-1)); border-radius: calc(var(--radio) + var(--e-1));
+}
+.fc-acciones > .fc-accion > .fc-accion__motivo { padding: 0 var(--e-1); }
+/* En un teléfono, la fila pasa a columna con el orden del documento («Atrás · Registrar»): la primaria queda abajo,
+   cerca del pulgar, y ninguna queda arriba a la derecha de la otra. */
+@media (max-width: 600px) {
+    .fc-acciones { flex-direction: column; align-items: stretch; }
+    .fc-acciones > .fc-accion { display: flex; }
+    .fc-acciones > .fc-boton, .fc-acciones > .fc-accion > .fc-boton { width: 100%; }
+}
 
 .fc-boton {
     font: inherit; font-weight: 600; cursor: pointer;
@@ -159,9 +189,12 @@ html, body { height: 100%; overflow: hidden; }
     border: 1px solid var(--color-marca); background: var(--color-marca); color: var(--on-color);
     min-height: var(--tap-min);   /* toque de 48 px como mínimo (guía de estilo, «Reglas») */
 }
-.fc-boton:disabled { opacity: .6; cursor: default; }
-.fc-boton--secundario { background: var(--color-fondo); color: var(--color-marca); }
-.fc-boton--fila { padding: 2px var(--e-2); font-size: 13px; background: var(--color-fondo); color: var(--color-marca); }
+.fc-boton--secundario { background: var(--color-marca-tinte); color: var(--color-marca-oscuro); border-color: var(--color-marca-tinte); }
+/* Bloqueado: un par de tokens medido (--muted sobre --bg), sin opacidad, como la maqueta. */
+.fc-boton:disabled, .fc-boton[aria-disabled="true"] {
+    opacity: 1; background: var(--color-fondo-2); color: var(--color-texto-2); border-color: var(--color-borde-control); cursor: default;
+}
+.fc-boton--fila { padding: 2px var(--e-2); font-size: var(--letra-chica); background: var(--color-fondo); color: var(--color-marca); }
 .fc-boton--peligro { border-color: var(--color-error); color: var(--color-error); }
 
 .fc-pasos { display: flex; gap: var(--e-2); margin-bottom: var(--e-3); }
@@ -177,7 +210,7 @@ html, body { height: 100%; overflow: hidden; }
 
 .fc-tabla { width: 100%; border-collapse: collapse; }
 .fc-tabla th, .fc-tabla td { text-align: left; padding: var(--e-2); border-bottom: 1px solid var(--color-borde); }
-.fc-tabla thead th { color: var(--color-texto-2); font-size: 12px; }
+.fc-tabla thead th { color: var(--color-texto-2); font-size: var(--letra-mini); }
 .fc-num { text-align: right; }
 .fc-tabla .fc-num { text-align: right; }
 .fc-tabla__acciones { white-space: nowrap; text-align: right; }
@@ -192,22 +225,22 @@ html, body { height: 100%; overflow: hidden; }
 
 /* --- Red (folio 038): aviso permanente y motivo de las acciones ------------------------------------ */
 
-/* Fijo arriba mientras dure: no es un toast (DISENO §2.6). Sin servidor, color de aviso; sin red, de error. */
+/* Fijo arriba mientras dure: no es un toast (DISENO §2.6). Sin red y sin servidor, color de aviso (guía de estilo §3). */
 /* En el flujo, al principio del área que se desplaza: no tapa la tarjeta (antes sticky arriba). */
 .fc-aviso-red {
     display: flex; flex-direction: column; gap: 2px;
     padding: var(--e-2) var(--e-3); margin: 0 0 var(--e-3);
     border-radius: var(--radio); font-size: 14px;
 }
-.fc-aviso-red--sin-red { background: var(--color-error-fondo); color: var(--color-error); border: 1px solid var(--color-error); }
+.fc-aviso-red--sin-red { background: var(--color-aviso-fondo); color: var(--color-aviso); border: 1px solid var(--color-aviso); }
 .fc-aviso-red--sin-servidor { background: var(--color-aviso-fondo); color: var(--color-aviso); border: 1px solid var(--color-aviso); }
 /* En línea: una línea discreta, para que se note que volvió sin ocupar la pantalla. */
-.fc-aviso-red--en-linea { background: transparent; color: var(--color-exito); padding: 0 var(--e-1); font-size: 12px; }
-.fc-aviso-red__motivo { font-size: 13px; }
+.fc-aviso-red--en-linea { background: transparent; color: var(--color-exito); padding: 0 var(--e-1); font-size: var(--letra-mini); }
+.fc-aviso-red__motivo { font-size: var(--letra-chica); }
 
 .fc-accion { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.fc-accion__motivo { font-size: 12px; }
-.fc-accion__motivo--bloqueada { color: var(--color-error); }
+.fc-accion__motivo { font-size: var(--letra-mini); }
+.fc-accion__motivo--bloqueada { color: var(--color-aviso); }   /* guía §3: el rojo queda para lo que falló */
 .fc-accion__motivo--pendiente { color: var(--color-aviso); }
 
 /* --- Sesión (folio 038, P4): puerta de ingreso y desbloqueo, usuario y reingreso -------------------- */
@@ -223,7 +256,7 @@ html, body { height: 100%; overflow: hidden; }
 /* Usuario y «Cerrar sesión»: una línea discreta arriba de la página. */
 .fc-sesion {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--e-2);
-    margin: 0 0 var(--e-3); font-size: 13px; color: var(--color-texto-2);
+    margin: 0 0 var(--e-3); font-size: var(--letra-chica); color: var(--color-texto-2);
 }
 .fc-sesion__usuario { font-weight: 600; }
 .fc-sesion__confirmar { flex-basis: 100%; text-align: right; }
@@ -250,8 +283,8 @@ html, body { height: 100%; overflow: hidden; }
     background: var(--color-marca-tinte); color: var(--color-marca); margin-bottom: var(--e-2);
 }
 .fc-puerta__emblema svg { width: 28px; height: 28px; }
-.fc-puerta .fc-puerta__app { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--color-texto-2); }
-.fc-puerta__tarjeta .fc-puerta__titulo { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 600; color: var(--color-texto); }
+.fc-puerta .fc-puerta__app { margin: 0; font-size: var(--letra-chica); font-weight: 600; letter-spacing: .02em; color: var(--color-texto-2); }
+.fc-puerta__tarjeta .fc-puerta__titulo { margin: 0; font-size: var(--letra-titulo); line-height: 1.25; font-weight: 600; color: var(--color-texto); }
 .fc-puerta .fc-puerta__subtitulo { margin: 0; font-size: 14px; color: var(--color-texto-2); }
 .fc-puerta .fc-puerta__leyenda {
     display: flex; gap: var(--e-3); align-items: flex-start; margin: 0; padding: var(--e-3);
@@ -337,13 +370,13 @@ html, body { height: 100%; overflow: hidden; }
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__tarjeta { padding: var(--e-4); gap: var(--e-3); }
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__emblema { width: 44px; height: 44px; margin-bottom: 0; }
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__emblema svg { width: 24px; height: 24px; }
-.fc-puerta[data-estado="bloqueada"] .fc-puerta__leyenda { padding: var(--e-2) var(--e-3); font-size: 13px; }
+.fc-puerta[data-estado="bloqueada"] .fc-puerta__leyenda { padding: var(--e-2) var(--e-3); font-size: var(--letra-chica); }
 
-/* T1-6 — «Sin conexión: sólo consulta» (CartelSoloConsulta.razor): todas las acciones de escritura de la pantalla bloqueadas. */
+/* T1-6 — «Sólo consulta» (CartelSoloConsulta.razor): todas las acciones de escritura de la pantalla bloqueadas. */
 .fc-aviso--solo-consulta {
     display: flex; flex-direction: column; gap: 2px;
     padding: var(--e-2) var(--e-3); margin: 0 0 var(--e-3);
     border-radius: var(--radio); font-size: 14px;
-    background: var(--color-error-fondo); color: var(--color-error);
+    background: var(--color-aviso-fondo); color: var(--color-aviso);
 }
-.fc-aviso--solo-consulta .fc-aviso__detalle { font-size: 13px; }
+.fc-aviso--solo-consulta .fc-aviso__detalle { font-size: var(--letra-chica); }

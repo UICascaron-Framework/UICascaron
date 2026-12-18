@@ -3,13 +3,22 @@
 @using UICascaron.Core.Contracts.Puente
 @using UICascaron.Core.Red
 @inject BridgeClient Puente
+@inject Foco Foco
+@inject BridgeSession Sesion
+@implements IDisposable
 @*
     T1-6, §6.6 del plan — El caso del acta, en chico, para ensayar el evaluador de acciones:
     - consultar las actas es leer documentos: no es una acción, nunca se bloquea;
     - «actas.alta» es SoloEnLinea: sin servidor, el botón se deshabilita con su motivo;
     - «actas.altaConPlan» es EncolableConDatosVigentes: sin red se encola si el plan del día está vigente;
     - «jornada.terminar» es SoloEnLinea y además exige el outbox vacío;
-    - el cartel «Sin conexión: sólo consulta» aparece cuando las tres de escritura quedan bloqueadas.
+    - el cartel «Sólo consulta» aparece cuando las tres de escritura quedan bloqueadas. Su título no repite el estado de
+      red, que ya dice el aviso de arriba (Knowledge-Blazor-WebAssembly §6.4).
+    Excepción declarada (§6.6): las dos altas se ven a la vez porque la página enseña el evaluador. Una app de verdad
+    tiene un solo «Registrar acta» que elige el camino. Se cierra con el BotonDeAccion de varias acciones del Kit.
+    Mientras tanto, la única primaria es «Dar de alta»; las demás son secundarias.
+    El estado de envío de cada acta no se muestra hasta que el puente lo informe por clave (02 §2.8): la lista ya no
+    dice «en el teléfono» para un acta que el servidor aceptó.
     Las acciones las declara la app (Shell/Hosting/AccionesDeLaPoc.cs); el contenido sólo muestra lo que evaluó el cascarón.
 *@
 
@@ -18,17 +27,21 @@
 <h1>Actas</h1>
 <p>Consultar es local. Dar de alta necesita el servidor, salvo con el plan del día vigente: entonces se guarda y se envía después.</p>
 
-<CartelSoloConsulta Acciones="@AccionesDeEscritura" />
+<CartelSoloConsulta Acciones="@AccionesDeEscritura" Titulo="Sólo consulta: estas acciones necesitan el servidor" />
 
 @if (_mensaje is not null)
 {
-    <p class="fc-banda @(_error ? "fc-banda--error" : "fc-banda--info")" role="status" data-testid="actas-mensaje">@_mensaje</p>
+    <p class="fc-banda fc-banda--@_tono" role="status" data-testid="actas-mensaje">@_mensaje</p>
 }
 
 <section class="fc-tarjeta" aria-labelledby="titulo-plan">
     <h2 id="titulo-plan">Plan del día</h2>
-    <p data-testid="plan-estado">
-        @if (_plan is null)
+    <p data-testid="plan-estado" aria-busy="@(_cargando ? "true" : null)">
+        @if (_cargando)
+        {
+            <span>Buscando el plan del día…</span>
+        }
+        else if (_plan is null)
         {
             <span>Sin bajar.</span>
         }
@@ -38,7 +51,8 @@
         }
     </p>
     <BotonDeAccion Accion="@AccionesDelFramework.ActualizarReferencias" Texto="Bajar el plan" TestId="plan-bajar"
-                   Ocupado="@_ocupado" Deshabilitado="@_ocupado" OnClick="BajarPlanAsync" />
+                   Clase="fc-boton fc-boton--secundario"
+                   Ocupado="@(_ocupado || _cargando)" Deshabilitado="@(_ocupado || _cargando)" OnClick="BajarPlanAsync" />
 </section>
 
 <section class="fc-tarjeta" aria-labelledby="titulo-nueva">
@@ -68,7 +82,7 @@
         <ul class="fc-lista" data-testid="actas-lista">
             @foreach (var acta in _actas)
             {
-                <li>@Dominio(acta) <span class="fc-chip">@Estado(acta)</span></li>
+                <li>@Dominio(acta)</li>
             }
         </ul>
     }
@@ -77,7 +91,7 @@
 <section class="fc-tarjeta" aria-labelledby="titulo-jornada">
     <h2 id="titulo-jornada">Jornada</h2>
     <BotonDeAccion Accion="jornada.terminar" Texto="Terminé la jornada" TestId="jornada-terminar"
-                   Ocupado="@_ocupado" Deshabilitado="@_ocupado" OnClick="TerminarAsync" />
+                   Clase="fc-boton fc-boton--secundario" Ocupado="@_ocupado" Deshabilitado="@_ocupado" OnClick="TerminarAsync" />
 </section>
 
 @code {
@@ -91,14 +105,41 @@
     private ConjuntoDeReferencia? _plan;
     private string _dominio = "";
     private string? _mensaje;
-    private bool _error;
+    private string _tono = "info";   // info, exito o error: el color de la banda (guía de estilo §3)
     private bool _ocupado;
+    private string? _devolverFocoA;   // data-testid del botón tocado: recupera el foco al terminar (§6.1)
+    private bool _esperandoEnvio;     // el último mensaje es de un acta encolada: cambia cuando sale (§6.5)
+    private bool _cargando = true;   // hasta saber si hay plan: nunca «Sin bajar.» mientras se lee (§6.1, piso de estados)
 
     // La clave de idempotencia del alta en curso: se conserva hasta que el alta queda confirmada o encolada, para que un
     // reintento después de «No se pudo enviar» no duplique en el servidor.
     private (string Accion, string Dominio, string Id, string Clave)? _enCurso;
 
-    protected override async Task OnInitializedAsync() => await CargarAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        Sesion.Cambio += AlCambiarLaSesion;
+        await CargarAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_devolverFocoA is not { } testId) return;
+        _devolverFocoA = null;
+        await Foco.EnfocarAsync($"[data-testid={testId}]");
+    }
+
+    // Excepción declarada (§6.5): «enviada» por la cuenta en 0, hasta que el puente informe el estado por clave.
+    private void AlCambiarLaSesion() => InvokeAsync(() =>
+    {
+        if (_esperandoEnvio && Sesion.Outbox is { Pendientes: 0, Rechazadas: 0 })
+        {
+            _esperandoEnvio = false;
+            Avisar($"Acta enviada al servidor a las {DateTime.Now:HH:mm}.", tono: "exito");
+            StateHasChanged();
+        }
+    });
+
+    public void Dispose() => Sesion.Cambio -= AlCambiarLaSesion;
 
     private async Task CargarAsync()
     {
@@ -111,16 +152,20 @@
         {
             Avisar(excepcion.Message, error: true);
         }
+        finally
+        {
+            _cargando = false;
+        }
     }
 
-    private async Task BajarPlanAsync() => await HacerAsync(async () =>
+    private async Task BajarPlanAsync() => await HacerAsync("plan-bajar", async () =>
     {
         var r = await Puente.ActualizarReferenciaAsync("plan");
         if (r.Conjunto is null) Avisar(r.Motivo ?? "No se pudo bajar el plan.", error: true);
         else Avisar($"Plan versión {r.Conjunto.Version} bajado.");
     });
 
-    private async Task AltaAsync(string accion) => await HacerAsync(async () =>
+    private async Task AltaAsync(string accion) => await HacerAsync("acta-dominio", async () =>
     {
         var dominio = _dominio.Trim().ToUpperInvariant();
         // Mismo alta que no se pudo confirmar: misma acta y misma clave. Otra acta u otra acción: todo nuevo.
@@ -129,21 +174,23 @@
             : (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
         _enCurso = (accion, dominio, id, clave);
         var r = await Puente.EjecutarAccionAsync(accion, ColeccionDeActas, id, new { dominio }, clave);
-        if (r.Encolada) Avisar($"Acta guardada: se envía cuando haya conexión{ConPlan(r)}.");
-        else if (r.Aceptada) Avisar($"Acta dada de alta{ConPlan(r)}.");
+        if (r.Encolada) Avisar($"Acta guardada en el teléfono: se envía cuando haya conexión{ConPlan(r)}.");
+        else if (r.Aceptada) Avisar($"Acta registrada en el servidor{ConPlan(r)}.", tono: "exito");
         else Avisar((r.Motivo ?? "No se pudo dar de alta.") + " Si reintentás, no se duplica.", error: true);
         if (r.Encolada || r.Aceptada) (_dominio, _enCurso) = ("", null);
+        _esperandoEnvio = r.Encolada;
     });
 
-    private async Task TerminarAsync() => await HacerAsync(async () =>
+    private async Task TerminarAsync() => await HacerAsync("jornada-terminar", async () =>
     {
         var r = await Puente.EjecutarAccionAsync("jornada.terminar", "jornadas", Guid.NewGuid().ToString(), new { terminadaEl = DateTimeOffset.UtcNow });
         Avisar(r.Aceptada ? "Jornada terminada." : r.Motivo ?? "No se pudo terminar la jornada.", error: !r.Aceptada);
     });
 
-    private async Task HacerAsync(Func<Task> accion)
+    private async Task HacerAsync(string testId, Func<Task> accion)
     {
         _ocupado = true;
+        _esperandoEnvio = false;
         try
         {
             await accion();
@@ -158,9 +205,15 @@
             _ocupado = false;
         }
         await CargarAsync();
+        _devolverFocoA = testId;
+        // La cuenta de la salida se lee de nuevo antes de mirarla: el aviso del encolado puede no haber llegado y la
+        // cuenta vieja en 0 haría decir «enviada» a un acta que sigue en el teléfono.
+        if (_esperandoEnvio) await Sesion.RefrescarAsync();
+        AlCambiarLaSesion();
     }
 
-    private void Avisar(string mensaje, bool error = false) => (_mensaje, _error) = (mensaje, error);
+    private void Avisar(string mensaje, bool error = false, string tono = "info") =>
+        (_mensaje, _tono) = (mensaje, error ? "error" : tono);
 
     private static string ConPlan(ResultadoDeAccion r) =>
         r.VersionesDeReferencia.TryGetValue("plan", out var v) ? $" (con el plan versión {v})" : "";
@@ -168,6 +221,4 @@
     private static string Dominio(Documento d) =>
         d.Json.ValueKind == JsonValueKind.Object && d.Json.TryGetProperty("dominio", out var v) ? v.GetString() ?? "?" : "?";
 
-    // El documento local de un acta encolada existe desde que se guardó; el estado de envío está en el outbox.
-    private static string Estado(Documento d) => "en el teléfono";
 }

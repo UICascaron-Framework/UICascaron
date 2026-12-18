@@ -288,13 +288,13 @@ try {
         let p = await abrir(V1, 'actas?reiniciar=1&red=0&plan=no');
         await p.waitForSelector('[data-testid=cartel-solo-consulta]');
         const cartel = await texto(p, 'cartel-solo-consulta');
-        comprobar(cartel.includes('Sin conexión: sólo consulta') && cartel.includes('Faltan los datos'), `Actas sin red ni plan: cartel «sólo consulta» con motivos (${cartel.replace(/\s+/g, ' ')})`);
+        comprobar(cartel.trim().startsWith('Sólo consulta: estas acciones necesitan el servidor') && cartel.includes('Faltan los datos'), `Actas sin red ni plan: cartel «sólo consulta» con motivos (${cartel.replace(/\s+/g, ' ')})`);
         comprobar(await p.locator('[data-testid=acta-alta]').isDisabled() && (await motivo(p, 'actas.alta')) === 'Sin conexión', 'Actas: «Dar de alta» (SoloEnLinea) deshabilitado con «Sin conexión»');
         comprobar((await motivo(p, 'actas.altaConPlan')).startsWith('Faltan los datos'), 'Actas: «según el plan» bloqueado porque falta el plan');
         const directo = await sim(p, () => window.puente.llamar('1.4.0', 'acciones.ejecutar',
             JSON.stringify({ accion: 'actas.alta', coleccion: 'actas', id: 'x', datos: {} })).then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)));
         comprobar(String(directo).includes('-32005'), `Actas: el doble cerrojo rechaza acciones.ejecutar con AccionBloqueada (${String(directo).slice(0, 120)})`);
-        await capturar(p, '11-actas-sin-red', 'Actas sin red y sin el plan: cartel «Sin conexión: sólo consulta» y los tres botones con su motivo.',
+        await capturar(p, '11-actas-sin-red', 'Actas sin red y sin el plan: cartel «Sólo consulta» (el estado lo dice el aviso) y los tres botones con su motivo.',
             'Comprobado: cartel con motivos, botones deshabilitados, AccionBloqueada al llamar directo.');
         comprobar(p.csp.length === 0 && p.errores.length === 0, `Actas: sin errores de consola ni CSP (${p.errores.join(' | ')})`);
         await p.context().close();
