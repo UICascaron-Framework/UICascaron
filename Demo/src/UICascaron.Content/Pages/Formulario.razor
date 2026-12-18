@@ -3,7 +3,7 @@
 @inject BridgeSession Sesion
 @inject EstadoDeRedDelContenido RedDelContenido
 @inject Foco Foco
-@implements IDisposable
+@implements IAsyncDisposable
 @*
     Formulario de la PoC del framework. Esta página NO tiene el formulario compilado: pide la definición al cascarón
     (encuestas.getDefinicion) y la dibuja con el renderizador genérico (Survey/EncuestaRenderer.razor).
@@ -23,6 +23,11 @@
     (02-Cascaron-Puente-Y-Capacidades §2.8). Mientras tanto, «Enviado» se deduce de que la salida quedó en 0, sin
     rechazadas. Con otro registro pendiente, tarda en cambiar, pero no miente. Se cierra con outbox.items.
     Foco: al cambiar de paso, el área vuelve al principio y el foco va al título; al registrar, al título del resumen.
+
+    Puente 2.2 — Foto (opcional), con «camera.capture»: las fotos viven en el cascarón; la página guarda sus ids y las
+    miniaturas mientras está abierta. Al registrar, los ids van en «envio.fotos»; si la persona sale sin registrar,
+    se descartan (camera.discard). Permiso negado, teléfono sin cámara o app bloqueada: el mensaje del cascarón en una
+    banda informativa dentro del campo, y el formulario se registra igual.
 *@
 
 <PageTitle>@ContentInfo.NombreDeLaApp — Formulario</PageTitle>
@@ -110,15 +115,50 @@ else
 
         @if (_encuesta.EsUltimoPaso)
         {
-            @* P12 — «camera.capture» es OPCIONAL en la declaración del contenido. El cascarón de la PoC no la
-               trae, así que la función no se ofrece. El texto no tiene que parecer un error: anuncia la versión
+            @* P12 — «camera.capture» es OPCIONAL en la declaración del contenido. Con un cascarón que la trae (puente 2.2),
+               el campo saca hasta MaxFotos fotos: el cascarón guarda cada una y devuelve su id y una miniatura; la foto
+               completa no cruza el puente. Sin la capacidad, el texto no tiene que parecer un error: anuncia la versión
                próxima y el motivo técnico queda en un <details> (y en el title). *@
             var camara = Sesion.Capacidad("camera.capture");
             <div class="fc-capacidad" data-testid="capacidad-camara">
-                <span class="fc-campo__etiqueta">Foto (opcional)</span>
+                <span class="fc-campo__etiqueta" id="foto-etiqueta">Foto (opcional)</span>
                 @if (camara.Disponible)
                 {
-                    <span class="fc-nota">La app permite adjuntar fotos; esta versión del contenido todavía no lo usa.</span>
+                    @if (_fotoAviso is { } aviso)
+                    {
+                        <p class="fc-banda @(aviso.EsError ? "fc-banda--error" : "fc-banda--info")" role="status" data-testid="foto-error">
+                            <strong>@aviso.Titulo</strong>
+                            <span data-testid="foto-error-mensaje">@aviso.Texto</span>
+                        </p>
+                    }
+                    @if (_fotos.Count > 0)
+                    {
+                        <ul class="fc-fotos" aria-labelledby="foto-etiqueta">
+                            @for (var i = 0; i < _fotos.Count; i++)
+                            {
+                                var foto = _fotos[i];
+                                var numero = i + 1;
+                                <li class="fc-foto" @key="foto.Id">
+                                    <img class="fc-foto__miniatura" src="@foto.Miniatura" alt="Foto @numero de @_fotos.Count" data-testid="foto-miniatura" />
+                                    <button type="button" class="fc-boton fc-boton--secundario" data-testid="foto-quitar"
+                                            aria-label="Quitar la foto @numero" @onclick="() => QuitarFotoAsync(foto)">Quitar</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (_fotos.Count < MaxFotos)
+                    {
+                        <div>
+                            <button type="button" class="fc-boton fc-boton--secundario" data-testid="foto-agregar"
+                                    disabled="@_sacandoFoto" aria-busy="@(_sacandoFoto ? "true" : null)" @onclick="AgregarFotoAsync">
+                                @(_sacandoFoto ? "Abriendo la cámara…" : "Agregar foto")
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="fc-nota" data-testid="foto-tope">Llegaste a @MaxFotos fotos, el máximo por formulario.</span>
+                    }
                 }
                 else
                 {
@@ -165,6 +205,15 @@ else
     private string? _copiada;
     private string? _enfocar;   // selector del título que recibe el foco después del próximo render
 
+    // Puente 2.2 — Fotos sacadas y todavía no registradas. Las que quedan acá al salir se descartan.
+    private const int MaxFotos = 3;
+    private readonly List<FotoCapturada> _fotos = [];
+    private AvisoDeFoto? _fotoAviso;
+    private bool _sacandoFoto;
+    private string? _enfocarEnElCampo;   // como _enfocar, pero sin desplazar: el foco vuelve al campo de la foto
+
+    private sealed record AvisoDeFoto(string Titulo, string Texto, bool EsError);
+
     protected override async Task OnInitializedAsync()
     {
         Sesion.Cambio += AlCambiarLaSesion;
@@ -197,9 +246,64 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_enfocarEnElCampo is { } enElCampo)
+        {
+            _enfocarEnElCampo = null;
+            await Foco.EnfocarAsync(enElCampo);
+        }
         if (_enfocar is not { } selector) return;
         _enfocar = null;
         await Foco.AlInicioAsync(selector);
+    }
+
+    private async Task AgregarFotoAsync()
+    {
+        if (_sacandoFoto || _fotos.Count >= MaxFotos) return;
+        _sacandoFoto = true;
+        _fotoAviso = null;
+        try
+        {
+            // null: la persona canceló. No es un error y no se dice nada.
+            if (await Puente.CameraCaptureAsync() is { } foto) _fotos.Add(foto);
+        }
+        catch (BridgeException excepcion) when (excepcion.EsPermisoDenegado)
+        {
+            _fotoAviso = new("Sin permiso para la cámara", excepcion.Mensaje, EsError: false);
+        }
+        catch (BridgeException excepcion) when (excepcion.EsCapacidadNoDisponible)
+        {
+            _fotoAviso = new("Sin cámara", excepcion.Mensaje, EsError: false);
+        }
+        catch (BridgeException excepcion) when (excepcion.EsBloqueada)
+        {
+            _fotoAviso = new("La app está bloqueada", excepcion.Mensaje, EsError: false);
+        }
+        catch (BridgeException excepcion)
+        {
+            _fotoAviso = new("No se pudo sacar la foto", excepcion.Mensaje, EsError: true);
+        }
+        finally
+        {
+            _sacandoFoto = false;
+            // El botón se deshabilitó mientras la cámara estaba abierta: el foco vuelve a él, o a «Quitar» si llegó al tope.
+            _enfocarEnElCampo = _fotos.Count < MaxFotos ? "[data-testid=foto-agregar]" : "[data-testid=foto-quitar]";
+        }
+    }
+
+    private async Task QuitarFotoAsync(FotoCapturada foto)
+    {
+        if (!_fotos.Remove(foto)) return;
+        _fotoAviso = null;
+        _enfocarEnElCampo = "[data-testid=foto-agregar]";
+        await DescartarAsync(foto.Id);
+    }
+
+    // La foto ya no se nombra en ningún envío. Si el descarte falla, la foto queda huérfana en el cascarón, que no la
+    // sube porque ninguna respuesta la nombra; la página no tiene nada útil que decirle a la persona.
+    private async Task DescartarAsync(string id)
+    {
+        try { await Puente.CameraDiscardAsync(id); }
+        catch (BridgeException) { }
     }
 
     // Excepción declarada (§6.5): «Enviado» por la cuenta en 0, hasta que el puente informe el estado por clave.
@@ -220,7 +324,14 @@ else
             : "No se pudo copiar: seleccioná la clave y copiala a mano.";
     }
 
-    public void Dispose() => Sesion.Cambio -= AlCambiarLaSesion;
+    // Salir sin registrar descarta las fotos sacadas (las registradas ya no están en _fotos).
+    public async ValueTask DisposeAsync()
+    {
+        Sesion.Cambio -= AlCambiarLaSesion;
+        var sinRegistrar = _fotos.Select(f => f.Id).ToList();
+        _fotos.Clear();
+        foreach (var id in sinRegistrar) await DescartarAsync(id);
+    }
 
     private async Task AvanzarAsync()
     {
@@ -258,7 +369,11 @@ else
         // {encuestaId, versionDefinicion} y la versión del contenido. Con o sin red: el envío es del cascarón.
         // Folio 038 — Si el cascarón la evalúa «queda pendiente», se dice por qué (sin red, sin servidor, sin sesión).
         var evaluacion = RedDelContenido.Evaluacion("formulario.enviar");
-        await Puente.EnqueueRespuestaAsync(_encuesta!.ComoEnvio(ContentInfo.Version));
+        // Puente 2.2 — Los ids de las fotos van en «envio.fotos»: el cascarón da la fila por enviada cuando salieron la
+        // respuesta y sus fotos. Para la página no cambia nada: el estado del envío se lee como siempre.
+        await Puente.EnqueueRespuestaAsync(_encuesta!.ComoEnvio(ContentInfo.Version), _fotos.Select(f => f.Id).ToList());
+        _fotos.Clear();
+        _fotoAviso = null;
         _pendientePorque = evaluacion is { QuedaPendiente: true } ? evaluacion.Motivo : null;
         await Puente.DeleteDocumentAsync(ColeccionDeBorradores, EncuestaId);
         _registrada = _encuesta;
