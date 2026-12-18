@@ -12,8 +12,10 @@ public sealed partial class BridgeClient
     public async Task<SesionInformada> AuthSignInAsync() => (await CallAsync<ConSesion>("auth.signIn")).Sesion;
 
     /// <summary>
-    /// Login tradicional (puente 1.2): la credencial cruza el puente UNA vez, por este método; el cascarón la canjea y
-    /// la descarta. No se registra: CallAsync no escribe parámetros en la consola.
+    /// Ingreso con usuario y clave (modo Api, «auth.session» 2.0.0): la credencial cruza el puente UNA vez, por este
+    /// método; el cascarón la lleva a la API del producto y la descarta. En otro modo el cascarón responde
+    /// CapacidadNoDisponible (-32002); con credenciales rechazadas o demasiados intentos, AutenticacionFallida (-32007).
+    /// No se registra: CallAsync no escribe parámetros en la consola.
     /// </summary>
     public async Task<SesionInformada> AuthSignInWithPasswordAsync(string usuario, string clave) =>
         (await CallAsync<ConSesion>("auth.signInWithPassword", new { usuario, clave })).Sesion;
