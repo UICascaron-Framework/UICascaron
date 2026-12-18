@@ -134,7 +134,7 @@ public static class PermisoDeCamara
     public const string Motivo =
         "La app usa la cámara sólo para sacar la foto que adjuntás a la respuesta. La foto queda en la app hasta que se envía y después se borra del teléfono.";
 
-    public const string MensajeNegado = "Sin permiso para usar la cámara no se puede sacar la foto. Podés volver a intentarlo.";
+    public const string MensajeNegado = "Sin permiso para usar la cámara, no se puede sacar la foto. Podés volver a intentarlo.";
 
     public const string MensajeNegadoParaSiempre =
         "La app no tiene permiso para usar la cámara. Para sacar la foto, activalo en Ajustes > Apps > esta app > Permisos > Cámara.";

@@ -69,8 +69,9 @@ nuevo, sin el botón.
 arrancar. Primero va el motivo del cascarón y después el diálogo del sistema.
 
 **Un caso.** `camera.capture` declara `CAMERA` y, sólo hasta Android 12, `WRITE_EXTERNAL_STORAGE`
-(`maxSdkVersion=32`), porque MediaPicker de MAUI lo exige ahí. Al tocar «Agregar foto» aparece «Permiso para la
-cámara» con «Continuar / Ahora no»; recién con «Continuar» se abre el diálogo de Android.
+(`maxSdkVersion=32`), porque MediaPicker de MAUI lo exige ahí. La primera vez que se toca «Agregar foto» se abre directo el diálogo de Android. Si la persona lo niega, el
+siguiente intento muestra antes «Permiso para la cámara» con «Continuar / Ahora no», como recomienda Android
+(`shouldShowRequestPermissionRationale`), y recién con «Continuar» vuelve el diálogo del sistema.
 
 **Outbox.** Tabla del cascarón donde cada acción que necesita servidor queda escrita en la misma transacción que el
 cambio local, con clave de idempotencia y dueño, hasta que se envía (P5).

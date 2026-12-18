@@ -430,7 +430,7 @@
     const PERMITIDOS_BLOQUEADA = ['bridge.handshake', 'bridge.ready', 'device.info', 'network.status', 'outbox.status', 'actions.policy'];
     const MENSAJE_BLOQUEADA = 'La app está bloqueada: desbloqueala con la seguridad del teléfono.';
     // Los textos del cascarón para la cámara, copiados tal cual.
-    const MENSAJE_CAMARA_NEGADA = 'Sin permiso para usar la cámara no se puede sacar la foto. Podés volver a intentarlo.';
+    const MENSAJE_CAMARA_NEGADA = 'Sin permiso para usar la cámara, no se puede sacar la foto. Podés volver a intentarlo.';
     const MENSAJE_CAMARA_NEGADA_SIEMPRE = 'La app no tiene permiso para usar la cámara. Para sacar la foto, activalo en Ajustes > Apps > esta app > Permisos > Cámara.';
     const MENSAJE_SIN_CAMARA = 'Este teléfono no tiene una cámara que la app pueda usar.';
 

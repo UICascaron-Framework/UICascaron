@@ -621,7 +621,8 @@ Puente 2.2.0, `camera.capture` 1.0.0, paquetes 0.4.0, contenedor 2.2.0. El contr
 | Acción | Qué se ve |
 | --- | --- |
 | Instalar y abrir | Android no pide la cámara al instalar ni al arrancar |
-| «Agregar foto» la primera vez | «Permiso para la cámara» del cascarón con «Continuar / Ahora no»; con «Continuar», el diálogo de Android. En Android 12 o menos, también el de almacenamiento |
+| «Agregar foto» la primera vez | El diálogo de Android, directo. En Android 12 o menos, también el de almacenamiento |
+| «Agregar foto» después de negar una vez | «Permiso para la cámara» del cascarón con «Continuar / Ahora no»; con «Continuar», otra vez el diálogo de Android |
 | «Ahora no», o «No permitir» | Banda «Sin permiso para usar la cámara… Podés volver a intentarlo.» La respuesta se registra igual |
 | Negar dos veces («no volver a preguntar») | La banda manda a Ajustes > Apps > esta app > Permisos > Cámara |
 | Abrir la cámara y volver sin sacar | Nada: sin foto y sin error |
