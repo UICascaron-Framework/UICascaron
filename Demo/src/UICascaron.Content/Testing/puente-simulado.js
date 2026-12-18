@@ -14,13 +14,23 @@
 //   ?catalogo=a,b          ids del catálogo (por defecto device.info,network.status,auth.session; «ninguno» = vacío)
 //   ?red=0|1               conectividad que informa network.status
 //   ?estado=enLinea        estado combinado de red (folio 038): sinRed, redSinServidor, enLinea, enLineaMedida
-//   ?sesion=dispositivo    modo y estado de la sesión (folio 038): dispositivo, o oidc-<estado> (oidc-sinCuenta, oidc-activa…)
+//   ?sesion=dispositivo    modo y estado de la sesión («auth.session» 2.0.0):
+//                            dispositivo         sin cuenta, siempre abierta
+//                            api-<estado>        ingreso con usuario y clave (modoDeIngreso «formulario»):
+//                                                api-sinCuenta, api-activa, api-bloqueada, api-vencida, api-revocada
+//                            oidc-<estado>       ingreso en el navegador del sistema (modoDeIngreso «navegador»):
+//                                                oidc-sinCuenta, oidc-activa, oidc-bloqueada…
+//                          El modo de ingreso sale del modo: ?ingreso= ya no existe y, si llega, se ignora.
 //   ?sesionFalla=cancelar  auth.signIn y auth.unlock contestan AutenticacionCancelada (-32006)
-//   ?ingreso=formulario   modo de ingreso que informa auth.status (login tradicional): formulario o navegador
 //   ?sinpuente=1           no define window.HybridWebView (el contenido abierto fuera del cascarón)
 //   ?reiniciar=1           borra los datos guardados
 //   ?plan=vencido|no       T1-6: el plan del día bajado hace una hora (vencido) o sin bajar
 // Y expone window.puenteSimulado para que la prueba mire y provoque cosas (eventos, outbox, llamadas).
+//
+// auth.signInWithPassword (sólo en modo api) acepta UN par de demostración, propio de este simulador y que no es
+// una credencial real: usuario «encuestador», clave «demo-encuestador». Otro par contesta AutenticacionFallida
+// (-32007); después de 5 intentos fallidos seguidos, también -32007 con el motivo «demasiados intentos». En modo
+// oidc o dispositivo contesta CapacidadNoDisponible (-32002), y auth.signIn (el navegador) sólo vale en oidc.
 (function () {
     'use strict';
 
@@ -30,7 +40,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '1.4.0', ingreso: 'formulario', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '' },
+        { definicion: '1', puente: '1.4.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -47,8 +57,8 @@
     const llamadas = [];       // cada sobre recibido, para que la prueba lo mire
     let listo = null;          // la versión que avisó bridge.ready
 
-    // Versión de cada entrada como en Core/Contracts/Puente/CatalogoDeCapacidades.cs (puente 1.2).
-    const versionDeEntrada = { 'device.info': '1.0.0', 'network.status': '1.1.0', 'auth.session': '1.1.0' };
+    // Versión de cada entrada como en Core/Contracts/Puente/CatalogoDeCapacidades.cs («auth.session» 2.0.0: modo api).
+    const versionDeEntrada = { 'device.info': '1.0.0', 'network.status': '1.1.0', 'auth.session': '2.0.0' };
     const catalogo = config.catalogo === 'ninguno' ? [] : config.catalogo.split(',').filter(Boolean)
         .map(id => ({ id: id, version: versionDeEntrada[id] || '1.0.0' }));
     const tiene = id => catalogo.some(e => e.id === id);
@@ -169,36 +179,44 @@
         // Nunca devuelve tokens (P3): sólo SesionInformada.
         'auth.status': () => ({ sesion: sesionSimulada() }),
         'auth.signIn': () => {
-            exigirOidc();
+            exigirCuenta();
+            if (sesionSimulada().modo !== 'oidc') throw new ErrorDelPuente(-32002, 'Esta app ingresa con usuario y clave, no con el navegador.');
             if (config.sesionFalla === 'cancelar') throw new ErrorDelPuente(-32006, 'Cerraste el navegador sin terminar el ingreso.');
             return { sesion: cambiarSesion({ estado: 'activa', usuario: 'encuestador', motivo: undefined }) };
         },
-        // Login tradicional (puente 1.2): la clave de prueba es la del realm de ensayo. No se guarda ni se registra.
+        // Ingreso con usuario y clave (modo api): el par de demostración de la cabecera. La clave no se guarda ni se registra.
         'auth.signInWithPassword': p => {
-            exigirOidc();
-            if (!p || !p.usuario || !p.clave) throw new ErrorDelPuente(-32007, 'Falta usuario o clave.');
-            if (p.clave !== 'demo-encuestador') throw new ErrorDelPuente(-32007, 'Usuario o clave incorrectos.');
+            const modo = sesionSimulada().modo;
+            if (modo === 'oidc') throw new ErrorDelPuente(-32002, 'Esta app ingresa con tu cuenta en el navegador, no con usuario y clave.');
+            if (modo !== 'api') throw new ErrorDelPuente(-32002, 'Esta app no usa cuenta: no hace falta ingresar.');
+            if (intentosFallidos >= MAXIMO_DE_INTENTOS) throw new ErrorDelPuente(-32007, 'Hiciste demasiados intentos. Esperá unos minutos y probá de nuevo.');
+            if (!p || !p.usuario || !p.clave) throw new ErrorDelPuente(-32007, 'Escribí tu usuario y tu clave.');
+            if (p.usuario !== PAR_DE_DEMOSTRACION.usuario || p.clave !== PAR_DE_DEMOSTRACION.clave) {
+                intentosFallidos++;
+                throw new ErrorDelPuente(-32007, 'El usuario o la clave no son correctos. Revisalos y probá de nuevo.');
+            }
+            intentosFallidos = 0;
             return { sesion: cambiarSesion({ estado: 'activa', usuario: p.usuario, motivo: undefined }) };
         },
         'auth.lock': () => {
-            exigirOidc();
+            exigirCuenta();
             const actual = sesionSimulada();
             if (actual.estado !== 'activa') return { sesion: actual };
             if (actual.desbloqueoLocal !== 'activado') throw new ErrorDelPuente(-32007, 'Activá la seguridad del teléfono para poder bloquear la app.');
             return { sesion: cambiarSesion({ estado: 'bloqueada', motivo: 'Desbloqueá con la seguridad del teléfono.' }) };
         },
         'auth.enableUnlock': () => {
-            exigirOidc();
+            exigirCuenta();
             return { sesion: cambiarSesion({ desbloqueoLocal: 'activado' }) };
         },
         'auth.unlock': () => {
-            exigirOidc();
+            exigirCuenta();
             if (sesionSimulada().estado !== 'bloqueada') return { sesion: sesionSimulada() };
             if (config.sesionFalla === 'cancelar') throw new ErrorDelPuente(-32006, 'Cancelaste el desbloqueo.');
             return { sesion: cambiarSesion({ estado: 'activa', motivo: undefined }) };
         },
         'auth.signOut': () => {
-            exigirOidc();
+            exigirCuenta();
             // P4 — Cerrar sesión no borra pendientes: quedan con su dueño.
             const pendientesConservados = datos.outbox.length;
             return { sesion: cambiarSesion({ estado: 'sinCuenta', usuario: undefined, desbloqueoLocal: 'disponible' }), pendientesConservados };
@@ -268,7 +286,8 @@
         const conServidor = red === 'enLinea' || red === 'enLineaMedida';
         const sinServidor = red === 'sinRed' ? 'Sin conexión' : 'El servidor no responde';
         const sinEntrada = s.estado === 'bloqueada' ? 'Desbloqueá la app'
-            : s.estado === 'ingresando' ? 'Completá el ingreso en el navegador' : 'Ingresá con tu cuenta';
+            : s.estado === 'ingresando' ? (s.modo === 'oidc' ? 'Completá el ingreso en el navegador' : 'Ingresando')
+            : 'Ingresá con tu cuenta';
         // En el puente, encolableConDatosVigentes se informa como encolable (compatibilidad con contenidos < 1.4).
         const clase = a.clase === 'encolableConDatosVigentes' ? 'encolable' : a.clase;
         const r = (permitida, quedaPendiente, motivo) =>
@@ -326,22 +345,30 @@
     }
 
     // --- Folio 038: sesión (sección del constructor de autenticación) -----------------------------------------
-    // ?sesion=dispositivo | oidc-<estado> fija el estado inicial; después cambia con auth.* y puenteSimulado.cambiarSesion.
+    // ?sesion=dispositivo | api-<estado> | oidc-<estado> fija el estado inicial; después cambia con auth.* y
+    // puenteSimulado.cambiarSesion. modoDeIngreso sale del modo (api: formulario, oidc: navegador), como en el cascarón.
+    // Sin prefijo (p. ej. ?sesion=activa) se toma como oidc, igual que antes de que existiera el modo api.
     let sesion = null;
+    const PAR_DE_DEMOSTRACION = { usuario: 'encuestador', clave: 'demo-encuestador' };   // no es una credencial real
+    const MAXIMO_DE_INTENTOS = 5;
+    let intentosFallidos = 0;
     function sesionSimulada() {
         if (sesion) return sesion;
         if (config.sesion === 'dispositivo') return (sesion = { modo: 'dispositivo', estado: 'activa', desbloqueoLocal: 'noDisponible' });
-        const estado = config.sesion.replace(/^oidc-/, '');
+        const partes = /^(api|oidc)-(.+)$/.exec(config.sesion);
+        const modo = partes ? partes[1] : 'oidc';
+        const estado = partes ? partes[2] : config.sesion;
         const motivos = { vencida: 'Tu sesión venció: ingresá para enviar lo pendiente.', revocada: 'El servidor cerró tu sesión: ingresá de nuevo para enviar lo pendiente.' };
         return (sesion = {
-            modo: 'oidc', estado: estado, usuario: estado === 'sinCuenta' ? undefined : 'encuestador',
+            modo: modo, estado: estado, usuario: estado === 'sinCuenta' ? undefined : 'encuestador',
             desbloqueoLocal: estado === 'bloqueada' ? 'activado' : 'disponible', motivo: motivos[estado],
-            modoDeIngreso: config.ingreso === 'navegador' ? 'navegador' : 'formulario'
+            modoDeIngreso: modo === 'api' ? 'formulario' : 'navegador'
         });
     }
 
-    function exigirOidc() {
-        if (sesionSimulada().modo !== 'oidc') throw new ErrorDelPuente(-32007, 'Esta app no usa cuenta.');
+    // Estados, desbloqueo, bloqueo y cierre valen igual con api y con oidc; en modo dispositivo no hay cuenta.
+    function exigirCuenta() {
+        if (sesionSimulada().modo === 'dispositivo') throw new ErrorDelPuente(-32007, 'Esta app no usa cuenta.');
     }
 
     // Como SesionDelUsuario.Publicar: auth.changed y, como la guardia escucha la sesión, actions.changed.
