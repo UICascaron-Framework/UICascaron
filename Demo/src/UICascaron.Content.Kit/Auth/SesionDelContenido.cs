@@ -39,8 +39,14 @@ public sealed class SesionDelContenido : IDisposable
     /// <summary>auth.status falló con la capacidad presente: la puerta ofrece reintentar y no deja pasar.</summary>
     public string? FallaDeLectura { get; private set; }
 
-    /// <summary>Puente 1.2: formulario propio. Sin el campo (cascarón 1.1) es Navegador: ese cascarón no tiene auth.signInWithPassword.</summary>
-    public bool UsaFormulario => Sesion?.ModoDeIngreso == ModoDeIngreso.Formulario;
+    /// <summary>
+    /// Formulario propio (usuario y clave, auth.signInWithPassword) o navegador del sistema (auth.signIn). Con
+    /// «auth.session» 2.0.0 el modo de ingreso sale del modo de la sesión: Api es formulario y Oidc es navegador. Un
+    /// cascarón anterior lo informa en ModoDeIngreso; sin el campo es navegador, porque ese cascarón no tiene
+    /// auth.signInWithPassword.
+    /// </summary>
+    public bool UsaFormulario =>
+        Sesion?.Modo == ModoDeSesion.Api || Sesion?.ModoDeIngreso == ModoDeIngreso.Formulario;
 
     /// <summary>
     /// auth.lock llegó con «auth.session» 1.1.0 (puente 1.2): un cascarón 1.1 no lo tiene y el botón «Bloquear» no
@@ -145,8 +151,9 @@ public sealed class SesionDelContenido : IDisposable
         }
         catch (BridgeException excepcion)
         {
-            // AutenticacionCancelada (-32006), AutenticacionFallida (-32007) o AccionBloqueada (-32005): el mensaje
-            // del cascarón es para la persona.
+            // CapacidadNoDisponible (-32002, p. ej. usuario y clave en una app que no ingresa así), AccionBloqueada
+            // (-32005), AutenticacionCancelada (-32006) o AutenticacionFallida (-32007: credenciales rechazadas o
+            // demasiados intentos): el mensaje del cascarón es para la persona.
             Error = excepcion.Mensaje;
         }
         finally
