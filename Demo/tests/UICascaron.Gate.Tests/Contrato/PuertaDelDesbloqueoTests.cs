@@ -18,12 +18,12 @@ public class PuertaDelDesbloqueoTests
     /// <summary>Lo permitido con la app bloqueada, escrito a mano: si cambia la tabla, esta prueba obliga a decidir.</summary>
     private static readonly string[] PermitidosEsperados =
     [
-        "bridge.handshake", "bridge.ready", "device.info", "network.status",
+        "bridge.handshake", "bridge.ready", "device.info", "network.status", "outbox.status", "actions.policy",
         "auth.status", "auth.signIn", "auth.signInWithPassword", "auth.lock", "auth.enableUnlock", "auth.unlock", "auth.signOut"
     ];
 
     [Test]
-    [Description("Bloqueada: pasan auth.*, el saludo, el aviso de listo, device.info y network.status; todo lo demás, -32005")]
+    [Description("Bloqueada: pasan auth.*, el saludo, el aviso de listo, device.info, network.status, outbox.status y actions.policy; lo demás, -32005")]
     public void CadaMetodoDeLaTablaQuedaClasificado()
     {
         var permitidos = TablaDeMetodos.Metodos.Where(m => !PuertaDelDesbloqueo.Rechaza(m.Nombre, Bloqueada)).Select(m => m.Nombre);
@@ -33,8 +33,6 @@ public class PuertaDelDesbloqueoTests
     [TestCase("documents.get")]
     [TestCase("documents.list")]
     [TestCase("referencias.get")]
-    [TestCase("outbox.status")]
-    [TestCase("actions.policy")]
     [TestCase("acciones.ejecutar")]
     [TestCase("encuestas.enqueueRespuesta")]
     [Description("Las lecturas también se rechazan (ADR-0002 §2): con la app bloqueada el contenido no ve datos")]

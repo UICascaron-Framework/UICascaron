@@ -6,15 +6,17 @@ namespace UICascaron.Core.Auth;
 /// ADR-0002, pieza A — Lo que el despachador del puente deja pasar mientras la app está bloqueada, con cuenta o sin
 /// ella. Todo lo demás (lecturas incluidas) se rechaza con <see cref="CodigosDeError.AccionBloqueada"/> (-32005) y
 /// <see cref="Mensaje"/>. Pasan: los auth.* (para desbloquear, ver el estado o cerrar la sesión), el saludo y el aviso
-/// de listo del puente (el contenido tiene que poder arrancar para que el cascarón lo tape), y device.info y
-/// network.status, que no muestran datos de la app. Función pura; se prueba en Gate.Tests.
+/// de listo del puente (el contenido tiene que poder arrancar y confirmar «Listo» debajo de la pantalla de
+/// desbloqueo), device.info y network.status, y las lecturas del arranque del Kit que no traen datos de la persona:
+/// outbox.status (cuentas) y actions.policy (la política de acciones). Función pura; se prueba en Gate.Tests.
 /// </summary>
 public static class PuertaDelDesbloqueo
 {
     public const string Mensaje = "La app está bloqueada: desbloqueala con la seguridad del teléfono.";
 
     /// <summary>Los métodos permitidos con la app bloqueada, además de todo «auth.*».</summary>
-    public static IReadOnlyList<string> Permitidos { get; } = ["bridge.handshake", "bridge.ready", "device.info", "network.status"];
+    public static IReadOnlyList<string> Permitidos { get; } =
+        ["bridge.handshake", "bridge.ready", "device.info", "network.status", "outbox.status", "actions.policy"];
 
     public static bool PermiteConLaAppBloqueada(string metodo) =>
         metodo.StartsWith("auth.", StringComparison.Ordinal) || Permitidos.Contains(metodo, StringComparer.Ordinal);

@@ -25,7 +25,7 @@ namespace UICascaron.Shell.Bridge;
 ///   4. su capacidad está en el catálogo        → si no, CapacidadNoDisponible (-32002)
 ///   5. vienen los parámetros obligatorios      → si no, ParametrosInvalidos (-32602)
 ///   6. la app está bloqueada (ADR-0002, pieza A) → todo lo que no esté en PuertaDelDesbloqueo (auth.*, el saludo y el
-///      aviso de listo del puente, device.info, network.status), AccionBloqueada (-32005), lecturas incluidas
+///      aviso de listo del puente, device.info, network.status, outbox.status, actions.policy), AccionBloqueada (-32005)
 ///   7. si el método es una acción del negocio  → la guardia la evalúa; si no está permitida, AccionBloqueada (-32005)
 ///      (borrador §7: el cascarón evalúa; la interfaz sólo deshabilita el botón)
 ///

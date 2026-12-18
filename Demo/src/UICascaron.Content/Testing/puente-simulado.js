@@ -29,7 +29,8 @@
 //                                                   los modos y estados, sin oferta; auth.lock y auth.unlock valen también
 //                                                   sin cuenta. Un ?sesion=…-bloqueada implica sistema.
 //                          Mientras la sesión está bloqueada (con cuenta o sin ella), todo método que no sea auth.*,
-//                          bridge.handshake, bridge.ready, device.info o network.status contesta AccionBloqueada (-32005).
+//                          bridge.handshake, bridge.ready, device.info, network.status, outbox.status o actions.policy
+//                          contesta AccionBloqueada (-32005).
 //                          Sin cuenta, lo pendiente sigue saliendo con la app bloqueada (la reconexión vacía el outbox).
 //   ?sesionFalla=cancelar  auth.signIn y auth.unlock contestan AutenticacionCancelada (-32006)
 //   ?sinpuente=1           no define window.HybridWebView (el contenido abierto fuera del cascarón)
@@ -376,7 +377,7 @@
     const DESBLOQUEO = config.desbloqueo === 'sistema' || /(^|-)bloqueada$/.test(config.sesion) ? 'sistema' : 'ninguno';
     const DESBLOQUEO_LOCAL = DESBLOQUEO === 'sistema' ? 'activado' : 'noDisponible';
     // Mientras está bloqueada sólo pasan éstos (y auth.*): el saludo, el aviso de listo y lo que no muestra datos.
-    const PERMITIDOS_BLOQUEADA = ['bridge.handshake', 'bridge.ready', 'device.info', 'network.status'];
+    const PERMITIDOS_BLOQUEADA = ['bridge.handshake', 'bridge.ready', 'device.info', 'network.status', 'outbox.status', 'actions.policy'];
     const MENSAJE_BLOQUEADA = 'La app está bloqueada: desbloqueala con la seguridad del teléfono.';
     function sesionSimulada() {
         if (sesion) return sesion;

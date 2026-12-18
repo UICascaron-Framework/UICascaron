@@ -1,3 +1,4 @@
+using UICascaron.Core.Auth;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Update;
 using UICascaron.Shell.Actualizacion;
@@ -21,6 +22,7 @@ public partial class ContenidoPage : ContentPage
     private int _consultaLanzada;
     private int _marcaLeida;
     private int _cargaIniciada;
+    private int _listoRecibido;
 
     public ContenidoPage(ContenidoActivo contenido, ServidorDeContenido servidor, PuenteDelCascaron puente,
         EmisorDeEventos emisor, DespachadorDelPuente despachador, ConsultasDelCanal consultas, SincronizadorDelOutbox sincronizador,
@@ -65,6 +67,7 @@ public partial class ContenidoPage : ContentPage
 
     private void AlRecibirListo(VersionSemantica version)
     {
+        Volatile.Write(ref _listoRecibido, 1);
         LeerLaMarcaDelPrimerRender(version);
         LanzarConsulta("tras Listo");
     }
@@ -107,10 +110,31 @@ public partial class ContenidoPage : ContentPage
         DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - Bitacora.MsDesdeArranque();
 
     // P2 — El WebView empezó a cargar el contenido: recién ahora este arranque cuenta para el rollback por marca.
+    // ADR-0002, pieza A — Con la app bloqueada, el cascarón tapa el contenido y le rechaza los datos: si no llega a
+    // «Listo», no se le puede atribuir. La carga se anota recién al desbloquear, y sólo si para entonces no llegó
+    // «Listo». Un arranque que se cierra bloqueado no cuenta (antes, cada arranque o cierre bloqueado sumaba
+    // CargasSinListo y la semilla terminaba como fallida).
     private void AlIniciarLaCarga()
     {
         Volatile.Write(ref _cargaIniciada, 1);
         if (_contenido.Version is not { } version) return;
+        if (IPlatformApplication.Current?.Services.GetService<ISesionDelUsuario>() is { Actual.Estado: EstadoDeSesion.Bloqueada } sesion)
+        {
+            Bitacora.Log($"contenido: carga iniciada con la app bloqueada ({version}); cuenta al desbloquear si no llegó Listo");
+            void AlCambiarLaSesion(SesionInformada nueva)
+            {
+                if (nueva.Estado == EstadoDeSesion.Bloqueada) return;
+                sesion.Cambio -= AlCambiarLaSesion;
+                if (Volatile.Read(ref _listoRecibido) == 0) AnotarCargaIniciada(version);
+            }
+            sesion.Cambio += AlCambiarLaSesion;
+            return;
+        }
+        AnotarCargaIniciada(version);
+    }
+
+    private void AnotarCargaIniciada(VersionSemantica version)
+    {
         _ = Task.Run(async () =>
         {
             try
