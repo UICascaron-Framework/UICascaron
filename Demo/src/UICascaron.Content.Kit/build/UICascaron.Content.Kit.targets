@@ -19,4 +19,30 @@
       <_Parameter2>true</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
+
+  <!--
+    ADR-0003 — El estilo por defecto (el de la propuesta del PO, #699) viaja en tokens.css del paquete. Un producto lo
+    reemplaza sin tocar el framework: en su .csproj (o Directory.Build.props) pone
+
+      <UICascaronEstilo>estilo/tokens.json</UICascaronEstilo>        su tokens.json, parcial, con nombres del contrato
+
+    y antes de compilar este target genera wwwroot/css/estilo.css (UICascaronEstiloCss), que el index.html del producto
+    enlaza DESPUÉS de _content/UICascaron.Content.Kit/css/tokens.css: mismo origen, sin red, válido con
+    default-src 'self'. Si un par no llega a su piso de contraste, la compilación falla (UIC0002); con
+    UICascaronEstiloSoloAviso=true queda como advertencia. Requiere python3 (UICascaronPython). El archivo generado se
+    versiona en el producto, como tokens.css en el framework: el target lo reescribe sólo si cambió.
+  -->
+  <PropertyGroup>
+    <UICascaronPython Condition="'$(UICascaronPython)' == ''">python3</UICascaronPython>
+    <UICascaronEstiloCss Condition="'$(UICascaronEstiloCss)' == ''">$(MSBuildProjectDirectory)/wwwroot/css/estilo.css</UICascaronEstiloCss>
+    <!-- En el paquete, tokens.py y el tokens.json por defecto van en build/estilo/; en el repo, en scripts/ y estilo/. -->
+    <_UICascaronTokensPy>$(MSBuildThisFileDirectory)estilo/tokens.py</_UICascaronTokensPy>
+    <_UICascaronTokensPy Condition="!Exists('$(_UICascaronTokensPy)')">$(MSBuildThisFileDirectory)../../../scripts/tokens.py</_UICascaronTokensPy>
+    <_UICascaronSoloAviso Condition="'$(UICascaronEstiloSoloAviso)' == 'true'">--solo-aviso</_UICascaronSoloAviso>
+  </PropertyGroup>
+  <Target Name="UICascaronEstiloDelProducto" BeforeTargets="BeforeBuild" Condition="'$(UICascaronEstilo)' != ''">
+    <Error Condition="!Exists('$(UICascaronEstilo)')" Code="UIC0001" Text="UICascaronEstilo apunta a «$(UICascaronEstilo)», que no existe (ADR-0003)." />
+    <Exec Command="&quot;$(UICascaronPython)&quot; &quot;$(_UICascaronTokensPy)&quot; --estilo &quot;$(UICascaronEstilo)&quot; --css &quot;$(UICascaronEstiloCss)&quot; $(_UICascaronSoloAviso)"
+          EnvironmentVariables="PYTHONDONTWRITEBYTECODE=1" />
+  </Target>
 </Project>

@@ -116,6 +116,11 @@ import pathlib,re,sys
 def uno(t,a,b):
     assert t.count(a)==1, f'plantilla: «{a[:60]}» aparece {t.count(a)} veces'
     return t.replace(a,b)
+def sin_linea(t,marca):
+    # Saca el único renglón que empieza (sin la sangría) con «marca»: los enlaces llevan su ícono en el mismo renglón.
+    lineas=[l for l in t.splitlines(keepends=True) if l.lstrip().startswith(marca)]
+    assert len(lineas)==1, f'plantilla: «{marca[:60]}» aparece en {len(lineas)} renglones'
+    return t.replace(lineas[0],'')
 C=pathlib.Path(sys.argv[1]); p=C/'MiApp.Content.csproj'; t=p.read_text(encoding='utf-8')
 t=re.sub(r'\s*<!-- T1-7 — La parte del contenido que es del framework.*?-->', '', t, flags=re.S)
 t=t.replace('<ProjectReference Include="../UICascaron.Core/UICascaron.Core.csproj" />','')
@@ -129,8 +134,8 @@ assert 'UICascaron.Content.Kit/build' not in t, 'quedó el Import del .targets d
 t=t.replace('src/UICascaron.Content','src/NombreDeLaAppTalCual.Content')   # los comentarios con los comandos de publicación
 p.write_text(t,encoding='utf-8')
 m=C/'Layout/MainLayout.razor'; s=m.read_text(encoding='utf-8')
-s=uno(s,'        <NavLink class="fc-nav__enlace" href="formulario">Formulario</NavLink>\n','')
-s=uno(s,'        <NavLink class="fc-nav__enlace" href="actas">Actas</NavLink>\n','')
+s=sin_linea(s,'<NavLink class="fc-nav__enlace" href="formulario">')
+s=sin_linea(s,'<NavLink class="fc-nav__enlace" href="actas">')
 s=uno(s,'VarianteDeLaPoc.ConNovedades ? "fc-cabecera--novedades" : ""','""')
 m.write_text(s,encoding='utf-8')
 PY

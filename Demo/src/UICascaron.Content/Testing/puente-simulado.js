@@ -28,6 +28,7 @@
 //                          «envio.fotos: [id…]» y rechaza con -32602 un id que no esté sacado y un «fotos» al lado de
 //                          «envio» (sería un parámetro nuevo: cambio mayor del puente).
 //   ?red=0|1               conectividad que informa network.status
+//   ?rechazadas=N          cuántos envíos rechazados informa el outbox (por defecto 0): para ver «Rechazadas: N»
 //   ?estado=enLinea        estado combinado de red (folio 038): sinRed, redSinServidor, enLinea, enLineaMedida
 //   ?sesion=dispositivo    modo y estado de la sesión («auth.session» 2.1.0):
 //                            dispositivo         sin cuenta: abierta (con ?desbloqueo=sistema, «activado»)
@@ -67,7 +68,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.2.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '' },
+        { definicion: '1', puente: '2.2.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -150,13 +151,13 @@
                 for (const id of fotos) { fotosEnviadas.set(id, e.claveIdempotencia); fotosSacadas.delete(id); }
                 datos.outbox.push(e); guardar();
             }
-            emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: 0 });
+            emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: rechazadas() });
             // Como el cascarón, que despierta al sincronizador al encolar: con servidor y sesión, sale enseguida.
             const envio = politica().find(x => x.accion === 'formulario.enviar');
             if (!repetida && envio && !evaluar(envio).quedaPendiente) setTimeout(vaciarOutbox, 300);
             return { claveIdempotencia: e.claveIdempotencia, encolada: !repetida };
         },
-        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: 0 }),
+        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas() }),
 
         // --- Puente 2.2: la cámara («camera.capture» 1.0.0) ----------------------------------------------------
         'camera.capture': p => {
@@ -194,7 +195,7 @@
             return { evaluacion: evaluar(a) };
         },
         // «Enviar ahora»: la guardia (más abajo) ya la dejó pasar; «envía» todo lo pendiente.
-        'outbox.sendNow': () => ({ enviadas: vaciarOutbox(), pendientes: datos.outbox.length, rechazadas: 0 }),
+        'outbox.sendNow': () => ({ enviadas: vaciarOutbox(), pendientes: datos.outbox.length, rechazadas: rechazadas() }),
 
         // --- T1-6 (puente 1.4): acciones de la app y datos de referencia ------------------------------------
         // referencias.actualizar: el simulador inventa el conjunto (versión 1, bajado ahora). Con ?plan=vencido arranca
@@ -224,7 +225,7 @@
                 coleccion(p.coleccion)[p.id] = { coleccion: p.coleccion, id: p.id, versionDeForma: 1, version: 1, json: p.datos };
                 datos.outbox.push({ claveIdempotencia: clave, accion: p.accion, versionesDeReferencia: versiones });
                 guardar();
-                emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: 0 });
+                emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: rechazadas() });
                 if (!e.quedaPendiente) setTimeout(vaciarOutbox, 300);   // con servidor y sesión, sale enseguida
                 emitirAcciones();
                 return resultado(true, false);
@@ -320,6 +321,7 @@
     }
 
     // Estado combinado: el de ?estado=, o el que se deduce de ?red= (como el esqueleto del cascarón).
+    function rechazadas() { return Number(config.rechazadas) || 0; }
     function estadoDeRed() { return config.estado || (config.red === '1' ? 'enLinea' : 'sinRed'); }
     // TransicionesDeRed.MotivoDe (DISENO §2.1): el texto que el cascarón manda en «motivo».
     function motivoDeRed() {
@@ -395,7 +397,7 @@
         const salieron = datos.outbox.length;
         datos.outbox.length = 0;
         guardar();
-        if (salieron > 0) { emitir('outbox.changed', { pendientes: 0, rechazadas: 0 }); emitirAcciones(); }
+        if (salieron > 0) { emitir('outbox.changed', { pendientes: 0, rechazadas: rechazadas() }); emitirAcciones(); }
         return salieron;
     }
 

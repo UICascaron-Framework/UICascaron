@@ -5,15 +5,19 @@
 @*
     El chip de red de la línea de estado (data-testid «estado-red», el de A3). Con el puente 1.1 dice el estado
     combinado; con sólo «conectado» (puente 1.0) dice lo de A3. P12 — Sin «network.status» en el catálogo no se muestra.
+    Es una pieza general: nombra el estado y no promete nada (Knowledge-Blazor-WebAssembly §6.4); qué pasa con lo que se
+    registra lo dice el motivo de cada acción. No es región viva: el aviso de red (AvisoDeRed) ya anuncia el cambio.
 *@
 @if (Sesion.Conectado is bool conectado)
 {
     var estado = RedDelContenido.Estado ?? (conectado ? EstadoDeRed.EnLinea : EstadoDeRed.SinRed);
-    <span class="fc-chip @(estado is EstadoDeRed.EnLinea or EstadoDeRed.EnLineaMedida ? "fc-chip--ok" : "fc-chip--aviso")" data-testid="estado-red">
+    <span class="fc-chip @(estado is EstadoDeRed.EnLinea or EstadoDeRed.EnLineaMedida ? "fc-chip--ok" : "fc-chip--aviso")" data-testid="estado-red"
+          data-estado="@System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(estado.ToString())">
+        <span class="fc-chip__punto" aria-hidden="true"></span>
         @(estado switch
         {
-            EstadoDeRed.SinRed => "Sin red: se guarda y se envía después",
-            EstadoDeRed.RedSinServidor => "Sin acceso al servidor: se guarda y se envía después",
+            EstadoDeRed.SinRed => "Sin conexión",
+            EstadoDeRed.RedSinServidor => "Sin acceso al servidor",
             EstadoDeRed.EnLineaMedida => "En línea (datos móviles)",
             _ => "En línea"
         })

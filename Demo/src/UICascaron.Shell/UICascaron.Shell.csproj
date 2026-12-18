@@ -118,6 +118,8 @@
 
   <!-- ADR-0002 — FcIngreso, FcApiUrl y FcDesbloqueo (después de FcReceptorUrl, el valor por defecto de FcApiUrl). -->
   <Import Project="IngresoDelCascaron.targets" />
+  <!-- ADR-0003 — El estilo del producto, si lo trae (UICascaronEstilo); si no, el del framework. -->
+  <Import Project="Estilo/EstiloDelCascaron.targets" />
 
   <!-- ADR-0002 §5 — La copia de seguridad según FcDesbloqueo (los valores salen de IngresoDelCascaron.targets). -->
   <PropertyGroup>

@@ -1,7 +1,10 @@
 /* Estilos del contenido. Los valores salen de los tokens de UICascaron: _content/UICascaron.Content.Kit/css/tokens.css,
    que trae el paquete y se enlaza antes que esta hoja en index.html. Acá van sólo los nombres locales, cada uno
    apuntando a un token: ningún color literal (guía de estilo de UICascaron). Todo va en archivos: la CSP no permite
-   estilos en línea (P3). */
+   estilos en línea (P3).
+   El marco sigue el diseño móvil de la propuesta del PO (#699): una barra superior, la página y la navegación abajo;
+   cortes de ancho de móvil hacia arriba (min-width 600 y 840 px). La letra y los rellenos van en rem, para que
+   crezcan con la letra del teléfono; lo que lleva texto tiene alto mínimo, nunca alto fijo. */
 
 :root {
     --color-fondo: var(--surface);
@@ -32,18 +35,22 @@
     --e-3: var(--space-3);
     --e-4: var(--space-4);
     --e-5: var(--space-5);
-    --radio: var(--radius-sm);
+    --e-6: var(--space-6);
+    --radio: var(--radius-sm);        /* controles */
+    --radio-tarjeta: var(--radius);   /* tarjetas */
 
-    /* La letra, siempre por token. 14, 16 y 20 px no tienen token: quedan escritos hasta decidir la escala de letra
-       (guía de estilo §6.6); cambiarlos ahora movería la vista. */
+    /* La letra, siempre por token; donde la escala no tiene el tamaño, rem (1rem = la letra base del teléfono). */
     --letra-mini: var(--text-xs);
     --letra-chica: var(--text-sm);
     --letra: var(--text);
     --letra-grande: var(--text-lg);
     --letra-titulo: var(--text-xl);
+    --letra-14: 0.875rem;
+    --letra-16: 1rem;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
     margin: 0;
@@ -54,50 +61,169 @@ html, body {
     line-height: 1.45;
 }
 
-h1 { font-size: 20px; font-weight: 600; margin: 0 0 var(--e-4); }
-h2 { font-size: 16px; font-weight: 600; margin: 0 0 var(--e-3); display: flex; align-items: center; gap: var(--e-2); }
+/* Foco visible en todo (WCAG 2.2: 2.4.7): 2 px de la marca, separado del borde. Ninguna regla lo apaga sin poner otro
+   equivalente en su lugar. */
+:focus-visible { outline: 2px solid var(--color-marca); outline-offset: 2px; }
+
+h1 { font-size: var(--letra-titulo); font-weight: 700; margin: 0 0 var(--e-4); line-height: 1.25; }
+h2 { font-size: var(--letra-16); font-weight: 600; margin: 0 0 var(--e-3); display: flex; align-items: center; gap: var(--e-2); }
 
 /* --- Marco ---------------------------------------------------------------------------------------- */
 
-.fc-cabecera {
-    background: var(--color-marca);
-    color: var(--on-color);
-    padding: var(--e-3) var(--e-4) 0;
-}
-.fc-cabecera--novedades { background: var(--color-novedades); }
-.fc-cabecera__marca { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e-2); }
-.fc-cabecera__titulo { font-weight: 600; font-size: var(--letra-grande); }
-.fc-cabecera__version { font-family: var(--fuente-mono); font-size: var(--letra-mini); opacity: .9; }
-
-/* Con el texto agrandado, las pestañas se desplazan: ninguna queda cortada y fuera de alcance. */
-.fc-nav { display: flex; gap: var(--e-1); margin-top: var(--e-2); overflow-x: auto; }
-.fc-nav__enlace { flex: none; }
-.fc-nav__enlace {
-    color: var(--on-color);
-    text-decoration: none;
-    padding: var(--e-2) var(--e-3);
-    border-radius: var(--radio) var(--radio) 0 0;
-    opacity: .85;
-    display: inline-flex; align-items: center; min-height: var(--tap-min);
-}
-.fc-nav__enlace.active { background: var(--color-fondo-3); color: var(--color-texto); opacity: 1; font-weight: 600; }
-
-/* El marco es una columna del alto exacto de la pantalla: cabecera y línea de estado son piezas fijas del flex y el
-   desplazamiento ocurre DENTRO de .fc-principal. Así la línea de estado ocupa siempre su altura real —uno, dos o más
-   renglones con letra grande— y nunca queda nada debajo de ella (p. ej. «Desbloquear»): ni fixed ni sticky. */
+/* El marco es una grilla del alto exacto de la pantalla: barra, detalle de envíos y navegación son piezas fijas y el
+   desplazamiento ocurre DENTRO de .fc-principal. Así cada pieza ocupa su altura real —uno, dos o más renglones con
+   letra grande— y nunca queda nada tapado debajo de otra: ni fixed ni sticky. En el teléfono la navegación va abajo;
+   desde 600 px es un riel a la izquierda. */
 html, body { height: 100%; overflow: hidden; }
-#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
-.fc-cabecera { flex: none; }
+#app {
+    display: grid; height: 100vh; height: 100dvh; overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "cabecera" "envios" "principal" "nav";
+}
+.fc-cabecera { grid-area: cabecera; }
+.fc-envios { grid-area: envios; }
+.fc-principal { grid-area: principal; }
+.fc-nav { grid-area: nav; }
+
+/* Barra superior: emblema, nombre y versión, estado y menú. Alto mínimo, nunca fijo: con letra grande baja a otro
+   renglón. En el teléfono el estado va en su propio renglón, debajo del nombre; el menú queda arriba a la derecha. */
+.fc-cabecera {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-2);
+    min-height: var(--topbar-h);
+    padding: calc(var(--e-1) + env(safe-area-inset-top, 0px)) var(--e-1) var(--e-1) var(--e-3);
+    background: var(--color-fondo); color: var(--color-texto); border-bottom: 1px solid var(--color-borde);
+}
+.fc-cabecera__emblema {
+    flex: none; width: 36px; height: 36px; border-radius: var(--radio); display: grid; place-items: center;
+    background: linear-gradient(180deg, var(--color-marca), var(--color-marca-oscuro)); color: var(--on-color);
+    box-shadow: var(--shadow-sm);
+}
+.fc-cabecera__emblema svg { width: 20px; height: 20px; }
+.fc-cabecera__marca { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.fc-cabecera__titulo { font-weight: 700; font-size: var(--letra-16); line-height: 1.25; overflow-wrap: anywhere; }
+.fc-cabecera__version { font-family: var(--fuente-mono); font-size: var(--letra-mini); color: var(--color-texto-2); overflow-wrap: anywhere; }
+/* v2 de la demo: la barra toma otro color, a la vista. Es la prueba visible de que llegó la actualización. */
+.fc-cabecera--novedades { background: var(--color-novedades); color: var(--on-color); border-bottom-color: var(--color-novedades); }
+.fc-cabecera--novedades .fc-cabecera__version { color: var(--on-color); }
+.fc-cabecera--novedades :focus-visible { outline-color: var(--on-color); }
+
+/* Estado: chip de red y cuenta de lo pendiente (neutra) en un botón que abre el detalle; lo rechazado, en rojo y a la
+   vista. El contenedor tiene alto propio: se ve aunque todavía no haya chip. */
+.fc-estado { order: 2; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-2); min-height: var(--tap-min); }
+.fc-estado__boton {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--e-1);
+    min-height: var(--tap-min); padding: var(--e-1); margin-left: calc(-1 * var(--e-1));
+    font: inherit; color: inherit; background: transparent; border: 0; border-radius: var(--radio); cursor: pointer; text-align: left;
+}
+.fc-estado__flecha { display: inline-grid; }
+/* Sin transición: el giro a medias se veía como un chevrón roto (y así quedaba en las capturas). */
+.fc-estado__flecha svg { width: 18px; height: 18px; }
+.fc-estado__boton[aria-expanded="true"] .fc-estado__flecha svg { transform: rotate(180deg); }
+
+/* Menú ⋮: lleva a Inicio (versiones y la barra de sesión). Se abre sobre la página, sin moverla. */
+.fc-menu { order: 1; flex: none; position: relative; }
+.fc-menu__boton {
+    list-style: none; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center;
+    border-radius: var(--radius-pill); cursor: pointer; color: inherit;
+}
+.fc-menu__boton::-webkit-details-marker { display: none; }
+.fc-menu__boton svg { width: 22px; height: 22px; }
+.fc-menu[open] > .fc-menu__boton { background: var(--color-marca-tinte); color: var(--color-marca-oscuro); }
+.fc-menu__panel {
+    position: absolute; right: 0; top: calc(100% + var(--e-1)); z-index: 20;
+    display: flex; flex-direction: column; min-width: 15rem; max-width: calc(100vw - 2 * var(--e-3)); padding: var(--e-1) 0;
+    background: var(--color-fondo); color: var(--color-texto);
+    border: 1px solid var(--color-borde); border-radius: var(--radio); box-shadow: var(--shadow);
+}
+.fc-menu__opcion {
+    display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--tap-min);
+    padding: var(--e-2) var(--e-4); color: var(--color-texto); text-decoration: none; font-weight: 600;
+}
+.fc-menu__opcion:hover { background: var(--color-fondo-2); }
+.fc-menu__opcion:focus-visible { outline-offset: -2px; }
+.fc-menu__detalle { font-size: var(--letra-mini); font-weight: 400; color: var(--color-texto-2); }
+
+/* Detalle de envíos: debajo de la barra, del color de la página siempre (también en la v2). */
+.fc-envios {
+    display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--e-2) var(--e-3);
+    padding: var(--e-2) var(--e-4); background: var(--color-fondo); border-bottom: 1px solid var(--color-borde);
+}
+.fc-envios > .fc-nota { margin: 0; align-self: center; }
+.fc-envios__rechazadas { color: var(--color-error); }
+
+/* La página. El relleno de abajo deja aire entre la última fila de acciones y la navegación. */
 .fc-principal {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    width: 100%; padding: var(--e-4) max(var(--e-4), calc((100% - 760px) / 2 + var(--e-4)));
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    width: 100%; padding: var(--e-4) var(--e-4) var(--e-5);
 }
 
-.fc-estado {
-    flex: none;
-    display: flex; flex-wrap: wrap; gap: var(--e-2);
-    padding: var(--e-2) var(--e-4) calc(var(--e-2) + env(safe-area-inset-bottom, 0px));
+/* Navegación inferior: tres destinos con ícono y texto. La activa se marca por el color Y por la forma (pastilla con
+   borde de la marca y etiqueta en negrita): la pastilla sola no llega a 3:1 (WCAG 2.2 1.4.11 y 1.4.1). */
+.fc-nav {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    min-height: var(--bottomnav-h);
+    padding: var(--e-1) var(--e-1) calc(var(--e-1) + env(safe-area-inset-bottom, 0px));
     background: var(--color-fondo); border-top: 1px solid var(--color-borde);
+}
+.fc-nav__enlace {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-1);
+    min-height: var(--tap-min); padding: var(--e-1); border-radius: var(--radio);
+    color: var(--color-texto-2); text-decoration: none; text-align: center;
+    font-size: var(--letra-mini); font-weight: 500; overflow-wrap: anywhere;
+}
+.fc-nav__icono { display: grid; place-items: center; width: 3.5rem; min-height: 2rem; border-radius: var(--radius-pill); }
+.fc-nav__icono svg { width: 22px; height: 22px; }
+.fc-nav__enlace.active { color: var(--color-texto); font-weight: 700; }
+.fc-nav__enlace.active .fc-nav__icono {
+    background: var(--color-marca-tinte); color: var(--color-marca); box-shadow: inset 0 0 0 2px var(--color-marca);
+}
+
+/* Con el teclado en pantalla abierto (js/teclado.js) las pestañas de abajo se ocultan: lugar para el campo y las
+   acciones. Las acciones siguen en el flujo de la página, nunca fijas. */
+html[data-teclado="abierto"] .fc-nav { display: none; }
+
+/* Puerta de ingreso o desbloqueo (la tarjeta de PuertaDeSesion): sin navegación ni menú, que no llevan a nada hasta
+   entrar; el chip de conexión y la versión van abajo, como en la propuesta. */
+#app:has(.fc-puerta__tarjeta) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: "principal" "cabecera" "envios";
+}
+#app:has(.fc-puerta__tarjeta) .fc-nav,
+#app:has(.fc-puerta__tarjeta) .fc-menu,
+#app:has(.fc-puerta__tarjeta) .fc-cabecera__emblema,
+#app:has(.fc-puerta__tarjeta) .fc-cabecera__titulo { display: none; }
+#app:has(.fc-puerta__tarjeta) .fc-cabecera {
+    flex-direction: column; justify-content: center; text-align: center; gap: var(--e-1);
+    padding: var(--e-2) var(--e-4) calc(var(--e-3) + env(safe-area-inset-bottom, 0px));
+    background: transparent; border-bottom: 0;
+}
+#app:has(.fc-puerta__tarjeta) .fc-cabecera--novedades { background: var(--color-novedades); }
+#app:has(.fc-puerta__tarjeta) .fc-estado { order: 0; flex: none; justify-content: center; }
+#app:has(.fc-puerta__tarjeta) .fc-cabecera__marca { order: 1; flex: none; align-items: center; }
+
+/* Tablet o teléfono horizontal ancho: riel a la izquierda y contenido de hasta 640 px. */
+@media (min-width: 600px) {
+    #app {
+        grid-template-columns: var(--rail-w) minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-areas: "cabecera cabecera" "envios envios" "nav principal";
+    }
+    .fc-estado { order: 0; flex: 0 1 auto; }
+    .fc-principal { padding: var(--e-5) max(var(--e-5), calc((100% - 640px) / 2)); }
+    .fc-nav {
+        grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: max-content; align-content: start; gap: var(--e-3);
+        min-height: 0; overflow-y: auto;
+        padding: var(--e-4) var(--e-1) calc(var(--e-4) + env(safe-area-inset-bottom, 0px));
+        border-top: 0; border-right: 1px solid var(--color-borde);
+    }
+    /* El riel no tapa el teclado: queda. */
+    html[data-teclado="abierto"] .fc-nav { display: grid; }
+}
+@media (min-width: 840px) {
+    #app { grid-template-columns: calc(var(--rail-w) + var(--e-4)) minmax(0, 1fr); }
+    .fc-principal { padding-inline: max(var(--e-5), calc((100% - 840px) / 2)); }
 }
 
 /* --- Piezas --------------------------------------------------------------------------------------- */
@@ -105,7 +231,8 @@ html, body { height: 100%; overflow: hidden; }
 .fc-tarjeta {
     background: var(--color-fondo);
     border: 1px solid var(--color-borde);
-    border-radius: var(--radio);
+    border-radius: var(--radio-tarjeta);
+    box-shadow: var(--shadow-sm);
     padding: var(--e-4);
     margin-bottom: var(--e-4);
 }
@@ -117,18 +244,23 @@ html, body { height: 100%; overflow: hidden; }
 .fc-banda--info { background: var(--color-info-fondo); color: var(--color-info); }
 
 .fc-chip {
-    display: inline-block; padding: 2px var(--e-2);
-    border-radius: 999px; background: var(--color-fondo-2); color: var(--color-texto-2);
-    font-size: var(--letra-mini); font-weight: 600;
-    align-self: center;   /* en el pie, una pieza de dos líneas no estira las demás */
+    display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.625rem;
+    border-radius: var(--radius-pill); background: var(--color-fondo-2); color: var(--color-texto-2);
+    font-size: var(--letra-chica); font-weight: 600; line-height: 1.3;
+    align-self: center;   /* en una fila, una pieza de dos líneas no estira las demás */
 }
 .fc-chip--ok { background: var(--color-exito-fondo); color: var(--color-exito); }
 .fc-chip--aviso { background: var(--color-aviso-fondo); color: var(--color-aviso); }
 .fc-chip--error { background: var(--color-error-fondo); color: var(--color-error); }
+/* La cuenta de lo pendiente: tener algo por enviar es lo normal sin conexión; el rojo queda para lo rechazado. */
+.fc-chip--neutro { background: var(--secundario-tint); color: var(--secundario-deep); }
+/* El punto acompaña al texto, que es la información: el estado nunca se dice sólo con el color. */
+.fc-chip__punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 
-.fc-kv { display: grid; grid-template-columns: max-content 1fr; gap: var(--e-2) var(--e-4); margin: 0; }
-.fc-kv dt { color: var(--color-texto-2); }
-.fc-kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+/* Clave arriba y valor abajo: un valor largo (una versión con su commit) no se parte al lado de la clave. */
+.fc-kv { margin: 0; }
+.fc-kv dt { padding-top: var(--e-2); border-top: 1px solid var(--color-borde); color: var(--color-texto-2); font-size: var(--letra-chica); }
+.fc-kv dd { margin: 2px 0 0; padding-bottom: var(--e-2); overflow-wrap: anywhere; min-width: 0; }
 /* Un identificador abreviado no se parte: la elipsis queda pegada a lo que abrevia. */
 .fc-kv dd.fc-mono { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -153,14 +285,20 @@ html, body { height: 100%; overflow: hidden; }
 .fc-campo__mensaje { color: var(--color-error); font-size: var(--letra-chica); font-weight: 600; }
 .fc-campo--error .fc-input { border-color: var(--color-error); }
 
+/* Campos a todo el ancho, con el borde de un control (line-strong, 3:1: WCAG 2.2 1.4.11). Con foco, el contorno
+   global de 2 px y el borde de la marca. */
 .fc-input {
-    font: inherit; padding: var(--e-2) var(--e-3);
+    font: inherit; font-size: var(--letra-16); padding: var(--e-2) var(--e-3);
     border: 1px solid var(--color-borde-control); border-radius: var(--radio);
     background: var(--color-fondo); color: var(--color-texto); width: 100%;
     min-height: var(--tap-min);
 }
-.fc-input:focus-visible { outline: none; border-color: var(--color-marca); box-shadow: 0 0 0 1px var(--color-marca), 0 0 0 4px var(--color-marca-tinte); }
-.fc-input--corto { max-width: 12em; }
+.fc-input:focus-visible { border-color: var(--color-marca); }
+/* En el teléfono (menos de 600 px) todos los campos van a todo el ancho, también los cortos (edad, medida); desde
+   600 px el campo corto vuelve a su ancho acotado. */
+@media (min-width: 600px) {
+    .fc-input--corto { max-width: 12em; }
+}
 
 .fc-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--e-2); }
 .fc-opcion { display: flex; align-items: center; gap: var(--e-2); min-height: var(--tap-min); }
@@ -174,19 +312,21 @@ html, body { height: 100%; overflow: hidden; }
 .fc-foto__miniatura { width: 72px; height: 72px; object-fit: cover; border-radius: var(--radio); border: 1px solid var(--color-borde); background: var(--color-fondo); }
 
 /* Una fila de botones: el espacio entre botones es un borde transparente de cada botón, con el fondo recortado al
-   relleno. Se ve el espacio, pero el toque cae en el botón más cercano (guía de estilo §4; .btn-row de la maqueta). */
-.fc-acciones { display: flex; justify-content: flex-end; align-items: flex-start; gap: 0; flex-wrap: wrap; margin: calc(-1 * var(--e-1)); }
+   relleno. Se ve el espacio, pero el toque cae en el botón más cercano (guía de estilo §4; .btn-row de la maqueta).
+   De móvil hacia arriba: en el teléfono, columna con el orden del documento («Atrás · Registrar»), la primaria abajo,
+   cerca del pulgar, y ninguna arriba a la derecha de la otra; desde 600 px, fila alineada a la derecha. */
+.fc-acciones { display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: calc(-1 * var(--e-1)); }
+.fc-acciones > .fc-accion { display: flex; }
 .fc-acciones > .fc-boton, .fc-acciones > .fc-accion > .fc-boton {
+    width: 100%;
     border: var(--e-1) solid transparent; background-clip: padding-box;
     min-height: calc(var(--tap-min) + 2 * var(--e-1)); border-radius: calc(var(--radio) + var(--e-1));
 }
 .fc-acciones > .fc-accion > .fc-accion__motivo { padding: 0 var(--e-1); }
-/* En un teléfono, la fila pasa a columna con el orden del documento («Atrás · Registrar»): la primaria queda abajo,
-   cerca del pulgar, y ninguna queda arriba a la derecha de la otra. */
-@media (max-width: 600px) {
-    .fc-acciones { flex-direction: column; align-items: stretch; }
-    .fc-acciones > .fc-accion { display: flex; }
-    .fc-acciones > .fc-boton, .fc-acciones > .fc-accion > .fc-boton { width: 100%; }
+@media (min-width: 600px) {
+    .fc-acciones { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; }
+    .fc-acciones > .fc-accion { display: inline-flex; }
+    .fc-acciones > .fc-boton, .fc-acciones > .fc-accion > .fc-boton { width: auto; }
 }
 
 .fc-boton {
@@ -196,16 +336,18 @@ html, body { height: 100%; overflow: hidden; }
     min-height: var(--tap-min);   /* toque de 48 px como mínimo (guía de estilo, «Reglas») */
 }
 .fc-boton--secundario { background: var(--color-marca-tinte); color: var(--color-marca-oscuro); border-color: var(--color-marca-tinte); }
-/* Bloqueado: un par de tokens medido (--muted sobre --bg), sin opacidad, como la maqueta. */
+/* Bloqueado: un par de tokens medido (--muted sobre --bg), sin opacidad ni borde, como la maqueta. Un solo estilo para
+   todos (primario, secundario, de fila, dentro o fuera de .fc-acciones): con el borde de control parecía un secundario
+   activo. El borde queda transparente (en .fc-acciones ya es el espacio entre botones). */
 .fc-boton:disabled, .fc-boton[aria-disabled="true"] {
-    opacity: 1; background: var(--color-fondo-2); color: var(--color-texto-2); border-color: var(--color-borde-control); cursor: default;
+    opacity: 1; background: var(--color-fondo-2); color: var(--color-texto-2); border-color: transparent; cursor: default;
 }
-.fc-boton--fila { padding: 2px var(--e-2); font-size: var(--letra-chica); background: var(--color-fondo); color: var(--color-marca); }
+.fc-boton--fila { padding: 0.125rem var(--e-2); font-size: var(--letra-chica); background: var(--color-fondo); color: var(--color-marca); }
 .fc-boton--peligro { border-color: var(--color-error); color: var(--color-error); }
 
 .fc-pasos { display: flex; gap: var(--e-2); margin-bottom: var(--e-3); }
 .fc-pasos__marca {
-    width: 28px; height: 28px; border-radius: 50%;
+    min-width: 1.75rem; min-height: 1.75rem; border-radius: var(--radius-pill);
     display: inline-flex; align-items: center; justify-content: center;
     background: var(--color-fondo-2); color: var(--color-texto-2); font-weight: 600;
 }
@@ -232,16 +374,16 @@ html, body { height: 100%; overflow: hidden; }
 /* --- Red (folio 038): aviso permanente y motivo de las acciones ------------------------------------ */
 
 /* Fijo arriba mientras dure: no es un toast (DISENO §2.6). Sin red y sin servidor, color de aviso (guía de estilo §3). */
-/* En el flujo, al principio del área que se desplaza: no tapa la tarjeta (antes sticky arriba). */
+/* En el flujo, al principio del área que se desplaza: no tapa la tarjeta (antes sticky arriba). La región viva que lo
+   contiene está desde el arranque, vacía y sin alto propio. */
+.fc-aviso-red-region { display: block; }
 .fc-aviso-red {
     display: flex; flex-direction: column; gap: 2px;
     padding: var(--e-2) var(--e-3); margin: 0 0 var(--e-3);
-    border-radius: var(--radio); font-size: 14px;
+    border-radius: var(--radio); font-size: var(--letra-14);
 }
 .fc-aviso-red--sin-red { background: var(--color-aviso-fondo); color: var(--color-aviso); border: 1px solid var(--color-aviso); }
 .fc-aviso-red--sin-servidor { background: var(--color-aviso-fondo); color: var(--color-aviso); border: 1px solid var(--color-aviso); }
-/* En línea: una línea discreta, para que se note que volvió sin ocupar la pantalla. */
-.fc-aviso-red--en-linea { background: transparent; color: var(--color-exito); padding: 0 var(--e-1); font-size: var(--letra-mini); }
 .fc-aviso-red__motivo { font-size: var(--letra-chica); }
 
 .fc-accion { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -256,7 +398,7 @@ html, body { height: 100%; overflow: hidden; }
     padding: var(--e-4); margin: 0 0 var(--e-4);
     background: var(--color-fondo-2); border-radius: var(--radio);
 }
-.fc-puerta__titulo { font-size: 20px; margin: 0; }
+.fc-puerta__titulo { font-size: var(--letra-titulo); margin: 0; }
 .fc-puerta p { margin: 0; }
 
 /* Usuario y «Cerrar sesión»: una línea discreta arriba de la página. */
@@ -271,58 +413,61 @@ html, body { height: 100%; overflow: hidden; }
 .fc-banda--aviso { background: var(--color-aviso-fondo); color: var(--color-aviso); }
 .fc-acciones--inicio { justify-content: flex-start; }
 
-/* --- Login rediseñado (jurado UX «institucional sobrio»): tarjeta, campos con ícono, ojito, botón bloque ---- */
+/* --- Ingreso (propuesta del PO, 01-ingreso): emblema con el nombre arriba, tarjeta, campos con ícono, ojito y
+   «Ingresar» a todo el ancho. El chip de conexión y la versión, abajo (ver «Puerta» en el marco). ------------------ */
 :root {
     --color-borde-fuerte: var(--line-strong);   /* 3,2:1 sobre blanco: el 3:1 de 1.4.11 (el hover pasa a --muted) */
-    --radio-tarjeta: var(--radius); --alto-control: var(--tap-min); --e-6: 32px;
+    --alto-control: var(--control-h);
 }
-.fc-puerta:has(> .fc-puerta__tarjeta) { align-items: stretch; background: var(--color-fondo-3); padding: var(--e-2) 0 var(--e-4); margin: 0; }
+.fc-puerta:has(> .fc-puerta__tarjeta) { align-items: stretch; background: var(--color-fondo-3); padding: var(--e-4) 0; margin: 0; }
 .fc-puerta__tarjeta {
     width: 100%; max-width: 420px; margin: 0 auto; box-sizing: border-box;
     padding: var(--e-5) var(--e-4); border: 1px solid var(--color-borde); border-radius: var(--radio-tarjeta);
-    background: var(--color-fondo); box-shadow: var(--shadow-sm), var(--shadow);
+    background: var(--color-fondo); box-shadow: var(--shadow-sm);
     display: flex; flex-direction: column; gap: var(--e-4);
 }
 .fc-puerta__encabezado { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--e-1); }
 .fc-puerta__emblema {
-    width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--color-marca-tinte); color: var(--color-marca); margin-bottom: var(--e-2);
+    width: 64px; height: 64px; border-radius: var(--radio-tarjeta); display: grid; place-items: center;
+    background: linear-gradient(180deg, var(--color-marca), var(--color-marca-oscuro)); color: var(--on-color);
+    box-shadow: var(--shadow); margin-bottom: var(--e-2);
 }
-.fc-puerta__emblema svg { width: 28px; height: 28px; }
-.fc-puerta .fc-puerta__app { margin: 0; font-size: var(--letra-chica); font-weight: 600; letter-spacing: .02em; color: var(--color-texto-2); }
-.fc-puerta__tarjeta .fc-puerta__titulo { margin: 0; font-size: var(--letra-titulo); line-height: 1.25; font-weight: 600; color: var(--color-texto); }
-.fc-puerta .fc-puerta__subtitulo { margin: 0; font-size: 14px; color: var(--color-texto-2); }
+.fc-puerta__emblema svg { width: 30px; height: 30px; }
+.fc-puerta .fc-puerta__app { margin: 0 0 var(--e-2); font-size: var(--letra-titulo); font-weight: 700; line-height: 1.25; color: var(--color-texto); }
+.fc-puerta__tarjeta .fc-puerta__titulo { margin: 0; font-size: var(--text-2xl); line-height: 1.25; font-weight: 700; color: var(--color-texto); }
+.fc-puerta .fc-puerta__subtitulo { margin: 0; font-size: var(--letra); color: var(--color-texto-2); }
 .fc-puerta .fc-puerta__leyenda {
     display: flex; gap: var(--e-3); align-items: flex-start; margin: 0; padding: var(--e-3);
-    background: var(--color-marca-tinte); color: var(--color-marca-oscuro); border-radius: var(--radio); font-size: 14px;
+    background: var(--color-marca-tinte); color: var(--color-marca-oscuro); border-radius: var(--radio); font-size: var(--letra-14);
 }
 .fc-puerta__leyenda-icono { flex: none; width: 22px; height: 22px; color: var(--color-marca); }
 .fc-puerta__leyenda-icono svg { width: 22px; height: 22px; }
 
 .fc-puerta__formulario { display: flex; flex-direction: column; gap: var(--e-4); width: 100%; }
-.fc-puerta__formulario .fc-campo { display: flex; flex-direction: column; gap: 6px; margin: 0; }
-.fc-puerta__formulario .fc-campo__etiqueta { font-size: 14px; font-weight: 600; color: var(--color-texto); }
+.fc-puerta__formulario .fc-campo { display: flex; flex-direction: column; gap: 0.375rem; margin: 0; }
+.fc-puerta__formulario .fc-campo__etiqueta { font-size: var(--letra-14); font-weight: 600; color: var(--color-texto); }
 .fc-campo__envoltura { position: relative; display: flex; align-items: center; }
 .fc-campo__icono { position: absolute; left: 12px; width: 20px; height: 20px; display: grid; place-items: center; color: var(--color-texto-2); pointer-events: none; }
 .fc-campo__icono svg { width: 20px; height: 20px; }
 .fc-puerta__formulario .fc-input {
     width: 100%; min-height: var(--alto-control); box-sizing: border-box;
-    padding: 12px 14px; font: 16px/1.4 var(--fuente); color: var(--color-texto); background: var(--color-fondo);
+    padding: 0.75rem 0.875rem; font: var(--letra-16)/1.4 var(--fuente); color: var(--color-texto); background: var(--color-fondo);
     border: 1px solid var(--color-borde-fuerte); border-radius: var(--radio); transition: border-color .15s, box-shadow .15s;
 }
 .fc-puerta__formulario .fc-input--con-icono { padding-left: 44px; }
 .fc-puerta__formulario .fc-input--con-accion { padding-right: 52px; }
 .fc-puerta__formulario .fc-input[type="text"].fc-input--con-accion { font-family: var(--fuente-mono); }
 .fc-puerta__formulario .fc-input:hover { border-color: var(--color-texto-2); }
-.fc-puerta__formulario .fc-input:focus { outline: none; border-color: var(--color-marca); box-shadow: 0 0 0 1px var(--color-marca); }
-.fc-puerta__formulario .fc-input:focus-visible { box-shadow: 0 0 0 1px var(--color-marca), 0 0 0 4px var(--primario-tint); }
+/* Con foco: el contorno global de 2 px (:focus-visible) más el borde de la marca. El campo de la clave lleva además
+   el ojito adentro: el contorno, fuera del borde, rodea a los dos. */
+.fc-puerta__formulario .fc-input:focus { border-color: var(--color-marca); box-shadow: 0 0 0 1px var(--color-marca); }
 .fc-puerta__formulario .fc-input[readonly] { background: var(--color-fondo-3); }
 .fc-puerta__formulario .fc-campo--error .fc-input { border-color: var(--color-error); box-shadow: 0 0 0 1px var(--color-error); }
 .fc-puerta__formulario .fc-campo--error .fc-campo__icono { color: var(--color-error); }
-.fc-puerta__formulario .fc-campo__mensaje { margin: 0; font-size: 14px; font-weight: 400; color: var(--color-error); }
+.fc-puerta__formulario .fc-campo__mensaje { margin: 0; font-size: var(--letra-14); font-weight: 400; color: var(--color-error); }
 
 .fc-campo__ojo {
-    position: absolute; right: 0; top: 0; width: 48px; height: 48px; display: grid; place-items: center; padding: 0;
+    position: absolute; right: 0; top: 0; bottom: 0; width: 48px; min-height: 48px; display: grid; place-items: center; padding: 0;
     background: transparent; border: 0; border-radius: 0 var(--radio) var(--radio) 0; color: var(--color-texto-2); cursor: pointer;
 }
 .fc-campo__ojo-icono { display: grid; }
@@ -334,12 +479,11 @@ html, body { height: 100%; overflow: hidden; }
 .fc-puerta__formulario .fc-accion, .fc-puerta__tarjeta > .fc-accion { display: flex; align-items: stretch; width: 100%; }
 .fc-boton--bloque {
     width: 100%; min-height: var(--alto-control); display: inline-flex; align-items: center; justify-content: center;
-    gap: var(--e-2); font: 600 16px/1 var(--fuente); border-radius: var(--radio); margin-top: var(--e-1);
+    gap: var(--e-2); font: 600 var(--letra-16)/1.25 var(--fuente); border-radius: var(--radio); margin-top: var(--e-1);
 }
 .fc-boton--bloque:hover:not(:disabled) { background: var(--primario-deep); }
 .fc-boton--bloque:active { background: var(--color-marca-oscuro); }
 .fc-boton--bloque[aria-busy="true"] { opacity: 1; background: var(--color-marca-oscuro); border-color: var(--color-marca-oscuro); color: var(--on-color); cursor: progress; }
-.fc-boton:focus-visible { outline: 2px solid var(--color-marca); outline-offset: 2px; }
 .fc-boton__icono { display: inline-grid; }
 .fc-boton__icono svg { width: 18px; height: 18px; }
 
@@ -348,25 +492,32 @@ html, body { height: 100%; overflow: hidden; }
 .fc-spinner--marca { color: var(--color-marca); margin-top: var(--e-3); }
 .fc-spinner--marca svg { width: 28px; height: 28px; }
 @keyframes fc-giro { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .fc-spinner svg { animation-duration: 2.4s; } .fc-puerta__formulario .fc-input { transition: none; } }
-@media (forced-colors: active) { .fc-puerta__formulario .fc-input:focus { outline: 2px solid Highlight; outline-offset: 1px; } .fc-campo__ojo, .fc-boton--bloque, .fc-sesion .fc-boton--fila { border: 1px solid ButtonText; } }
+@media (prefers-reduced-motion: reduce) {
+    .fc-spinner svg { animation-duration: 2.4s; }
+    .fc-puerta__formulario .fc-input { transition: none; }
+}
+@media (forced-colors: active) {
+    .fc-puerta__formulario .fc-input:focus { outline: 2px solid Highlight; outline-offset: 1px; }
+    .fc-campo__ojo, .fc-boton--bloque, .fc-sesion .fc-boton--fila { border: 1px solid ButtonText; }
+    .fc-nav__enlace.active .fc-nav__icono { outline: 2px solid Highlight; }
+}
 
-.fc-puerta__alerta { flex-direction: row; display: flex; gap: var(--e-2); align-items: flex-start; font-size: 14px; margin: 0;
+.fc-puerta__alerta { flex-direction: row; display: flex; gap: var(--e-2); align-items: flex-start; font-size: var(--letra-14); margin: 0;
     padding: var(--e-3); border-radius: var(--radio); border-left: 4px solid currentColor; }
 .fc-puerta__alerta svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
 .fc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
 
-/* Barra de sesión activa: usuario a la izquierda, acciones de 44px con ícono. */
+/* Barra de sesión activa (en Inicio; el menú ⋮ lleva a ella): usuario a la izquierda, acciones con ícono. */
 .fc-sesion { justify-content: space-between; padding: var(--e-2) var(--e-3); background: var(--color-fondo);
-    border: 1px solid var(--color-borde); border-radius: var(--radio-tarjeta); }
+    border: 1px solid var(--color-borde); border-radius: var(--radio-tarjeta); box-shadow: var(--shadow-sm); }
 .fc-sesion__quien { display: inline-flex; align-items: center; gap: var(--e-2); min-width: 0; flex: 1 1 100%; }
 .fc-sesion__avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
     background: var(--color-marca-tinte); color: var(--color-marca); }
 .fc-sesion__avatar svg { width: 18px; height: 18px; }
 .fc-sesion__etiqueta { color: var(--color-texto-2); }
 .fc-sesion__usuario { color: var(--color-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fc-sesion .fc-boton--fila { min-height: 44px; display: inline-flex; align-items: center; gap: 6px;
-    padding: 0 var(--e-3); font-size: 14px; border: 1px solid var(--color-borde-fuerte); }
+.fc-sesion .fc-boton--fila { min-height: var(--tap-min); display: inline-flex; align-items: center; gap: 0.375rem;
+    padding: 0 var(--e-3); font-size: var(--letra-14); border: 1px solid var(--color-borde-fuerte); }
 .fc-sesion .fc-boton--fila:hover:not(:disabled) { background: var(--color-marca-tinte); }
 .fc-sesion .fc-boton--peligro { border-color: var(--color-error); color: var(--color-error); }
 .fc-banda.fc-banda--aviso .fc-puerta__formulario { margin-top: var(--e-2); }
@@ -374,15 +525,17 @@ html, body { height: 100%; overflow: hidden; }
 /* Desbloqueo: el botón va antes de la leyenda y el encabezado es más compacto, para que «Desbloquear» entre sin
    desplazar en un teléfono de 1080×2400 con letra grande, con y sin el aviso de red. */
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__tarjeta { padding: var(--e-4); gap: var(--e-3); }
-.fc-puerta[data-estado="bloqueada"] .fc-puerta__emblema { width: 44px; height: 44px; margin-bottom: 0; }
+.fc-puerta[data-estado="bloqueada"] .fc-puerta__emblema { width: 44px; height: 44px; margin-bottom: 0; box-shadow: var(--shadow-sm); }
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__emblema svg { width: 24px; height: 24px; }
+.fc-puerta[data-estado="bloqueada"] .fc-puerta__app { margin-bottom: 0; font-size: var(--letra-16); }
+.fc-puerta[data-estado="bloqueada"] .fc-puerta__titulo { font-size: var(--letra-titulo); }
 .fc-puerta[data-estado="bloqueada"] .fc-puerta__leyenda { padding: var(--e-2) var(--e-3); font-size: var(--letra-chica); }
 
 /* T1-6 — «Sólo consulta» (CartelSoloConsulta.razor): todas las acciones de escritura de la pantalla bloqueadas. */
 .fc-aviso--solo-consulta {
     display: flex; flex-direction: column; gap: 2px;
     padding: var(--e-2) var(--e-3); margin: 0 0 var(--e-3);
-    border-radius: var(--radio); font-size: 14px;
+    border-radius: var(--radio); font-size: var(--letra-14);
     background: var(--color-aviso-fondo); color: var(--color-aviso);
 }
 .fc-aviso--solo-consulta .fc-aviso__detalle { font-size: var(--letra-chica); }

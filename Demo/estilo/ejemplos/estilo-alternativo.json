@@ -1,0 +1,11 @@
+{
+  "_que_es": "ADR-0003 — Ejemplo mínimo de un estilo que reemplaza al del framework: otra marca y otro fondo. Sólo nombres del contrato (estilo/tokens.json); lo que no se nombra queda como en el estilo por defecto. tokens.py --verificar prueba que pasa los pisos de contraste y que cambia la hoja CSS y el XAML.",
+  "version": "1.0.0",
+  "marca": {
+    "vigente": "verde",
+    "opciones": {
+      "verde": { "nombre": "Verde de ejemplo", "primario": "#2E6B3F", "primario-deep": "#22512F", "primario-tint": "#E2F0E6", "primario-tint-2": "#F1F8F3" }
+    }
+  },
+  "color": { "bg": "#F3F5F2" }
+}

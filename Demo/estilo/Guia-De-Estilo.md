@@ -4,7 +4,8 @@
 > las pantallas nativas del cascarón, y las reglas para usarlos. **Qué persigue:** que un producto hecho con el framework
 > se vea como de la familia sin copiar hojas, y que un color, un tamaño de toque o un contraste se cambien en un solo lugar.
 
-**Versión de los tokens:** 0.2.0 · **Tema:** sólo claro · **Color principal:** c, ciruela (§5)
+**Versión de los tokens:** 0.3.0 · **Tema:** sólo claro · **Color principal:** d, azul de la propuesta del PO, #699 (§5) ·
+**Estilo:** por defecto y reemplazable (§7, ADR-0003)
 
 ## Índice
 
@@ -14,19 +15,21 @@
 4. [Reglas](#4-reglas)
 5. [La maqueta y la elección del color principal](#5-la-maqueta-y-la-elección-del-color-principal)
 6. [Subestilo de campo](#6-subestilo-de-campo)
-7. [Lo que esta guía no cubre](#7-lo-que-esta-guía-no-cubre)
-8. [Conocimientos que cita](#8-conocimientos-que-cita)
+7. [Cómo se reemplaza el estilo](#7-cómo-se-reemplaza-el-estilo)
+8. [Lo que esta guía no cubre](#8-lo-que-esta-guía-no-cubre)
+9. [Conocimientos que cita](#9-conocimientos-que-cita)
 
 ## 1. La fuente y lo que se genera
 
-La fuente es [`tokens.json`](tokens.json). [`scripts/tokens.py`](../scripts/tokens.py) genera tres salidas, que
-llevan la marca «GENERADO» y no se editan a mano:
+La fuente es [`tokens.json`](tokens.json). [`scripts/tokens.py`](../scripts/tokens.py) genera cuatro salidas, que
+llevan la marca «GENERADO» (o son copia de la fuente) y no se editan a mano:
 
 | Salida | Para quién |
 | --- | --- |
 | `src/UICascaron.Content.Kit/wwwroot/css/tokens.css` | El contenido de las apps y los paneles. Viaja en el paquete `UICascaron.Content.Kit` |
 | `src/UICascaron.Shell/Estilo/Tokens.xaml` | Las pantallas nativas del cascarón, como recursos (`StaticResource`) |
 | `estilo/maqueta/marcas.css` | Sólo la maqueta: las opciones de color principal |
+| `src/UICascaron.Content.Kit/build/estilo/tokens.json` | Copia de la fuente: el estilo por defecto que viaja en el paquete, junto con `tokens.py`, para el reemplazo (§7) |
 
 Para cambiar un token: se edita `tokens.json`, se corre `python3 scripts/tokens.py` y se suben juntas la fuente y las
 salidas. Antes de generar, el script valida la fuente:
@@ -35,7 +38,7 @@ salidas. Antes de generar, el script valida la fuente:
 - los pares nombran tokens que existen.
 
 Si un par no llega a su contraste, sale con error también al escribir. `python3 scripts/tokens.py --verificar` falla si una
-salida no está al día. Corre en `ci-local.sh`, así que la compuerta de los PR también lo controla.
+salida no está al día o si la prueba del reemplazo (§7) no da lo esperado. Corre en `ci-local.sh`, así que la compuerta de los PR también lo controla.
 
 ## 2. Cómo se consume
 
@@ -83,13 +86,16 @@ usan los nombres en PascalCase: `TextColor="{StaticResource Danger}"`, `HeightRe
 código se usa `Estilo.Tokens.Color("Primario")`, por ejemplo para la barra de navegación de Android. Como los tokens son
 sólo de tema claro, el cascarón fija el claro: `UserAppTheme` en `App` y `UIUserInterfaceStyle` en el `Info.plist` de iOS.
 
-**Las versiones.** `tokens.css` llega con el paquete `UICascaron.Content.Kit` desde la 0.1.5. Una app hecha con la
+**Las versiones.** `tokens.css` llega con el paquete `UICascaron.Content.Kit` desde la 0.1.5. El estilo de la propuesta
+del PO (#699) como estilo por defecto, y el reemplazo de §7, desde la 0.5.0. Una app hecha con la
 plantilla recibe una copia de `Tokens.xaml`, y al subir de versión la reemplaza por la de la plantilla nueva.
 
 ## 3. Los tokens
 
-Los nombres de color y forma siguen el contrato de tokens de `Template-HTML-Sistema-De-Diseno-V2` (§3.1), con tres
-agregados propios: `--line-strong`, `--on-color` y `--tap-min`.
+Los nombres de color y forma siguen el contrato de tokens de `Template-HTML-Sistema-De-Diseno-V2` (§3.1), con agregados
+propios: `--line-strong`, `--on-color`, `--radius-pill`, `--text-2xl`, `--space-6` y los de toque. **Los nombres de esta
+tabla son el contrato del estilo** (ADR-0003): son estables, y un producto que reemplaza el estilo (§7) sólo puede usar estos.
+Agregar un nombre es un cambio compatible; quitarlo o renombrarlo rompe a los productos.
 
 | Familia | Tokens | Uso |
 | --- | --- | --- |
@@ -99,12 +105,21 @@ agregados propios: `--line-strong`, `--on-color` y `--tap-min`.
 | Marca | `--primario` `--primario-deep` `--primario-tint` `--primario-tint-2` | La identidad del producto (§5) |
 | Acentos | `--secundario*` `--terciario*` | Novedades e información; acento. Mismas cuatro variantes que la marca |
 | Estado | `--danger` `--success` `--warning` y sus `*-tint` | Error, éxito y aviso. Los tres sirven como texto sobre blanco y sobre su tinte |
-| Forma | `--radius` `--radius-sm` | Tarjetas y diálogos; controles |
+
+**Los valores de la versión 0.3.0** salen de la propuesta del PO (#699), con los nombres de esta tabla (M1). La hoja de la
+propuesta no se carga: su `--text` era un color, y acá es el tamaño de la letra. Los valores son:
+
+- **Texto:** `--ink` `#0D2622`, `--ink-soft` `#2C4440` y `--muted` `#465C58`.
+- **Superficies:** `--bg` `#EEF3F1`, `--surface` `#FFFFFF` y `--line` `#E3EAE7`.
+- **Borde de control:** `--line-strong` `#71827E`, con 4,04:1 sobre `--surface` y 3,60:1 sobre `--bg`.
+- **Estados:** `--success-tint` `#D0F4DD`, `--warning` `#7A4A00` y `--warning-tint` `#FFF4E0`.
+- **Marca:** sale de §5. «Por enviar» sale de §5.1.
+| Forma | `--radius` `--radius-sm` `--radius-pill` | Tarjetas y diálogos (16 px); controles (12 px); chips en píldora |
 | Elevación | `--shadow-sm` `--shadow` `--shadow-hover` | |
 | Movimiento | `--ease` | Todas las transiciones |
-| Tipografía | `--font` `--font-mono` `--text-xs` `--text-sm` `--text` `--text-lg` `--text-xl` | Del más chico al título de página. Ningún tamaño de letra se escribe a mano |
-| Espacio | `--space-1` … `--space-5` | 4, 8, 12, 16 y 24 px |
-| Toque | `--tap-min` | 48 px: el alto útil mínimo de un control |
+| Tipografía | `--font` `--font-mono` `--text-xs` `--text-sm` `--text` `--text-lg` `--text-xl` `--text-2xl` | Del más chico al título grande, en rem (0,75 a 1,5 rem: 12 a 24 px con la letra del sistema al 100 %). La pila de letras es la del sistema: nada externo (M2). Ningún tamaño de letra se escribe a mano |
+| Espacio | `--space-1` … `--space-6` | En rem: 0,25, 0,5, 0,75, 1, 1,5 y 2 rem (4 a 32 px al 100 %) |
+| Toque | `--tap-min` `--control-h` `--topbar-h` `--bottomnav-h` `--rail-w` | 48, 52, 60, 72 y 88 px: toque, campo, barra superior, navegación inferior y riel lateral. **Son mínimos** (`min-height`), nunca un alto fijo para texto (WCAG 2.2, 1.4.4) |
 
 **Los estados de red, con un solo color cada uno.** El mismo estado lleva el mismo token en el aviso, en el cartel y en la
 línea de estado del pie:
@@ -114,7 +129,7 @@ línea de estado del pie:
 | En línea | Ninguno: no hay aviso, y la línea de estado lo dice en texto neutro | No hay nada que atender |
 | Sin red | `--warning` y `--warning-tint` | Lo cargado queda en el teléfono y no se pierde |
 | Hay red, pero el servidor no responde | `--warning` y `--warning-tint` | Tampoco se pierde nada; el texto dice que falta el servidor, no la señal |
-| Pendientes por enviar, novedades | `--secundario` y `--secundario-tint` | Es información, no un problema |
+| Pendientes por enviar, novedades | `--secundario` y `--secundario-tint` | Es información, no un problema. Neutro cálido, separado de la marca también con daltonismo (§5.1) |
 | Enviado | `--success` y `--success-tint` | Confirma que salió |
 | Algo falló o se perdió (rechazo, error de envío) | `--danger` y `--danger-tint` | Es lo único que pide una acción para no perder un dato |
 
@@ -141,8 +156,12 @@ línea de estado del pie:
   primer control al abrir, queda contenido mientras está abierto y vuelve al elemento que lo abrió al cerrar. El fondo queda
   inerte (`inert`). La maqueta muestra los tres paneles con el cajón abierto a la vez, así que no lleva `aria-modal`: el
   comportamiento lo trae el componente de la app.
-- **La marca entra sólo por los tokens `--primario*`.** Un producto que necesita otro color principal los redefine en
-  una hoja propia enlazada después de `tokens.css` (`Template-HTML-Sistema-De-Diseno-V2`, §2.3), sin tocar los demás.
+- **La marca entra sólo por los tokens `--primario*`.** Un producto que necesita otro color principal los redefine en su
+  propio `tokens.json`, que se lleva a CSS y a XAML al compilar y se verifica (§7). Ya no es una hoja escrita a mano.
+- **Cortes de ancho de móvil hacia arriba:** sólo `min-width: 600px` (riel lateral) y `min-width: 840px` (dos columnas),
+  sin cortes `max-width` que se pisen con ellos en el borde (M6).
+- **Letra y rellenos en rem, alturas con `min-height`:** la pantalla aguanta la letra del sistema al 200 % (WCAG 2.2,
+  1.4.4 y 1.4.10).
 
 ## 5. La maqueta y la elección del color principal
 
@@ -160,12 +179,64 @@ Se abre tal cual en un navegador o se sirve desde `Demo/` con `python3 -m http.s
 | --- | --- | --- |
 | a | Terracota | `#A3441C` |
 | b | Azul índigo | `#3A4DB0` |
-| c (vigente) | Ciruela | `#7B3A7A` |
+| c | Ciruela (vigente hasta el 2026-12-18, D14) | `#7B3A7A` |
+| **d (vigente)** | Azul de la propuesta del PO (#699) | `#1D5E84` |
 
-Las tres llegan a su piso de contraste. **La vigente es la c**, elegida el 2026-12-14 por una mesa de experiencia de
-usuario de aplicaciones de campo, con delegación escrita del PO. Es la que más se separa de los colores de estado y de
-los acentos, también vista con filtros de daltonismo: la a, junto al rojo de `--danger`, casi no se distingue para una
-persona con deuteranopía. Las otras dos quedan en la maqueta para comparar.
+Las cuatro llegan a su piso de contraste. **La vigente es la d**, el azul `#1D5E84` de la propuesta de diseño móvil del PO
+(pedido #699), con `--primario-deep` `#154A6A`, `--primario-tint` `#E3EEF5` y `--primario-tint-2` `#F1F7FA`. El PO pidió
+aplicar esa propuesta, y la propuesta declara su color por pedido del PO. El PO lo confirmó el 2026-12-18: «que trabajen en
+eso que le pase de diseño». La maqueta todavía dibuja sólo las opciones a, b y c. La d está en `marcas.css` y se ve con
+`data-marca="d"`.
+
+**D14 queda reemplazada.** El 2026-12-14, una mesa de experiencia de usuario de aplicaciones de campo eligió la c, con
+delegación escrita del PO. Era la que más se separaba de los colores de estado y de los acentos, también con filtros de
+daltonismo: la a, junto al rojo de `--danger`, casi no se distingue para una persona con deuteranopía. El pedido del PO
+prevalece sobre una decisión tomada por su delegación. La c y las otras dos quedan en la maqueta para comparar. Cambiar la
+marca obligó a volver a medir el color de «Por enviar» (§5.1).
+
+### 5.1 El color de «Por enviar», separado de la marca
+
+Con la marca azul, el azul de «Por enviar» (`--secundario` `#1F5FA6`) quedaba casi igual que la marca. Por eso
+`--secundario` pasa a **`#57534E`**, un neutro cálido. Lo pide además M3: la cuenta de pendientes va en color neutro, y el
+rojo queda para «No se envió». Las otras variantes son `--secundario-deep` `#3F3C38`, `--secundario-tint` `#EFEDEA` y
+`--secundario-tint-2` `#F7F6F4`. La letra blanca sobre `#57534E` da 7,63:1.
+
+**Método.** La distancia de color se mide con CIEDE2000, no con CIE76: a la misma distancia CIE76, CIEDE2000 corrige lo
+poco que se separan dos azules oscuros. Los detalles:
+
+- **Fórmula:** Sharma, Wu y Dalal (2005), con kL = kC = kH = 1, sobre CIELAB D65 calculado desde sRGB.
+- **Daltonismo:** se simuló la dicromacia con las matrices de Machado, Oliveira y Fernandes (2009) de severidad 1.0,
+  aplicadas en RGB lineal. Las matrices se copiaron de
+  <https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html>, que dice: «1.0 represents the
+  highest severity or a case of dichromacy». Que se apliquen en RGB lineal es [SIN VERIFICAR]: la página no lo dice en
+  texto.
+- **Control de la implementación:** seis pares de los datos de prueba de Sharma et al. pasan con un error menor que
+  0,0005. Esos pares se tomaron de memoria, porque el sitio de los datos no abrió: [SIN VERIFICAR]. Además, el par
+  marca/`#1F5FA6` reproduce el 21,3 de CIE76 que había medido la mesa.
+- **Herramienta:** un script en Python puro, sin dependencias.
+
+Marca (`#1D5E84`) contra «Por enviar», en ΔE00:
+
+| «Por enviar» | Normal | Protanopía | Deuteranopía | Tritanopía | CIE76 |
+| --- | --- | --- | --- | --- | --- |
+| Antes, `#1F5FA6` | 6,2 | 6,9 | 6,1 | 4,1 | 21,3 |
+| Después, `#57534E` | 21,4 | 20,3 | 22,3 | 25,5 | 31,4 |
+
+`#57534E` contra los demás colores, en ΔE00:
+
+| Contra | Normal | Protanopía | Deuteranopía | Tritanopía |
+| --- | --- | --- | --- | --- |
+| `--terciario` | 28,7 | 27,6 | 27,8 | 15,8 |
+| `--danger` | 26,6 | 15,1 | 21,0 | 27,0 |
+| `--success` | 24,6 | 17,5 | 12,9 | 27,9 |
+| `--warning` (`#7A4A00`) | 20,8 | 19,1 | 19,8 | 19,3 |
+| `--muted` | 12,3 | 3,2 | 4,8 | 17,4 |
+
+- **Con protanopía, «Por enviar» se acerca a `--muted`.** Por eso «Por enviar» lleva siempre la palabra: un estado nunca
+  se dice sólo con el color.
+- **Se descartaron los violetas y las ciruelas.** Con protanopía y deuteranopía colapsan con la marca: la ciruela `#7B3A7A`
+  da 6,2 y 3,6.
+- **Se descartaron los verdes azulados.** Colapsan con la marca en tritanopía y además se acercan a `--success`.
 
 **Qué es norma y qué es muestra.** Son norma los tokens, las reglas de §4, los nombres de clase de las piezas (`.btn`,
 `.btn-row`, `.alert--*`, `.field`, `.card`, `.modal--drawer`, `.sidebar__link`) y sus estados. Son muestra los textos, los
@@ -289,13 +360,82 @@ Con `Juicio-De-Interfaces-En-Navegador-Real`, como el resto de la maqueta:
 - los colores con un banco de filtros (normal, sol, gris, deuteranopía y protanopía), que son aproximaciones;
 - la primaria única, por pantalla (§5).
 
-## 7. Lo que esta guía no cubre
+## 7. Cómo se reemplaza el estilo
+
+El estilo de esta guía es el que trae el framework por defecto. Un producto puede cambiarlo por otro **sin tocar el
+framework** (ADR-0003). Los pasos son:
+
+1. **Su `tokens.json`, parcial.** Nombra sólo lo que cambia, con los nombres del contrato (§3). Para la marca, agrega una
+   opción y la hace vigente. Ejemplo mínimo, en [`ejemplos/estilo-alternativo.json`](ejemplos/estilo-alternativo.json):
+
+   ```json
+   {
+     "version": "1.0.0",
+     "marca": { "vigente": "verde", "opciones": { "verde": { "nombre": "Verde de ejemplo",
+       "primario": "#2E6B3F", "primario-deep": "#22512F", "primario-tint": "#E2F0E6", "primario-tint-2": "#F1F8F3" } } },
+     "color": { "bg": "#F3F5F2" }
+   }
+   ```
+
+   Lo que no nombra queda como en el estilo por defecto. Puede sumar pares a `contraste`, pero no sacar los del framework.
+2. **La propiedad `UICascaronEstilo`** apunta a ese archivo, en el `.csproj` del contenido y en el del contenedor nativo, o
+   una sola vez en su `Directory.Build.props`:
+
+   ```xml
+   <PropertyGroup>
+     <UICascaronEstilo>$(MSBuildThisFileDirectory)estilo/tokens.json</UICascaronEstilo>
+   </PropertyGroup>
+   ```
+
+   - **En el contenido,** antes de compilar, el target `UICascaronEstiloDelProducto` del Kit genera
+     `wwwroot/css/estilo.css` (otra ruta con `UICascaronEstiloCss`).
+   - **En el contenedor nativo,** `Estilo/EstiloDelCascaron.targets` genera un `Tokens.xaml` con la misma clase y las
+     mismas claves (otra ruta con `UICascaronEstiloXaml`) y lo usa en lugar de `Estilo/Tokens.xaml`.
+3. **El `index.html` del contenido enlaza la hoja del producto después de la del Kit:**
+
+   ```html
+   <link rel="stylesheet" href="_content/UICascaron.Content.Kit/css/tokens.css" />
+   <link rel="stylesheet" href="css/estilo.css" />
+   <link rel="stylesheet" href="css/app.css" />
+   ```
+
+   Es una hoja del mismo origen: anda sin red y con la CSP `default-src 'self'`.
+4. **`css/estilo.css` se versiona en el producto**, como `tokens.css` en el framework. Un archivo creado durante la primera
+   compilación no entra en los recursos estáticos de esa misma compilación. El target lo reescribe sólo si cambió.
+
+**Qué controla la compilación.** `tokens.py --estilo` monta el estilo del producto sobre el del framework y lo verifica:
+
+- **`UIC0001`:** el archivo no se puede leer, o usa un nombre fuera del contrato. Es un error.
+- **`UIC0002`:** un par de contraste de la marca vigente no llega a su piso (4,5:1 para texto y 3:1 para bordes y foco,
+  WCAG 2.2, 1.4.3 y 1.4.11). Falla la compilación. Con `UICascaronEstiloSoloAviso=true` queda como advertencia, y el
+  producto asume el riesgo por escrito.
+
+La compilación necesita `python3`. `UICascaronPython` indica otro intérprete. Sin `UICascaronEstilo` no se usa.
+
+**A mano, sin MSBuild:**
+
+```sh
+python3 tokens.py --estilo estilo/tokens.json --css wwwroot/css/estilo.css --xaml Estilo/Tokens.xaml
+```
+
+En el paquete, `tokens.py` y el estilo por defecto están en `build/estilo/`.
+
+**Cómo se prueba en el framework.**
+
+- **`python3 scripts/tokens.py --verificar`** comprueba que `ejemplos/estilo-alternativo.json` pasa los pisos y cambia
+  `--primario` en la hoja y `Primario` en el XAML. También comprueba que
+  [`ejemplos/estilo-sin-contraste.json`](ejemplos/estilo-sin-contraste.json) falla, y que un nombre fuera del contrato
+  falla.
+- **`scripts/ci-local.sh`** corre el target con `dotnet msbuild` sobre el contenido de la PoC: con el alternativo, la hoja
+  tiene que traer el verde; con el sin contraste, la compilación tiene que fallar con `UIC0002`.
+
+## 8. Lo que esta guía no cubre
 
 - **La hoja de los paneles.** Vive en el primer producto que la necesita y se escribe ahí. Cuando un segundo producto la
   repita, se decide si sube al framework.
 - **El tema oscuro.** El eje está reservado (`html[data-theme="dark"]`), sin valores todavía.
 
-## 8. Conocimientos que cita
+## 9. Conocimientos que cita
 
 Se citan por su alias. Su texto no se copia en este repositorio.
 

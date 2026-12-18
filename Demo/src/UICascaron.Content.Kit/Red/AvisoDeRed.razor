@@ -6,20 +6,26 @@
     monta MainLayout arriba de toda página cuando el puente está listo.
 
     Mientras no se esté en línea es una banda llamativa con el texto del cascarón («motivo»), y se queda MIENTRAS DURE:
-    no es un toast. Al reconectar (el cascarón reintenta solo, DISENO §2.3) pasa a una línea discreta «En línea».
-    data-testid «aviso-red», con data-estado = el estado del puente (sinRed, redSinServidor, enLinea, enLineaMedida).
+    no es un toast. Al reconectar (el cascarón reintenta solo, DISENO §2.3) el aviso se va: «En línea» lo dice el chip
+    de la barra (estado-red), y cada estado se dice una vez.
+    data-testid «aviso-red», con data-estado = el estado del puente (sinRed, redSinServidor).
+
+    La región viva (role="status") se dibuja siempre, vacía hasta que hay estado: una región que nace con el texto
+    adentro no se anuncia. El aviso se llena dentro de ella.
 *@
-@if (RedDelContenido.Estado is { } estado)
-{
-    <section class="fc-aviso-red fc-aviso-red--@Clase(estado)" data-testid="aviso-red" data-estado="@EnElPuente(estado)"
-             role="status" aria-live="polite">
-        <strong class="fc-aviso-red__titulo">@Titulo(estado)</strong>
-        @if (estado is EstadoDeRed.SinRed or EstadoDeRed.RedSinServidor && RedDelContenido.Red?.Motivo is { Length: > 0 } motivo)
-        {
-            <span class="fc-aviso-red__motivo" data-testid="aviso-red-motivo">@motivo</span>
-        }
-    </section>
-}
+<div class="fc-aviso-red-region" role="status" aria-live="polite" data-testid="aviso-red-region">
+    @* En línea no hay nada que avisar: el estado ya lo dice el chip de la barra (cada estado se dice una vez). *@
+    @if (RedDelContenido.Estado is { } estado and (EstadoDeRed.SinRed or EstadoDeRed.RedSinServidor))
+    {
+        <div class="fc-aviso-red fc-aviso-red--@Clase(estado)" data-testid="aviso-red" data-estado="@EnElPuente(estado)">
+            <strong class="fc-aviso-red__titulo">@Titulo(estado)</strong>
+            @if (SinRepetirElTitulo(RedDelContenido.Red?.Motivo, Titulo(estado)) is { Length: > 0 } motivo)
+            {
+                <span class="fc-aviso-red__motivo" data-testid="aviso-red-motivo">@motivo</span>
+            }
+        </div>
+    }
+</div>
 
 @code {
     protected override async Task OnInitializedAsync()
@@ -43,6 +49,17 @@
         EstadoDeRed.RedSinServidor => "sin-servidor",
         _ => "en-linea"
     };
+
+    // El motivo del cascarón puede empezar con el mismo estado que ya dice el título («Sin conexión. Lo que…»): el
+    // cuerpo no lo repite. Se quita sólo si el motivo arranca con el título seguido de puntuación.
+    private static string? SinRepetirElTitulo(string? motivo, string titulo)
+    {
+        if (motivo is null || !motivo.StartsWith(titulo, StringComparison.OrdinalIgnoreCase)) return motivo;
+        var resto = motivo[titulo.Length..];
+        var sinPuntuacion = resto.TrimStart('.', ':', ',', ';', '—', '-', ' ');
+        if (sinPuntuacion.Length == resto.Length || sinPuntuacion.Length == 0) return sinPuntuacion.Length == 0 ? null : motivo;
+        return char.ToUpper(sinPuntuacion[0]) + sinPuntuacion[1..];
+    }
 
     // Como viaja en el puente (camelCase), para que la prueba compare con lo que manda el cascarón.
     private static string EnElPuente(EstadoDeRed estado) => JsonNamingPolicy.CamelCase.ConvertName(estado.ToString());

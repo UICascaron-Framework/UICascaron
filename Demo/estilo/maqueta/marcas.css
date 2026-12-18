@@ -1,5 +1,5 @@
 /* GENERADO por Demo/scripts/tokens.py desde Demo/estilo/tokens.json: no se edita a mano.
-   Sólo para la maqueta: cada opción de color principal (D14) por [data-marca], en cualquier contenedor. */
+   Sólo para la maqueta: cada opción de color principal por [data-marca], en cualquier contenedor. */
 
 [data-marca="a"] {  /* Terracota */
     --primario: #A3441C;
@@ -20,4 +20,11 @@
     --primario-deep: #5C2A5B;
     --primario-tint: #F3E5F2;
     --primario-tint-2: #F9F2F9;
+}
+
+[data-marca="d"] {  /* Azul de la propuesta (#699) */
+    --primario: #1D5E84;
+    --primario-deep: #154A6A;
+    --primario-tint: #E3EEF5;
+    --primario-tint-2: #F1F7FA;
 }
