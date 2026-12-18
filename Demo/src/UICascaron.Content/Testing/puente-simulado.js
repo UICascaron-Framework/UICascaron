@@ -10,17 +10,27 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.0.0          versión del puente que informa el handshake
+//   ?puente=2.1.0          versión del puente que informa el handshake (por defecto 2.1.0)
 //   ?catalogo=a,b          ids del catálogo (por defecto device.info,network.status,auth.session; «ninguno» = vacío)
 //   ?red=0|1               conectividad que informa network.status
 //   ?estado=enLinea        estado combinado de red (folio 038): sinRed, redSinServidor, enLinea, enLineaMedida
-//   ?sesion=dispositivo    modo y estado de la sesión («auth.session» 2.0.0):
-//                            dispositivo         sin cuenta, siempre abierta
+//   ?sesion=dispositivo    modo y estado de la sesión («auth.session» 2.1.0):
+//                            dispositivo         sin cuenta: abierta (con ?desbloqueo=sistema, «activado»)
+//                            dispositivo-bloqueada  sin cuenta y bloqueada (arranque en frío con el desbloqueo del sistema)
 //                            api-<estado>        ingreso con usuario y clave (modoDeIngreso «formulario»):
 //                                                api-sinCuenta, api-activa, api-bloqueada, api-vencida, api-revocada
 //                            oidc-<estado>       ingreso en el navegador del sistema (modoDeIngreso «navegador»):
 //                                                oidc-sinCuenta, oidc-activa, oidc-bloqueada…
 //                          El modo de ingreso sale del modo: ?ingreso= ya no existe y, si llega, se ignora.
+//   ?desbloqueo=ninguno    la pieza A del cascarón (desbloqueo con la seguridad del teléfono), como FcDesbloqueo:
+//                            ninguno (por defecto)  desbloqueoLocal «noDisponible» en todos los modos, sin motivo;
+//                                                   auth.enableUnlock y auth.lock contestan CapacidadNoDisponible (-32002)
+//                            sistema                el cascarón ya lo activó en el primer arranque: «activado» en todos
+//                                                   los modos y estados, sin oferta; auth.lock y auth.unlock valen también
+//                                                   sin cuenta. Un ?sesion=…-bloqueada implica sistema.
+//                          Mientras la sesión está bloqueada (con cuenta o sin ella), todo método que no sea auth.*,
+//                          bridge.handshake, bridge.ready, device.info o network.status contesta AccionBloqueada (-32005).
+//                          Sin cuenta, lo pendiente sigue saliendo con la app bloqueada (la reconexión vacía el outbox).
 //   ?sesionFalla=cancelar  auth.signIn y auth.unlock contestan AutenticacionCancelada (-32006)
 //   ?sinpuente=1           no define window.HybridWebView (el contenido abierto fuera del cascarón)
 //   ?reiniciar=1           borra los datos guardados
@@ -31,6 +41,7 @@
 // una credencial real: usuario «encuestador», clave «demo-encuestador». Otro par contesta AutenticacionFallida
 // (-32007); después de 5 intentos fallidos seguidos, también -32007 con el motivo «demasiados intentos». En modo
 // oidc o dispositivo contesta CapacidadNoDisponible (-32002), y auth.signIn (el navegador) sólo vale en oidc.
+// auth.signIn, auth.signInWithPassword y auth.signOut piden cuenta; el bloqueo y el desbloqueo, no.
 (function () {
     'use strict';
 
@@ -40,7 +51,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.0.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '' },
+        { definicion: '1', puente: '2.1.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -57,8 +68,9 @@
     const llamadas = [];       // cada sobre recibido, para que la prueba lo mire
     let listo = null;          // la versión que avisó bridge.ready
 
-    // Versión de cada entrada como en Core/Contracts/Puente/CatalogoDeCapacidades.cs («auth.session» 2.0.0: modo api).
-    const versionDeEntrada = { 'device.info': '1.0.0', 'network.status': '1.1.0', 'auth.session': '2.0.0' };
+    // Versión de cada entrada como en Core/Contracts/Puente/CatalogoDeCapacidades.cs («auth.session» 2.1.0: el
+    // desbloqueo del sistema, también sin cuenta).
+    const versionDeEntrada = { 'device.info': '1.0.0', 'network.status': '1.1.0', 'auth.session': '2.1.0' };
     const catalogo = config.catalogo === 'ninguno' ? [] : config.catalogo.split(',').filter(Boolean)
         .map(id => ({ id: id, version: versionDeEntrada[id] || '1.0.0' }));
     const tiene = id => catalogo.some(e => e.id === id);
@@ -196,24 +208,23 @@
                 throw new ErrorDelPuente(-32007, 'El usuario o la clave no son correctos. Revisalos y probá de nuevo.');
             }
             intentosFallidos = 0;
-            // Con api, el motivo de por qué no se ofrece el desbloqueo (el cascarón lo informa igual).
-            return { sesion: cambiarSesion({ estado: 'activa', usuario: p.usuario, motivo: MOTIVO_DESBLOQUEO_CON_API }) };
+            // El desbloqueo no cambia al ingresar: con ?desbloqueo=sistema ya está «activado», sin oferta.
+            return { sesion: cambiarSesion({ estado: 'activa', usuario: p.usuario, motivo: undefined }) };
         },
+        // Pieza A (ADR-0002): bloquear y desbloquear valen con cuenta y sin ella; sin la pieza no hay qué bloquear.
         'auth.lock': () => {
-            exigirCuenta();
+            exigirDesbloqueoDelSistema();
             const actual = sesionSimulada();
             if (actual.estado !== 'activa') return { sesion: actual };
-            if (actual.desbloqueoLocal !== 'activado') throw new ErrorDelPuente(-32007, 'Activá la seguridad del teléfono para poder bloquear la app.');
+            if (actual.desbloqueoLocal !== 'activado') throw new ErrorDelPuente(-32007, 'Este teléfono no tiene bloqueo de pantalla: no se puede bloquear la app.');
             return { sesion: cambiarSesion({ estado: 'bloqueada', motivo: 'Desbloqueá con la seguridad del teléfono.' }) };
         },
+        // Con «sistema» el cascarón ya lo activó solo en el primer arranque: no hay oferta y la llamada no cambia nada.
         'auth.enableUnlock': () => {
-            exigirCuenta();
-            // Como el cascarón: con el ingreso api el desbloqueo con cuenta todavía no se ofrece (ADR-0002, pieza A).
-            if (sesionSimulada().modo === 'api') throw new ErrorDelPuente(-32002, MOTIVO_DESBLOQUEO_CON_API);
-            return { sesion: cambiarSesion({ desbloqueoLocal: 'activado' }) };
+            exigirDesbloqueoDelSistema();
+            return { sesion: sesionSimulada() };
         },
         'auth.unlock': () => {
-            exigirCuenta();
             if (sesionSimulada().estado !== 'bloqueada') return { sesion: sesionSimulada() };
             if (config.sesionFalla === 'cancelar') throw new ErrorDelPuente(-32006, 'Cancelaste el desbloqueo.');
             return { sesion: cambiarSesion({ estado: 'activa', motivo: undefined }) };
@@ -222,8 +233,8 @@
             exigirCuenta();
             // P4 — Cerrar sesión no borra pendientes: quedan con su dueño.
             const pendientesConservados = datos.outbox.length;
-            const desbloqueoLocal = sesionSimulada().modo === 'api' ? 'noDisponible' : 'disponible';
-            return { sesion: cambiarSesion({ estado: 'sinCuenta', usuario: undefined, desbloqueoLocal, motivo: undefined }), pendientesConservados };
+            // El desbloqueo es del cascarón, no de la cuenta: cerrar sesión no lo cambia.
+            return { sesion: cambiarSesion({ estado: 'sinCuenta', usuario: undefined, motivo: undefined }), pendientesConservados };
         }
     };
     const capacidadDe = {
@@ -285,8 +296,10 @@
         const red = estadoDeRed();
         const s = sesionSimulada();
         const dispositivo = s.modo === 'dispositivo';
-        const entradaAbierta = dispositivo || ['activa', 'vencida', 'revocada'].includes(s.estado);
-        const sesionValida = dispositivo || s.estado === 'activa';
+        // Pieza A: sin cuenta también se bloquea; bloqueada, la entrada está cerrada.
+        const abiertaSinCuenta = dispositivo && s.estado !== 'bloqueada';
+        const entradaAbierta = abiertaSinCuenta || ['activa', 'vencida', 'revocada'].includes(s.estado);
+        const sesionValida = abiertaSinCuenta || s.estado === 'activa';
         const conServidor = red === 'enLinea' || red === 'enLineaMedida';
         const sinServidor = red === 'sinRed' ? 'Sin conexión' : 'El servidor no responde';
         const sinEntrada = s.estado === 'bloqueada' ? 'Desbloqueá la app'
@@ -343,39 +356,59 @@
         emitir('actions.changed', { acciones: politica().map(evaluar) });
         const conServidor = e => e === 'enLinea' || e === 'enLineaMedida';
         const s = sesionSimulada();
+        // Sin cuenta, lo pendiente sale aunque la app esté bloqueada (ADR-0002, pieza A); con cuenta, con la sesión activa.
         if (!conServidor(antes) && conServidor(ahora) && (s.modo === 'dispositivo' || s.estado === 'activa')) {
             setTimeout(vaciarOutbox, 300);
         }
     }
 
     // --- Folio 038: sesión (sección del constructor de autenticación) -----------------------------------------
-    // ?sesion=dispositivo | api-<estado> | oidc-<estado> fija el estado inicial; después cambia con auth.* y
-    // puenteSimulado.cambiarSesion. modoDeIngreso sale del modo (api: formulario, oidc: navegador), como en el cascarón.
-    // Sin prefijo (p. ej. ?sesion=activa) se toma como oidc, igual que antes de que existiera el modo api.
+    // ?sesion=dispositivo | dispositivo-bloqueada | api-<estado> | oidc-<estado> fija el estado inicial; después cambia
+    // con auth.* y puenteSimulado.cambiarSesion. modoDeIngreso sale del modo (api: formulario, oidc: navegador), como en
+    // el cascarón. Sin prefijo (p. ej. ?sesion=activa) se toma como oidc, igual que antes de que existiera el modo api.
+    // ?desbloqueo= es la pieza A del cascarón (FcDesbloqueo): «sistema» deja el desbloqueo «activado» desde el primer
+    // arranque, en todos los modos; «ninguno» (por defecto), «noDisponible» y sin motivo. Una sesión inicial bloqueada
+    // sólo existe con la pieza, así que la implica.
     let sesion = null;
     const PAR_DE_DEMOSTRACION = { usuario: 'encuestador', clave: 'demo-encuestador' };   // no es una credencial real
     const MAXIMO_DE_INTENTOS = 5;
     let intentosFallidos = 0;
-    // ParametrosDeSesion.MotivoDesbloqueoConApi (Core/Auth/Oidc.cs).
-    const MOTIVO_DESBLOQUEO_CON_API = 'Con este ingreso, el desbloqueo con la seguridad del teléfono todavía no está disponible.';
+    const DESBLOQUEO = config.desbloqueo === 'sistema' || /(^|-)bloqueada$/.test(config.sesion) ? 'sistema' : 'ninguno';
+    const DESBLOQUEO_LOCAL = DESBLOQUEO === 'sistema' ? 'activado' : 'noDisponible';
+    // Mientras está bloqueada sólo pasan éstos (y auth.*): el saludo, el aviso de listo y lo que no muestra datos.
+    const PERMITIDOS_BLOQUEADA = ['bridge.handshake', 'bridge.ready', 'device.info', 'network.status'];
+    const MENSAJE_BLOQUEADA = 'La app está bloqueada: desbloqueala con la seguridad del teléfono.';
     function sesionSimulada() {
         if (sesion) return sesion;
-        if (config.sesion === 'dispositivo') return (sesion = { modo: 'dispositivo', estado: 'activa', desbloqueoLocal: 'noDisponible' });
+        if (config.sesion === 'dispositivo' || config.sesion === 'dispositivo-bloqueada') {
+            return (sesion = { modo: 'dispositivo', estado: config.sesion === 'dispositivo' ? 'activa' : 'bloqueada', desbloqueoLocal: DESBLOQUEO_LOCAL });
+        }
         const partes = /^(api|oidc)-(.+)$/.exec(config.sesion);
         const modo = partes ? partes[1] : 'oidc';
         const estado = partes ? partes[2] : config.sesion;
         const motivos = { vencida: 'Tu sesión venció: ingresá para enviar lo pendiente.', revocada: 'El servidor cerró tu sesión: ingresá de nuevo para enviar lo pendiente.' };
         return (sesion = {
             modo: modo, estado: estado, usuario: estado === 'sinCuenta' ? undefined : 'encuestador',
-            desbloqueoLocal: estado === 'bloqueada' ? 'activado' : modo === 'api' ? 'noDisponible' : 'disponible',
-            motivo: motivos[estado] ?? (modo === 'api' && estado !== 'sinCuenta' ? MOTIVO_DESBLOQUEO_CON_API : undefined),
+            desbloqueoLocal: DESBLOQUEO_LOCAL,
+            motivo: motivos[estado],
             modoDeIngreso: modo === 'api' ? 'formulario' : 'navegador'
         });
     }
 
-    // Estados, desbloqueo, bloqueo y cierre valen igual con api y con oidc; en modo dispositivo no hay cuenta.
+    // Ingresar y cerrar sesión valen igual con api y con oidc; en modo dispositivo no hay cuenta.
     function exigirCuenta() {
         if (sesionSimulada().modo === 'dispositivo') throw new ErrorDelPuente(-32007, 'Esta app no usa cuenta.');
+    }
+
+    // Sin la pieza A (FcDesbloqueo=Ninguno) el cascarón no tiene el desbloqueo: CapacidadNoDisponible.
+    function exigirDesbloqueoDelSistema() {
+        if (DESBLOQUEO !== 'sistema') throw new ErrorDelPuente(-32002, 'Esta app no usa la seguridad del teléfono para abrirse.');
+    }
+
+    // La puerta del cascarón: bloqueada, los métodos de datos (lecturas incluidas) se rechazan, con cuenta o sin ella.
+    function exigirDesbloqueada(metodo) {
+        if (!tiene('auth.session') || metodo.startsWith('auth.') || PERMITIDOS_BLOQUEADA.includes(metodo)) return;
+        if (sesionSimulada().estado === 'bloqueada') throw new ErrorDelPuente(-32005, MENSAJE_BLOQUEADA);
     }
 
     // Como SesionDelUsuario.Publicar: auth.changed y, como la guardia escucha la sesión, actions.changed.
@@ -403,6 +436,7 @@
             if (capacidadDe[sobre.method] && !tiene(capacidadDe[sobre.method])) {
                 throw new ErrorDelPuente(-32002, 'Capacidad no disponible: ' + sobre.method);
             }
+            exigirDesbloqueada(sobre.method);
             return responder({ result: await metodo(sobre.params || {}) });
         } catch (e) {
             return responder({ error: { code: e.code || -32603, message: e.message } });
@@ -439,6 +473,8 @@
         // Folio 038: la sesión cambia sin que el contenido la pida (p. ej. {estado: 'vencida'} o {estado: 'bloqueada'}).
         cambiarSesion: cambios => cambiarSesion(cambios),
         sesion: () => sesionSimulada(),
+        // Pieza A: «ninguno» o «sistema» (ver ?desbloqueo=).
+        desbloqueo: () => DESBLOQUEO,
         // Folio 038: estado combinado explícito (p. ej. 'redSinServidor': hay red pero el servidor no responde).
         cambiarEstadoDeRed: estado => {
             const antes = estadoDeRed();
