@@ -14,14 +14,19 @@
 //   ?catalogo=a,b          ids del catálogo (por defecto device.info,network.status,auth.session; «ninguno» = vacío)
 //   ?camara=1              suma «camera.capture» 1.0.0 al catálogo (puente 2.2). Por defecto no está: el formulario
 //                          muestra el texto de «versión próxima», como antes.
-//   ?camaraFalla=cancelar  cómo contesta camera.capture (sin el parámetro, saca una foto simulada):
-//                            cancelar   la persona cerró la cámara: {foto: null}, sin error
-//                            negar      permiso negado: PermisoDenegado (-32003) con un mensaje para la persona
-//                            bloqueada  la app está bloqueada: AccionBloqueada (-32005)
-//                          La foto simulada es una miniatura que se dibuja en un canvas (data URL JPEG); la «foto
-//                          completa» no existe: sólo se anotan sus medidas, como si el cascarón la guardara.
-//                          camera.discard {id} la descarta; formulario.enviar (encuestas.enqueueRespuesta) acepta
-//                          «fotos: [id…]» junto a «envio» y rechaza un id que no esté sacado (-32602).
+//   ?camaraFalla=cancelar  cómo contesta camera.capture (sin el parámetro, saca una foto simulada), con los textos
+//                          del cascarón:
+//                            cancelar      la persona cerró la cámara: {foto: null}, sin error
+//                            negar         permiso negado esta vez: PermisoDenegado (-32003)
+//                            negarSiempre  permiso negado para siempre: PermisoDenegado (-32003), que manda a Ajustes
+//                            sincamara     el teléfono no tiene cámara: CapacidadNoDisponible (-32002)
+//                            bloqueada     la app está bloqueada: AccionBloqueada (-32005)
+//                          maxLado (256 a 4096, por defecto 1600) y calidad (30 a 95, por defecto 80): fuera de rango,
+//                          ParametrosInvalidos (-32602). La foto simulada es una miniatura que se dibuja en un canvas
+//                          (data URL JPEG); la «foto completa» no existe: sólo se anotan sus medidas.
+//                          camera.discard {id} la descarta. formulario.enviar (encuestas.enqueueRespuesta) acepta
+//                          «envio.fotos: [id…]» y rechaza con -32602 un id que no esté sacado y un «fotos» al lado de
+//                          «envio» (sería un parámetro nuevo: cambio mayor del puente).
 //   ?red=0|1               conectividad que informa network.status
 //   ?estado=enLinea        estado combinado de red (folio 038): sinRed, redSinServidor, enLinea, enLineaMedida
 //   ?sesion=dispositivo    modo y estado de la sesión («auth.session» 2.1.0):
@@ -134,9 +139,10 @@
             if (!e || !e.claveIdempotencia || !e.encuestaId || !(e.versionDefinicion >= 1) || !e.versionContenido) {
                 throw new ErrorDelPuente(-32602, 'Falta claveIdempotencia, encuestaId, versionDefinicion o versionContenido.');
             }
-            // Puente 2.2: «fotos» (opcional) son ids de camera.capture todavía sacados (ni descartados ni enviados).
-            const fotos = p.fotos === undefined ? [] : p.fotos;
-            if (!Array.isArray(fotos) || fotos.some(id => typeof id !== 'string')) throw new ErrorDelPuente(-32602, '«fotos» tiene que ser una lista de ids.');
+            // Puente 2.2: «envio.fotos» (opcional) son ids de camera.capture todavía sacados (ni descartados ni enviados).
+            if (p.fotos !== undefined) throw new ErrorDelPuente(-32602, '«fotos» va dentro de «envio» (envio.fotos), no al lado.');
+            const fotos = e.fotos === undefined || e.fotos === null ? [] : e.fotos;
+            if (!Array.isArray(fotos) || fotos.some(id => typeof id !== 'string')) throw new ErrorDelPuente(-32602, '«envio.fotos» tiene que ser una lista de ids.');
             const desconocida = fotos.find(id => !fotosSacadas.has(id));
             const repetida = datos.outbox.some(f => f.claveIdempotencia === e.claveIdempotencia);
             if (desconocida !== undefined && !repetida) throw new ErrorDelPuente(-32602, 'Foto desconocida o ya descartada: ' + desconocida + '.');
@@ -156,10 +162,12 @@
         'camera.capture': p => {
             const maxLado = p.maxLado === undefined ? 1600 : p.maxLado;
             const calidad = p.calidad === undefined ? 80 : p.calidad;
-            if (!Number.isInteger(maxLado) || maxLado < 1) throw new ErrorDelPuente(-32602, 'maxLado tiene que ser un entero positivo.');
-            if (!Number.isInteger(calidad) || calidad < 1 || calidad > 100) throw new ErrorDelPuente(-32602, 'calidad tiene que ser un entero de 1 a 100.');
+            if (!Number.isInteger(maxLado) || maxLado < 256 || maxLado > 4096) throw new ErrorDelPuente(-32602, 'maxLado tiene que ser un entero de 256 a 4096.');
+            if (!Number.isInteger(calidad) || calidad < 30 || calidad > 95) throw new ErrorDelPuente(-32602, 'calidad tiene que ser un entero de 30 a 95.');
             if (config.camaraFalla === 'cancelar') return { foto: null };
-            if (config.camaraFalla === 'negar') throw new ErrorDelPuente(-32003, MENSAJE_SIN_PERMISO_DE_CAMARA);
+            if (config.camaraFalla === 'negar') throw new ErrorDelPuente(-32003, MENSAJE_CAMARA_NEGADA);
+            if (config.camaraFalla === 'negarSiempre') throw new ErrorDelPuente(-32003, MENSAJE_CAMARA_NEGADA_SIEMPRE);
+            if (config.camaraFalla === 'sincamara') throw new ErrorDelPuente(-32002, MENSAJE_SIN_CAMARA);
             if (config.camaraFalla === 'bloqueada') throw new ErrorDelPuente(-32005, MENSAJE_BLOQUEADA);
             // Como si la cámara diera 4000 × 3000 y el cascarón la achicara hasta maxLado (nunca la agranda).
             const ancho = Math.min(4000, maxLado), alto = Math.round(ancho * 3 / 4);
@@ -421,7 +429,10 @@
     // Mientras está bloqueada sólo pasan éstos (y auth.*): el saludo, el aviso de listo y lo que no muestra datos.
     const PERMITIDOS_BLOQUEADA = ['bridge.handshake', 'bridge.ready', 'device.info', 'network.status', 'outbox.status', 'actions.policy'];
     const MENSAJE_BLOQUEADA = 'La app está bloqueada: desbloqueala con la seguridad del teléfono.';
-    const MENSAJE_SIN_PERMISO_DE_CAMARA = 'La app no tiene permiso para usar la cámara. Podés activarlo en Ajustes del teléfono.';
+    // Los textos del cascarón para la cámara, copiados tal cual.
+    const MENSAJE_CAMARA_NEGADA = 'Sin permiso para usar la cámara no se puede sacar la foto. Podés volver a intentarlo.';
+    const MENSAJE_CAMARA_NEGADA_SIEMPRE = 'La app no tiene permiso para usar la cámara. Para sacar la foto, activalo en Ajustes > Apps > esta app > Permisos > Cámara.';
+    const MENSAJE_SIN_CAMARA = 'Este teléfono no tiene una cámara que la app pueda usar.';
 
     // Puente 2.2 — Fotos en memoria de la página: sacadas (esperan envío o descarte), descartadas y enviadas (id → clave).
     const fotosSacadas = new Map();

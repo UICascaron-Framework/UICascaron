@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Contracts.Puente;
 using Microsoft.JSInterop;
@@ -100,10 +101,18 @@ public sealed partial class BridgeClient(IJSRuntime js)
         ?? throw new BridgeException("encuestas.getDefinicion", CodigosDeError.ErrorInterno, "Sin definición.");
 
     /// <summary>P5, P13 — Guarda la respuesta y su fila del outbox en una sola transacción del cascarón.</summary>
-    /// <param name="fotos">Puente 2.2: ids de <c>camera.capture</c> que van con la respuesta. El cascarón la da por
-    /// enviada recién cuando salieron la respuesta y sus fotos. Null o vacío: el sobre no lleva «fotos», como antes.</param>
-    public Task<RespuestaDeEncolado> EnqueueRespuestaAsync(Core.Contracts.Encuestas.EnvioDeRespuesta envio, IReadOnlyList<string>? fotos = null) =>
-        CallAsync<RespuestaDeEncolado>("encuestas.enqueueRespuesta", fotos is { Count: > 0 } ? new { envio, fotos } : (object)new { envio });
+    /// <param name="fotos">Puente 2.2: ids de <c>camera.capture</c> que van con la respuesta, DENTRO del envío
+    /// («envio.fotos», campo opcional): un parámetro nuevo al lado de «envio» sería un cambio mayor del puente, y el
+    /// cascarón lo rechaza con ParametrosInvalidos. El cascarón da la fila por enviada recién cuando salieron la
+    /// respuesta y sus fotos. Null o vacío: el envío no lleva «fotos», como antes.</param>
+    public Task<RespuestaDeEncolado> EnqueueRespuestaAsync(Core.Contracts.Encuestas.EnvioDeRespuesta envio, IReadOnlyList<string>? fotos = null)
+    {
+        if (fotos is not { Count: > 0 }) return CallAsync<RespuestaDeEncolado>("encuestas.enqueueRespuesta", new { envio });
+        // El envío se arma como JSON para sumarle «fotos» con el mismo nombre y formato que el resto del contrato.
+        var conFotos = JsonSerializer.SerializeToNode(envio, JsonDelContrato.Opciones)!.AsObject();
+        conFotos["fotos"] = new JsonArray(fotos.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
+        return CallAsync<RespuestaDeEncolado>("encuestas.enqueueRespuesta", new { envio = conFotos });
+    }
 
     public Task<EstadoDelOutbox> OutboxStatusAsync() => CallAsync<EstadoDelOutbox>("outbox.status");
 

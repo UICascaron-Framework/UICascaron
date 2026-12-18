@@ -25,9 +25,9 @@
     Foco: al cambiar de paso, el área vuelve al principio y el foco va al título; al registrar, al título del resumen.
 
     Puente 2.2 — Foto (opcional), con «camera.capture»: las fotos viven en el cascarón; la página guarda sus ids y las
-    miniaturas mientras está abierta. Al registrar, los ids van en «fotos» del envío; si la persona sale sin registrar,
-    se descartan (camera.discard). Permiso negado o app bloqueada: el mensaje del cascarón en una banda informativa
-    dentro del campo, y el formulario se registra igual.
+    miniaturas mientras está abierta. Al registrar, los ids van en «envio.fotos»; si la persona sale sin registrar,
+    se descartan (camera.discard). Permiso negado, teléfono sin cámara o app bloqueada: el mensaje del cascarón en una
+    banda informativa dentro del campo, y el formulario se registra igual.
 *@
 
 <PageTitle>@ContentInfo.NombreDeLaApp — Formulario</PageTitle>
@@ -128,7 +128,7 @@ else
                     {
                         <p class="fc-banda @(aviso.EsError ? "fc-banda--error" : "fc-banda--info")" role="status" data-testid="foto-error">
                             <strong>@aviso.Titulo</strong>
-                            <span>@aviso.Texto</span>
+                            <span data-testid="foto-error-mensaje">@aviso.Texto</span>
                         </p>
                     }
                     @if (_fotos.Count > 0)
@@ -270,6 +270,10 @@ else
         {
             _fotoAviso = new("Sin permiso para la cámara", excepcion.Mensaje, EsError: false);
         }
+        catch (BridgeException excepcion) when (excepcion.EsCapacidadNoDisponible)
+        {
+            _fotoAviso = new("Sin cámara", excepcion.Mensaje, EsError: false);
+        }
         catch (BridgeException excepcion) when (excepcion.EsBloqueada)
         {
             _fotoAviso = new("La app está bloqueada", excepcion.Mensaje, EsError: false);
@@ -365,7 +369,7 @@ else
         // {encuestaId, versionDefinicion} y la versión del contenido. Con o sin red: el envío es del cascarón.
         // Folio 038 — Si el cascarón la evalúa «queda pendiente», se dice por qué (sin red, sin servidor, sin sesión).
         var evaluacion = RedDelContenido.Evaluacion("formulario.enviar");
-        // Puente 2.2 — Los ids de las fotos van en «fotos»: el cascarón da la fila por enviada cuando salieron la
+        // Puente 2.2 — Los ids de las fotos van en «envio.fotos»: el cascarón da la fila por enviada cuando salieron la
         // respuesta y sus fotos. Para la página no cambia nada: el estado del envío se lee como siempre.
         await Puente.EnqueueRespuestaAsync(_encuesta!.ComoEnvio(ContentInfo.Version), _fotos.Select(f => f.Id).ToList());
         _fotos.Clear();

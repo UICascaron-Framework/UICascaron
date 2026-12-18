@@ -758,7 +758,8 @@ try {
 // --- Puente 2.2: la cámara («camera.capture» 1.0.0) en el campo «Foto (opcional)» del formulario ---------------
 // Con ?camara=1 el catálogo la trae: agregar, ver la miniatura, quitar (camera.discard), agregar de nuevo y registrar
 // con «fotos» en el sobre de formulario.enviar; salir sin registrar descarta. ?camaraFalla=cancelar: ni miniatura ni
-// aviso. ?camaraFalla=negar: el mensaje del cascarón en la banda del campo y el formulario se registra igual. Sin
+// aviso. ?camaraFalla=negar (y negarSiempre, sincamara): el mensaje del cascarón en la banda del campo y el formulario
+// se registra igual. «fotos» viaja dentro del envío (envio.fotos). Sin
 // ?camara, el texto de la versión próxima (caso 3). Abre su propio navegador y servidor.
 {
     const navegadorCamara = await chromium.launch({ args: ['--no-sandbox'] });
@@ -821,8 +822,9 @@ try {
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         const envio = (await sobres(p, 'encuestas.enqueueRespuesta')).pop();
-        comprobar(Array.isArray(envio?.params?.fotos) && envio.params.fotos.length === 1 && envio.params.fotos[0] === segunda[0],
-            `Cámara: el sobre de formulario.enviar lleva «fotos» con 1 id (${JSON.stringify(envio?.params?.fotos)})`);
+        const fotosDelEnvio = envio?.params?.envio?.fotos;
+        comprobar(Array.isArray(fotosDelEnvio) && fotosDelEnvio.length === 1 && fotosDelEnvio[0] === segunda[0] && envio.params.fotos === undefined,
+            `Cámara: el sobre de formulario.enviar lleva «envio.fotos» con 1 id y nada al lado de «envio» (${JSON.stringify(fotosDelEnvio)})`);
         const despues = await sim(p, () => window.puenteSimulado.fotos());
         comprobar(despues.sacadas.length === 0 && despues.enviadas.includes(segunda[0]) && (await sobres(p, 'camera.discard')).length === 1,
             `Cámara: la foto registrada no se descarta (sacadas ${despues.sacadas.length}, enviadas ${despues.enviadas.join(', ')})`);
@@ -856,18 +858,33 @@ try {
         await alUltimoPaso(p);
         await p.click('[data-testid=foto-agregar]');
         await p.waitForSelector('[data-testid=foto-error]');
-        const aviso = (await texto(p, 'foto-error')).trim();
-        comprobar(aviso.startsWith('Sin permiso para la cámara') && aviso.includes('Podés activarlo en Ajustes'),
-            `Cámara negada: la banda del campo dice el mensaje del cascarón («${aviso.replace(/\s+/g, ' ')}»)`);
+        // Vale con los dos textos del cascarón para el permiso negado (esta vez o para siempre).
+        const aviso = (await texto(p, 'foto-error-mensaje')).trim();
+        comprobar(aviso.startsWith('Sin permiso') || aviso.startsWith('La app no tiene permiso'),
+            `Cámara negada: la banda del campo dice el mensaje del cascarón («${aviso}»)`);
         comprobar(!(await hay(p, 'foto-miniatura')) && !(await hay(p, 'aviso')), 'Cámara negada: sin miniatura y sin la banda de error de la página');
         await capturar(p, '14-camara-negada', 'Último paso con camera.capture y el permiso negado (?camaraFalla=negar): banda informativa con el mensaje del cascarón.',
             'Comprobado: camera.capture contesta -32003 y la página muestra el mensaje en el campo, sin cortar el formulario.');
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         const envioNegada = (await sobres(p, 'encuestas.enqueueRespuesta')).pop();
-        comprobar(envioNegada && envioNegada.params?.fotos === undefined, 'Cámara negada: se registra igual, sin «fotos» en el sobre');
+        comprobar(envioNegada && envioNegada.params?.envio?.fotos === undefined && envioNegada.params?.fotos === undefined,
+            'Cámara negada: se registra igual, sin «fotos» en el sobre');
         comprobar(p.errores.length === 0, `Cámara negada: sin errores de consola (${p.errores.join(' | ')})`);
         await p.context().close();
+
+        // Negada para siempre y teléfono sin cámara: el mensaje del cascarón en la banda del campo.
+        for (const [falla, comienzo] of [['negarSiempre', ['Sin permiso', 'La app no tiene permiso']], ['sincamara', ['Este teléfono no tiene una cámara']]]) {
+            p = await abrirCamara(`?reiniciar=1&camara=1&camaraFalla=${falla}`);
+            await alUltimoPaso(p);
+            await p.click('[data-testid=foto-agregar]');
+            await p.waitForSelector('[data-testid=foto-error]');
+            const mensaje = (await texto(p, 'foto-error-mensaje')).trim();
+            comprobar(comienzo.some(c => mensaje.startsWith(c)) && !(await hay(p, 'foto-miniatura')),
+                `Cámara ${falla}: la banda del campo dice el mensaje del cascarón («${mensaje}»)`);
+            comprobar(p.errores.length === 0, `Cámara ${falla}: sin errores de consola (${p.errores.join(' | ')})`);
+            await p.context().close();
+        }
     } catch (e) {
         fallas.push('excepción (cámara): ' + e.message);
         console.log('FALLA excepción (cámara): ' + e.stack);

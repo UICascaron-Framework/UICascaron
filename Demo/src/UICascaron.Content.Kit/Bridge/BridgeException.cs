@@ -31,6 +31,12 @@ public sealed class BridgeException(string metodo, int code, string mensaje, Exc
     /// </summary>
     public bool EsPermisoDenegado => Code == CodigosDeError.PermisoDenegado;
 
+    /// <summary>
+    /// El cascarón no tiene la capacidad (CapacidadNoDisponible): por ejemplo, el teléfono no tiene una cámara que la app
+    /// pueda usar. <see cref="Mensaje"/> es el texto para la persona.
+    /// </summary>
+    public bool EsCapacidadNoDisponible => Code == CodigosDeError.CapacidadNoDisponible;
+
     /// <summary>La app está bloqueada o la acción no se permite ahora (AccionBloqueada). <see cref="Mensaje"/> dice qué hacer.</summary>
     public bool EsBloqueada => Code == CodigosDeError.AccionBloqueada;
 

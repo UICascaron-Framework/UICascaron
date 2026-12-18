@@ -5,24 +5,26 @@ namespace UICascaron.Content.Bridge;
 // Puente 2.2: la cámara («camera.capture» 1.0.0, opcional en la declaración del contenido). Una función por fila.
 //
 // La foto completa nunca cruza el puente: queda en el cascarón, que la sube junto con la respuesta que la nombra
-// (el id va en «fotos» del envío). El contenido sólo recibe el id, las medidas y una miniatura para mostrar.
+// (el id va en «envio.fotos»). El contenido sólo recibe el id, las medidas y una miniatura para mostrar.
 public sealed partial class BridgeClient
 {
-    /// <summary>Lado mayor, en píxeles, que usa el cascarón si el contenido no lo pide.</summary>
+    /// <summary>Lado mayor, en píxeles, que usa el cascarón si el contenido no lo pide (rango: 256 a 4096).</summary>
     public const int MaxLadoPorDefecto = 1600;
 
-    /// <summary>Calidad JPEG (1 a 100) que usa el cascarón si el contenido no la pide.</summary>
+    /// <summary>Calidad JPEG que usa el cascarón si el contenido no la pide (rango: 30 a 95).</summary>
     public const int CalidadPorDefecto = 80;
 
     /// <summary>
     /// camera.capture — Abre la cámara del teléfono. Devuelve la foto, o null si la persona canceló (no es un error).
     /// </summary>
-    /// <param name="maxLado">El cascarón achica la foto hasta que su lado mayor no pase de este valor.</param>
-    /// <param name="calidad">Calidad JPEG, de 1 a 100.</param>
+    /// <param name="maxLado">El cascarón achica la foto hasta que su lado mayor no pase de este valor. De 256 a 4096;
+    /// fuera de rango, ParametrosInvalidos.</param>
+    /// <param name="calidad">Calidad JPEG, de 30 a 95; fuera de rango, ParametrosInvalidos.</param>
     /// <exception cref="BridgeException">
     /// <see cref="BridgeException.EsPermisoDenegado"/>: la persona no dio permiso para la cámara; <see cref="BridgeException.Mensaje"/>
     /// es el texto del cascarón para mostrarle (puede decirle que lo active en Ajustes). Con la app bloqueada,
-    /// <see cref="CodigosDeError.AccionBloqueada"/>; sin la capacidad, <see cref="CodigosDeError.CapacidadNoDisponible"/>.
+    /// <see cref="CodigosDeError.AccionBloqueada"/>; sin cámara en el teléfono, <see cref="BridgeException.EsCapacidadNoDisponible"/>
+    /// con su mensaje.
     /// </exception>
     public async Task<FotoCapturada?> CameraCaptureAsync(int maxLado = MaxLadoPorDefecto, int calidad = CalidadPorDefecto) =>
         (await CallAsync<ResultadoDeCaptura>("camera.capture", new { maxLado, calidad })).Foto;
@@ -37,9 +39,9 @@ public sealed partial class BridgeClient
 
 /// <summary>
 /// Una foto que sacó el cascarón (respuesta de <c>camera.capture</c>). La foto completa queda en el teléfono; acá
-/// viajan su id (el que va en «fotos» del envío), sus medidas y una miniatura.
+/// viajan su id (el que va en «envio.fotos»), sus medidas y una miniatura.
 /// </summary>
-/// <param name="Id">Lo asigna el cascarón; con él se envía o se descarta.</param>
+/// <param name="Id">Lo asigna el cascarón; con él se envía (en «envio.fotos») o se descarta.</param>
 /// <param name="Tipo">«image/jpeg».</param>
 /// <param name="Ancho">De la foto guardada, en píxeles.</param>
 /// <param name="Alto">De la foto guardada, en píxeles.</param>
