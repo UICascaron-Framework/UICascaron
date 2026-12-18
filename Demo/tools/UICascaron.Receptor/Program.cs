@@ -23,12 +23,22 @@ if (args.Length > 0 && args[0] == "cuenta-nueva")
     var usuario = opciones["usuario"];
     if (string.IsNullOrWhiteSpace(archivo) || string.IsNullOrWhiteSpace(usuario))
     {
-        Console.Error.WriteLine("uso: uicascaron-receptor cuenta-nueva --cuentas <archivo.json> --usuario <usuario> [--nombre <nombre visible>]");
+        Console.Error.WriteLine("uso: uicascaron-receptor cuenta-nueva --cuentas <archivo.json> --usuario <usuario> [--nombre <nombre visible>] [--clave <clave>]");
         return 2;
     }
-    var (cuenta, clave) = CuentasDelReceptor.CrearCuenta(archivo, usuario, opciones["nombre"]);
+    // --clave: una clave elegida (por ejemplo «1234») para cuentas de prueba en desarrollo. No se muestra.
+    var claveElegida = opciones["clave"];
+    if (claveElegida is not null && claveElegida.Length == 0)
+    {
+        Console.Error.WriteLine("cuenta-nueva: --clave vino vacía");
+        return 2;
+    }
+    var (cuenta, clave) = CuentasDelReceptor.CrearCuenta(archivo, usuario, opciones["nombre"], claveElegida: claveElegida);
     Console.WriteLine($"cuenta «{cuenta.Usuario}» (id {cuenta.Id}) guardada en {Path.GetFullPath(archivo)}");
-    Console.WriteLine($"clave (se muestra una sola vez; si se pierde, se vuelve a correr este comando): {clave}");
+    if (claveElegida is null)
+        Console.WriteLine($"clave (se muestra una sola vez; si se pierde, se vuelve a correr este comando): {clave}");
+    else
+        Console.WriteLine("clave: la que pasaste con --clave (no se muestra). Es para cuentas de prueba en desarrollo: una clave corta no sirve fuera de ahí.");
     return 0;
 }
 
@@ -77,6 +87,7 @@ internal static class Ayuda
                               [--referencias referencias] [--ahora 2026-12-01T00:00:00Z]
                               [--ingreso-api <cuentas.json> | --oidc-emisor <url> [--oidc-audiencia fc-receptor] [--oidc-ca <ca.crt>]]
           uicascaron-receptor cuenta-nueva --cuentas <cuentas.json> --usuario <usuario> [--nombre <nombre visible>]
+                                           [--clave <clave>]
           uicascaron-receptor --help
 
         Opciones:
@@ -96,6 +107,8 @@ internal static class Ayuda
           «cuenta-nueva» genera una clave aleatoria, la muestra UNA vez y guarda en el archivo sólo su hash
           (PBKDF2-HMAC-SHA256, 600 000 iteraciones, sal por cuenta). Volver a correrlo con el mismo usuario le da una
           clave nueva y conserva su id (el dueño de lo pendiente en el teléfono es «api:{id}»). No commitees ese archivo.
+          Con «--clave <clave>» usa esa clave en vez de generar una y no la muestra: es para cuentas de prueba en
+          desarrollo (por ejemplo «--clave 1234»); una clave corta no sirve fuera de ahí.
 
         Para producción, la API del producto tiene que emitir, vencer, revocar y limitar sus tokens por su cuenta
         (ADR-0002 §5); este receptor sólo muestra el contrato del lado del teléfono.

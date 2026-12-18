@@ -111,7 +111,8 @@ else
         @if (_encuesta.EsUltimoPaso)
         {
             @* P12 — «camera.capture» es OPCIONAL en la declaración del contenido. El cascarón de la PoC no la
-               trae, así que la función no se ofrece y se explica por qué. *@
+               trae, así que la función no se ofrece. El texto no tiene que parecer un error: anuncia la versión
+               próxima y el motivo técnico queda en un <details> (y en el title). *@
             var camara = Sesion.Capacidad("camera.capture");
             <div class="fc-capacidad" data-testid="capacidad-camara">
                 <span class="fc-campo__etiqueta">Foto (opcional)</span>
@@ -121,7 +122,11 @@ else
                 }
                 else
                 {
-                    <span class="fc-nota">No disponible: @camara.Motivo</span>
+                    <span class="fc-nota" title="@camara.Motivo">La foto llega en una versión próxima de la app.</span>
+                    <details class="fc-nota" data-testid="capacidad-camara-motivo">
+                        <summary>Detalle técnico</summary>
+                        @camara.Motivo
+                    </details>
                 }
             </div>
         }

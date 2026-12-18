@@ -116,12 +116,14 @@ internal sealed class CuentasDelReceptor
 
     /// <summary>
     /// Agrega (o reemplaza, por usuario) una cuenta con una clave nueva y devuelve la clave en claro: quien llama la
-    /// muestra una sola vez. El archivo guarda sólo el hash.
+    /// muestra una sola vez. El archivo guarda sólo el hash. Con <paramref name="claveElegida"/> (sólo para cuentas de
+    /// prueba en desarrollo, por ejemplo «1234») usa esa clave en vez de generar una.
     /// </summary>
-    public static (CuentaDeDemo Cuenta, string Clave) CrearCuenta(string archivo, string usuario, string? nombre, int iteraciones = IteracionesPorDefecto)
+    public static (CuentaDeDemo Cuenta, string Clave) CrearCuenta(string archivo, string usuario, string? nombre, int iteraciones = IteracionesPorDefecto, string? claveElegida = null)
     {
         if (string.IsNullOrWhiteSpace(usuario)) throw new ArgumentException("Falta el usuario.", nameof(usuario));
-        var clave = ClaveNueva();
+        if (claveElegida is not null && claveElegida.Length == 0) throw new ArgumentException("La clave elegida está vacía.", nameof(claveElegida));
+        var clave = claveElegida ?? ClaveNueva();
         var existentes = LeerCuentas(archivo);
         var anterior = existentes.FirstOrDefault(c => Normalizar(c.Usuario) == Normalizar(usuario));
         // El id no cambia si la cuenta ya existía: lo pendiente en los teléfonos sigue siendo de esa persona.
