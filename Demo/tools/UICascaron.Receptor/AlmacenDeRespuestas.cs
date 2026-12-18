@@ -20,6 +20,7 @@ public enum EstadoDeRecepcion
 /// <param name="Reenvios">Cuántas veces llegó de nuevo la misma respuesta y no se duplicó.</param>
 /// <param name="Dueno">Folio 038, P4 — «sub» del token con que llegó (null si el receptor corre sin --oidc-emisor).</param>
 /// <param name="Usuario">preferred_username del mismo token, para que el operador lo lea.</param>
+/// <param name="FotosRecibidas">camera.capture — Las fotos que ya llegaron (FotosRecibidas.cs); null si no llegó ninguna.</param>
 public sealed record RespuestaRecibida(
     string Clave,
     int Version,
@@ -32,7 +33,8 @@ public sealed record RespuestaRecibida(
     int Reenvios,
     EnvioDeRespuesta Envio,
     string? Dueno = null,
-    string? Usuario = null);
+    string? Usuario = null,
+    IReadOnlyList<FotoRecibida>? FotosRecibidas = null);
 
 /// <summary>
 /// Las respuestas recibidas, en memoria y en un archivo JSON (para que sobrevivan a reiniciar el receptor).

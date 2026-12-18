@@ -26,7 +26,7 @@
 #                           Con él, «servir» escucha en HTTPS y el APK de Debug confía en esa CA (P2: sólo HTTPS)
 #   servir                  levanta el receptor didáctico (canal + /respuestas) en el puerto $FC_PUERTO (8099);
 #                           en HTTPS si existe claves/tls/receptor.crt
-#   respuestas              lo que recibió el receptor (GET /respuestas)
+#   respuestas              lo que recibió el receptor (GET /respuestas) y las fotos de cada respuesta
 #   tunel                   túnel efímero de cloudflared hacia el receptor (opcional; ver la nota P11 abajo)
 #   parar                   baja el receptor y el túnel
 #   cuenta-nueva <usuario> [nombre]   ADR-0002: crea una cuenta de demo del ingreso Api en $FC_CUENTAS (o le da una
@@ -367,14 +367,28 @@ cmd_servir() {
   falla "el receptor no respondió en 30 s"
 }
 
-# Lo que recibió el receptor: aceptadas, carta muerta y reenvíos que no se duplicaron.
+# Lo que recibió el receptor: aceptadas, carta muerta y reenvíos que no se duplicaron, y las fotos de cada respuesta.
 cmd_respuestas() {
   # Corrector E03 — Con cuenta (FC_INGRESO=Api u Oidc), GET /respuestas exige token y filtra por dueño: el operador
   # lee el almacén.
-  if [ "$INGRESO" != Ninguno ]; then cat "$DATOS/respuestas.json" 2>/dev/null || echo "[]"; echo; return 0; fi
-  if [ -f "$TLS/receptor.crt" ]; then curl -fsS --cacert "$TLS/ca_demo_tls.crt" "https://localhost:$PUERTO/respuestas"
-  else curl -fsS "http://localhost:$PUERTO/respuestas"; fi
-  echo
+  if [ "$INGRESO" != Ninguno ]; then cat "$DATOS/respuestas.json" 2>/dev/null || echo "[]"; echo
+  elif [ -f "$TLS/receptor.crt" ]; then curl -fsS --cacert "$TLS/ca_demo_tls.crt" "https://localhost:$PUERTO/respuestas"; echo
+  else curl -fsS "http://localhost:$PUERTO/respuestas"; echo; fi
+  listar_fotos
+}
+
+# camera.capture — Las fotos que llegaron, junto a su respuesta: $DATOS/fotos/{clave}/{id}.jpg (el receptor las sirve
+# en GET /respuestas/{clave}/fotos/{id}). La clave es la carpeta, o su SHA-256 si no es segura como nombre de archivo.
+listar_fotos() {
+  local f n=0
+  echo "fotos recibidas ($DATOS/fotos):"
+  if [ -d "$DATOS/fotos" ]; then
+    while IFS= read -r f; do
+      n=$((n + 1))
+      echo "  respuesta ${f%%/*}  foto $(basename "$f" .jpg)  $(wc -c < "$DATOS/fotos/$f" | tr -d ' ') bytes"
+    done < <(cd "$DATOS/fotos" && find . -mindepth 2 -maxdepth 2 -name '*.jpg' | sed 's|^\./||' | sort)
+  fi
+  [ "$n" -gt 0 ] || echo "  (ninguna)"
 }
 
 cmd_tunel() {

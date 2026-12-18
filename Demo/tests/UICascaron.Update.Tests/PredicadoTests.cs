@@ -45,14 +45,17 @@ public class PredicadoTests
         Assert.That(Evaluar(Paquetes.Manifiesto(V("1.0.0"), puente: rango)).EsCompatible, Is.EqualTo(esperado));
     }
 
+    /// <summary>Un id que el catálogo no tiene. Era camera.capture hasta que el puente 2.2.0 la sumó.</summary>
+    private const string Ausente = "location.current";
+
     [Test]
     [Description("P12 — requires con un id que el catálogo no tiene: no se activa")]
     public void RequiresAusenteDelCatalogo()
     {
-        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), requires: [Requiere("camera.capture", ">=1.0.0 <2.0.0")]));
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), requires: [Requiere(Ausente, ">=1.0.0 <2.0.0")]));
 
         Assert.That(resultado.EsCompatible, Is.False);
-        Assert.That(resultado.Motivos, Has.One.Contains("camera.capture"));
+        Assert.That(resultado.Motivos, Has.One.Contains(Ausente));
     }
 
     [Test]
@@ -78,7 +81,7 @@ public class PredicadoTests
     [Description("P12 — optional no entra en el predicado: lo resuelve el contenido con el handshake")]
     public void OptionalAusente_NoImpide()
     {
-        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), optional: [Requiere("camera.capture", ">=1.0.0 <2.0.0")]));
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), optional: [Requiere(Ausente, ">=1.0.0 <2.0.0")]));
 
         Assert.That(resultado.EsCompatible, Is.True);
     }
@@ -111,7 +114,7 @@ public class PredicadoTests
         _entorno.VersionDelPuente = V("2.0.0");
         _entorno.VersionMayorDelWebView = 83;
 
-        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), requires: [Requiere("camera.capture", ">=1.0.0 <2.0.0")]));
+        var resultado = Evaluar(Paquetes.Manifiesto(V("1.0.0"), requires: [Requiere(Ausente, ">=1.0.0 <2.0.0")]));
 
         Assert.That(resultado.Motivos, Has.Count.EqualTo(3));
     }

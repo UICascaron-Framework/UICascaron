@@ -1,20 +1,9 @@
 using System.Net;
 using System.Text;
+using UICascaron.Core.Outbox;
 using UICascaron.Shell.Data;
 
 namespace UICascaron.Shell.Sync;
-
-/// <summary>Cómo terminó un envío: el sincronizador decide con esto si la fila sale, se reintenta o va a carta muerta.</summary>
-public enum ResultadoDeEnvio
-{
-    Aceptada,
-
-    /// <summary>Red caída, tiempo agotado, 408, 429 o 5xx: se reintenta con backoff.</summary>
-    Reintentar,
-
-    /// <summary>El servidor dijo que no (412 u otro 4xx): carta muerta, visible, nunca borrada.</summary>
-    Rechazada
-}
 
 /// <summary>
 /// Envía una fila del outbox al receptor (en la demo, el receptor didáctico de tools/UICascaron.Receptor).
@@ -28,6 +17,11 @@ public enum ResultadoDeEnvio
 /// versión de definición retirada, P13.5); 408, 429 y 5xx = reintentar.
 /// Folio 038 — Con sesión OIDC, el pedido lleva «Authorization: Bearer» (ManejadorDeSesion). Un 401 NO es un rechazo
 /// de la fila: la sesión dejó de valer; se trata como «reintentar» (DISENO §3.5).
+///
+/// camera.capture — Cada foto de una respuesta, después de la respuesta (Core/Outbox/EnvioConFotos.cs):
+///   PUT {ReceptorUrl}/respuestas/{claveIdempotencia}/fotos/{id}
+///   Content-Type: image/jpeg                 cuerpo = la foto tal como quedó en el teléfono (sin metadatos de ubicación)
+/// Mismas reglas de respuesta: 2xx = aceptada (también la repetida, el receptor es idempotente por {clave, id}).
 /// </summary>
 public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, FabricaHttp fabrica)
 {
@@ -62,6 +56,27 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         if (fila.VersionEsperada is int esperada)
             pedido.Headers.TryAddWithoutValidation("If-Match", $"\"{esperada}\"");
 
+        return await MandarAsync(pedido, ct);
+    }
+
+    /// <summary>camera.capture — PUT de una foto de la respuesta <paramref name="clave"/>.</summary>
+    public async Task<(ResultadoDeEnvio Resultado, string Detalle)> EnviarFotoAsync(string clave, string id, byte[] jpeg, string? token, CancellationToken ct)
+    {
+        using var pedido = new HttpRequestMessage(HttpMethod.Put, RutaDeFoto(clave, id))
+        {
+            Content = new ByteArrayContent(jpeg)
+        };
+        pedido.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+        if (token is not null)
+            pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return await MandarAsync(pedido, ct);
+    }
+
+    public static string RutaDeFoto(string clave, string id) =>
+        $"respuestas/{Uri.EscapeDataString(clave)}/fotos/{Uri.EscapeDataString(id)}";
+
+    private async Task<(ResultadoDeEnvio Resultado, string Detalle)> MandarAsync(HttpRequestMessage pedido, CancellationToken ct)
+    {
         try
         {
             using var respuesta = await _http.SendAsync(pedido, ct);

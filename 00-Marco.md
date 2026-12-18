@@ -49,7 +49,7 @@ contiene pantallas de negocio.
 catálogo no tiene: si sí, es del cascarón y viaja por tienda; si no, es contenido.
 
 **Un caso.** Agregar la cámara a la encuesta pide un permiso en el AndroidManifest: es un cambio del cascarón, con
-versión nueva en la tienda (`FC-TEM-02`, P12).
+versión nueva en la tienda (`FC-TEM-02`, P12). Así entró `camera.capture`, con el puente 2.2.0 y el contenedor 2.2.0.
 
 **Contenido.** Las pantallas de negocio: páginas Razor compiladas a Blazor WebAssembly, empaquetadas, firmadas y
 bajadas por el cascarón.

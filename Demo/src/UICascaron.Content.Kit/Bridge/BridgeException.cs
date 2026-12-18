@@ -25,6 +25,21 @@ public sealed class BridgeException(string metodo, int code, string mensaje, Exc
 
     public bool EsConflicto => Code == CodigosDeError.ConflictoDeVersion;
 
+    /// <summary>
+    /// La persona no dio permiso (por ejemplo, para la cámara). <see cref="Mensaje"/> es el texto del cascarón para
+    /// mostrarle tal cual: puede decirle que lo active en Ajustes. No es una falla del contenido.
+    /// </summary>
+    public bool EsPermisoDenegado => Code == CodigosDeError.PermisoDenegado;
+
+    /// <summary>
+    /// El cascarón no tiene la capacidad (CapacidadNoDisponible): por ejemplo, el teléfono no tiene una cámara que la app
+    /// pueda usar. <see cref="Mensaje"/> es el texto para la persona.
+    /// </summary>
+    public bool EsCapacidadNoDisponible => Code == CodigosDeError.CapacidadNoDisponible;
+
+    /// <summary>La app está bloqueada o la acción no se permite ahora (AccionBloqueada). <see cref="Mensaje"/> dice qué hacer.</summary>
+    public bool EsBloqueada => Code == CodigosDeError.AccionBloqueada;
+
     /// <summary>La llamada no llegó a tener respuesta del cascarón (el transporte del puente falló). Código ErrorInterno.</summary>
     public bool EsDelTransporte { get; private init; }
 

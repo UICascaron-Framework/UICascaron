@@ -53,15 +53,25 @@ tomó. Le sirve a quien escribe el cascarón y a quien escribe el contenido, por
 versión de cada entrada; con eso decide si muestra o esconde funciones `optional`.
 
 **Catálogo de capacidades.** Lista constante en el código del cascarón, una entrada por capacidad del dispositivo, con
-id estable y versión propia (P12). En la demo: `device.info` 1.0.0, `network.status` 1.1.0 y `auth.session` 2.1.0
+id estable y versión propia (P12). En la demo: `device.info` 1.0.0, `network.status` 1.1.0, `auth.session` 2.1.0 y `camera.capture` 1.0.0
 ([`CatalogoDeCapacidades.cs`](Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs)
 L37–L49).
 
 **Cómo se aplica.** Si tu contenido necesita una capacidad, la declarás en su manifiesto como `requires` (sin ella no
 se activa) u `optional` (sin ella degrada).
 
-**Un caso.** `declaracion-del-contenido.json` de la demo declara `camera.capture` como `optional`: el catálogo no la
-tiene, y el contenido debe esconder la función en lugar de fallar.
+**Un caso.** `declaracion-del-contenido.json` de la demo declara `camera.capture` como `optional`. Hasta el puente
+2.1.0 el catálogo no la tenía y el contenido escondía la función en lugar de fallar. Desde 2.2.0 la entrada existe y
+el formulario muestra «Agregar foto» (§2.9). La declaración no cambió: un cascarón viejo sigue abriendo el contenido
+nuevo, sin el botón.
+
+**Permiso en el uso (P12).** Un permiso peligroso se pide cuando la persona usa la función, nunca al instalar ni al
+arrancar. Primero va el motivo del cascarón y después el diálogo del sistema.
+
+**Un caso.** `camera.capture` declara `CAMERA` y, sólo hasta Android 12, `WRITE_EXTERNAL_STORAGE`
+(`maxSdkVersion=32`), porque MediaPicker de MAUI lo exige ahí. La primera vez que se toca «Agregar foto» se abre directo el diálogo de Android. Si la persona lo niega, el
+siguiente intento muestra antes «Permiso para la cámara» con «Continuar / Ahora no», como recomienda Android
+(`shouldShowRequestPermissionRationale`), y recién con «Continuar» vuelve el diálogo del sistema.
 
 **Outbox.** Tabla del cascarón donde cada acción que necesita servidor queda escrita en la misma transacción que el
 cambio local, con clave de idempotencia y dueño, hasta que se envía (P5).
@@ -189,6 +199,10 @@ El desbloqueo con la seguridad del sistema (pieza A) lo llevó a **2.1.0**, con 
 Un contenido 2.0.0 no sabe que «dispositivo» se bloquea: por eso, con `Sistema`, el cascarón tapa el contenido con su
 propia pantalla mientras la app está bloqueada (DISENO §6).
 
+La cámara lo llevó a **2.2.0**: entrada nueva `camera.capture` 1.0.0 y métodos nuevos `camera.capture` y
+`camera.discard`. Nada se quitó ni cambió de forma, así que es menor. Los paquetes pasaron a 0.4.0 y el contenedor a
+2.2.0.
+
 ### 2.7 Encuestas tomadas con una versión cuando llega otra (P13)
 
 Diez reglas del dictamen, resumidas en las que el desarrollador toca:
@@ -210,11 +224,11 @@ fila `Domain/Entities/RespuestaDeEncuesta.cs`, «Adaptado»).
 
 **Qué falta.** Hoy el puente informa sólo cuentas: `outbox.status` y `outbox.changed` dicen cuántas filas esperan y
 cuántas quedaron en carta muerta
-([`TablaDeMetodos.cs`](Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs) L65–L68 y L166). Con eso, una
+([`TablaDeMetodos.cs`](Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs) L66–L69 y L180). Con eso, una
 pantalla no puede decir si *su* registro salió: con dos pendientes, la cuenta en 0 puede venir del otro. El cascarón sí
 lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error`) y la hora en que se aceptó
 ([`Tablas.cs`](Demo/src/UICascaron.Shell/Data/Tablas.cs) L57–L66;
-[`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L162–L164).
+[`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L186–L188).
 
 **Propuesta de contrato**, por clave de envío (la clave de idempotencia de la fila):
 
@@ -235,6 +249,36 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
   (`Conocimientos/Knowledge-Blazor-WebAssembly.md` §8).
 
 Qué muestra cada estado, con su texto y su color: `Conocimientos/Knowledge-Blazor-WebAssembly.md` §6.5.
+
+### 2.9 Fotos
+
+**El contrato.** `camera.capture {maxLado, calidad}` saca una foto con la cámara del sistema. `maxLado` va de 256 a
+4096 (1600 por defecto) y `calidad` de 30 a 95 (80). Responde `{foto: {id, tipo, ancho, alto, bytes, miniatura}}`.
+La miniatura es un data URL de 32 KB como mucho. **La foto completa nunca cruza el puente:** queda en el cascarón y el
+contenido la nombra por su `id`. `camera.discard {id}` borra una foto que no se adjuntó.
+
+| Caso | Respuesta |
+| --- | --- |
+| La persona cancela | `{foto: null}`, sin error |
+| Permiso negado | -32003 con «Podés volver a intentarlo»; negado para siempre, el mismo código con el camino a Ajustes. El almacenamiento tiene sus dos textos propios |
+| Teléfono sin cámara | -32002 |
+| `maxLado` o `calidad` fuera de rango | -32602 |
+| App bloqueada | -32005 |
+
+**Sin ubicación.** El cascarón quita los metadatos que pueden llevarla sin recomprimir: APP1 (Exif y XMP), APP13,
+COM, APP2 que no sea ICC y todo lo que viene después del fin de imagen.
+
+**Dónde queda.** En `AppDataDirectory/fotos`: `sueltas/` mientras no se adjuntó y `envios/{clave}/` cuando se registró
+la respuesta. Con `-p:FcDesbloqueo=Sistema`, la carpeta queda fuera de la copia de seguridad. Al arrancar se borran
+las sueltas que nadie nombra y las carpetas de `envios/` que no son de una fila sin enviar.
+
+**La regla de enviada.** Las fotos van en `envio.fotos`, dentro del envío; al lado se rechaza. Sale primero la
+respuesta y después cada foto. La fila queda `Enviada` sólo cuando llegaron todas; una foto que falta en el teléfono
+la deja `Rechazada` con su motivo
+([FC-TEM-07](07-Red-Y-Autenticacion.md#27-fotos-en-el-envío)).
+
+**Clase del cambio:** menor, por §2.6. El simulador del puente lo imita con `?camara=1`
+([README de la demo](Demo/README.md)).
 
 ## 3. Aplicación por escenario
 

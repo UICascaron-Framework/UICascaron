@@ -1,6 +1,7 @@
 using System.Text.Json;
 using UICascaron.Core.Auth;
 using UICascaron.Core.Contracts;
+using UICascaron.Core.Outbox;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Data;
 using UICascaron.Shell.Hosting;

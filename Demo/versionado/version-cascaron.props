@@ -3,7 +3,7 @@
      (cada build que llega a un teléfono lleva uno mayor que el anterior). -->
 <Project>
   <PropertyGroup>
-    <ApplicationDisplayVersion>2.1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>2.2.0</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
   </PropertyGroup>
 </Project>

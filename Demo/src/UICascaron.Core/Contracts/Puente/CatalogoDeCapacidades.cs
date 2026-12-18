@@ -28,7 +28,8 @@ public sealed record EntradaVersionada(string Id, VersionSemantica Version);
 /// <summary>
 /// El catálogo es una CONSTANTE del cascarón (P7, P12). Vive en Core —y no en el proyecto MAUI— para que
 /// la instantánea del contrato y la compuerta lo lean sin compilar Android; el cascarón lo usa tal cual.
-/// Catálogo de la demo: sólo lo que su contenido usa, sin permisos de tiempo de ejecución (P12).
+/// Catálogo de la demo: sólo lo que su contenido usa (P12). El único permiso de tiempo de ejecución es el de la cámara
+/// (camera.capture), y se pide en el uso.
 /// </summary>
 public static class CatalogoDeCapacidades
 {
@@ -55,7 +56,18 @@ public static class CatalogoDeCapacidades
         //   cuenta. Menor de la entrada (y del puente, P7). Un contenido 2.0.0 queda tapado por la pantalla de
         //   desbloqueo del cascarón, y el predicado sigue exigiendo ≥2.0.0 con Sistema.
         new("auth.session", VersionSemantica.Parse("2.1.0"), ["android.permission.USE_BIOMETRIC"], ["NSFaceIDUsageDescription"],
-            ["android.support.customtabs.action.CustomTabsService"])
+            ["android.support.customtabs.action.CustomTabsService"]),
+        // camera.capture 1.0.0 (puente 2.2.0, entrada nueva: menor). Foto con la cámara del sistema (MediaPicker de MAUI).
+        //   CAMERA: permiso «peligroso», se pide en el uso con su motivo y nunca al instalar (Fotos/FotoCapturada.cs,
+        //   PermisoDeCamara). MAUI lo exige antes de abrir la cámara.
+        //   WRITE_EXTERNAL_STORAGE, sólo con android:maxSdkVersion="32" en el manifiesto: MediaPicker.CapturePhotoAsync de
+        //   MAUI 10 lo exige debajo de Android 13 (EnsureGrantedAsync<StorageWrite>); también se pide en el uso. Desde
+        //   Android 13 el permiso no existe y no se declara.
+        //   <queries> IMAGE_CAPTURE: con API ≥ 30, MAUI no encuentra la app de la cámara sin declararlo (visibilidad de paquetes).
+        //   NSCameraUsageDescription: rama iOS, diseño (P9, NO VERIFICADO).
+        new("camera.capture", VersionSemantica.Parse("1.0.0"),
+            ["android.permission.CAMERA", "android.permission.WRITE_EXTERNAL_STORAGE"], ["NSCameraUsageDescription"],
+            ["android.media.action.IMAGE_CAPTURE"])
     ];
 
     public static EntradaDelCatalogo? Buscar(string id) =>

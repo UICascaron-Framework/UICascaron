@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "transporte": {
     "script": "_framework/hybridwebview.js",
     "rutaDeInvocacion": "POST /__hwvInvokeDotNet",
@@ -210,6 +210,41 @@
           "opcional": false
         }
       ]
+    },
+    {
+      "nombre": "camera.capture",
+      "parametros": [
+        {
+          "nombre": "maxLado",
+          "tipo": "int",
+          "opcional": true
+        },
+        {
+          "nombre": "calidad",
+          "tipo": "int",
+          "opcional": true
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "foto",
+          "tipo": "FotoCapturada",
+          "opcional": true
+        }
+      ],
+      "capacidad": "camera.capture"
+    },
+    {
+      "nombre": "camera.discard",
+      "parametros": [
+        {
+          "nombre": "id",
+          "tipo": "string",
+          "opcional": false
+        }
+      ],
+      "respuesta": [],
+      "capacidad": "camera.capture"
     },
     {
       "nombre": "device.info",
@@ -535,6 +570,10 @@
     {
       "id": "auth.session",
       "version": "2.1.0"
+    },
+    {
+      "id": "camera.capture",
+      "version": "1.0.0"
     },
     {
       "id": "device.info",

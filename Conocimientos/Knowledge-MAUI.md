@@ -44,7 +44,7 @@ El contenedor nativo **se actualiza sólo por tienda**; el contenido, por el can
 
 | Va en el contenedor nativo (MAUI) | Va en el contenido (Blazor WebAssembly) |
 |---|---|
-| Lo que toca el teléfono: base SQLite, outbox, red, sesión con el almacén seguro, cámara o GPS cuando existan | Las pantallas del negocio, sus textos y sus reglas de presentación |
+| Lo que toca el teléfono: base SQLite, outbox, red, sesión con el almacén seguro, cámara (desde el puente 2.2.0) o GPS cuando exista | Las pantallas del negocio, sus textos y sus reglas de presentación |
 | Las pantallas que se ven **antes** de que haya contenido o **cuando el contenido no puede correr**: arranque, WebView viejo, estado terminal y diagnóstico; ingreso y desbloqueo sólo si se compilan en el contenedor nativo (§4) | Todo lo que tiene que poder cambiar sin pasar por la tienda |
 | El actualizador, el servidor de contenido y el puente | Lo que pide al teléfono, siempre por el puente |
 
@@ -58,13 +58,13 @@ El contenedor nativo **se actualiza sólo por tienda**; el contenido, por el can
 
 - **Singletons.** Hay una sola instancia de cada pieza por proceso: una base, un actualizador, un puente y un
   `HybridWebView`. Las pantallas son transitorias y se crean cada vez
-  [`../Demo/src/UICascaron.Shell/MauiProgram.cs:15-18`] [`../Demo/src/UICascaron.Shell/MauiProgram.cs:80-85`].
+  [`../Demo/src/UICascaron.Shell/MauiProgram.cs:17-20`] [`../Demo/src/UICascaron.Shell/MauiProgram.cs:86-91`].
 - **EF Core en Android e iOS.** Por defecto, EF arma el modelo compilado en un hilo aparte. En el runtime de Mono, ese
   hilo queda esperando al constructor estático y la app no pasa de la pantalla de presentación, sin error. El
   interruptor `Microsoft.EntityFrameworkCore.Issue31751` lo arma en el mismo hilo
-  [`../Demo/src/UICascaron.Shell/MauiProgram.cs:30-39`].
+  [`../Demo/src/UICascaron.Shell/MauiProgram.cs:32-41`].
 - **Las acciones del negocio las declara la app.** Una app hecha con la plantilla reemplaza la declaración de la PoC
-  por la suya [`../Demo/src/UICascaron.Shell/MauiProgram.cs:58-61`].
+  por la suya [`../Demo/src/UICascaron.Shell/MauiProgram.cs:60-63`].
 - **`App`:**
   - suma los tokens (`Estilo.Tokens`) antes de la primera pantalla y fija el tema claro, porque los tokens son sólo
     claros [`../Demo/src/UICascaron.Shell/App.cs:20-24`];
@@ -226,7 +226,7 @@ ventana no es un dispositivo (`Juicio-De-Interfaces-En-Navegador-Real` §2.3, po
 | Síntoma | Causa | Arreglo |
 |---|---|---|
 | Aborta al abrir: «No assemblies found … Fast Deployment» | APK sin ensamblados | `EmbedAssembliesIntoApk` [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:48-51`] |
-| Se queda en la pantalla de presentación, sin error | Hilo del modelo de EF bloqueado en Mono | Interruptor `Issue31751` [`../Demo/src/UICascaron.Shell/MauiProgram.cs:32-37`] |
+| Se queda en la pantalla de presentación, sin error | Hilo del modelo de EF bloqueado en Mono | Interruptor `Issue31751` [`../Demo/src/UICascaron.Shell/MauiProgram.cs:34-39`] |
 | Release de iOS aborta: «Model building is not supported…» | Modelo de EF armado en ejecución | Modelo compilado [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:69-73`] |
 | `SecItemAdd` devuelve -34018 en el simulador | Sin grupo de llavero firmado | *Entitlements* [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:64-67`] |
 | «Actualizá el WebView» en el emulador | WebView menor que 94 | Imagen de emulador con un WebView más nuevo |
@@ -248,8 +248,10 @@ ventana no es un dispositivo (`Juicio-De-Interfaces-En-Navegador-Real` §2.3, po
 
 ## 9. Lo que esta pieza no cubre
 
-- **Cámara, audio, GPS y subida de archivos grandes.** No están en el catálogo del puente de la demo. Cuando se
-  construyan, se agregan acá: dónde se piden los permisos, qué pantalla nativa los explica y cómo se prueban.
+- **Audio, GPS y subida de archivos grandes.** No están en el catálogo del puente de la demo. Cuando se construyan,
+  se agregan acá: dónde se piden los permisos, qué pantalla nativa los explica y cómo se prueban. La cámara ya está
+  (`camera.capture`, puente 2.2.0): permiso en el uso con el motivo del cascarón antes del diálogo del sistema, y la
+  foto queda en el cascarón ([FC-TEM-02 §2.9](../02-Cascaron-Puente-Y-Capacidades.md#29-fotos)).
 - **El juicio automático de XAML.** No hay un medio que lo haga; queda el recorrido manual de §6.
 - **Tema oscuro.** Los tokens son sólo claros y el contenedor nativo fija el claro (§2).
 - **Windows y Mac Catalyst.** No son destinos.

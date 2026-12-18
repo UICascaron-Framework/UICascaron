@@ -92,7 +92,7 @@ frío y al volver de segundo plano después de 5 min, también sin cuenta (`Para
 **Clave invalidada y copia.** Sin cuenta, el cofre se vuelve a configurar con un diálogo y lo pendiente no se toca. Con
 cuenta, se borra el cofre y se pide la cuenta otra vez (§4.3). El formato viejo (`sesion.refreshSellado`) se borra al
 arrancar y también pide la cuenta. Con `Sistema`, el manifiesto lleva `allowBackup="false"` y reglas de extracción que
-dejan la base fuera de la copia en la nube y de la transferencia entre teléfonos (DISENO §7).
+dejan la base y la carpeta de fotos fuera de la copia en la nube y de la transferencia entre teléfonos (DISENO §7).
 
 ### 2.2 Qué problema resuelve
 
@@ -322,13 +322,32 @@ demo declara:
 - **De dónde salen los números.** Al volver la red, el chequeo de salud sale enseguida y tarda 3 s como mucho
   ([`TransicionesDeRed.cs`](Demo/src/UICascaron.Core/Red/TransicionesDeRed.cs) L59). Al confirmar el servidor, la
   pasada salta el backoff
-  ([`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L47–L61), y entre
+  ([`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L71–L85), y entre
   pasadas espera 30 s (L23).
 - **Lo que falta verificar.** Que la primera pasada después de abrir salte el backoff: depende de que el monitor pase a
   «con servidor» después de que arranca el sincronizador. **NO VERIFICADO.**
 - **Cómo se mide.** En el emulador, contando lo que llega al receptor, no la cuenta de «Por enviar»: un simulador puede
   vaciar la lista sin enviar nada. Hasta esa corrida, las tres cifras son **propuesta**.
 - **«Enviando N…»** necesita el campo `enviando` del puente (`02-Cascaron-Puente-Y-Capacidades.md` §2.8).
+
+### 2.7 Fotos en el envío
+
+Una respuesta con fotos es una sola fila del outbox. Las fotos no tienen fila propia: viajan con la de su respuesta.
+
+- **Cómo sale.** El sincronizador manda primero la respuesta y después cada foto con
+  `PUT /respuestas/{clave}/fotos/{id}`. La fila pasa a `Enviada` sólo cuando el receptor aceptó todas.
+- **Reintento parcial.** Cada foto aceptada deja una marca `.ok` y se borra su `.jpg`. Si la red se corta en el medio,
+  el próximo intento sube sólo las que faltan. La respuesta repetida no se duplica: el receptor es idempotente.
+- **Qué se borra y cuándo.** La carpeta `envios/{clave}` se borra después de guardar la fila como `Enviada`, nunca
+  antes. Si la app se cierra en el medio, la limpieza del arranque la borra.
+- **Una foto que falta.** Si el `.jpg` no está en el teléfono, la fila va a carta muerta (`Rechazada`) con su motivo.
+  No se manda una respuesta que dice tener una foto que nunca va a llegar.
+- **Copia de seguridad.** Con `Sistema`, las reglas de extracción dejan fuera la carpeta `fotos`, igual que la base: son
+  datos de la persona y no viajan a la nube ni a otro teléfono (§2.1, «Clave invalidada y copia»).
+
+El contrato de la foto y su almacenamiento están en
+[FC-TEM-02 §2.9](02-Cascaron-Puente-Y-Capacidades.md#29-fotos); el PUT del receptor, en
+[DISENO §3.5](Demo/DISENO-RED-Y-AUTENTICACION.md#35-outbox-con-dueño-p4-p5).
 
 ## 3. Aplicación por escenario
 

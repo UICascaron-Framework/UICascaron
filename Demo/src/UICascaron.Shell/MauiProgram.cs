@@ -1,8 +1,10 @@
 using UICascaron.Core.Auth;
+using UICascaron.Core.Fotos;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Actualizacion;
 using UICascaron.Shell.Auth;
 using UICascaron.Shell.Bridge;
+using UICascaron.Shell.Catalogo;
 using UICascaron.Shell.Data;
 using UICascaron.Shell.Data.Compilado;
 using UICascaron.Shell.Hosting;
@@ -76,6 +78,10 @@ public static class MauiProgram
         s.AddSingleton<IdentidadDelDispositivo>();
         s.AddSingleton<ClienteDelReceptor>();
         s.AddSingleton<SincronizadorDelOutbox>();
+        // camera.capture — Las fotos, en el almacenamiento propio del cascarón (con -p:FcDesbloqueo=Sistema, fuera de
+        // la copia de seguridad: Platforms/Android/Copia/extraccion_sin_base.xml).
+        s.AddSingleton(_ => new AlmacenDeFotos(Path.Combine(FileSystem.AppDataDirectory, "fotos")));
+        s.AddSingleton<CamaraDelCascaron>();
 
         // Pantallas XAML propias del cascarón (P1).
         s.AddTransient<ArranquePage>();

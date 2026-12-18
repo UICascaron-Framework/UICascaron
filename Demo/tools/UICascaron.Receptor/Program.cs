@@ -59,7 +59,10 @@ AutenticacionDelReceptor.Usar(app, conAutenticacion);
 
 app.MapGet("/salud", () => Results.Ok(new { estado = "ok", canal = Path.GetFullPath(raizDelCanal), ahora = reloj.Ahora }));
 CanalEstatico.Mapear(app, raizDelCanal);
-RecepcionDeRespuestas.Mapear(app, new AlmacenDeRespuestas(carpetaDeDatos), new RegistroDeDefiniciones(raizDelCanal, reloj), reloj, conAutenticacion);
+var almacenDeRespuestas = new AlmacenDeRespuestas(carpetaDeDatos);
+RecepcionDeRespuestas.Mapear(app, almacenDeRespuestas, new RegistroDeDefiniciones(raizDelCanal, reloj), reloj, conAutenticacion);
+// camera.capture — Las fotos de cada respuesta, junto a ella (FotosRecibidas.cs).
+RecepcionDeFotos.Mapear(app, new FotosRecibidas(almacenDeRespuestas, carpetaDeDatos, reloj), conAutenticacion);
 RecepcionDeAcciones.Mapear(app, carpetaDeReferencias, carpetaDeDatos, reloj, conAutenticacion);
 
 app.Logger.LogInformation("receptor didáctico: canal en {Canal}, respuestas en {Datos}, reloj {Ahora:yyyy-MM-dd HH:mm}Z",
@@ -92,14 +95,15 @@ internal static class Ayuda
 
         Opciones:
           --canal         carpeta del canal estático /{canal}/puente-{mayor}/… (por defecto salida/canal)
-          --datos         carpeta donde se guardan las respuestas recibidas (por defecto salida/receptor)
+          --datos         carpeta donde se guardan las respuestas recibidas (por defecto salida/receptor); sus fotos,
+                          en {datos}/fotos/{clave}/{id}.jpg (PUT /respuestas/{clave}/fotos/{id})
           --referencias   conjuntos de datos de referencia para GET /referencias/{conjunto} (por defecto referencias)
           --ahora         fija el reloj del receptor (para ver qué pasa después del retiro de una definición)
           --ingreso-api   ingreso con usuario y clave de la ADR-0002 (el cascarón compilado con -p:FcIngreso=Api):
                           atiende POST /sesion/ingreso, /sesion/renovacion y /sesion/cierre con las cuentas del archivo,
                           emite tokens opacos en memoria (acceso 5 min, renovación 8 h con rotación; se pierden al
                           reiniciar), frena 30 s después de 5 claves mal seguidas (429 con Retry-After) y exige
-                          «Authorization: Bearer» en POST /respuestas y en los GET de respuestas («sub» = id de la cuenta)
+                          «Authorization: Bearer» en POST /respuestas, en las fotos y en los GET de respuestas («sub» = id de la cuenta)
           --oidc-emisor   valida el JWT de un emisor OIDC (-p:FcIngreso=Oidc; sin verificar en la demo). Excluyente
                           con --ingreso-api
 
