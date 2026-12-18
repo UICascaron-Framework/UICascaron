@@ -11,7 +11,8 @@
 @if (Sesion.Conectado is bool conectado)
 {
     var estado = RedDelContenido.Estado ?? (conectado ? EstadoDeRed.EnLinea : EstadoDeRed.SinRed);
-    <span class="fc-chip @(estado is EstadoDeRed.EnLinea or EstadoDeRed.EnLineaMedida ? "fc-chip--ok" : "fc-chip--aviso")" data-testid="estado-red">
+    <span class="fc-chip @(estado is EstadoDeRed.EnLinea or EstadoDeRed.EnLineaMedida ? "fc-chip--ok" : "fc-chip--aviso")" data-testid="estado-red"
+          data-estado="@System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(estado.ToString())">
         <span class="fc-chip__punto" aria-hidden="true"></span>
         @(estado switch
         {

@@ -117,7 +117,8 @@ html, body { height: 100%; overflow: hidden; }
     font: inherit; color: inherit; background: transparent; border: 0; border-radius: var(--radio); cursor: pointer; text-align: left;
 }
 .fc-estado__flecha { display: inline-grid; }
-.fc-estado__flecha svg { width: 18px; height: 18px; transition: transform .15s; }
+/* Sin transición: el giro a medias se veía como un chevrón roto (y así quedaba en las capturas). */
+.fc-estado__flecha svg { width: 18px; height: 18px; }
 .fc-estado__boton[aria-expanded="true"] .fc-estado__flecha svg { transform: rotate(180deg); }
 
 /* Menú ⋮: lleva a Inicio (versiones y la barra de sesión). Se abre sobre la página, sin moverla. */
@@ -293,7 +294,11 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
     min-height: var(--tap-min);
 }
 .fc-input:focus-visible { border-color: var(--color-marca); }
-.fc-input--corto { max-width: 12em; }
+/* En el teléfono (menos de 600 px) todos los campos van a todo el ancho, también los cortos (edad, medida); desde
+   600 px el campo corto vuelve a su ancho acotado. */
+@media (min-width: 600px) {
+    .fc-input--corto { max-width: 12em; }
+}
 
 .fc-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--e-2); }
 .fc-opcion { display: flex; align-items: center; gap: var(--e-2); min-height: var(--tap-min); }
@@ -331,9 +336,11 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
     min-height: var(--tap-min);   /* toque de 48 px como mínimo (guía de estilo, «Reglas») */
 }
 .fc-boton--secundario { background: var(--color-marca-tinte); color: var(--color-marca-oscuro); border-color: var(--color-marca-tinte); }
-/* Bloqueado: un par de tokens medido (--muted sobre --bg), sin opacidad, como la maqueta. */
+/* Bloqueado: un par de tokens medido (--muted sobre --bg), sin opacidad ni borde, como la maqueta. Un solo estilo para
+   todos (primario, secundario, de fila, dentro o fuera de .fc-acciones): con el borde de control parecía un secundario
+   activo. El borde queda transparente (en .fc-acciones ya es el espacio entre botones). */
 .fc-boton:disabled, .fc-boton[aria-disabled="true"] {
-    opacity: 1; background: var(--color-fondo-2); color: var(--color-texto-2); border-color: var(--color-borde-control); cursor: default;
+    opacity: 1; background: var(--color-fondo-2); color: var(--color-texto-2); border-color: transparent; cursor: default;
 }
 .fc-boton--fila { padding: 0.125rem var(--e-2); font-size: var(--letra-chica); background: var(--color-fondo); color: var(--color-marca); }
 .fc-boton--peligro { border-color: var(--color-error); color: var(--color-error); }
@@ -377,8 +384,6 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
 }
 .fc-aviso-red--sin-red { background: var(--color-aviso-fondo); color: var(--color-aviso); border: 1px solid var(--color-aviso); }
 .fc-aviso-red--sin-servidor { background: var(--color-aviso-fondo); color: var(--color-aviso); border: 1px solid var(--color-aviso); }
-/* En línea: una línea discreta, para que se note que volvió sin ocupar la pantalla. */
-.fc-aviso-red--en-linea { background: transparent; color: var(--color-exito); padding: 0 var(--e-1); font-size: var(--letra-mini); }
 .fc-aviso-red__motivo { font-size: var(--letra-chica); }
 
 .fc-accion { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -489,7 +494,7 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
 @keyframes fc-giro { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
     .fc-spinner svg { animation-duration: 2.4s; }
-    .fc-puerta__formulario .fc-input, .fc-estado__flecha svg { transition: none; }
+    .fc-puerta__formulario .fc-input { transition: none; }
 }
 @media (forced-colors: active) {
     .fc-puerta__formulario .fc-input:focus { outline: 2px solid Highlight; outline-offset: 1px; }

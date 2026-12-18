@@ -1,4 +1,5 @@
 @page "/formulario"
+@using UICascaron.Core.Red
 @inject BridgeClient Puente
 @inject BridgeSession Sesion
 @inject EstadoDeRedDelContenido RedDelContenido
@@ -50,7 +51,10 @@
             {
                 <p class="fc-banda fc-banda--info" data-testid="encuesta-pendiente">
                     <strong>Guardado en el teléfono, por enviar.</strong>
-                    <span>@motivo</span>
+                    @if (EstadoDelPendiente(motivo) is { } estado)
+                    {
+                        <span>@estado</span>
+                    }
                 </p>
             }
             else
@@ -201,6 +205,19 @@ else
     private string? _error;
     private bool _ocupado;
     private string? _pendientePorque;
+
+    // La tarjeta nombra el estado de ahora, no el del momento de registrar: si se registró sin red y después hay red
+    // pero no servidor, no puede seguir diciendo «Sin conexión». La promesa de envío va sólo en el motivo junto a
+    // «Registrar»; acá, sin red o sin servidor, sólo el estado. Con red, el motivo vigente del cascarón (p. ej. la sesión).
+    private string? EstadoDelPendiente(string motivoAlRegistrar) => RedDelContenido.Estado switch
+    {
+        EstadoDeRed.SinRed => "Sin conexión.",
+        EstadoDeRed.RedSinServidor => "El servidor no responde.",
+        null => motivoAlRegistrar,
+        _ => RedDelContenido.Evaluacion("formulario.enviar") is { QuedaPendiente: true } vigente ? vigente.Motivo : null
+    };
+
+    private void AlCambiarLaRed() => InvokeAsync(StateHasChanged);
     private DateTime? _enviadoA;
     private string? _copiada;
     private string? _enfocar;   // selector del título que recibe el foco después del próximo render
@@ -217,6 +234,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         Sesion.Cambio += AlCambiarLaSesion;
+        RedDelContenido.Cambio += AlCambiarLaRed;
         try
         {
             _vigente = await Puente.GetDefinicionAsync(EncuestaId);
@@ -328,6 +346,7 @@ else
     public async ValueTask DisposeAsync()
     {
         Sesion.Cambio -= AlCambiarLaSesion;
+        RedDelContenido.Cambio -= AlCambiarLaRed;
         var sinRegistrar = _fotos.Select(f => f.Id).ToList();
         _fotos.Clear();
         foreach (var id in sinRegistrar) await DescartarAsync(id);

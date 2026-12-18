@@ -436,10 +436,13 @@ try {
         return pagina;
     };
     try {
-        // R1. En línea: una línea discreta «En línea».
+        // R1. En línea: lo dice el chip de la barra, una sola vez; la región viva está, vacía.
         p = await abrirRed('?reiniciar=1&definicion=1');
-        await p.waitForSelector('[data-testid=aviso-red][data-estado=enLinea]');
-        comprobar((await texto(p, 'aviso-red')).includes('En línea'), 'Red: en línea el aviso dice «En línea»');
+        await p.waitForSelector('[data-testid=estado-red][data-estado=enLinea]');
+        comprobar((await texto(p, 'estado-red')).includes('En línea'), 'Red: en línea el chip dice «En línea»');
+        comprobar(await hay(p, 'aviso-red-region') && !(await hay(p, 'aviso-red'))
+            && (await texto(p, 'aviso-red-region')).trim() === '',
+            'Red: en línea no hay aviso suelto (el estado se dice una vez) y la región role=status está, vacía');
         const metodos = await sim(p, () => window.puenteSimulado.llamadas.map(s => s.method));
         comprobar(metodos.includes('actions.policy'), 'Red: el contenido pide actions.policy al arrancar');
 
@@ -448,6 +451,7 @@ try {
         await p.waitForSelector('[data-testid=aviso-red][data-estado=sinRed]');
         comprobar((await texto(p, 'aviso-red')).includes('Sin conexión'), 'Red: sin red el aviso dice «Sin conexión»');
         comprobar((await texto(p, 'aviso-red-motivo')).includes('se envía cuando vuelva'), 'Red: el aviso lleva el motivo del cascarón');
+        comprobar(!/^\s*sin conexi/i.test(await texto(p, 'aviso-red-motivo')), 'Red: el cuerpo del aviso no repite el título «Sin conexión»');
         await p.click('a[href=formulario]');
         await p.waitForSelector('[data-testid=paso-1]');
         comprobar(await hay(p, 'aviso-red'), 'Red: el aviso sigue visible al cambiar de página (permanente)');
@@ -473,22 +477,29 @@ try {
         await p.waitForSelector('[data-testid=aviso-red][data-estado=redSinServidor]');
         comprobar((await texto(p, 'aviso-red')).includes('Sin acceso al servidor'), 'Red: sin servidor el aviso dice «Sin acceso al servidor»');
         comprobar((await texto(p, 'motivo-outbox.enviarAhora')).includes('El servidor no responde'), 'Red: sin servidor «Enviar ahora» dice «El servidor no responde»');
+        if (await hay(p, 'encuesta-pendiente')) {
+            const tarjeta = await texto(p, 'encuesta-pendiente');
+            comprobar(!tarjeta.includes('Sin conexión') && tarjeta.includes('El servidor no responde'),
+                'Red: sin servidor la tarjeta de la encuesta nombra el estado real (no dice «Sin conexión»)');
+        }
         await capturar(p, '12-red-sin-servidor', 'Hay red pero el servidor no responde (redSinServidor): aviso «Sin acceso al servidor»; lo pendiente espera.',
             'Comprobado: aviso-red data-estado=redSinServidor, «Enviar ahora» deshabilitado con motivo «El servidor no responde».');
 
         // R4. Reconexión automática: vuelve «enLinea» y lo pendiente sale solo, sin tocar nada.
         await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('enLinea'));
-        await p.waitForSelector('[data-testid=aviso-red][data-estado=enLinea]');
+        await p.waitForSelector('[data-testid=estado-red][data-estado=enLinea]');
         await p.waitForSelector('[data-testid=estado-outbox]:has-text("Por enviar: 0")');
-        comprobar(true, 'Red: al volver en línea el outbox se vacía solo («Por enviar: 0») y el aviso dice «En línea»');
+        comprobar(!(await hay(p, 'aviso-red')) && await hay(p, 'aviso-red-region'),
+            'Red: al volver en línea el outbox se vacía solo («Por enviar: 0»), el chip dice «En línea» y el aviso se va');
         comprobar(!(await hay(p, 'boton-enviar-ahora')), 'Red: sin pendientes no se ofrece «Enviar ahora»');
         await capturar(p, '13-red-reconexion', 'Volvió la conexión (enLinea): el cascarón simulado vació el outbox solo y el contenido lo muestra.',
-            'Comprobado: aviso-red data-estado=enLinea y «Por enviar: 0» sin ninguna acción de la persona.');
+            'Comprobado: estado-red data-estado=enLinea, sin aviso-red, y «Por enviar: 0» sin ninguna acción de la persona.');
 
         // R5. Datos móviles.
         await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('enLineaMedida'));
-        await p.waitForSelector('[data-testid=aviso-red][data-estado=enLineaMedida]');
-        comprobar((await texto(p, 'aviso-red')).includes('datos móviles'), 'Red: en línea medida el aviso dice «datos móviles»');
+        await p.waitForSelector('[data-testid=estado-red][data-estado=enLineaMedida]');
+        comprobar((await texto(p, 'estado-red')).includes('datos móviles') && !(await hay(p, 'aviso-red')),
+            'Red: en línea medida el chip dice «datos móviles» y no hay aviso suelto');
         comprobar(p.errores.length === 0, `Red: sin errores de consola (${p.errores.join(' | ')})`);
         await p.context().close();
 
@@ -556,7 +567,7 @@ try {
     try {
         // S1. Modo dispositivo (APK sin cuenta, FcIngreso=Ninguno): la página como en A3, sin puerta ni usuario.
         p = await abrirSesion('?reiniciar=1&definicion=1&sesion=dispositivo&estado=enLinea');
-        await p.waitForSelector('[data-testid=aviso-red]');
+        await p.waitForSelector('[data-testid=estado-red][data-estado=enLinea]');
         comprobar(!(await hay(p, 'puerta')) && !(await hay(p, 'sesion-usuario')), 'Sesión: en modo dispositivo no hay puerta ni usuario (como A3)');
         // Sin la pieza A (por defecto): «noDisponible» también sin cuenta, y auth.enableUnlock contesta -32002.
         const activarSinPieza = await directo(p, 'auth.enableUnlock');
