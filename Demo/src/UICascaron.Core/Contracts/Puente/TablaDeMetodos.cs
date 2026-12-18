@@ -3,8 +3,8 @@ namespace UICascaron.Core.Contracts.Puente;
 /// <summary>
 /// La tabla de métodos del puente, versión 1 del contrato (1.1: red combinada, política de acciones y sesión,
 /// folio 038; 1.2: login tradicional, auth.signInWithPassword y auth.lock; ver DISENO-RED-Y-AUTENTICACION.md §6;
-/// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6; 1.5: auth.session 2.0.0,
-/// ingreso Api de la ADR-0002).
+/// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6; 2.0: auth.session 2.0.0,
+/// ingreso Api de la ADR-0002: el mayor de una entrada del catálogo es mayor del puente, P7).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;

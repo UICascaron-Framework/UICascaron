@@ -114,7 +114,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '1.4.0', 'v1: Inicio muestra puente 1.4.0')
+            & comprobar(await texto(p, 'inicio-version-puente') === '2.0.0', 'v1: Inicio muestra puente 2.0.0')
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -122,12 +122,12 @@ try {
         const llamadas = await sim(p, () => window.puenteSimulado.llamadas.map(s => s.method));
         comprobar(llamadas[0] === 'bridge.handshake', `el primer sobre es bridge.handshake (${llamadas.slice(0, 3).join(', ')})`);
         const sobre = await sim(p, () => window.puenteSimulado.llamadas[0]);
-        comprobar(sobre.jsonrpc === '2.0' && sobre.v === '1.4.0' && typeof sobre.id === 'string', 'sobre JSON-RPC 2.0 con v=1.4.0 e id');
+        comprobar(sobre.jsonrpc === '2.0' && sobre.v === '2.0.0' && typeof sobre.id === 'string', 'sobre JSON-RPC 2.0 con v=2.0.0 e id');
         comprobar(await hay(p, 'estado-red'), 'network.status presente → se muestra el estado de red');
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 1.4.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / 2.0.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -291,7 +291,7 @@ try {
         comprobar(cartel.trim().startsWith('Sólo consulta: estas acciones necesitan el servidor') && cartel.includes('Faltan los datos'), `Actas sin red ni plan: cartel «sólo consulta» con motivos (${cartel.replace(/\s+/g, ' ')})`);
         comprobar(await p.locator('[data-testid=acta-alta]').isDisabled() && (await motivo(p, 'actas.alta')) === 'Sin conexión', 'Actas: «Dar de alta» (SoloEnLinea) deshabilitado con «Sin conexión»');
         comprobar((await motivo(p, 'actas.altaConPlan')).startsWith('Faltan los datos'), 'Actas: «según el plan» bloqueado porque falta el plan');
-        const directo = await sim(p, () => window.puente.llamar('1.4.0', 'acciones.ejecutar',
+        const directo = await sim(p, () => window.puente.llamar('2.0.0', 'acciones.ejecutar',
             JSON.stringify({ accion: 'actas.alta', coleccion: 'actas', id: 'x', datos: {} })).then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)));
         comprobar(String(directo).includes('-32005'), `Actas: el doble cerrojo rechaza acciones.ejecutar con AccionBloqueada (${String(directo).slice(0, 120)})`);
         await capturar(p, '11-actas-sin-red', 'Actas sin red y sin el plan: cartel «Sólo consulta» (el estado lo dice el aviso) y los tres botones con su motivo.',
@@ -388,7 +388,7 @@ try {
 
         // Doble cerrojo: aunque el contenido llamara igual, el puente rechaza con AccionBloqueada (-32005).
         const rechazo = await p.evaluate(async () => JSON.parse(await window.HybridWebView.InvokeDotNet('Call',
-            [JSON.stringify({ jsonrpc: '2.0', v: '1.1.0', id: 'red-1', method: 'outbox.sendNow' })])));
+            [JSON.stringify({ jsonrpc: '2.0', v: '2.0.0', id: 'red-1', method: 'outbox.sendNow' })])));
         comprobar(rechazo.error?.code === -32005, `Red: outbox.sendNow sin red se rechaza con AccionBloqueada (${rechazo.error?.code} ${rechazo.error?.message})`);
 
         // R3. Hay red pero el servidor no responde.

@@ -88,6 +88,12 @@ public sealed record RequisitoDelCascaron(string Id, VersionSemantica Minima, st
 public interface IPredicadoDeCompatibilidad
 {
     ResultadoDeCompatibilidad Evaluar(ManifiestoContenido manifiesto, IEntornoDelCascaron entorno);
+
+    /// <summary>
+    /// ADR-0002 §3 — Sólo el contrato (puente, requires y lo que exige el cascarón), sin el motor: con esto se vuelve a
+    /// evaluar en el arranque lo que ya está instalado, porque un cascarón nuevo pudo cambiar el contrato.
+    /// </summary>
+    ResultadoDeCompatibilidad EvaluarContrato(ManifiestoContenido manifiesto, IEntornoDelCascaron entorno);
 }
 
 /// <summary>Si no es compatible, <see cref="Motivos"/> dice qué dimensión falló (una línea por cada una).</summary>

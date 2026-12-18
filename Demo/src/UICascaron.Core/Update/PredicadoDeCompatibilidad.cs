@@ -18,6 +18,27 @@ public sealed class PredicadoDeCompatibilidad : IPredicadoDeCompatibilidad
 {
     public ResultadoDeCompatibilidad Evaluar(ManifiestoContenido manifiesto, IEntornoDelCascaron entorno)
     {
+        var motivos = MotivosDelContrato(manifiesto, entorno);
+
+        // El mínimo es el mayor entre lo que pide el paquete y el piso del producto (C-3 de E01): un paquete no puede
+        // pedir MENOS que 94. Si no se pudo leer la versión del WebView, no se activa: no se sabe si alcanza.
+        var minimo = Math.Max(manifiesto.Motor.AndroidWebView, ParametrosDeProducto.WebViewMinimo);
+        if (entorno.VersionMayorDelWebView is not int webView)
+            motivos.Add($"motor: no se pudo leer la versión del WebView (mínimo {minimo})");
+        else if (webView < minimo)
+            motivos.Add($"motor: WebView {webView} < mínimo {minimo}");
+
+        return new ResultadoDeCompatibilidad(motivos.Count == 0, motivos);
+    }
+
+    public ResultadoDeCompatibilidad EvaluarContrato(ManifiestoContenido manifiesto, IEntornoDelCascaron entorno)
+    {
+        var motivos = MotivosDelContrato(manifiesto, entorno);
+        return new ResultadoDeCompatibilidad(motivos.Count == 0, motivos);
+    }
+
+    private static List<string> MotivosDelContrato(ManifiestoContenido manifiesto, IEntornoDelCascaron entorno)
+    {
         var motivos = new List<string>();
 
         if (!manifiesto.CompatibleConPuente.Contiene(entorno.VersionDelPuente))
@@ -45,14 +66,6 @@ public sealed class PredicadoDeCompatibilidad : IPredicadoDeCompatibilidad
                 motivos.Add($"requires «{propio.Id}»: pide {declarado.Rango} y este cascarón exige {propio.Minima} o más ({propio.Motivo})");
         }
 
-        // El mínimo es el mayor entre lo que pide el paquete y el piso del producto (C-3 de E01): un paquete no puede
-        // pedir MENOS que 94. Si no se pudo leer la versión del WebView, no se activa: no se sabe si alcanza.
-        var minimo = Math.Max(manifiesto.Motor.AndroidWebView, ParametrosDeProducto.WebViewMinimo);
-        if (entorno.VersionMayorDelWebView is not int webView)
-            motivos.Add($"motor: no se pudo leer la versión del WebView (mínimo {minimo})");
-        else if (webView < minimo)
-            motivos.Add($"motor: WebView {webView} < mínimo {minimo}");
-
-        return new ResultadoDeCompatibilidad(motivos.Count == 0, motivos);
+        return motivos;
     }
 }

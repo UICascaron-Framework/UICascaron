@@ -442,6 +442,8 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         if (_estado != EstadoDeSesion.Activa || _refresh is null)
             throw ExcepcionDeAutenticacion.Fallida("Ingresá con tu cuenta antes de activar la seguridad del teléfono.");
 
+        // ADR-0002, pieza A (pendiente): con una API que rota la renovación (-p:FcIngreso=Api), lo sellado acá queda viejo
+        // en la primera renovación, y sellar de nuevo pide la seguridad del teléfono. El cofre se rehace con la pieza A.
         var sellado = await _cofre.SellarAsync(_refresh, ct);
         await _db.EscribirConfiguracionAsync(ClaveRefreshSellado, sellado, ct);
         await _db.EscribirConfiguracionAsync(ClaveRefreshExpira,
