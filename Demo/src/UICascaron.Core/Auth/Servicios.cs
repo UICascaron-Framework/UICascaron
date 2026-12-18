@@ -12,7 +12,7 @@ public interface ISesionDelUsuario
     /// <summary>Cambió la sesión. El puente emite auth.changed; la guardia reevalúa las acciones.</summary>
     event Action<SesionInformada>? Cambio;
 
-    /// <summary>Arranque en frío: SinCuenta, Bloqueada (desbloqueo activado) o Vencida (refresh sólo en memoria).</summary>
+    /// <summary>Arranque en frío: SinCuenta o Bloqueada (desbloqueo activado), con Api y con Oidc.</summary>
     Task IniciarAsync();
 
     /// <summary>El dueño para una fila NUEVA del outbox: el de la identidad presente. En modo Dispositivo, el id de instalación.</summary>
@@ -37,22 +37,22 @@ public interface ISesionDelUsuario
     /// </summary>
     Task<string?> ObtenerAccessTokenParaAsync(string dueno, CancellationToken ct);
 
-    /// <summary>El servidor contestó 401 a <paramref name="tokenRechazado"/>: si sigue siendo el token de la sesión, se renueva una vez; si el emisor rechaza, Revocada.</summary>
+    /// <summary>El servidor contestó 401 a <paramref name="tokenRechazado"/>: si sigue siendo el token de la sesión, se renueva una vez; si el emisor o la API rechazan, Revocada.</summary>
     Task InformarNoAutorizadoAsync(string tokenRechazado, CancellationToken ct);
 
     /// <summary>auth.signIn — OIDC code + PKCE en el navegador del sistema.</summary>
     Task<SesionInformada> IngresarAsync(CancellationToken ct);
 
     /// <summary>
-    /// auth.signInWithPassword — login tradicional (first-party): canjea usuario y clave en el emisor y los descarta.
-    /// La clave nunca se registra ni se guarda.
+    /// auth.signInWithPassword — ADR-0002, ingreso Api: manda usuario y clave a la API del producto y los descarta. La
+    /// clave nunca se registra ni se guarda. Sin -p:FcIngreso=Api, CapacidadNoDisponible (no hay canje contra un emisor).
     /// </summary>
     Task<SesionInformada> IngresarConClaveAsync(string usuario, string clave, CancellationToken ct);
 
     /// <summary>auth.lock — bloquea ya (Activa → Bloqueada), igual que al volver de segundo plano. Exige el desbloqueo activado.</summary>
     Task<SesionInformada> BloquearAsync(CancellationToken ct);
 
-    /// <summary>auth.enableUnlock — sella el refresh token con una clave del Keystore atada a la autenticación del dispositivo.</summary>
+    /// <summary>auth.enableUnlock — sella el refresh token (o la renovación de la API) con una clave del Keystore atada a la autenticación del dispositivo.</summary>
     Task<SesionInformada> ActivarDesbloqueoAsync(CancellationToken ct);
 
     /// <summary>auth.unlock — BiometricPrompt (huella, rostro, PIN o patrón), abre el refresh y renueva.</summary>

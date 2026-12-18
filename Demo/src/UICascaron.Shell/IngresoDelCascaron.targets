@@ -1,0 +1,40 @@
+<!--
+  ADR-0002 §2 y §3 — Las propiedades de compilación de la pieza B (ingreso con cuenta) y su migración. Lo importa
+  UICascaron.Shell.csproj después de fijar FcReceptorUrl. Está aparte para que la compuerta lo pruebe con MSBuild
+  solo, sin MAUI (Gate.Tests, PropiedadesDelIngresoTests).
+
+    -p:FcIngreso=Ninguno     sin cuenta: la sesión por dispositivo (por defecto; los valores por defecto son los mínimos)
+    -p:FcIngreso=Api         usuario y clave contra la API del producto, que emite su propio token (formulario)
+      -p:FcApiUrl=https://…  raíz de la API (por defecto, FcReceptorUrl: en la demo, el receptor con ingreso-api)
+    -p:FcIngreso=Oidc        code + PKCE en el navegador del sistema (RFC 8252); compila y queda sin verificar
+      -p:FcOidcAutoridad=…   el emisor (obligatorio)
+      -p:FcOidcClienteId=…   el cliente público (por defecto fc-demo-app)
+
+  Migración (al menos durante una versión, ADR-0002 §3): FcModoDeIngreso dejó de existir y FcOidcAutoridad sola ya no
+  elige el modo. La compilación falla y dice el reemplazo, en vez de compilar un cascarón sin la cuenta esperada.
+-->
+<Project>
+
+  <PropertyGroup>
+    <!-- Lo que llegó, antes de poner el valor por defecto: la migración necesita saber si FcIngreso vino. -->
+    <_FcIngresoDado>$(FcIngreso)</_FcIngresoDado>
+    <FcIngreso Condition="'$(FcIngreso)' == ''">Ninguno</FcIngreso>
+    <FcApiUrl Condition="'$(FcApiUrl)' == '' and '$(FcIngreso)' == 'Api'">$(FcReceptorUrl)</FcApiUrl>
+  </PropertyGroup>
+
+  <Target Name="FcValidarIngreso" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(FcModoDeIngreso)' != ''"
+           Text="FcModoDeIngreso ya no existe (ADR-0002). El modo sale de FcIngreso: Formulario → -p:FcIngreso=Api (con -p:FcApiUrl, por defecto FcReceptorUrl); Navegador → -p:FcIngreso=Oidc con -p:FcOidcAutoridad." />
+    <Error Condition="'$(FcOidcAutoridad)' != '' and '$(_FcIngresoDado)' == ''"
+           Text="FcOidcAutoridad ya no elige el modo de ingreso (ADR-0002). Para OIDC: -p:FcIngreso=Oidc -p:FcOidcAutoridad=… Para usuario y clave contra la API del producto: -p:FcIngreso=Api (sin FcOidcAutoridad)." />
+    <Error Condition="'$(FcIngreso)' != 'Ninguno' and '$(FcIngreso)' != 'Api' and '$(FcIngreso)' != 'Oidc'"
+           Text="FcIngreso «$(FcIngreso)» no es un valor válido: Ninguno (por defecto), Api u Oidc (ADR-0002)." />
+    <Error Condition="'$(FcIngreso)' == 'Oidc' and '$(FcOidcAutoridad)' == ''"
+           Text="-p:FcIngreso=Oidc necesita -p:FcOidcAutoridad con la URL del emisor (ADR-0002)." />
+    <Error Condition="'$(FcIngreso)' != 'Oidc' and '$(FcOidcAutoridad)' != '' and '$(_FcIngresoDado)' != ''"
+           Text="FcOidcAutoridad sólo vale con -p:FcIngreso=Oidc; llegó con FcIngreso=$(FcIngreso) (ADR-0002)." />
+    <Error Condition="'$(FcIngreso)' == 'Api' and '$(FcApiUrl)' == ''"
+           Text="-p:FcIngreso=Api necesita -p:FcApiUrl (o -p:FcReceptorUrl) con la raíz de la API del producto (ADR-0002)." />
+  </Target>
+
+</Project>

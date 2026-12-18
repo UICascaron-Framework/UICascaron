@@ -5,8 +5,9 @@ using UICascaron.Shell.Red;
 namespace UICascaron.Shell.Auth;
 
 /// <summary>
-/// P4, D-07 = I1 — Las llamadas HTTP al emisor OIDC: descubrimiento, canje del code, renovación y revocación. Las
-/// piezas puras (cuerpos, lectura de respuestas) son de Core/Auth/Oidc.cs; acá sólo está el transporte.
+/// P4, D-07 = I1 — Las llamadas HTTP al emisor OIDC (-p:FcIngreso=Oidc): descubrimiento, canje del code, renovación y
+/// revocación. Sin canje de clave: el RFC 9700 §2.4 prohíbe el password grant (ADR-0002); el ingreso con usuario y
+/// clave es el de la API del producto (TransporteDeLaApi). Las piezas puras son de Core/Auth/Oidc.cs.
 ///
 /// El HttpClient NO lleva ManejadorDeSesion (todavía no hay token, DISENO §3.3 paso 5) y SÍ ManejadorDeRed: la llamada
 /// queda en el registro de Diagnóstico. HttpClientHandler usa el manejador nativo de Android, que confía en la CA de
@@ -35,13 +36,6 @@ public sealed class ClienteDelEmisor(ConfiguracionOidc configuracion, IMonitorDe
     /// <summary>Canje del code con el code_verifier (RFC 7636 §4.5).</summary>
     public async Task<RespuestaDeTokens> CanjearAsync(string code, string verificador, CancellationToken ct) =>
         await PostearAsync((await DescubrirAsync(ct)).TokenEndpoint, FlujoOidc.CuerpoDelCanje(Configuracion, code, verificador), ct);
-
-    /// <summary>
-    /// Login tradicional (first-party, ROPC en el emisor de ensayo; ver FlujoOidc.CuerpoDelIngresoConClave). La clave
-    /// sólo viaja en el cuerpo del POST: ni esta clase ni ManejadorDeRed registran cuerpos (sólo URL y código HTTP).
-    /// </summary>
-    public async Task<RespuestaDeTokens> IngresarConClaveAsync(string usuario, string clave, CancellationToken ct) =>
-        await PostearAsync((await DescubrirAsync(ct)).TokenEndpoint, FlujoOidc.CuerpoDelIngresoConClave(Configuracion, usuario, clave), ct);
 
     /// <summary>grant_type=refresh_token (RFC 6749 §6). invalid_grant llega como <see cref="ErrorDelEmisorException"/>.</summary>
     public async Task<RespuestaDeTokens> RenovarAsync(string refreshToken, CancellationToken ct) =>

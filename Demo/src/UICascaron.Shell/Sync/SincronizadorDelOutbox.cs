@@ -143,7 +143,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         // cuenta). Justo antes de enviar se vuelve a validar el dueño y se toma SU token, juntos y bajo el cerrojo de la
         // sesión. Si ya no corresponde, la fila no sale ni cuenta un intento: espera a su dueño.
         string? token = null;
-        if (sesion.Actual.Modo == ModoDeSesion.Oidc)
+        if (sesion.Actual.Modo != ModoDeSesion.Dispositivo)   // con cuenta: Api u Oidc (ADR-0002)
         {
             token = await sesion.ObtenerAccessTokenParaAsync(fila.Dueno, ct);
             if (token is null)

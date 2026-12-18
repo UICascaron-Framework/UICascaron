@@ -7,7 +7,7 @@ namespace UICascaron.Shell.Auth;
 /// P4, borrador §3 «pantallas mínimas propias (arranque, login, error)» — Pone las pantallas XAML del cascarón encima del
 /// contenido cuando la sesión lo pide, y las saca cuando ya no:
 ///
-///   SinCuenta, Ingresando (modo Oidc)  → IngresoPage
+///   SinCuenta, Ingresando (Api u Oidc) → IngresoPage (Api: usuario y clave; Oidc: el navegador)
 ///   Bloqueada                          → DesbloqueoPage
 ///   Activa, Vencida, Revocada          → ninguna: se trabaja en el contenido (Vencida y Revocada muestran una banda de
 ///                                        reingreso en el contenido, Content/Auth/PuertaDeSesion.razor; P4 «sin red se opera»)
@@ -32,7 +32,7 @@ public static class PresentadorDeSesion
 
     public static void Actualizar(SesionInformada sesion)
     {
-        if (!_contenidoVisible || sesion.Modo != ModoDeSesion.Oidc) return;
+        if (!_contenidoVisible || sesion.Modo == ModoDeSesion.Dispositivo) return;
         if (IPlatformApplication.Current?.Services.GetService<ConfiguracionDelCascaron>() is not { PantallasDeSesionEnElCascaron: true }) return;
         MainThread.BeginInvokeOnMainThread(async () =>
         {

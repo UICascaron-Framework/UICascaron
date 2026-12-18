@@ -14,7 +14,8 @@ namespace UICascaron.Gate.Tests.Contrato;
 public class SinTokensEnElPuenteTests
 {
     // «clave» no entra: claveIdempotencia es legítima (P13.6).
-    private static readonly string[] Prohibidas = ["token", "secret", "password", "contrasena", "credencial", "verifier", "verificador"];
+    // «renovacion»: la renovación del ingreso Api (ADR-0002) tampoco cruza el puente.
+    private static readonly string[] Prohibidas = ["token", "secret", "password", "contrasena", "credencial", "verifier", "verificador", "renovacion"];
 
     private static bool Prohibido(string nombre) =>
         Prohibidas.Any(p => nombre.Contains(p, StringComparison.OrdinalIgnoreCase));
@@ -23,8 +24,8 @@ public class SinTokensEnElPuenteTests
     [Description("P3 — Ningún parámetro, respuesta ni evento de la tabla de métodos nombra un token o una credencial")]
     public void LaTablaNoLlevaTokens()
     {
-        // Login tradicional (puente 1.2): la única excepción es el método del ingreso first-party; sus campos se
-        // revisan en LaCredencialCruzaUnaSolaVez. Su respuesta sí entra en la revisión general.
+        // ADR-0002: la única excepción es auth.signInWithPassword, el ingreso Api (la clave cruza una vez hacia la API
+        // del producto); sus campos se revisan en LaCredencialCruzaUnaSolaVez. Su respuesta sí entra en la revisión general.
         var campos = TablaDeMetodos.Metodos
             .SelectMany(m => (m.Nombre == MetodoDeLaCredencial ? m.Respuesta : m.Parametros.Concat(m.Respuesta))
                 .Select(c => $"{m.Nombre.Replace(MetodoDeLaCredencial, "")}: {c.Nombre} ({c.Tipo})"))

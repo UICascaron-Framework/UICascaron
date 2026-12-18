@@ -69,20 +69,14 @@ public partial class FlujoOidcTests
     }
 
     [Test]
-    [Description("Login tradicional: grant_type=password del cliente público, sin secreto, con los alcances de la sesión")]
-    public void ElIngresoConClaveEsRopcDelClientePublico()
+    [Description("ADR-0002 — No hay canje de clave contra el emisor (RFC 9700 §2.4: el password grant «MUST NOT be used»)")]
+    public void NoHayCanjeDeClaveContraElEmisor()
     {
-        var campos = FlujoOidc.CuerpoDelIngresoConClave(Configuracion, "encuestador", "CLAVE");
-        Assert.That(campos.Select(c => c.Key), Is.EqualTo(new[] { "grant_type", "client_id", "username", "password", "scope" }));
-        var cuerpo = campos.ToDictionary();
+        var cuerpos = typeof(FlujoOidc).GetMethods().Where(m => m.Name.StartsWith("Cuerpo", StringComparison.Ordinal)).Select(m => m.Name);
         Assert.Multiple(() =>
         {
-            Assert.That(cuerpo["grant_type"], Is.EqualTo("password"));
-            Assert.That(cuerpo["client_id"], Is.EqualTo(Configuracion.ClienteId));
-            Assert.That(cuerpo["username"], Is.EqualTo("encuestador"));
-            Assert.That(cuerpo["password"], Is.EqualTo("CLAVE"));
-            Assert.That(cuerpo["scope"], Is.EqualTo(Configuracion.Alcances));
-            Assert.That(cuerpo.ContainsKey("client_secret"), Is.False);
+            Assert.That(cuerpos, Is.EquivalentTo(new[] { "CuerpoDelCanje", "CuerpoDeRenovacion" }));
+            Assert.That(FlujoOidc.CuerpoDelCanje(Configuracion, "C", "V").Select(c => c.Value), Has.None.EqualTo("password"));
         });
     }
 

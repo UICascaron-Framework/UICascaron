@@ -21,11 +21,20 @@ public class EvaluadorDeAccionesTests
         ("Bloqueada", Oidc(EstadoDeSesion.Bloqueada)),
         ("Activa", Oidc(EstadoDeSesion.Activa)),
         ("Vencida", Oidc(EstadoDeSesion.Vencida)),
-        ("Revocada", Oidc(EstadoDeSesion.Revocada))
+        ("Revocada", Oidc(EstadoDeSesion.Revocada)),
+        // ADR-0002, pieza B — El ingreso Api usa la misma máquina y la misma guardia que Oidc.
+        ("Api SinCuenta", Api(EstadoDeSesion.SinCuenta)),
+        ("Api Ingresando", Api(EstadoDeSesion.Ingresando)),
+        ("Api Activa", Api(EstadoDeSesion.Activa)),
+        ("Api Vencida", Api(EstadoDeSesion.Vencida)),
+        ("Api Revocada", Api(EstadoDeSesion.Revocada))
     ];
 
     private static SesionInformada Oidc(EstadoDeSesion estado) =>
         new(ModoDeSesion.Oidc, estado, estado == EstadoDeSesion.SinCuenta ? null : "encuestador", DesbloqueoLocal.Disponible);
+
+    private static SesionInformada Api(EstadoDeSesion estado) =>
+        new(ModoDeSesion.Api, estado, estado == EstadoDeSesion.SinCuenta ? null : "encuestador", DesbloqueoLocal.NoDisponible, null, ModoDeIngreso.Formulario);
 
     private static AccionDeclarada DeClase(ClaseDeAccion clase) => new("prueba." + clase, clase, ["prueba"], "acción de prueba");
 

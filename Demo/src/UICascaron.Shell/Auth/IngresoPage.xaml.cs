@@ -45,12 +45,19 @@ public partial class IngresoPage : ContentPage
         var sesion = _sesion.Actual;
         var ingresando = sesion.Estado == EstadoDeSesion.Ingresando;
         var evaluacion = _guardia.Evaluar(AccionesDelFramework.Ingresar);
+        // ADR-0002 — Con Api, el formulario propio; con Oidc, el navegador del sistema.
+        var conFormulario = sesion.ModoDeIngreso == ModoDeIngreso.Formulario;
 
+        Usuario.IsVisible = Clave.IsVisible = conFormulario;
+        Usuario.IsEnabled = Clave.IsEnabled = !ingresando;
+        BotonIngresar.Text = conFormulario ? "Ingresar" : "Ingresar con tu cuenta";
         Explicacion.Text = ingresando
-            ? "Completá el ingreso en el navegador…"
+            ? conFormulario ? "Ingresando…" : "Completá el ingreso en el navegador…"
             : sesion.Motivo is { Length: > 0 } motivoDeSesion
                 ? motivoDeSesion
-                : "Ingresá con tu cuenta. Se abre el navegador del teléfono; al terminar, volvés acá.";
+                : conFormulario
+                    ? "Ingresá con tu usuario y tu clave."
+                    : "Ingresá con tu cuenta. Se abre el navegador del teléfono; al terminar, volvés acá.";
         BotonIngresar.IsEnabled = !ingresando && evaluacion.Permitida;
         Ocupado.IsVisible = Ocupado.IsRunning = ingresando;
 
@@ -65,7 +72,17 @@ public partial class IngresoPage : ContentPage
         _error = null;
         try
         {
-            await _sesion.IngresarAsync(CancellationToken.None);
+            if (_sesion.Actual.ModoDeIngreso == ModoDeIngreso.Formulario)
+            {
+                // La clave cruza una sola vez hacia la sesión y no queda en el campo (ADR-0002).
+                var clave = Clave.Text ?? "";
+                Clave.Text = "";
+                await _sesion.IngresarConClaveAsync(Usuario.Text ?? "", clave, CancellationToken.None);
+            }
+            else
+            {
+                await _sesion.IngresarAsync(CancellationToken.None);
+            }
         }
         catch (ExcepcionDeAutenticacion ex)
         {

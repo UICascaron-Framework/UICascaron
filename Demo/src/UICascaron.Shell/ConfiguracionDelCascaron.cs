@@ -5,7 +5,9 @@ namespace UICascaron.Shell;
 
 /// <summary>
 /// La configuración del cascarón, fijada al compilar (propiedades -p:FcCanal, -p:FcCanalUrl, -p:FcReceptorUrl,
-/// -p:FcKeyId, -p:FcOidcAutoridad, -p:FcOidcClienteId, -p:FcPantallasDeSesion y -p:FcModoDeIngreso del .csproj). Así la misma fuente apunta a un túnel de prueba o a un servidor propio sin editar código.
+/// -p:FcKeyId, -p:FcIngreso, -p:FcApiUrl, -p:FcOidcAutoridad, -p:FcOidcClienteId y -p:FcPantallasDeSesion del .csproj,
+/// que valida las combinaciones en IngresoDelCascaron.targets). Así la misma fuente apunta a un túnel de prueba o a un
+/// servidor propio sin editar código.
 /// </summary>
 public sealed class ConfiguracionDelCascaron
 {
@@ -16,19 +18,31 @@ public sealed class ConfiguracionDelCascaron
         ReceptorUrl = new Uri(Leer("FcReceptorUrl", CanalUrl.ToString()).TrimEnd('/') + "/");
         KeyId = Leer("FcKeyId", "demo-2026");
         PantallasDeSesionEnElCascaron = string.Equals(Leer("FcPantallasDeSesion", "Contenido"), "Cascaron", StringComparison.OrdinalIgnoreCase);
-        ModoDeIngreso = Enum.TryParse<ModoDeIngreso>(Leer("FcModoDeIngreso", "Formulario"), true, out var modo) ? modo : ModoDeIngreso.Formulario;
 
-        // Folio 038, P4 — Emisor OIDC. Vacío = modo Dispositivo (la sesión por dispositivo del caso base).
-        var autoridad = Leer("FcOidcAutoridad", "");
-        Oidc = autoridad.Length == 0
-            ? null
-            : new ConfiguracionOidc(new Uri(autoridad.TrimEnd('/')), Leer("FcOidcClienteId", ParametrosDeSesion.ClienteIdPorDefecto),
-                new Uri(ParametrosDeSesion.Redireccion), ParametrosDeSesion.Alcances);
+        // ADR-0002, pieza B — El ingreso con cuenta. El .csproj ya rechazó un valor desconocido, Oidc sin autoridad y las
+        // propiedades viejas (FcModoDeIngreso, FcOidcAutoridad sin FcIngreso).
+        Piezas = new PiezasDeAutenticacion(PiezasDeAutenticacion.LeerIngreso(Leer("FcIngreso", "Ninguno")));
+        Api = Piezas.Ingreso == ModoDeSesion.Api
+            ? new ConfiguracionApi(new Uri(Leer("FcApiUrl", ReceptorUrl.ToString()).TrimEnd('/') + "/"))
+            : null;
+        Oidc = Piezas.Ingreso == ModoDeSesion.Oidc
+            ? new ConfiguracionOidc(new Uri(Leer("FcOidcAutoridad", "").TrimEnd('/')), Leer("FcOidcClienteId", ParametrosDeSesion.ClienteIdPorDefecto),
+                new Uri(ParametrosDeSesion.Redireccion), ParametrosDeSesion.Alcances)
+            : null;
     }
 
+    /// <summary>ADR-0002 §2 — Las piezas de autenticación (hoy, el ingreso: -p:FcIngreso=Ninguno|Api|Oidc).</summary>
+    public PiezasDeAutenticacion Piezas { get; }
+
     /// <summary>
-    /// P4, D-07 = I1 — El emisor OIDC (-p:FcOidcAutoridad, -p:FcOidcClienteId). null = modo Dispositivo: sin login,
-    /// como en los tramos A1–A3. En el ensayo, https://203.0.113.10:8443/realms/fc-demo (infra/keycloak/).
+    /// ADR-0002, pieza B — La API del producto para el ingreso Api (-p:FcApiUrl, por defecto -p:FcReceptorUrl). null si
+    /// -p:FcIngreso no es Api. En la demo, el receptor didáctico con --ingreso-api.
+    /// </summary>
+    public ConfiguracionApi? Api { get; }
+
+    /// <summary>
+    /// P4 — El emisor OIDC (-p:FcIngreso=Oidc con -p:FcOidcAutoridad y -p:FcOidcClienteId). null en los otros modos.
+    /// Compila y queda sin verificar en la demo (ADR-0002 §2).
     /// </summary>
     public ConfiguracionOidc? Oidc { get; }
 
@@ -49,11 +63,10 @@ public sealed class ConfiguracionDelCascaron
     public bool PantallasDeSesionEnElCascaron { get; }
 
     /// <summary>
-    /// Login tradicional (-p:FcModoDeIngreso=Formulario|Navegador, por defecto Formulario): la puerta del contenido
-    /// muestra el formulario propio (auth.signInWithPassword) o el botón del navegador (auth.signIn). Viaja al
-    /// contenido en SesionInformada.ModoDeIngreso. Las pantallas XAML del cascarón siguen con el navegador.
+    /// Cómo ingresa la persona con la cuenta: Formulario con Api, Navegador con Oidc, null sin cuenta (ADR-0002: ya no
+    /// se configura aparte). Viaja al contenido en SesionInformada.ModoDeIngreso.
     /// </summary>
-    public ModoDeIngreso ModoDeIngreso { get; }
+    public ModoDeIngreso? ModoDeIngreso => Piezas.ModoDeIngreso;
 
     /// <summary>keyId de la clave pública embebida (claves/publica-demo.pem).</summary>
     public string KeyId { get; }
