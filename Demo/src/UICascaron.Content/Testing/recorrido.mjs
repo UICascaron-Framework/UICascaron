@@ -114,7 +114,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '2.1.0', 'v1: Inicio muestra puente 2.1.0 (el que informa el simulador)')
+            & comprobar(await texto(p, 'inicio-version-puente') === '2.2.0', 'v1: Inicio muestra puente 2.2.0 (el que informa el simulador)')
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -128,7 +128,7 @@ try {
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 2.1.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / 2.2.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -161,6 +161,9 @@ try {
         await completarPaso1(p, 'Ana Pérez');
         await completarPaso2(p);
         comprobar(await hay(p, 'capacidad-camara'), 'Formulario: capacidad opcional camera.capture explicada en el último paso');
+        // Sin ?camara=1 el catálogo no trae camera.capture: el texto de la versión próxima, como antes del puente 2.2.
+        comprobar((await texto(p, 'capacidad-camara')).includes('La foto llega en una versión próxima de la app.') && !(await hay(p, 'foto-agregar')),
+            'Sin camera.capture: el campo «Foto» anuncia la versión próxima y no ofrece «Agregar foto»');
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         const fila = await sim(p, () => window.puenteSimulado.outbox()[0]);
@@ -749,6 +752,132 @@ try {
     } finally {
         await navegadorSesion.close();
         servidorSesion.close();
+    }
+}
+
+// --- Puente 2.2: la cámara («camera.capture» 1.0.0) en el campo «Foto (opcional)» del formulario ---------------
+// Con ?camara=1 el catálogo la trae: agregar, ver la miniatura, quitar (camera.discard), agregar de nuevo y registrar
+// con «fotos» en el sobre de formulario.enviar; salir sin registrar descarta. ?camaraFalla=cancelar: ni miniatura ni
+// aviso. ?camaraFalla=negar: el mensaje del cascarón en la banda del campo y el formulario se registra igual. Sin
+// ?camara, el texto de la versión próxima (caso 3). Abre su propio navegador y servidor.
+{
+    const navegadorCamara = await chromium.launch({ args: ['--no-sandbox'] });
+    const servidorCamara = await servir(process.env.V1, 5113);
+    const BASE = 'http://127.0.0.1:5113';
+    let p = null;
+    const abrirCamara = async consulta => {
+        const contexto = await navegadorCamara.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, locale: 'es-AR' });
+        const pagina = await contexto.newPage();
+        pagina.errores = [];
+        pagina.csp = [];
+        pagina.on('pageerror', e => pagina.errores.push('pageerror: ' + e.message));
+        pagina.on('console', m => {
+            if (m.type() === 'error') pagina.errores.push('console: ' + m.text());
+            if (m.text().includes('Content Security Policy')) pagina.csp.push(m.text());
+        });
+        await pagina.addInitScript(() => document.addEventListener('securitypolicyviolation',
+            e => console.error('Content Security Policy violada: ' + e.violatedDirective + ' ' + e.blockedURI)));
+        await pagina.goto(`${BASE}/${consulta}`, { waitUntil: 'load' });
+        await pagina.waitForSelector('[data-testid=linea-de-estado], [data-testid=estado-puente]', { timeout: 60000 });
+        return pagina;
+    };
+    // Hasta el último paso del formulario, con el campo de la foto a la vista.
+    const alUltimoPaso = async pagina => {
+        await pagina.click('a[href=formulario]');
+        await pagina.waitForSelector('[data-testid=paso-1]');
+        await completarPaso1(pagina, 'Ana Pérez');
+        await completarPaso2(pagina);
+        await pagina.waitForSelector('[data-testid=capacidad-camara]');
+    };
+    const sobres = (pagina, metodo) => pagina.evaluate(m => window.puenteSimulado.llamadas.filter(s => s.method === m), metodo);
+    try {
+        // Agregar, quitar, agregar de nuevo y registrar.
+        p = await abrirCamara('?reiniciar=1&camara=1');
+        await alUltimoPaso(p);
+        comprobar(await hay(p, 'foto-agregar'), 'Cámara: con camera.capture, el campo ofrece «Agregar foto»');
+        comprobar(!(await hay(p, 'foto-miniatura')) && !(await hay(p, 'foto-error')), 'Cámara: arranca sin miniaturas ni aviso');
+        const alto = (await p.locator('[data-testid=foto-agregar]').boundingBox())?.height ?? 0;
+        comprobar(alto >= 48, `Cámara: «Agregar foto» con toque de 48 px como mínimo (${alto})`);
+        await p.click('[data-testid=foto-agregar]');
+        await p.waitForSelector('[data-testid=foto-miniatura]');
+        const primera = (await sim(p, () => window.puenteSimulado.fotos())).sacadas;
+        const captura = (await sobres(p, 'camera.capture'))[0];
+        comprobar(captura?.params?.maxLado === 1600 && captura?.params?.calidad === 80,
+            `Cámara: camera.capture con maxLado 1600 y calidad 80 (${JSON.stringify(captura?.params)})`);
+        const miniatura = p.locator('[data-testid=foto-miniatura]').first();
+        comprobar(((await miniatura.getAttribute('src')) || '').startsWith('data:image/jpeg'), 'Cámara: la miniatura es el data URL JPEG que devolvió el puente');
+        comprobar(await miniatura.evaluate(img => img.complete && img.naturalWidth > 0), 'Cámara: la miniatura se dibuja (la CSP deja pasar img-src data:)');
+        await p.click('[data-testid=foto-quitar]');
+        await p.waitForSelector('[data-testid=foto-miniatura]', { state: 'detached' });
+        const descartes = (await sobres(p, 'camera.discard')).map(s => s.params?.id);
+        comprobar(primera.length === 1 && descartes.length === 1 && descartes[0] === primera[0],
+            `Cámara: «Quitar» llama a camera.discard con el id de la foto (${descartes.join(', ')} / ${primera.join(', ')})`);
+        await p.click('[data-testid=foto-agregar]');
+        await p.waitForSelector('[data-testid=foto-miniatura]');
+        const segunda = (await sim(p, () => window.puenteSimulado.fotos())).sacadas;
+        comprobar(segunda.length === 1 && (await p.locator('[data-testid=foto-miniatura]').count()) === 1, `Cámara: agregada de nuevo, 1 miniatura (${segunda.join(', ')})`);
+        await capturar(p, '13-camara-foto', 'Último paso del formulario con camera.capture (?camara=1): una foto agregada, con su miniatura y «Quitar».',
+            'Comprobado: «Agregar foto» llama a camera.capture {maxLado 1600, calidad 80}; «Quitar» llama a camera.discard con el id; la miniatura es un data URL JPEG.');
+        await p.click('[data-testid=boton-siguiente]');
+        await p.waitForSelector('[data-testid=resumen]');
+        const envio = (await sobres(p, 'encuestas.enqueueRespuesta')).pop();
+        comprobar(Array.isArray(envio?.params?.fotos) && envio.params.fotos.length === 1 && envio.params.fotos[0] === segunda[0],
+            `Cámara: el sobre de formulario.enviar lleva «fotos» con 1 id (${JSON.stringify(envio?.params?.fotos)})`);
+        const despues = await sim(p, () => window.puenteSimulado.fotos());
+        comprobar(despues.sacadas.length === 0 && despues.enviadas.includes(segunda[0]) && (await sobres(p, 'camera.discard')).length === 1,
+            `Cámara: la foto registrada no se descarta (sacadas ${despues.sacadas.length}, enviadas ${despues.enviadas.join(', ')})`);
+        comprobar(p.csp.length === 0 && p.errores.length === 0, `Cámara: sin errores de consola ni CSP (${p.csp.concat(p.errores).join(' | ')})`);
+        await p.context().close();
+
+        // Salir sin registrar: la foto sacada se descarta.
+        p = await abrirCamara('?reiniciar=1&camara=1');
+        await alUltimoPaso(p);
+        await p.click('[data-testid=foto-agregar]');
+        await p.waitForSelector('[data-testid=foto-miniatura]');
+        const sacada = (await sim(p, () => window.puenteSimulado.fotos())).sacadas;
+        await p.click('.fc-nav__enlace[href=""]');
+        await p.waitForFunction(() => window.puenteSimulado.llamadas.some(s => s.method === 'camera.discard'));
+        const alSalir = (await sobres(p, 'camera.discard')).map(s => s.params?.id);
+        comprobar(alSalir.length === 1 && alSalir[0] === sacada[0], `Cámara: salir sin registrar descarta la foto (${alSalir.join(', ')})`);
+        await p.context().close();
+
+        // La persona cancela: ni miniatura ni aviso.
+        p = await abrirCamara('?reiniciar=1&camara=1&camaraFalla=cancelar');
+        await alUltimoPaso(p);
+        await p.click('[data-testid=foto-agregar]');
+        await p.waitForFunction(() => window.puenteSimulado.llamadas.some(s => s.method === 'camera.capture'));
+        await p.waitForSelector('[data-testid=foto-agregar]:not([disabled])');
+        comprobar(!(await hay(p, 'foto-miniatura')) && !(await hay(p, 'foto-error')), 'Cámara cancelada: no aparece miniatura ni aviso');
+        comprobar(p.errores.length === 0, `Cámara cancelada: sin errores de consola (${p.errores.join(' | ')})`);
+        await p.context().close();
+
+        // Permiso negado: el mensaje del cascarón en la banda del campo, y el formulario se registra igual.
+        p = await abrirCamara('?reiniciar=1&camara=1&camaraFalla=negar');
+        await alUltimoPaso(p);
+        await p.click('[data-testid=foto-agregar]');
+        await p.waitForSelector('[data-testid=foto-error]');
+        const aviso = (await texto(p, 'foto-error')).trim();
+        comprobar(aviso.startsWith('Sin permiso para la cámara') && aviso.includes('Podés activarlo en Ajustes'),
+            `Cámara negada: la banda del campo dice el mensaje del cascarón («${aviso.replace(/\s+/g, ' ')}»)`);
+        comprobar(!(await hay(p, 'foto-miniatura')) && !(await hay(p, 'aviso')), 'Cámara negada: sin miniatura y sin la banda de error de la página');
+        await capturar(p, '14-camara-negada', 'Último paso con camera.capture y el permiso negado (?camaraFalla=negar): banda informativa con el mensaje del cascarón.',
+            'Comprobado: camera.capture contesta -32003 y la página muestra el mensaje en el campo, sin cortar el formulario.');
+        await p.click('[data-testid=boton-siguiente]');
+        await p.waitForSelector('[data-testid=resumen]');
+        const envioNegada = (await sobres(p, 'encuestas.enqueueRespuesta')).pop();
+        comprobar(envioNegada && envioNegada.params?.fotos === undefined, 'Cámara negada: se registra igual, sin «fotos» en el sobre');
+        comprobar(p.errores.length === 0, `Cámara negada: sin errores de consola (${p.errores.join(' | ')})`);
+        await p.context().close();
+    } catch (e) {
+        fallas.push('excepción (cámara): ' + e.message);
+        console.log('FALLA excepción (cámara): ' + e.stack);
+        if (p) {
+            console.log('texto visible: ' + (await p.locator('body').innerText().catch(() => '?')).replace(/\s+/g, ' ').slice(0, 1500));
+            await p.screenshot({ path: path.join(SALIDA, 'diagnostico-falla-camara.png'), fullPage: true }).catch(() => {});
+        }
+    } finally {
+        await navegadorCamara.close();
+        servidorCamara.close();
     }
 }
 

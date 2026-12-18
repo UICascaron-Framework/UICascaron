@@ -10,8 +10,18 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.1.0          versión del puente que informa el handshake (por defecto 2.1.0)
+//   ?puente=2.2.0          versión del puente que informa el handshake (por defecto 2.2.0)
 //   ?catalogo=a,b          ids del catálogo (por defecto device.info,network.status,auth.session; «ninguno» = vacío)
+//   ?camara=1              suma «camera.capture» 1.0.0 al catálogo (puente 2.2). Por defecto no está: el formulario
+//                          muestra el texto de «versión próxima», como antes.
+//   ?camaraFalla=cancelar  cómo contesta camera.capture (sin el parámetro, saca una foto simulada):
+//                            cancelar   la persona cerró la cámara: {foto: null}, sin error
+//                            negar      permiso negado: PermisoDenegado (-32003) con un mensaje para la persona
+//                            bloqueada  la app está bloqueada: AccionBloqueada (-32005)
+//                          La foto simulada es una miniatura que se dibuja en un canvas (data URL JPEG); la «foto
+//                          completa» no existe: sólo se anotan sus medidas, como si el cascarón la guardara.
+//                          camera.discard {id} la descarta; formulario.enviar (encuestas.enqueueRespuesta) acepta
+//                          «fotos: [id…]» junto a «envio» y rechaza un id que no esté sacado (-32602).
 //   ?red=0|1               conectividad que informa network.status
 //   ?estado=enLinea        estado combinado de red (folio 038): sinRed, redSinServidor, enLinea, enLineaMedida
 //   ?sesion=dispositivo    modo y estado de la sesión («auth.session» 2.1.0):
@@ -52,7 +62,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.1.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno' },
+        { definicion: '1', puente: '2.2.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -70,10 +80,11 @@
     let listo = null;          // la versión que avisó bridge.ready
 
     // Versión de cada entrada como en Core/Contracts/Puente/CatalogoDeCapacidades.cs («auth.session» 2.1.0: el
-    // desbloqueo del sistema, también sin cuenta).
-    const versionDeEntrada = { 'device.info': '1.0.0', 'network.status': '1.1.0', 'auth.session': '2.1.0' };
+    // desbloqueo del sistema, también sin cuenta; «camera.capture» 1.0.0, puente 2.2).
+    const versionDeEntrada = { 'device.info': '1.0.0', 'network.status': '1.1.0', 'auth.session': '2.1.0', 'camera.capture': '1.0.0' };
     const catalogo = config.catalogo === 'ninguno' ? [] : config.catalogo.split(',').filter(Boolean)
         .map(id => ({ id: id, version: versionDeEntrada[id] || '1.0.0' }));
+    if (config.camara === '1' && !catalogo.some(e => e.id === 'camera.capture')) catalogo.push({ id: 'camera.capture', version: versionDeEntrada['camera.capture'] });
     const tiene = id => catalogo.some(e => e.id === id);
 
     // --- Métodos -----------------------------------------------------------------------------------------
@@ -123,8 +134,16 @@
             if (!e || !e.claveIdempotencia || !e.encuestaId || !(e.versionDefinicion >= 1) || !e.versionContenido) {
                 throw new ErrorDelPuente(-32602, 'Falta claveIdempotencia, encuestaId, versionDefinicion o versionContenido.');
             }
+            // Puente 2.2: «fotos» (opcional) son ids de camera.capture todavía sacados (ni descartados ni enviados).
+            const fotos = p.fotos === undefined ? [] : p.fotos;
+            if (!Array.isArray(fotos) || fotos.some(id => typeof id !== 'string')) throw new ErrorDelPuente(-32602, '«fotos» tiene que ser una lista de ids.');
+            const desconocida = fotos.find(id => !fotosSacadas.has(id));
             const repetida = datos.outbox.some(f => f.claveIdempotencia === e.claveIdempotencia);
-            if (!repetida) { datos.outbox.push(e); guardar(); }
+            if (desconocida !== undefined && !repetida) throw new ErrorDelPuente(-32602, 'Foto desconocida o ya descartada: ' + desconocida + '.');
+            if (!repetida) {
+                for (const id of fotos) { fotosEnviadas.set(id, e.claveIdempotencia); fotosSacadas.delete(id); }
+                datos.outbox.push(e); guardar();
+            }
             emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: 0 });
             // Como el cascarón, que despierta al sincronizador al encolar: con servidor y sesión, sale enseguida.
             const envio = politica().find(x => x.accion === 'formulario.enviar');
@@ -132,6 +151,28 @@
             return { claveIdempotencia: e.claveIdempotencia, encolada: !repetida };
         },
         'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: 0 }),
+
+        // --- Puente 2.2: la cámara («camera.capture» 1.0.0) ----------------------------------------------------
+        'camera.capture': p => {
+            const maxLado = p.maxLado === undefined ? 1600 : p.maxLado;
+            const calidad = p.calidad === undefined ? 80 : p.calidad;
+            if (!Number.isInteger(maxLado) || maxLado < 1) throw new ErrorDelPuente(-32602, 'maxLado tiene que ser un entero positivo.');
+            if (!Number.isInteger(calidad) || calidad < 1 || calidad > 100) throw new ErrorDelPuente(-32602, 'calidad tiene que ser un entero de 1 a 100.');
+            if (config.camaraFalla === 'cancelar') return { foto: null };
+            if (config.camaraFalla === 'negar') throw new ErrorDelPuente(-32003, MENSAJE_SIN_PERMISO_DE_CAMARA);
+            if (config.camaraFalla === 'bloqueada') throw new ErrorDelPuente(-32005, MENSAJE_BLOQUEADA);
+            // Como si la cámara diera 4000 × 3000 y el cascarón la achicara hasta maxLado (nunca la agranda).
+            const ancho = Math.min(4000, maxLado), alto = Math.round(ancho * 3 / 4);
+            const id = 'foto-sim-' + (++numeroDeFoto);
+            const foto = { id: id, tipo: 'image/jpeg', ancho: ancho, alto: alto, bytes: Math.round(ancho * alto * calidad / 400), miniatura: miniaturaSimulada(numeroDeFoto) };
+            fotosSacadas.set(id, foto);
+            return { foto: foto };
+        },
+        'camera.discard': p => {
+            if (typeof p.id !== 'string' || !p.id) throw new ErrorDelPuente(-32602, 'Falta el id de la foto.');
+            if (fotosSacadas.delete(p.id)) fotosDescartadas.push(p.id);
+            return {};
+        },
 
         'device.info': () => ({ fabricante: 'Simulador', modelo: 'Navegador', plataforma: 'Web', versionSistema: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0] || '?' }),
         'network.status': () => Object.assign({ conectado: config.red === '1', estado: estadoDeRed() }, motivoDeRed() ? { motivo: motivoDeRed() } : {}),
@@ -240,6 +281,7 @@
     };
     const capacidadDe = {
         'device.info': 'device.info', 'network.status': 'network.status',
+        'camera.capture': 'camera.capture', 'camera.discard': 'camera.capture',
         'auth.status': 'auth.session', 'auth.signIn': 'auth.session', 'auth.enableUnlock': 'auth.session',
         'auth.signInWithPassword': 'auth.session', 'auth.lock': 'auth.session',
         'auth.unlock': 'auth.session', 'auth.signOut': 'auth.session'
@@ -379,6 +421,26 @@
     // Mientras está bloqueada sólo pasan éstos (y auth.*): el saludo, el aviso de listo y lo que no muestra datos.
     const PERMITIDOS_BLOQUEADA = ['bridge.handshake', 'bridge.ready', 'device.info', 'network.status', 'outbox.status', 'actions.policy'];
     const MENSAJE_BLOQUEADA = 'La app está bloqueada: desbloqueala con la seguridad del teléfono.';
+    const MENSAJE_SIN_PERMISO_DE_CAMARA = 'La app no tiene permiso para usar la cámara. Podés activarlo en Ajustes del teléfono.';
+
+    // Puente 2.2 — Fotos en memoria de la página: sacadas (esperan envío o descarte), descartadas y enviadas (id → clave).
+    const fotosSacadas = new Map();
+    const fotosDescartadas = [];
+    const fotosEnviadas = new Map();
+    let numeroDeFoto = 0;
+    // La miniatura: un JPEG chico dibujado en un canvas, distinto por foto. La foto completa no se simula.
+    function miniaturaSimulada(numero) {
+        const lienzo = document.createElement('canvas');
+        lienzo.width = 96; lienzo.height = 72;
+        const g = lienzo.getContext('2d');
+        g.fillStyle = ['#2E6F9E', '#3C8D5A', '#9E5A2E'][(numero - 1) % 3];
+        g.fillRect(0, 0, 96, 72);
+        g.fillStyle = '#FFFFFF';
+        g.font = 'bold 28px sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(numero), 48, 36);
+        return lienzo.toDataURL('image/jpeg', 0.7);
+    }
     function sesionSimulada() {
         if (sesion) return sesion;
         if (config.sesion === 'dispositivo' || config.sesion === 'dispositivo-bloqueada') {
@@ -477,6 +539,8 @@
         sesion: () => sesionSimulada(),
         // Pieza A: «ninguno» o «sistema» (ver ?desbloqueo=).
         desbloqueo: () => DESBLOQUEO,
+        // Puente 2.2: ids de las fotos sacadas (sin enviar ni descartar), descartadas y enviadas.
+        fotos: () => ({ sacadas: [...fotosSacadas.keys()], descartadas: fotosDescartadas.slice(), enviadas: [...fotosEnviadas.keys()] }),
         // Folio 038: estado combinado explícito (p. ej. 'redSinServidor': hay red pero el servidor no responde).
         cambiarEstadoDeRed: estado => {
             const antes = estadoDeRed();
