@@ -154,10 +154,10 @@ sequenceDiagram
         }
 ```
 
-*Fuente: [`Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs`](Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs) L22–L32, árbol de trabajo del 2026-10-26 sin commit; versión fijada por `sha256` 62702aac9be5 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
+*Fuente: [`Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs`](Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs) L44–L54, en `MotivosDelContrato`; versión fijada por `sha256` 62702aac9be5 del archivo (`sha256sum` de la ruta, primeros 12 dígitos).*
 
 El predicado evalúa siempre las tres dimensiones (puente, `requires`, motor), aunque la primera falle, para que el
-diagnóstico diga todo lo que falta (comentario de la L13). El motor mínimo nunca baja de
+diagnóstico diga todo lo que falta (comentario de la L14). El motor mínimo nunca baja de
 `ParametrosDeProducto.WebViewMinimo = 94`.
 
 **Con el ingreso `Api`** ([ADR-0002](Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)), el cascarón suma una condición:

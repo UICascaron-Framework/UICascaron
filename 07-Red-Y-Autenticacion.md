@@ -77,7 +77,7 @@ navegador.
 segundo plano: la página se desmonta, el despachador rechaza los datos con -32005 y se suelta el access token de
 memoria, pero no el refresh. No protege contra quien ya controle el proceso. Si el desbloqueo no está activado, el botón
 lo activa antes (`auth.enableUnlock`). La app se bloquea en frío y al volver de segundo plano después de 5 min
-(`ParametrosDeSesion.BloqueoTrasSegundoPlano`, `Oidc.cs` L249). Con `-p:FcPantallasDeSesion=Cascaron` las pantallas de
+(`ParametrosDeSesion.BloqueoTrasSegundoPlano`, `Oidc.cs` L228). Con `-p:FcPantallasDeSesion=Cascaron` las pantallas de
 ingreso y desbloqueo son XAML del cascarón (DISENO §3.7).
 
 ### 2.2 Qué problema resuelve
@@ -268,20 +268,22 @@ Las dos son funciones puras en `Core` (`TransicionesDeRed.Siguiente`, `Transicio
 ### 2.6 La política de la demo
 
 ```csharp
-    public static IReadOnlyList<AccionDeclarada> Acciones { get; } =
+    public static IReadOnlyList<AccionDeclarada> Todas { get; } =
     [
-        new("localidades.guardar", ClaseDeAccion.SoloLocal, ["documents.put", "documents.delete"],
-            "Alta, modificación y baja de localidades: documentos del teléfono."),
-        new("encuesta.enviar", ClaseDeAccion.Encolable, ["encuestas.enqueueRespuesta"],
-            "Registrar una encuesta: se guarda con su fila del outbox y sale cuando haya red y sesión (P5)."),
-        new("outbox.enviarAhora", ClaseDeAccion.SoloEnLinea, ["outbox.sendNow"],
+        new(GuardarDocumentos, ClaseDeAccion.SoloLocal, ["documents.put", "documents.delete"],
+            "Alta, modificación y baja de documentos del teléfono: no necesita red."),
+        new(EnviarFormulario, ClaseDeAccion.Encolable, ["encuestas.enqueueRespuesta"],
+            "Registrar un formulario: se guarda con su fila del outbox y sale cuando haya red y sesión (P5)."),
+        new(EnviarAhora, ClaseDeAccion.SoloEnLinea, ["outbox.sendNow"],
             "«Enviar ahora»: fuerza una pasada del sincronizador. Sin servidor no tiene sentido: se bloquea con motivo."),
         new(Ingresar, ClaseDeAccion.SoloEnLinea, ["auth.signIn", "auth.signInWithPassword"],
-            "Ingresar con la cuenta (formulario propio o navegador del sistema): necesita llegar al emisor.")
+            "Ingresar con la cuenta (formulario propio o navegador del sistema): necesita llegar al emisor."),
+        new(ActualizarReferencias, ClaseDeAccion.SoloEnLinea, ["referencias.actualizar"],
+            "Bajar un conjunto de datos de referencia (el plan del día, las zonas): necesita el servidor.")
     ];
 ```
 
-*Fuente: [`Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs`](Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs) L41–L51 (Ingresar en L49–L50), commit 5b7c230.*
+*Fuente: [`Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs`](Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs) L90–L102 (Ingresar en L98–L99).*
 
 | Clase | Permitida si | Queda pendiente si |
 | --- | --- | --- |

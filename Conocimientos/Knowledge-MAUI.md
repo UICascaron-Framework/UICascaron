@@ -129,7 +129,7 @@ El contenedor nativo **se actualiza sólo por tienda**; el contenido, por el can
 [`../Demo/src/UICascaron.Shell/Pages/ArranquePage.xaml.cs:63-123`]
 [`../Demo/src/UICascaron.Shell/Auth/DesbloqueoPage.xaml:13-18`]
 [`../Demo/src/UICascaron.Shell/Auth/PresentadorDeSesion.cs:15-16`]
-[`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:97-100`]
+[`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:95-102`]
 
 **Tokens.**
 - `Estilo/Tokens.xaml` se genera desde `Demo/estilo/tokens.json`, la misma fuente de la hoja del contenido. No se
@@ -170,7 +170,7 @@ No rompe contraste, pero se aparta de la guía. Una pantalla nueva usa los token
 - **La configuración se fija al compilar** con las propiedades `Fc*`: canal, receptor, emisor OIDC, quién muestra las
   pantallas de sesión y el modo de ingreso. Quedan grabadas en el ensamblado. Sin `FcCanalUrl`, el canal queda en
   `https://canal.invalid` y el APK no llega ni al canal ni al receptor
-  [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:90-110`].
+  [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:90-112`].
 - **Ensamblados dentro del APK también en Debug** (`EmbedAssembliesIntoApk`). El APK se instala con `adb install`,
   sin el despliegue rápido del IDE. Sin esto, el proceso aborta al abrir con «No assemblies found»
   [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:48-52`].
