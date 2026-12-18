@@ -199,7 +199,7 @@ backoff, caché) también son criterio de la demo.
 La compilación falla y dice el motivo si llega `FcModoDeIngreso` (ya no existe), si llega `FcOidcAutoridad` sin
 `FcIngreso` o con `Api`, si el valor es desconocido, si `Oidc` no tiene autoridad o si `Api` no tiene URL.
 
-*Fuente: [`Demo/src/UICascaron.Shell/IngresoDelCascaron.targets`](Demo/src/UICascaron.Shell/IngresoDelCascaron.targets) L26–L37.*
+*Fuente: [`Demo/src/UICascaron.Shell/IngresoDelCascaron.targets`](Demo/src/UICascaron.Shell/IngresoDelCascaron.targets) L42–L53.*
 
 El puente 2.0.0 trajo `auth.session` 2.0.0: `SesionInformada.modo` admite `"api"`. El puente 2.1.0 trae `auth.session`
 2.1.0: con `Sistema`, la sesión `"dispositivo"` también puede estar `bloqueada`; es semántica nueva, sin valores nuevos.

@@ -67,13 +67,13 @@ El contenedor nativo **se actualiza sólo por tienda**; el contenido, por el can
   por la suya [`../Demo/src/UICascaron.Shell/MauiProgram.cs:58-61`].
 - **`App`:**
   - suma los tokens (`Estilo.Tokens`) antes de la primera pantalla y fija el tema claro, porque los tokens son sólo
-    claros [`../Demo/src/UICascaron.Shell/App.cs:19-23`];
-  - arranca siempre por la pantalla de arranque [`../Demo/src/UICascaron.Shell/App.cs:11-14`];
+    claros [`../Demo/src/UICascaron.Shell/App.cs:20-24`];
+  - arranca siempre por la pantalla de arranque [`../Demo/src/UICascaron.Shell/App.cs:12-15`];
   - en `Stopped` anota la hora para la sesión;
   - en `Resumed` reevalúa la red, consulta el canal y despierta el outbox. MAUI llama a `Resumed` sólo al volver, no
-    al abrir [`../Demo/src/UICascaron.Shell/App.cs:26-39`].
+    al abrir [`../Demo/src/UICascaron.Shell/App.cs:27-49`].
 - **Barra de navegación.** En Android sale de los tokens; en iOS es la del sistema
-  [`../Demo/src/UICascaron.Shell/App.cs:50-53`].
+  [`../Demo/src/UICascaron.Shell/App.cs:60-63`].
 
 ## 3. El `HybridWebView` y el servidor de contenido
 
@@ -126,10 +126,10 @@ El contenedor nativo **se actualiza sólo por tienda**; el contenido, por el can
 [`../Demo/src/UICascaron.Shell/Pages/ContenidoPage.xaml:10-18`]
 [`../Demo/src/UICascaron.Shell/Pages/EstadoTerminalPage.xaml:2-4`]
 [`../Demo/src/UICascaron.Shell/Pages/DiagnosticoPage.xaml:2-4`]
-[`../Demo/src/UICascaron.Shell/Pages/ArranquePage.xaml.cs:63-123`]
-[`../Demo/src/UICascaron.Shell/Auth/DesbloqueoPage.xaml:13-18`]
+[`../Demo/src/UICascaron.Shell/Pages/ArranquePage.xaml.cs:69-130`]
+[`../Demo/src/UICascaron.Shell/Auth/DesbloqueoPage.xaml:15-20`]
 [`../Demo/src/UICascaron.Shell/Auth/PresentadorDeSesion.cs:15-16`]
-[`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:95-102`]
+[`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:95-105`]
 
 **Tokens.**
 - `Estilo/Tokens.xaml` se genera desde `Demo/estilo/tokens.json`, la misma fuente de la hoja del contenido. No se
@@ -170,7 +170,7 @@ No rompe contraste, pero se aparta de la guía. Una pantalla nueva usa los token
 - **La configuración se fija al compilar** con las propiedades `Fc*`: canal, receptor, emisor OIDC, quién muestra las
   pantallas de sesión y el modo de ingreso. Quedan grabadas en el ensamblado. Sin `FcCanalUrl`, el canal queda en
   `https://canal.invalid` y el APK no llega ni al canal ni al receptor
-  [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:90-112`].
+  [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:90-117`].
 - **Ensamblados dentro del APK también en Debug** (`EmbedAssembliesIntoApk`). El APK se instala con `adb install`,
   sin el despliegue rápido del IDE. Sin esto, el proceso aborta al abrir con «No assemblies found»
   [`../Demo/src/UICascaron.Shell/UICascaron.Shell.csproj:48-52`].
