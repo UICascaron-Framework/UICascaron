@@ -325,6 +325,27 @@ tiene que comprobar el constructor de autenticación en el emulador; si no, BLOQ
   `auth.signOut` informa `pendientesConservados`. **[P4]**
 - **Cambio de modo:** filas `dispositivo-…` de una instalación vieja no salen en modo Oidc (otro dueño). **[arq]** La
   demo instala limpio; se declara.
+- **Fila con fotos (`camera.capture`).** Los ids van en `envio.fotos`, dentro del envío; un campo al lado del envío se
+  rechaza. Una sola fila: primero `POST /respuestas`, después un `PUT` por foto. `Enviada` sólo con todas; cada foto
+  aceptada deja `envios/{clave}/{id}.ok` y el reintento sube sólo las que faltan. La carpeta se borra después de
+  guardar la fila. Un `.jpg` que falta en el teléfono deja la fila `Rechazada` con su motivo.
+- **`PUT /respuestas/{clave}/fotos/{id}`** (receptor, `tools/UICascaron.Receptor/FotosRecibidas.cs`). Cuerpo
+  `image/jpeg`; guarda en `{datos}/fotos/{clave}/{id}.jpg`. Con `--ingreso-api` (o `--oidc-emisor`) exige token, como
+  `POST /respuestas`.
+
+  | Código | Cuándo |
+  | --- | --- |
+  | 201 | Foto nueva guardada |
+  | 200 | La misma foto otra vez: no se duplica |
+  | 400 | Falta la clave, o el id no tiene la forma del cascarón (32 hex en minúscula) |
+  | 403 | La respuesta es de otra identidad |
+  | 404 | No hay respuesta con esa clave: primero va la respuesta |
+  | 409 | Otra foto con el mismo id |
+  | 413 | Más de 10 MB |
+  | 415 | No es `image/jpeg` |
+  | 422 | La respuesta no nombra esa foto, el JPEG no se lee, trae ubicación, está incompleto o tiene bytes de más |
+
+  `guion.sh respuestas` lista las fotos de cada respuesta.
 
 ### 3.6 Qué se guarda y dónde **[arq: C-1, sin cambio de esquema]**
 
@@ -340,6 +361,7 @@ tiene que comprobar el constructor de autenticación en el emulador; si no, BLOQ
 | `sub`, dueño, usuario | Configuración `sesion.sub`, `sesion.dueno`, `sesion.usuario` | Identidad presente; para mostrar «ingresá de nuevo como …» |
 | Desbloqueo activado | Configuración `sesion.desbloqueo` = `activado` | |
 | Clave del sistema | AndroidKeyStore `fc.sesion.refresh` (Keychain en iOS) | Sella la clave de datos. Cierre de sesión la borra |
+| Fotos de `camera.capture` | `AppDataDirectory/fotos/sueltas` y `envios/{clave}` | Nunca al puente: el contenido ve la miniatura. Con `Sistema`, fuera de la copia de seguridad |
 
 ### 3.7 Contenido: la puerta de la sesión **[P4, 038]**
 

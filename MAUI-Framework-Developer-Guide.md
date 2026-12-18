@@ -990,7 +990,7 @@ El manifiesto del paquete declara qué necesita:
 ```
 
 - `requires`: sin esa capacidad, el paquete no se activa.
-- `optional`: el contenido funciona sin ella y oculta lo que dependa de ella. `camera.capture` está a propósito: el catálogo no la tiene, y la demo muestra cómo degradar sin fallar.
+- `optional`: el contenido funciona sin ella y oculta lo que dependa de ella. `camera.capture` está a propósito. Hasta el puente 2.1.0 el catálogo no la tenía y la demo mostraba cómo degradar sin fallar; desde 2.2.0 la tiene, y un cascarón viejo sigue abriendo el mismo contenido sin el botón de la foto ([FC-TEM-02 §2.9](02-Cascaron-Puente-Y-Capacidades.md#29-fotos)).
 
 Un **rango de versión** tiene siempre la forma `>=A.B.C <(A+1).0.0`. El techo no es opcional: cualquier otro techo se rechaza al leer el rango [Demo/src/UICascaron.Core/Contracts/RangoDeVersion.cs:6-12] [RangoDeVersion.cs:52-55].
 
