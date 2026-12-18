@@ -453,6 +453,22 @@ public class ArranqueTests
         });
     }
 
+    [Test]
+    [Description("Un manifiesto ilegible de lo instalado falla cerrado: vuelve al previous")]
+    public async Task ManifiestoIlegible_VuelveAlPrevious()
+    {
+        _banco.Instalar("1.0.2", previous: "1.0.1");
+        _banco.Almacen.Versiones[V("1.0.2")][Core.Contracts.Contenido.ManifiestoContenido.NombreDeArchivo] = System.Text.Encoding.UTF8.GetBytes("{ no es json");
+
+        var arranque = await Arrancar();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(arranque.Version, Is.EqualTo(V("1.0.1")));
+            Assert.That(arranque.Notas, Has.Some.Contains("manifiesto ausente o ilegible"));
+        });
+    }
+
     // ───────────── Pantallas propias del cascarón ─────────────
 
     [Test]

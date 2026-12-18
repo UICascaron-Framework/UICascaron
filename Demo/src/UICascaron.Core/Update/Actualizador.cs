@@ -88,12 +88,17 @@ public sealed class Actualizador(
         // ADR-0002 §3 — Un cascarón nuevo (por tienda) puede traer otro mayor del puente u otras piezas de autenticación:
         // lo instalado se vuelve a evaluar con el predicado del contrato (puente y requires; el motor ya se miró en el
         // paso 2). Lo que no cumple deja de estar sano: se vuelve a previous, a la semilla o, si no hay ninguna, a la
-        // pantalla propia con el motivo (las notas). Un manifiesto ilegible no se reevalúa: ya pasó el predicado al activar.
+        // pantalla propia con el motivo (las notas). Un manifiesto ausente o ilegible falla cerrado: no se sabe si cumple.
         var incompatibles = new HashSet<VersionSemantica>();
         foreach (var instalada in new[] { puntero.Current, puntero.Previous })
         {
-            if (instalada is null || !almacen.ExisteVersion(instalada) || await LeerManifiestoAsync(instalada, ct) is not { } manifiesto)
+            if (instalada is null || !almacen.ExisteVersion(instalada)) continue;
+            if (await LeerManifiestoAsync(instalada, ct) is not { } manifiesto)
+            {
+                incompatibles.Add(instalada);
+                notas.Add($"incompatible con este cascarón: {instalada} (manifiesto ausente o ilegible)");
                 continue;
+            }
             var contrato = predicado.EvaluarContrato(manifiesto, entorno);
             if (contrato.EsCompatible) continue;
             incompatibles.Add(instalada);

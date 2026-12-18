@@ -168,6 +168,7 @@ public class IngresoApiDelReceptorTests
     {
         var primera = Ingresar();
         var segunda = _sesiones.Renovar(primera.Renovacion)!;
+        _reloj.Ahora += SesionesDelReceptor.GraciaDeLaRenovacion + TimeSpan.FromSeconds(1);   // fuera de la ventana de la respuesta perdida
 
         Assert.Multiple(() =>
         {
@@ -198,5 +199,33 @@ public class IngresoApiDelReceptorTests
             Assert.That(_sesiones.Validar(s.AccessToken), Is.Null);
             Assert.That(_sesiones.Renovar(s.Renovacion), Is.Null);
         });
+    }
+
+    [Test]
+    [Description("Con pedidos en paralelo el freno salta igual: el intento se anota antes del PBKDF2")]
+    public async Task ElFrenoSaltaConPedidosEnParalelo()
+    {
+        var resultados = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => Task.Run(() => _sesiones.Ingresar("encuestadora", "mala").Resultado)));
+        Assert.That(resultados.Count(r => r == ResultadoDelIngreso.Frenado), Is.GreaterThanOrEqualTo(12 - SesionesDelReceptor.IntentosPermitidos + 1));
+    }
+
+    [Test]
+    [Description("Respuesta de renovación perdida: el reintento con la vieja, reciente y sin usar el sucesor, recibe el mismo par")]
+    public void LaRenovacionPerdidaDevuelveElMismoSucesor()
+    {
+        var primera = Ingresar();
+        var sucesor = _sesiones.Renovar(primera.Renovacion)!;
+        _reloj.Ahora += TimeSpan.FromSeconds(10);
+
+        var reintento = _sesiones.Renovar(primera.Renovacion);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reintento?.Renovacion, Is.EqualTo(sucesor.Renovacion));
+            Assert.That(_sesiones.Validar(sucesor.AccessToken), Is.Not.Null, "no se revocó");
+        });
+        // Usado el sucesor, la vieja vuelve a ser reuso y revoca todo.
+        Assert.That(_sesiones.Renovar(primera.Renovacion), Is.Null);
+        Assert.That(_sesiones.Validar(sucesor.AccessToken), Is.Null);
     }
 }

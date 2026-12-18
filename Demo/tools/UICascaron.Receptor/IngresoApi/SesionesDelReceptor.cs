@@ -43,18 +43,32 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
         public string Acceso { get; set; } = "";
         public DateTimeOffset AccesoVence { get; set; }
         public string Renovacion { get; set; } = "";
+        public bool SucesorUsado { get; set; }
     }
 
     private sealed class Intentos
     {
         public int Fallas { get; set; }
         public DateTimeOffset? FrenadoHasta { get; set; }
+        public DateTimeOffset UltimoIntento { get; set; }
     }
+
+    /// <summary>Una renovación ya rotada: a qué sesión pertenecía, cuándo se rotó y qué par se entregó en su lugar.</summary>
+    private sealed record Retirada(Familia Familia, DateTimeOffset Cuando, SesionEmitida Sucesor);
+
+    /// <summary>
+    /// Si la respuesta de una renovación se pierde, el teléfono reintenta con la vieja: dentro de esta ventana, y si el
+    /// sucesor todavía no se usó, se le devuelve el mismo par en vez de tomarlo como reuso.
+    /// </summary>
+    public static readonly TimeSpan GraciaDeLaRenovacion = TimeSpan.FromSeconds(30);
+
+    /// <summary>Lo que se guarda de los intentos de un usuario sin freno vigente se olvida después de esto.</summary>
+    public static readonly TimeSpan OlvidoDeIntentos = TimeSpan.FromMinutes(15);
 
     private readonly object _cerrojo = new();
     private readonly Dictionary<string, Familia> _porAcceso = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Familia> _porRenovacion = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Familia> _retiradas = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Retirada> _retiradas = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Intentos> _intentos = new(StringComparer.Ordinal);
 
     /// <summary>POST /sesion/ingreso. Con <see cref="ResultadoDelIngreso.Frenado"/>, <c>Esperar</c> es el Retry-After.</summary>
@@ -65,8 +79,16 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
         var ahora = reloj.Ahora;
         lock (_cerrojo)
         {
-            if (_intentos.TryGetValue(nombreNormalizado, out var previos) && previos.FrenadoHasta is { } hasta && hasta > ahora)
-                return (ResultadoDelIngreso.Frenado, null, hasta - ahora);
+            // El intento se anota ANTES del PBKDF2: con pedidos en paralelo, cada uno cuenta y el freno salta igual.
+            var intentos = _intentos.TryGetValue(nombreNormalizado, out var i) ? i : _intentos[nombreNormalizado] = new Intentos();
+            if (intentos.FrenadoHasta is { } hasta)
+            {
+                if (hasta > ahora) return (ResultadoDelIngreso.Frenado, null, hasta - ahora);
+                intentos.FrenadoHasta = null;
+                intentos.Fallas = 0;
+            }
+            intentos.UltimoIntento = ahora;
+            if (++intentos.Fallas >= IntentosPermitidos) intentos.FrenadoHasta = ahora + Freno;
         }
 
         // PBKDF2 fuera del cerrojo: tarda a propósito y no debe frenar a los demás.
@@ -75,18 +97,9 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
         lock (_cerrojo)
         {
             if (cuenta is null)
-            {
-                var intentos = _intentos.TryGetValue(nombreNormalizado, out var i) ? i : _intentos[nombreNormalizado] = new Intentos();
-                if (intentos.FrenadoHasta is { } vencido && vencido <= ahora) intentos.Fallas = 0;
-                intentos.FrenadoHasta = null;
-                if (++intentos.Fallas >= IntentosPermitidos)
-                {
-                    intentos.FrenadoHasta = ahora + Freno;
-                    intentos.Fallas = 0;
-                    return (ResultadoDelIngreso.Frenado, null, Freno);
-                }
-                return (ResultadoDelIngreso.Credenciales, null, TimeSpan.Zero);
-            }
+                return _intentos.TryGetValue(nombreNormalizado, out var i) && i.FrenadoHasta is { } hasta && hasta > ahora
+                    ? (ResultadoDelIngreso.Frenado, null, hasta - ahora)
+                    : (ResultadoDelIngreso.Credenciales, null, TimeSpan.Zero);
 
             _intentos.Remove(nombreNormalizado);
             Podar(ahora);
@@ -102,15 +115,24 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
         var ahora = reloj.Ahora;
         lock (_cerrojo)
         {
+            Podar(ahora);
             if (_porRenovacion.TryGetValue(renovacion, out var familia))
             {
                 Quitar(familia);
                 if (familia.RenovacionVence <= ahora) return null;
-                _retiradas[renovacion] = familia;
-                return Emitir(familia, ahora);
+                var sucesor = Emitir(familia, ahora);
+                _retiradas[renovacion] = new Retirada(familia, ahora, sucesor);
+                return sucesor;
             }
-            // RFC 9700 §4.14.2 — Una renovación ya rotada que vuelve: alguien la copió. Se revoca la sesión entera.
-            if (_retiradas.TryGetValue(renovacion, out var reusada)) Quitar(reusada);
+            if (_retiradas.TryGetValue(renovacion, out var retirada))
+            {
+                // La respuesta pudo perderse: mismo par si es reciente y nadie usó el sucesor.
+                if (ahora - retirada.Cuando <= GraciaDeLaRenovacion && !retirada.Familia.SucesorUsado
+                    && retirada.Familia.Renovacion == retirada.Sucesor.Renovacion && _porRenovacion.ContainsKey(retirada.Sucesor.Renovacion))
+                    return retirada.Sucesor;
+                // RFC 9700 §4.14.2 — Una renovación ya rotada que vuelve: alguien la copió. Se revoca la sesión entera.
+                Quitar(retirada.Familia);
+            }
             return null;
         }
     }
@@ -131,7 +153,9 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
         if (string.IsNullOrEmpty(acceso)) return null;
         lock (_cerrojo)
         {
-            return _porAcceso.TryGetValue(acceso, out var f) && f.AccesoVence > reloj.Ahora ? new IdentidadDelToken(f.UsuarioId, f.Nombre) : null;
+            if (!_porAcceso.TryGetValue(acceso, out var f) || f.AccesoVence <= reloj.Ahora) return null;
+            f.SucesorUsado = true;
+            return new IdentidadDelToken(f.UsuarioId, f.Nombre);
         }
     }
 
@@ -140,6 +164,7 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
         familia.Acceso = TokenNuevo();
         familia.AccesoVence = ahora + VidaDelAcceso;
         familia.Renovacion = TokenNuevo();
+        familia.SucesorUsado = false;
         _porAcceso[familia.Acceso] = familia;
         _porRenovacion[familia.Renovacion] = familia;
         var acceso = (int)VidaDelAcceso.TotalSeconds;
@@ -157,7 +182,10 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
     /// <summary>Lo vencido no se guarda para siempre: el receptor de una demo puede correr días.</summary>
     private void Podar(DateTimeOffset ahora)
     {
-        foreach (var (token, _) in _retiradas.Where(p => p.Value.RenovacionVence <= ahora).ToList()) _retiradas.Remove(token);
+        foreach (var (token, _) in _retiradas.Where(p => p.Value.Familia.RenovacionVence <= ahora).ToList()) _retiradas.Remove(token);
+        foreach (var (usuario, _) in _intentos.Where(p => p.Value.FrenadoHasta is not { } h || h <= ahora)
+                     .Where(p => ahora - p.Value.UltimoIntento > OlvidoDeIntentos).ToList())
+            _intentos.Remove(usuario);
         foreach (var familia in _porRenovacion.Values.Where(f => f.RenovacionVence <= ahora).ToList()) Quitar(familia);
     }
 
