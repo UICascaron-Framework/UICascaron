@@ -14,15 +14,20 @@ namespace UICascaron.Shell.Auth;
 ///   — Primer ingreso (ADR-0002, pieza B): con -p:FcIngreso=Api, usuario y clave contra la API del producto
 ///     (<see cref="ClienteDeLaApi"/>); con -p:FcIngreso=Oidc, code + PKCE en el navegador del sistema (WebAuthenticator,
 ///     RFC 8252). No hay canje de clave contra un emisor (RFC 9700 §2.4).
-///   — Tokens: el access en memoria; el refresh (con Api, la renovación) en memoria y, si la persona activa «usar la seguridad del teléfono»,
-///     sellado por <see cref="CofreDeSesion"/> (Keystore + BiometricPrompt, API ≥ 30, D-03 = T1; en iOS, Keychain + LocalAuthentication).
+///   — Tokens: el access en memoria; el refresh (con Api, la renovación) en memoria y, con -p:FcDesbloqueo=Sistema,
+///     cifrado en el cofre (<see cref="CofreDeLaSesion"/>: clave de datos AES-256-GCM sellada por <see cref="CofreDeSesion"/>,
+///     Keystore + BiometricPrompt, API ≥ 30, D-03 = T1; en iOS, Keychain + LocalAuthentication). Cada rotación se vuelve
+///     a cifrar con la clave de datos de memoria, sin pedir la huella (ADR-0002, pieza A).
 ///   — Ingresos siguientes: desbloqueo con huella, rostro, PIN o patrón; la entrada no espera a la red y la renovación
 ///     del access corre en segundo plano.
+///   — Sin cuenta y con -p:FcDesbloqueo=Sistema: la puerta (ADR-0002 §2). Arranca bloqueada; desbloquear abre la clave
+///     de datos (la primera vez, la crea). No cifra los datos: prueba que la persona está. Lo pendiente sigue saliendo.
 ///   — Cerrar o vencer la sesión no borra las filas pendientes: quedan con su dueño («api:{usuario.id}» u «oidc:{sub}»).
 ///   — El refresh token nunca cruza el puente (P3): al contenido sólo le llega <see cref="SesionInformada"/>.
 ///
-/// Modo: con -p:FcIngreso=Ninguno (por defecto) es la sesión por dispositivo del caso base (A1–A3), sin cambios. Api y
-/// Oidc usan la misma máquina de estados (<see cref="TransicionesDeSesion"/>): sólo cambia con quién se habla.
+/// Modo: con -p:FcIngreso=Ninguno (por defecto) es la sesión por dispositivo del caso base (A1–A3), sin cambios salvo la
+/// puerta de la pieza A. Api y Oidc usan la misma máquina de estados (<see cref="TransicionesDeSesion"/>): sólo cambia
+/// con quién se habla.
 /// Los datos no secretos van a la tabla de configuración (claves «sesion.*»); el esquema NO cambia (C-1, DISENO §3.6).
 /// </summary>
 public sealed class SesionDelUsuario : ISesionDelUsuario
@@ -32,13 +37,22 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     private const string ClaveDueno = "sesion.dueno";
     private const string ClaveUsuario = "sesion.usuario";
     private const string ClaveDesbloqueo = "sesion.desbloqueo";
-    private const string ClaveRefreshSellado = "sesion.refreshSellado";
+    // Antes de la pieza A, el desbloqueo con cuenta era opcional y sellaba el refresh directo con la clave del sistema.
+    // Ese formato no se abre más: si aparece al arrancar, se borra y se pide la cuenta.
+    private const string ClaveRefreshSelladoViejo = "sesion.refreshSellado";
+    private const string ClaveDeDatosSellada = "sesion.claveSellada";
+    private const string ClaveRenovacionCifrada = "sesion.renovacionCifrada";
     private const string ClaveRefreshExpira = "sesion.refreshExpira";
     private const string Activado = "activado";
 
+    private const string MotivoBloqueada = "Desbloqueá con la seguridad del teléfono.";
+    private const string MotivoPrimerArranque = "Confirmá con la seguridad del teléfono para abrir la app.";
+
     private readonly IdentidadDelDispositivo _identidad;
     private readonly IDb _db;
-    private readonly CofreDeSesion _cofre;
+    private readonly CofreDeSesion _sello;
+    private readonly CofreDeLaSesion _cofre;
+    private readonly bool _conDesbloqueo;
     private readonly EmisorDeEventos _emisor;
     private readonly IMonitorDeRed _red;
     private readonly ClienteDelEmisor? _oidc;
@@ -48,6 +62,10 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     // Corrector E03 — Un solo cerrojo para la renovación Y para el cambio de identidad (ingreso, cierre): mientras se
     // elige el token de una fila nadie cambia de dueño, y una renovación en vuelo no pisa los tokens de otra cuenta.
     private readonly SemaphoreSlim _renovacion = new(1, 1);
+    // ADR-0002, pieza A — Un solo desbloqueo (o activación del cofre) a la vez: dos SellarAsync juntos borrarían y
+    // crearían la clave del sistema uno encima del otro (p. ej., auth.unlock del contenido y el pedido automático de
+    // DesbloqueoPage). El segundo espera y, si el primero ya desbloqueó, devuelve la sesión.
+    private readonly SemaphoreSlim _desbloqueo = new(1, 1);
     private readonly object _cerrojo = new();
 
     // Estado de la máquina y lo que se muestra.
@@ -58,6 +76,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     private string? _sub;
     private string? _dueno;
     private string? _usuario;
+    // Con -p:FcDesbloqueo=Sistema: el cofre está configurado (clave de datos sellada y su clave del sistema).
     private bool _desbloqueoActivado;
 
     // Tokens: SÓLO en memoria. Nunca a disco en claro, nunca al puente.
@@ -76,14 +95,18 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     {
         _identidad = identidad;
         _db = db;
-        _cofre = cofre;
+        _sello = cofre;
+        _cofre = new CofreDeLaSesion(cofre);
+        _conDesbloqueo = configuracion.Piezas.ConDesbloqueo;
         _emisor = emisor;
         _red = red;
         _modoDeIngreso = configuracion.ModoDeIngreso;
         _oidc = configuracion.Oidc is { } oidc ? new ClienteDelEmisor(oidc, red) : null;
         _api = configuracion.Api is { } api ? TransporteDeLaApi.Crear(api, red) : null;
         _modo = _api is not null ? ModoDeSesion.Api : _oidc is not null ? ModoDeSesion.Oidc : ModoDeSesion.Dispositivo;
-        Actual = ConCuenta ? Informar() : SesionInformada.PorDispositivo;
+        // Sin cuenta y con Sistema, cerrada desde el principio (falla cerrado hasta que IniciarAsync decide).
+        _estado = ConCuenta ? EstadoDeSesion.SinCuenta : TransicionesDeSesion.AlArrancarSinCuenta(_conDesbloqueo);
+        Actual = Informar();
     }
 
     public SesionInformada Actual { get; private set; }
@@ -95,34 +118,54 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
 
     // --- Arranque -------------------------------------------------------------------------------------------
 
+    /// <exception cref="TelefonoSinDesbloqueoException">Con -p:FcDesbloqueo=Sistema, el teléfono no cumple la regla: la app no abre.</exception>
     public async Task IniciarAsync()
     {
-        if (!ConCuenta) return;   // modo Dispositivo: como en A3
+        if (await LeerAsync(ClaveRefreshSelladoViejo) is not null)
+        {
+            Bitacora.Log("sesión: refresh sellado con el formato anterior a la pieza A — se borra; se pide la cuenta");
+            _sello.Borrar();
+            foreach (var clave in new[] { ClaveRefreshSelladoViejo, ClaveRefreshExpira, ClaveDesbloqueo })
+                await _db.EscribirConfiguracionAsync(clave, "");
+        }
+
+        if (_conDesbloqueo)
+        {
+            // ADR-0002 §2 — Con Sistema el desbloqueo es obligatorio: si el teléfono no cumple la regla, la app no abre.
+            var (desbloqueo, motivo) = _sello.Evaluar(activado: true);
+            if (desbloqueo == DesbloqueoLocal.NoDisponible || !CofreDeSesion.SistemaAdmite)
+                throw new TelefonoSinDesbloqueoException(motivo ?? ReglaDelDesbloqueo.MotivoApiVieja);
+            _desbloqueoActivado = await LeerAsync(ClaveDesbloqueo) == Activado && await LeerAsync(ClaveDeDatosSellada) is not null;
+        }
+        else if (await LeerAsync(ClaveDeDatosSellada) is not null)
+        {
+            // Se recompiló sin la pieza A: el cofre que quedó no se usa más.
+            await QuitarDesbloqueoAsync();
+        }
+
+        if (!ConCuenta)
+        {
+            // Modo Dispositivo: como en A3; con Sistema, la puerta arranca cerrada (la primera vez, para configurarla).
+            if (_conDesbloqueo)
+                Fijar(TransicionesDeSesion.AlArrancarSinCuenta(conDesbloqueo: true), _desbloqueoActivado ? MotivoBloqueada : MotivoPrimerArranque);
+            return;
+        }
 
         _sub = await LeerAsync(ClaveSub);
         _dueno = await LeerAsync(ClaveDueno);
         _usuario = await LeerAsync(ClaveUsuario);
-        _desbloqueoActivado = await LeerAsync(ClaveDesbloqueo) == Activado;
         _refreshVence = await LeerAsync(ClaveRefreshExpira) is { } ms && long.TryParse(ms, CultureInfo.InvariantCulture, out var v)
             ? DateTimeOffset.FromUnixTimeMilliseconds(v) : null;
 
-        // D-03 = T1 — Si quitaron el bloqueo de pantalla, la clave del Keystore ya no sirve: reingreso con la cuenta.
-        // Corrector E03 — Sin prueba local la entrada no se abre: SinCuenta (antes, Revocada con la entrada abierta).
-        if (_desbloqueoActivado && _cofre.Evaluar(activado: true).Desbloqueo != DesbloqueoLocal.Activado)
-        {
-            await QuitarDesbloqueoAsync();
-            OlvidarIdentidadEnMemoria();
-            Fijar(EstadoDeSesion.SinCuenta, "La seguridad del teléfono cambió: ingresá de nuevo con tu cuenta. Lo pendiente se conserva.");
-            return;
-        }
-
-        // Corrector E03 — En frío la entrada exige prueba local: Bloqueada (desbloqueo) o SinCuenta (la cuenta).
+        // Corrector E03 — En frío la entrada exige prueba local: Bloqueada (desbloqueo) o SinCuenta (la cuenta). Con la
+        // pieza A, Bloqueada pide además la renovación cifrada: sin ella no hay sesión que abrir.
         var huboIdentidad = _dueno is not null;
-        var inicial = TransicionesDeSesion.AlArrancar(huboIdentidad, _desbloqueoActivado);
+        var hayRenovacion = _desbloqueoActivado && await LeerAsync(ClaveRenovacionCifrada) is not null;
+        var inicial = TransicionesDeSesion.AlArrancar(huboIdentidad && hayRenovacion, _desbloqueoActivado);
         if (inicial == EstadoDeSesion.SinCuenta) OlvidarIdentidadEnMemoria();
         Fijar(inicial, inicial switch
         {
-            EstadoDeSesion.Bloqueada => "Desbloqueá con la seguridad del teléfono.",
+            EstadoDeSesion.Bloqueada => MotivoBloqueada,
             EstadoDeSesion.SinCuenta when huboIdentidad => "Tu sesión venció: ingresá con tu cuenta. Lo pendiente se conserva y sale con ella.",
             _ => null
         });
@@ -218,6 +261,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
                 ? (await _api.RenovarAsync(_refresh, ct)).ComoTokens()
                 : await _oidc!.RenovarAsync(_refresh, ct);
             Guardar(tokens);
+            // ADR-0002, pieza A — La rotación se vuelve a cifrar con la clave de datos de memoria, sin diálogo. Sin
+            // cancelación: la renovación vieja ya no vale en el servidor y la nueva no se puede perder.
+            await PersistirRenovacionAsync(CancellationToken.None);
             Bitacora.Log($"sesión: access renovado (vence {tokens.ExpiraEn:HH:mm:ss}Z)");
             return _access;
         }
@@ -395,8 +441,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         await _renovacion.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            // Un ingreso nuevo deja el refresh viejo sin uso: el desbloqueo se vuelve a ofrecer (se sella el nuevo).
-            if (_desbloqueoActivado) await QuitarDesbloqueoAsync().ConfigureAwait(false);
+            // Un ingreso nuevo deja la renovación guardada sin uso: se borra antes de cambiar de identidad (la nueva se
+            // cifra después, ActivarCofreTrasIngresarAsync). El cofre (la clave de datos) sigue: no es de una cuenta.
+            await _db.EscribirConfiguracionAsync(ClaveRenovacionCifrada, "", ct).ConfigureAwait(false);
             _sub = sub;
             _dueno = dueno;
             _usuario = usuario;
@@ -412,19 +459,73 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         }
         Bitacora.Log($"sesión: ingresó {usuario} ({_dueno}); canje {canje} ms, escrituras {reloj.ElapsedMilliseconds - canje} ms");
         Transicionar(EventoDeSesion.IngresoExitoso, null);
+        await ActivarCofreTrasIngresarAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// ADR-0002, pieza A — Con cuenta y -p:FcDesbloqueo=Sistema, el cascarón activa el desbloqueo al ingresar, sin
+    /// preguntarle al contenido (antes de ingresar no hay nada que guardar): abre la clave de datos, o configura el cofre
+    /// la primera vez, con el diálogo del sistema, y guarda la renovación cifrada. Si la clave de datos ya está en
+    /// memoria (se desbloqueó o se configuró en este proceso), no hay diálogo. Si la persona cancela, la sesión sigue en
+    /// memoria y en frío se pide la cuenta.
+    /// </summary>
+    private async Task ActivarCofreTrasIngresarAsync(CancellationToken ct)
+    {
+        if (!_conDesbloqueo || _refresh is null) return;
+        await _desbloqueo.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await ActivarCofreConCerrojoAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _desbloqueo.Release();
+        }
+    }
+
+    private async Task ActivarCofreConCerrojoAsync(CancellationToken ct)
+    {
+        try
+        {
+            if (!_cofre.Abierto)
+            {
+                if (_desbloqueoActivado && await LeerAsync(ClaveDeDatosSellada).ConfigureAwait(false) is { } sellada)
+                {
+                    try
+                    {
+                        await _cofre.AbrirAsync(sellada, ct).ConfigureAwait(false);
+                    }
+                    catch (ClaveInvalidadaException ex)
+                    {
+                        Bitacora.Log("sesión: clave invalidada al ingresar — " + ex.Message + "; se configura el cofre de nuevo");
+                        await ConfigurarCofreAsync(ct).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    await ConfigurarCofreAsync(ct).ConfigureAwait(false);
+                }
+            }
+            await PersistirRenovacionAsync(CancellationToken.None).ConfigureAwait(false);
+            Publicar();
+        }
+        catch (ExcepcionDeAutenticacion ex)
+        {
+            Bitacora.Log("sesión: el diálogo del sistema no terminó al ingresar; la renovación queda sólo en memoria — " + ex.Message);
+        }
     }
 
     // --- auth.lock: el botón «Bloquear» ------------------------------------------------------------------------
 
     /// <summary>
-    /// Bloquea ya, igual que <see cref="AlVolverAlFrente"/> pasado el umbral: Activa → Bloqueada (ver <see cref="Bloquear"/>).
-    /// Es un bloqueo de la app, no del refresh: ver la nota de Bloquear y la §3.7 del diseño.
+    /// Bloquea ya, igual que <see cref="AlVolverAlFrente"/> pasado el umbral: Activa → Bloqueada (ver <see cref="Bloquear"/>),
+    /// con cuenta o sin ella (auth.session 2.1.0). Con -p:FcDesbloqueo=Ninguno, CapacidadNoDisponible.
     /// </summary>
     public Task<SesionInformada> BloquearAsync(CancellationToken ct)
     {
-        if (!ConCuenta) throw ExcepcionDeAutenticacion.Fallida("Esta app no usa cuenta.");
+        if (!_conDesbloqueo) throw ExcepcionDeAutenticacion.SinDesbloqueo();
         if (_estado != EstadoDeSesion.Activa) return Task.FromResult(Actual);   // Bloqueada: idempotente
-        if (!_desbloqueoActivado) throw ExcepcionDeAutenticacion.Fallida("Activá la seguridad del teléfono para poder bloquear la app.");
+        if (!_desbloqueoActivado) throw ExcepcionDeAutenticacion.Fallida("La seguridad del teléfono todavía no está activa en esta app.");
         Bitacora.Log("sesión: bloqueada por la persona");
         Bloquear();
         return Task.FromResult(Actual);
@@ -432,46 +533,45 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
 
     // --- auth.enableUnlock / auth.unlock: la seguridad del teléfono ------------------------------------------
 
-    public async Task<SesionInformada> ActivarDesbloqueoAsync(CancellationToken ct)
-    {
-        if (!ConCuenta) throw ExcepcionDeAutenticacion.Fallida("Esta app no usa cuenta.");
-        if (_api is not null) throw ExcepcionDeAutenticacion.DesbloqueoNoDisponibleConApi();
-        var (desbloqueo, motivo) = _cofre.Evaluar(_desbloqueoActivado);
-        if (desbloqueo == DesbloqueoLocal.Activado) return Actual;
-        if (desbloqueo == DesbloqueoLocal.NoDisponible || !CofreDeSesion.SistemaAdmite)
-            throw ExcepcionDeAutenticacion.Fallida(motivo ?? ReglaDelDesbloqueo.MotivoApiVieja);
-        if (_estado != EstadoDeSesion.Activa || _refresh is null)
-            throw ExcepcionDeAutenticacion.Fallida("Ingresá con tu cuenta antes de activar la seguridad del teléfono.");
-
-        // ADR-0002, pieza A (pendiente): con una API que rota la renovación (-p:FcIngreso=Api), lo sellado acá quedaría
-        // viejo en la primera renovación, y sellar de nuevo pide la seguridad del teléfono. Por eso con Api no se llega
-        // acá (ver arriba); el cofre se rehace con la pieza A.
-        var sellado = await _cofre.SellarAsync(_refresh, ct);
-        await _db.EscribirConfiguracionAsync(ClaveRefreshSellado, sellado, ct);
-        await _db.EscribirConfiguracionAsync(ClaveRefreshExpira,
-            _refreshVence?.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) ?? "", ct);
-        await _db.EscribirConfiguracionAsync(ClaveDesbloqueo, Activado, ct);
-        _desbloqueoActivado = true;
-        Bitacora.Log("sesión: desbloqueo con la seguridad del teléfono activado");
-        Publicar();
-        return Actual;
-    }
+    /// <summary>
+    /// ADR-0002, pieza A — Ya no hay oferta: con -p:FcDesbloqueo=Sistema lo activa el cascarón (primer arranque sin
+    /// cuenta, primer ingreso con cuenta) y esto devuelve la sesión sin cambios; con Ninguno, CapacidadNoDisponible.
+    /// </summary>
+    public Task<SesionInformada> ActivarDesbloqueoAsync(CancellationToken ct) =>
+        _conDesbloqueo ? Task.FromResult(Actual) : throw ExcepcionDeAutenticacion.SinDesbloqueo();
 
     public async Task<SesionInformada> DesbloquearAsync(CancellationToken ct)
     {
-        if (!ConCuenta) throw ExcepcionDeAutenticacion.Fallida("Esta app no usa cuenta.");
-        if (_estado != EstadoDeSesion.Bloqueada) return Actual;
-        if (!CofreDeSesion.SistemaAdmite) throw ExcepcionDeAutenticacion.Fallida(ReglaDelDesbloqueo.MotivoApiVieja);
-
-        string abierto;
+        if (_estado != EstadoDeSesion.Bloqueada) return Actual;   // con Ninguno nunca se bloquea
+        await _desbloqueo.WaitAsync(ct);
         try
         {
-            var sellado = await LeerAsync(ClaveRefreshSellado) ?? throw new ClaveInvalidadaException("No hay sesión guardada en este teléfono.");
-            abierto = await _cofre.AbrirAsync(sellado, ct);
+            return await DesbloquearConCerrojoAsync(ct);
+        }
+        finally
+        {
+            _desbloqueo.Release();
+        }
+    }
+
+    private async Task<SesionInformada> DesbloquearConCerrojoAsync(CancellationToken ct)
+    {
+        if (_estado != EstadoDeSesion.Bloqueada) return Actual;   // otro desbloqueo terminó mientras se esperaba
+        if (!CofreDeSesion.SistemaAdmite) throw ExcepcionDeAutenticacion.Fallida(ReglaDelDesbloqueo.MotivoApiVieja);
+        if (!ConCuenta) return await AbrirLaPuertaAsync(ct);
+
+        string? cifrada;
+        try
+        {
+            var sellada = await LeerAsync(ClaveDeDatosSellada) ?? throw new ClaveInvalidadaException("No hay sesión guardada en este teléfono.");
+            await _cofre.AbrirAsync(sellada, ct);
+            cifrada = await LeerAsync(ClaveRenovacionCifrada);
+            if (cifrada is not null) _refresh = _cofre.Descifrar(cifrada, SobreDelCofre.PropositoDeLaRenovacion);
         }
         catch (ClaveInvalidadaException ex)
         {
-            // Borrador §4 — huella nueva, bloqueo quitado o copia restaurada: se borra todo lo sellado y se pide la cuenta.
+            // Borrador §4 — bloqueo quitado o copia restaurada: con cuenta rige lo de antes, se borra el cofre y se pide
+            // la cuenta.
             Bitacora.Log("sesión: clave invalidada — " + ex.Message);
             await QuitarDesbloqueoAsync();
             // Corrector E03 — Desde Bloqueada no hubo prueba local: SinCuenta (la entrada no se abre); las filas quedan.
@@ -482,18 +582,18 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         }
         catch (ExcepcionDeAutenticacion ex) when (ex.Codigo == Core.Contracts.Puente.CodigosDeError.AutenticacionCancelada)
         {
-            Transicionar(EventoDeSesion.DesbloqueoCancelado, "Desbloqueá con la seguridad del teléfono.");
+            Transicionar(EventoDeSesion.DesbloqueoCancelado, MotivoBloqueada);
             throw;
         }
 
-        // Si el proceso siguió vivo (bloqueo al volver de segundo plano) el refresh de memoria es más nuevo que el sellado.
-        _refresh ??= abierto;
+        // La renovación quedó sólo en memoria (la persona canceló el diálogo al ingresar): ahora se cifra.
+        if (cifrada is null && _refresh is not null) await PersistirRenovacionAsync(CancellationToken.None);
         Bitacora.Log("sesión: desbloqueada con la seguridad del teléfono");
         Transicionar(EventoDeSesion.DesbloqueoExitoso, null);
 
-        // Corrector E03 — El refresh sellado ya venció: hubo prueba local (la entrada queda abierta), la sesión con el
-        // servidor no. Antes esto se decidía en frío y abría la entrada sin desbloqueo.
-        if (_refreshVence is { } vence && vence <= DateTimeOffset.UtcNow)
+        // Corrector E03 — La renovación guardada ya venció, o no hay: hubo prueba local (la entrada queda abierta), la
+        // sesión con el servidor no.
+        if (_refresh is null || _refreshVence is { } vence && vence <= DateTimeOffset.UtcNow)
         {
             await PerderSesionAsync(EventoDeSesion.SesionVencida, "Tu sesión venció: ingresá para enviar lo pendiente.");
             return Actual;
@@ -502,6 +602,55 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         // P4 — La entrada no espera a la red: la renovación corre en segundo plano.
         _ = Task.Run(() => ObtenerAccessTokenAsync(CancellationToken.None));
         return Actual;
+    }
+
+    /// <summary>
+    /// ADR-0002 §2 — La puerta sin cuenta: abrir la clave de datos prueba que la persona está (no se descifra nada). La
+    /// primera vez, desbloquear configura el cofre. Si la clave del sistema se invalidó, se vuelve a configurar después
+    /// de autenticar con el sistema, sin tocar lo pendiente (ADR-0002 §5).
+    /// </summary>
+    private async Task<SesionInformada> AbrirLaPuertaAsync(CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                if (_desbloqueoActivado && await LeerAsync(ClaveDeDatosSellada) is { } sellada)
+                    await _cofre.AbrirAsync(sellada, ct);
+                else
+                    await ConfigurarCofreAsync(ct);   // primer arranque
+            }
+            catch (ClaveInvalidadaException ex)
+            {
+                // Si se invalidó porque quitaron el bloqueo de pantalla, configurar de nuevo no puede andar: la app no
+                // abre y dice el motivo, como al arrancar (DesbloqueoPage pasa a EstadoTerminalPage).
+                var (desbloqueo, motivo) = _sello.Evaluar(activado: true);
+                if (desbloqueo == DesbloqueoLocal.NoDisponible)
+                    throw new TelefonoSinDesbloqueoException(motivo ?? ReglaDelDesbloqueo.MotivoSinBloqueo);
+                Bitacora.Log("sesión: clave invalidada sin cuenta — " + ex.Message + "; se configura el cofre de nuevo");
+                _desbloqueoActivado = false;
+                Transicionar(EventoDeSesion.ClaveInvalidada, "La seguridad del teléfono cambió: confirmá de nuevo para abrir la app. Lo pendiente se conserva.");
+                await ConfigurarCofreAsync(ct);
+            }
+        }
+        catch (ExcepcionDeAutenticacion ex) when (ex.Codigo == Core.Contracts.Puente.CodigosDeError.AutenticacionCancelada)
+        {
+            Transicionar(EventoDeSesion.DesbloqueoCancelado, _desbloqueoActivado ? MotivoBloqueada : MotivoPrimerArranque);
+            throw;
+        }
+        Bitacora.Log("sesión: puerta abierta con la seguridad del teléfono");
+        Transicionar(EventoDeSesion.DesbloqueoExitoso, null);
+        return Actual;
+    }
+
+    /// <summary>Clave de datos nueva, sellada por una clave del sistema nueva (un diálogo). Queda abierta en memoria.</summary>
+    private async Task ConfigurarCofreAsync(CancellationToken ct)
+    {
+        var sellada = await _cofre.ConfigurarAsync(ct).ConfigureAwait(false);
+        await _db.EscribirConfiguracionAsync(ClaveDeDatosSellada, sellada, ct).ConfigureAwait(false);
+        await _db.EscribirConfiguracionAsync(ClaveDesbloqueo, Activado, ct).ConfigureAwait(false);
+        _desbloqueoActivado = true;
+        Bitacora.Log("sesión: cofre configurado (clave de datos nueva, sellada por la clave del sistema)");
     }
 
     // --- auth.signOut ------------------------------------------------------------------------------------------
@@ -539,7 +688,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
 
             _access = _refresh = null;
             _refreshVence = null;
-            await QuitarDesbloqueoAsync();
+            // §4 «cerrar sesión = borrar tokens»: la renovación cifrada se borra. El cofre sigue (con Sistema el
+            // desbloqueo es de la app, no de la cuenta): el próximo ingreso cifra la suya con la misma clave de datos.
+            await BorrarRenovacionGuardadaAsync();
             foreach (var clave in new[] { ClaveSub, ClaveDueno, ClaveUsuario })
                 await _db.EscribirConfiguracionAsync(clave, "", ct);
             Bitacora.Log($"sesión: cerrada por la persona ({_dueno}); pendientes conservados {pendientes}");
@@ -564,7 +715,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
 
     public void AlVolverAlFrente()
     {
-        if (!ConCuenta) return;
+        // Con cuenta o sin ella (ADR-0002, pieza A): sin el desbloqueo activado no hay nada que bloquear.
         if (TransicionesDeSesion.DebeBloquearAlVolver(_estado, _desbloqueoActivado, _pasoASegundoPlano, DateTimeOffset.UtcNow,
                 ParametrosDeSesion.BloqueoTrasSegundoPlano))
         {
@@ -577,15 +728,48 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     // --- Auxiliares --------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Activa → Bloqueada. Se suelta el access de memoria (el desbloqueo renueva) y, mientras dure, la guardia del
-    /// despachador rechaza los datos (-32005) y la renovación no corre (sólo en Activa). El refresh de memoria NO se
-    /// suelta: con rotación de refresh el sellado puede ser más viejo que el de memoria, y re-sellarlo acá pediría el
-    /// diálogo del sistema. Por eso es un bloqueo de la app, no una protección del refresh (§3.7).
+    /// Activa → Bloqueada. Mientras dure, el despachador rechaza los datos (-32005, <see cref="PuertaDelDesbloqueo"/>) y
+    /// la renovación no corre (sólo en Activa). ADR-0002, pieza A: la clave de datos sale de memoria y, con cuenta,
+    /// también el access y la renovación. La renovación cifrada del cofre está siempre al día (cada rotación se vuelve a
+    /// cifrar), así que el desbloqueo la recupera: ya no es sólo un bloqueo de la app, también protege la renovación.
+    /// Se espera a una renovación en vuelo, para no perder la que esté rotando.
     /// </summary>
     private void Bloquear()
     {
         _access = null;
-        Transicionar(EventoDeSesion.Bloquear, "Desbloqueá con la seguridad del teléfono.");
+        Transicionar(EventoDeSesion.Bloquear, MotivoBloqueada);
+        _ = OlvidarAlBloquearAsync();
+    }
+
+    private async Task OlvidarAlBloquearAsync()
+    {
+        await _renovacion.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_estado != EstadoDeSesion.Bloqueada || !_cofre.Abierto) return;
+            _cofre.Cerrar();
+            // Si el cofre estaba abierto, la renovación está cifrada: la de memoria sobra.
+            _access = _refresh = null;
+        }
+        finally
+        {
+            _renovacion.Release();
+        }
+    }
+
+    /// <summary>ADR-0002, pieza A — La renovación de memoria, cifrada con la clave de datos (sin diálogo). Sin cofre abierto, nada.</summary>
+    private async Task PersistirRenovacionAsync(CancellationToken ct)
+    {
+        if (!_conDesbloqueo || !_cofre.Abierto || _refresh is null) return;
+        await _db.EscribirConfiguracionAsync(ClaveRenovacionCifrada, _cofre.Cifrar(_refresh, SobreDelCofre.PropositoDeLaRenovacion), ct).ConfigureAwait(false);
+        await _db.EscribirConfiguracionAsync(ClaveRefreshExpira,
+            _refreshVence?.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) ?? "", ct).ConfigureAwait(false);
+    }
+
+    private async Task BorrarRenovacionGuardadaAsync()
+    {
+        await _db.EscribirConfiguracionAsync(ClaveRenovacionCifrada, "");
+        await _db.EscribirConfiguracionAsync(ClaveRefreshExpira, "");
     }
 
     private void Guardar(RespuestaDeTokens tokens)
@@ -600,11 +784,11 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         }
     }
 
-    /// <summary>Vencida o Revocada por el emisor: el refresh no sirve más, ni el de memoria ni el sellado.</summary>
+    /// <summary>Vencida o Revocada por el emisor: el refresh no sirve más, ni el de memoria ni el cifrado. El cofre sigue.</summary>
     private async Task PerderSesionAsync(EventoDeSesion evento, string motivo)
     {
         _access = _refresh = null;
-        if (_desbloqueoActivado) await QuitarDesbloqueoAsync();
+        await BorrarRenovacionGuardadaAsync();
         Transicionar(evento, motivo);
     }
 
@@ -616,13 +800,13 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         _refreshVence = null;
     }
 
+    /// <summary>Borra el cofre entero: la clave del sistema, la clave de datos sellada y la renovación cifrada.</summary>
     private async Task QuitarDesbloqueoAsync()
     {
         _cofre.Borrar();
         _desbloqueoActivado = false;
-        await _db.EscribirConfiguracionAsync(ClaveRefreshSellado, "");
-        await _db.EscribirConfiguracionAsync(ClaveRefreshExpira, "");
-        await _db.EscribirConfiguracionAsync(ClaveDesbloqueo, "");
+        foreach (var clave in new[] { ClaveDeDatosSellada, ClaveRenovacionCifrada, ClaveRefreshExpira, ClaveDesbloqueo })
+            await _db.EscribirConfiguracionAsync(clave, "");
     }
 
     private async Task<string?> LeerAsync(string clave) =>
@@ -640,7 +824,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     {
         lock (_cerrojo)
         {
-            var siguiente = TransicionesDeSesion.Siguiente(_estado, evento, antesDeIngresar);
+            var siguiente = ConCuenta
+                ? TransicionesDeSesion.Siguiente(_estado, evento, antesDeIngresar)
+                : TransicionesDeSesion.SiguienteSinCuenta(_estado, evento);
             Bitacora.Log($"sesión: {_estado} --{evento}--> {siguiente}");
             _estado = siguiente;
             _motivo = motivo;
@@ -661,11 +847,13 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
 
     private SesionInformada Informar()
     {
-        // ADR-0002, pieza A (pendiente) — Con Api el desbloqueo con cuenta no se ofrece (ver ActivarDesbloqueoAsync).
-        var (desbloqueo, motivoDelDesbloqueo) = _api is not null
-            ? (DesbloqueoLocal.NoDisponible, ParametrosDeSesion.MotivoDesbloqueoConApi)
-            : _cofre.Evaluar(_desbloqueoActivado);
-        var usuario = _estado == EstadoDeSesion.SinCuenta ? null : _usuario;
+        // ADR-0002, pieza A — Con Ninguno, NoDisponible sin motivo. Con Sistema, «activado» desde el primer arranque,
+        // también en SinCuenta: es obligatorio y lo completa el cascarón (no hay oferta que mostrar). Sólo si el teléfono
+        // dejó de cumplir la regla con la app abierta, NoDisponible con su motivo.
+        var (desbloqueo, motivoDelDesbloqueo) = _conDesbloqueo
+            ? _sello.Evaluar(activado: true)
+            : (DesbloqueoLocal.NoDisponible, (string?)null);
+        var usuario = !ConCuenta || _estado == EstadoDeSesion.SinCuenta ? null : _usuario;
         // El motivo del estado manda; sin él, por qué no se ofrece el desbloqueo (D-03 = T1). Corrector E03: en SinCuenta
         // sólo el del estado (por qué se pide la cuenta), así la pantalla de ingreso lo puede mostrar.
         var motivo = _estado == EstadoDeSesion.SinCuenta ? _motivo : _motivo ?? motivoDelDesbloqueo;

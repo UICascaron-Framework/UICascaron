@@ -32,7 +32,11 @@ public enum EstadoDeSesion
     /// <summary>Hay identidad y entrada abierta. El token puede estar vencido y renovarse en segundo plano.</summary>
     Activa,
 
-    /// <summary>Hay identidad y el refresh token está sellado en el Keystore: falta el desbloqueo local.</summary>
+    /// <summary>
+    /// Falta el desbloqueo local (-p:FcDesbloqueo=Sistema). Con cuenta: hay identidad y la renovación está cifrada en el
+    /// cofre. Sin cuenta (auth.session 2.1.0): la puerta está cerrada; el cascarón tapa el contenido y el puente rechaza
+    /// los datos, pero lo pendiente sigue saliendo.
+    /// </summary>
     Bloqueada,
 
     /// <summary>La sesión con el servidor venció en este proceso, después de una prueba local (ingreso o desbloqueo). Se trabaja local; para sincronizar, reingreso. En frío no se llega acá (corrector E03).</summary>
@@ -55,16 +59,19 @@ public enum ModoDeIngreso
     Navegador
 }
 
-/// <summary>D-03 = T1: el desbloqueo con la seguridad del teléfono se ofrece sólo con API ≥ 30 y bloqueo de pantalla.</summary>
+/// <summary>
+/// ADR-0002, pieza A — El desbloqueo con la seguridad del teléfono. Con -p:FcDesbloqueo=Ninguno, NoDisponible siempre.
+/// Con Sistema es obligatorio (D-03 = T1: API ≥ 30 y bloqueo de pantalla; si no, la app no abre).
+/// </summary>
 public enum DesbloqueoLocal
 {
-    /// <summary>API &lt; 30, sin bloqueo de pantalla, o modo Dispositivo. No se ofrece.</summary>
+    /// <summary>-p:FcDesbloqueo=Ninguno (sin motivo), o con Sistema el teléfono dejó de cumplir la regla (con su motivo).</summary>
     NoDisponible,
 
-    /// <summary>Se puede activar (después de ingresar con la cuenta).</summary>
+    /// <summary>Con Sistema, sólo hasta que el cascarón lo activa: en el primer arranque sin cuenta, o en el primer ingreso con cuenta. No se puede rechazar.</summary>
     Disponible,
 
-    /// <summary>El refresh token está guardado bajo una clave del Keystore atada a la autenticación del dispositivo.</summary>
+    /// <summary>La clave de datos del cofre está sellada por una clave del Keystore atada a la autenticación del dispositivo.</summary>
     Activado
 }
 
@@ -108,7 +115,10 @@ public enum EventoDeSesion
     /// <summary>La persona canceló el BiometricPrompt: sigue bloqueada.</summary>
     DesbloqueoCancelado,
 
-    /// <summary>KeyPermanentlyInvalidatedException (huella nueva, bloqueo quitado): borra la clave y va a Revocada.</summary>
+    /// <summary>
+    /// KeyPermanentlyInvalidatedException (bloqueo quitado) o la clave no está (copia restaurada en otro teléfono). Con
+    /// cuenta: borra el cofre y va a SinCuenta o Revocada. Sin cuenta: sigue Bloqueada hasta volver a configurar el cofre.
+    /// </summary>
     ClaveInvalidada,
 
     /// <summary>El emisor contestó invalid_grant, o la API del producto 401, a la renovación antes del vencimiento conocido.</summary>
@@ -167,6 +177,27 @@ public static class TransicionesDeSesion
         hayIdentidad && desbloqueoActivado ? EstadoDeSesion.Bloqueada : EstadoDeSesion.SinCuenta;
 
     /// <summary>
+    /// ADR-0002, pieza A — La puerta sin cuenta (modo Dispositivo). Sin -p:FcDesbloqueo=Sistema queda siempre Activa,
+    /// como en el caso base. Con Sistema arranca Bloqueada siempre: si el cofre ya está configurado, se abre con la
+    /// seguridad del teléfono; si no (primer arranque, o la clave se invalidó), el desbloqueo lo configura.
+    /// </summary>
+    public static EstadoDeSesion AlArrancarSinCuenta(bool conDesbloqueo) =>
+        conDesbloqueo ? EstadoDeSesion.Bloqueada : EstadoDeSesion.Activa;
+
+    /// <summary>
+    /// ADR-0002, pieza A — La máquina sin cuenta: sólo Activa y Bloqueada. Los eventos de la cuenta (ingreso, renovación,
+    /// vencimiento, cierre) no la mueven. Con la clave invalidada sigue Bloqueada: sin cuenta, la salida es volver a
+    /// configurar el cofre después de autenticar con el sistema, sin tocar lo pendiente (ADR-0002 §5).
+    /// </summary>
+    public static EstadoDeSesion SiguienteSinCuenta(EstadoDeSesion actual, EventoDeSesion evento) =>
+        (actual, evento) switch
+        {
+            (EstadoDeSesion.Activa, EventoDeSesion.Bloquear) => EstadoDeSesion.Bloqueada,
+            (EstadoDeSesion.Bloqueada, EventoDeSesion.DesbloqueoExitoso) => EstadoDeSesion.Activa,
+            _ => actual
+        };
+
+    /// <summary>
     /// Borrador §4 — Al volver de segundo plano: ¿se re-pide la seguridad del teléfono? Sólo con el desbloqueo activado,
     /// la sesión Activa y más de <paramref name="umbral"/> en segundo plano.
     /// </summary>
@@ -175,14 +206,20 @@ public static class TransicionesDeSesion
 }
 
 /// <summary>
-/// D-03 = T1 — ¿Se ofrece el desbloqueo con la seguridad del teléfono? Sólo con API ≥ 30 (setUserAuthenticationParameters)
-/// y con bloqueo de pantalla. Si no, se pide la cuenta cada vez que la sesión vence y el refresh no se persiste.
+/// D-03 = T1 — ¿El teléfono admite el desbloqueo con la seguridad del teléfono? Sólo con API ≥ 30
+/// (setUserAuthenticationParameters) y con bloqueo de pantalla. ADR-0002, pieza A: con -p:FcDesbloqueo=Ninguno no hay
+/// desbloqueo (NoDisponible, sin motivo); con Sistema, si el teléfono no cumple, la app no abre y muestra el motivo.
 /// </summary>
 public static class ReglaDelDesbloqueo
 {
     public const string MotivoApiVieja = "El desbloqueo con la seguridad del teléfono necesita Android 11 o más nuevo.";
     public const string MotivoSinBloqueo = "Este teléfono no tiene bloqueo de pantalla: configurá un PIN, patrón o huella para usar la seguridad del teléfono.";
 
+    /// <summary>Según la pieza: Ninguno → NoDisponible sin motivo; Sistema → <see cref="Evaluar(int, bool, bool)"/>.</summary>
+    public static (DesbloqueoLocal Desbloqueo, string? Motivo) Evaluar(PiezaDeDesbloqueo pieza, int api, bool dispositivoSeguro, bool activado) =>
+        pieza == PiezaDeDesbloqueo.Ninguno ? (DesbloqueoLocal.NoDisponible, null) : Evaluar(api, dispositivoSeguro, activado);
+
+    /// <summary>La regla del teléfono, sin mirar la pieza.</summary>
     public static (DesbloqueoLocal Desbloqueo, string? Motivo) Evaluar(int api, bool dispositivoSeguro, bool activado) =>
         api < ParametrosDeSesion.ApiMinimaDelDesbloqueoLocal ? (DesbloqueoLocal.NoDisponible, (string?)MotivoApiVieja)
         : !dispositivoSeguro ? (DesbloqueoLocal.NoDisponible, (string?)MotivoSinBloqueo)
@@ -213,6 +250,8 @@ public static class PropiedadDelOutbox
         // Sólo la identidad presente envía sus propias filas, nunca las de otro dueño…
         duenoActivo is not null
         && string.Equals(duenoDeLaFila, duenoActivo, StringComparison.Ordinal)
-        // …y sólo con sesión válida: en modo Dispositivo siempre; con cuenta (Api u Oidc), Activa (Vencida, Revocada, Bloqueada no).
+        // …y sólo con sesión válida: en modo Dispositivo siempre, también con la app bloqueada (ADR-0002 §2: el envío no
+        // muestra datos y en el campo no se pierde nada por bloquear); con cuenta (Api u Oidc), Activa (Vencida,
+        // Revocada, Bloqueada no).
         && (sesion.Modo == ModoDeSesion.Dispositivo || sesion.Estado == EstadoDeSesion.Activa);
 }

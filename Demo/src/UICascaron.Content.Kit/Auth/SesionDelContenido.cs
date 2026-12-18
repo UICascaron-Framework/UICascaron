@@ -6,9 +6,13 @@ using UICascaron.Core.Contracts;
 namespace UICascaron.Content.Auth;
 
 /// <summary>
-/// Lo que el contenido sabe de la sesión (P4): modo, estado, usuario y si se ofrece el desbloqueo local. Viene de
+/// Lo que el contenido sabe de la sesión (P4): modo, estado, usuario y en qué está el desbloqueo local. Viene de
 /// auth.status y de auth.changed; nunca incluye tokens (P3). La usa PuertaDeSesion.razor para decidir si muestra la
 /// página, el ingreso con cuenta o el desbloqueo.
+///
+/// El desbloqueo con la seguridad del teléfono lo decide el cascarón al compilarse (ADR-0002, pieza A): con
+/// «Sistema» lo activa él solo en el primer arranque, con cuenta o sin ella, y el contenido no ofrece nada; sin la
+/// pieza, el desbloqueo queda «noDisponible». «Bloqueada» puede llegar también en modo Dispositivo (sin cuenta).
 ///
 /// Con un cascarón que no trae «auth.session» (capacidad opcional), la sesión queda en null y la puerta deja pasar:
 /// es la sesión por dispositivo de A1–A3. El contenido no decide nada de la sesión: pide (auth.*) y muestra.
@@ -50,7 +54,8 @@ public sealed class SesionDelContenido : IDisposable
 
     /// <summary>
     /// auth.lock llegó con «auth.session» 1.1.0 (puente 1.2): un cascarón 1.1 no lo tiene y el botón «Bloquear» no
-    /// se muestra (fallaría con método no encontrado).
+    /// se muestra (fallaría con método no encontrado). La puerta «Desbloquear» sin cuenta no mira versiones: la decide
+    /// el estado que informa el cascarón, y uno anterior a «auth.session» 2.1.0 nunca informa Dispositivo bloqueada.
     /// </summary>
     public bool PuedeBloquear =>
         _sesion.Handshake?.Catalogo.FirstOrDefault(e => e.Id == "auth.session") is { } entrada
@@ -64,8 +69,11 @@ public sealed class SesionDelContenido : IDisposable
     /// <summary>Después de cerrar sesión: cuántas filas pendientes quedaron con su dueño (P4).</summary>
     public int? PendientesConservados { get; private set; }
 
-    /// <summary>La persona dijo «Ahora no» a la seguridad del teléfono: no se vuelve a ofrecer en este arranque.</summary>
-    public bool DesbloqueoRechazado { get; private set; }
+    /// <summary>
+    /// La persona cerró («Entendido») el aviso de por qué el desbloqueo no está disponible: no se vuelve a mostrar en
+    /// este arranque.
+    /// </summary>
+    public bool AvisoDeDesbloqueoCerrado { get; private set; }
 
     /// <summary>Hay una llamada auth.* en curso (los botones se deshabilitan).</summary>
     public bool Ocupada { get; private set; }
@@ -110,26 +118,19 @@ public sealed class SesionDelContenido : IDisposable
     public Task IngresarConClaveAsync(string usuario, string clave) =>
         EjecutarAsync(() => Puente.AuthSignInWithPasswordAsync(usuario, clave));
 
-    /// <summary>El botón «Bloquear» (auth.lock).</summary>
+    /// <summary>
+    /// El botón «Bloquear» (auth.lock). La puerta sólo lo muestra con el desbloqueo activado: la activación es del
+    /// cascarón (pieza A en «Sistema»), el contenido no la pide.
+    /// </summary>
     public Task BloquearAsync() => EjecutarAsync(Puente.AuthLockAsync);
 
-    /// <summary>
-    /// El botón de prueba «Bloquear»: si la seguridad del teléfono no está activada, la activa primero (auth.enableUnlock,
-    /// el sistema pide huella, PIN o patrón) y después bloquea (auth.lock).
-    /// </summary>
-    public Task BloquearAhoraAsync() => EjecutarAsync(async () =>
-    {
-        if (Sesion?.DesbloqueoLocal != DesbloqueoLocal.Activado) await Puente.AuthEnableUnlockAsync();
-        return await Puente.AuthLockAsync();
-    });
-
+    /// <summary>«Desbloquear» (auth.unlock): el diálogo es del sistema. Vale con cuenta y sin ella.</summary>
     public Task DesbloquearAsync() => EjecutarAsync(Puente.AuthUnlockAsync);
 
-    public Task ActivarDesbloqueoAsync() => EjecutarAsync(Puente.AuthEnableUnlockAsync);
-
-    public void RechazarDesbloqueo()
+    /// <summary>«Entendido» en el aviso de por qué el desbloqueo no está disponible.</summary>
+    public void CerrarAvisoDeDesbloqueo()
     {
-        DesbloqueoRechazado = true;
+        AvisoDeDesbloqueoCerrado = true;
         Avisar();
     }
 
@@ -152,7 +153,7 @@ public sealed class SesionDelContenido : IDisposable
         catch (BridgeException excepcion)
         {
             // CapacidadNoDisponible (-32002, p. ej. usuario y clave en una app que no ingresa así), AccionBloqueada
-            // (-32005), AutenticacionCancelada (-32006) o AutenticacionFallida (-32007: credenciales rechazadas o
+            // (-32005, también la app bloqueada), AutenticacionCancelada (-32006) o AutenticacionFallida (-32007: credenciales rechazadas o
             // demasiados intentos): el mensaje del cascarón es para la persona.
             Error = excepcion.Mensaje;
         }

@@ -57,6 +57,12 @@ public partial class ArranquePage : ContentPage
             var resultado = await Task.Run(PrepararAsync);
             Ir(resultado);
         }
+        catch (TelefonoSinDesbloqueoException ex)
+        {
+            // ADR-0002 §2 — Con -p:FcDesbloqueo=Sistema, un teléfono que no cumple la regla no abre la app.
+            Bitacora.Log("arranque: el teléfono no admite el desbloqueo con la seguridad del sistema — " + ex.Message);
+            App.MostrarRaiz(App.Pantalla<EstadoTerminalPage>().Configurar(MotivoTerminal.SinDesbloqueoDelSistema, ex.Message));
+        }
         catch (EsquemaIncompatibleException ex)
         {
             Bitacora.Error("arranque", ex);
@@ -73,7 +79,7 @@ public partial class ArranquePage : ContentPage
     {
         await _db.AbrirAsync();
         _red.Iniciar();                 // borrador §6 — antes que el sincronizador, que lee su estado
-        await _sesion.IniciarAsync();   // P4 — SinCuenta, Bloqueada o Vencida; no toca la red
+        await _sesion.IniciarAsync();   // P4 — SinCuenta, Bloqueada o Vencida; no toca la red. Con Sistema, puede no abrir
         _sincronizador.Iniciar();
 
         foreach (var diferencia in ImplementacionesDelCatalogo.Diferencias())
@@ -108,6 +114,7 @@ public partial class ArranquePage : ContentPage
                 // La consulta del arranque en frío la lanza la pantalla de contenido cuando el contenido avisa «Listo»:
                 // así queda fuera del camino crítico del primer render (P1, umbral TPR).
                 App.MostrarRaiz(App.Pantalla<ContenidoPage>());
+                Auth.PresentadorDeSesion.AlMostrarElContenido(_sesion.Actual);   // ADR-0002, pieza A
                 break;
 
             case EstadoDeArranque.MotorDesactualizado:

@@ -98,13 +98,24 @@ public sealed class BridgeSession(BridgeClient puente) : IDisposable
         await RefrescarAsync();
     }
 
-    /// <summary>Vuelve a leer la red (si la capacidad está) y el outbox.</summary>
+    /// <summary>
+    /// Vuelve a leer la red (si la capacidad está) y el outbox. Con la app bloqueada (ADR-0002, pieza A) el cascarón
+    /// rechaza outbox.status con AccionBloqueada (-32005): el conteo queda como estaba y se vuelve a pedir cuando llega
+    /// auth.changed al desbloquear. Sin esto, el arranque en frío bloqueado cortaba el handshake y la puerta no salía.
+    /// </summary>
     public async Task RefrescarAsync()
     {
         if (Estado != EstadoDelPuente.Listo) return;
 
         if (Capacidad("network.status").Disponible) Conectado = await puente.NetworkStatusAsync();
-        Outbox = await puente.OutboxStatusAsync();
+        try
+        {
+            Outbox = await puente.OutboxStatusAsync();
+        }
+        catch (BridgeException excepcion) when (excepcion.Code == CodigosDeError.AccionBloqueada)
+        {
+            Console.WriteLine("outbox: la app está bloqueada; el conteo se pide al desbloquear.");
+        }
         Cambio?.Invoke();
     }
 

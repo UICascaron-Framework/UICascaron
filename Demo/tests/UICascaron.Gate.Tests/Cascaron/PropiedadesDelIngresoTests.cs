@@ -4,7 +4,7 @@ using UICascaron.Gate.Tests.Infraestructura;
 namespace UICascaron.Gate.Tests.Cascaron;
 
 /// <summary>
-/// ADR-0002 §3 — Las propiedades de compilación del ingreso (src/UICascaron.Shell/IngresoDelCascaron.targets), probadas
+/// ADR-0002 §3 — Las propiedades de compilación del ingreso y del desbloqueo (src/UICascaron.Shell/IngresoDelCascaron.targets), probadas
 /// con MSBuild solo, sin MAUI: un proyecto mínimo importa el archivo y corre su validación con cada combinación.
 /// Lo que se mira es lo que ve quien compila: si falla, que falle y diga el reemplazo; si pasa, con qué valores.
 /// </summary>
@@ -26,7 +26,7 @@ public class PropiedadesDelIngresoTests
               </PropertyGroup>
               <Import Project="{targets}" />
               <Target Name="Mostrar" DependsOnTargets="FcValidarIngreso">
-                <Message Importance="high" Text="FcIngreso=$(FcIngreso) FcApiUrl=$(FcApiUrl)" />
+                <Message Importance="high" Text="FcIngreso=$(FcIngreso) FcApiUrl=$(FcApiUrl) FcDesbloqueo=$(FcDesbloqueo) copia=$(_FcPermiteCopia) reglas=$(_FcReglasDeExtraccion)" />
               </Target>
             </Project>
             """);
@@ -70,6 +70,58 @@ public class PropiedadesDelIngresoTests
             Assert.That(codigo, Is.Not.Zero, salida);
             Assert.That(salida, Does.Contain(error));
             Assert.That(salida, Does.Contain(reemplazo));
+        });
+    }
+
+    // --- ADR-0002, pieza A: -p:FcDesbloqueo -----------------------------------------------------------------------
+
+    [TestCase(new string[0], "FcDesbloqueo=Ninguno copia=true reglas=@null")]
+    [TestCase(new[] { "FcDesbloqueo=Ninguno" }, "FcDesbloqueo=Ninguno copia=true reglas=@null")]
+    [TestCase(new[] { "FcDesbloqueo=Sistema" }, "FcDesbloqueo=Sistema copia=false reglas=@xml/extraccion_sin_base")]
+    [TestCase(new[] { "FcDesbloqueo=sistema" }, "FcDesbloqueo=sistema copia=false reglas=@xml/extraccion_sin_base")]
+    [TestCase(new[] { "FcDesbloqueo=Sistema", "FcIngreso=Api" }, "FcIngreso=Api FcApiUrl=https://receptor.example FcDesbloqueo=Sistema")]
+    [TestCase(new[] { "FcDesbloqueo=Sistema", "FcIngreso=Oidc", "FcOidcAutoridad=https://emisor.example" }, "FcDesbloqueo=Sistema copia=false")]
+    [Description("FcDesbloqueo: Ninguno por defecto (copia permitida, sin reglas); Sistema, sin distinguir mayúsculas, saca la base de la copia")]
+    public void ElDesbloqueoValidoPasa(string[] propiedades, string esperado)
+    {
+        var (codigo, salida) = MsBuild(propiedades);
+        Assert.Multiple(() =>
+        {
+            Assert.That(codigo, Is.Zero, salida);
+            Assert.That(salida, Does.Contain(esperado));
+        });
+    }
+
+    [TestCase("Biometria")]
+    [TestCase("Opcional")]
+    [TestCase("true")]
+    [Description("FcDesbloqueo desconocido: la compilación falla y dice los valores válidos")]
+    public void ElDesbloqueoInvalidoFalla(string valor)
+    {
+        var (codigo, salida) = MsBuild(["FcDesbloqueo=" + valor]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(codigo, Is.Not.Zero, salida);
+            Assert.That(salida, Does.Contain($"FcDesbloqueo «{valor}» no es un valor válido"));
+            Assert.That(salida, Does.Contain("Ninguno (por defecto) o Sistema"));
+        });
+    }
+
+    [Test]
+    [Description("El manifiesto toma la copia de seguridad de los marcadores, y las reglas de Sistema excluyen la base")]
+    public void ElManifiestoYLasReglasDeCopia()
+    {
+        var manifiesto = File.ReadAllText(Repositorio.Ruta("src/UICascaron.Shell/Platforms/Android/AndroidManifest.xml"));
+        var reglas = System.Xml.Linq.XDocument.Load(Repositorio.Ruta("src/UICascaron.Shell/Platforms/Android/Copia/extraccion_sin_base.xml"));
+        var nombreDeLaBase = "cascaron.db";
+        Assert.Multiple(() =>
+        {
+            Assert.That(manifiesto, Does.Contain("android:allowBackup=\"${fcPermiteCopia}\""));
+            Assert.That(manifiesto, Does.Contain("android:dataExtractionRules=\"${fcReglasDeExtraccion}\""));
+            foreach (var seccion in new[] { "cloud-backup", "device-transfer" })
+                Assert.That(reglas.Root!.Element(seccion)!.Elements("exclude")
+                        .Any(e => (string?)e.Attribute("domain") == "file" && (string?)e.Attribute("path") == nombreDeLaBase),
+                    Is.True, $"{seccion} no excluye {nombreDeLaBase}");
         });
     }
 

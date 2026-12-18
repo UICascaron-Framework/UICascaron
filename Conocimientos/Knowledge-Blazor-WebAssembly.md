@@ -215,8 +215,8 @@ ingresar». Una `SoloLocal` confirma «Guardado sólo en el teléfono; no se env
 [`../Demo/src/UICascaron.Content.Kit/Red/IndicadorDeRed.razor:15-16`]
 [`../Demo/src/UICascaron.Content.Kit/Red/AvisoDeRed.razor:34-35`]
 [`../Demo/src/UICascaron.Content.Kit/Red/CartelSoloConsulta.razor:26`]
-[`../Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:307-308`]
-[`../Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:323-324`].
+[`../Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:311-312`]
+[`../Demo/src/UICascaron.Core/Red/PoliticaDeAcciones.cs:327-328`].
 La tabla se aplica en la próxima versión del Core y del Kit, con las comprobaciones de texto de `recorrido.mjs` en el
 mismo PR.
 
@@ -244,7 +244,7 @@ guía [`../Demo/estilo/Guia-De-Estilo.md` §6.5]:
   otro. Mientras el contrato no tenga el estado por clave, una pantalla puede mostrar «Enviado» con la cuenta en 0 y sin
   rechazadas, sólo como arreglo provisorio declarado (§6.1).
 - **La pantalla escucha el cambio.** Un resumen que se dibujó con «Por enviar» cambia solo cuando llega `outbox.changed`
-  [`../Demo/src/UICascaron.Content.Kit/Bridge/BridgeSession.cs:166-167`]: no queda un texto fijo.
+  [`../Demo/src/UICascaron.Content.Kit/Bridge/BridgeSession.cs:177-178`]: no queda un texto fijo.
 - **La clave de envío no se muestra como texto de la pantalla.** Es un código del producto: va en un «Detalle para
   soporte» plegado, con botón de copiar.
 
@@ -321,8 +321,8 @@ El contenido no se entera de la diferencia
 [`../Demo/src/UICascaron.Content/Testing/recorrido.mjs:28-34`].
 
 **Estados por la dirección**, sin tocar código. El simulador los recuerda en `sessionStorage` y guarda los datos en
-`localStorage`. [`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:11-28`]
-[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:48-56`]
+`localStorage`. [`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:11-38`]
+[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:59-67`]
 
 | Parámetro | Estado |
 |---|---|
@@ -370,7 +370,7 @@ La historia 1 decía «verla salir cuando vuelve la red», pero la nota es `Solo
 la historia 2.
 
 **El simulador y la recuperación.** Hoy el puente simulado vacía la salida sólo ante un cambio de red en vivo
-[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:337-346`]: al recargar con red y pendientes, no sale nada.
+[`../Demo/src/UICascaron.Content/Testing/puente-simulado.js:350-360`]: al recargar con red y pendientes, no sale nada.
 La recuperación (`../07-Red-Y-Autenticacion.md` §2.6) se mide en el emulador, contando lo que llega al receptor.
 
 **Lo que este medio no mide:**

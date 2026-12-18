@@ -20,11 +20,20 @@ public sealed partial class BridgeClient
     public async Task<SesionInformada> AuthSignInWithPasswordAsync(string usuario, string clave) =>
         (await CallAsync<ConSesion>("auth.signInWithPassword", new { usuario, clave })).Sesion;
 
-    /// <summary>Puente 1.2: bloquea ya; el desbloqueo es el diálogo del sistema (auth.unlock).</summary>
+    /// <summary>
+    /// Puente 1.2: bloquea ya; el desbloqueo es el diálogo del sistema (auth.unlock). Con «auth.session» 2.1.0 vale
+    /// también sin cuenta (modo Dispositivo), si el cascarón trae el desbloqueo del sistema (ADR-0002, pieza A).
+    /// </summary>
     public async Task<SesionInformada> AuthLockAsync() => (await CallAsync<ConSesion>("auth.lock")).Sesion;
 
+    /// <summary>
+    /// Fila de la tabla del puente. Con «auth.session» 2.1.0 el contenido no la necesita: con el desbloqueo del
+    /// sistema el cascarón lo activa él solo en el primer arranque, y sin esa pieza responde CapacidadNoDisponible
+    /// (-32002). La puerta del Kit ya no la llama; queda para quien hable con la tabla completa.
+    /// </summary>
     public async Task<SesionInformada> AuthEnableUnlockAsync() => (await CallAsync<ConSesion>("auth.enableUnlock")).Sesion;
 
+    /// <summary>El diálogo del sistema (huella, rostro, PIN o patrón). Con «auth.session» 2.1.0, con cuenta o sin ella.</summary>
     public async Task<SesionInformada> AuthUnlockAsync() => (await CallAsync<ConSesion>("auth.unlock")).Sesion;
 
     public async Task<(SesionInformada Sesion, int PendientesConservados)> AuthSignOutAsync()

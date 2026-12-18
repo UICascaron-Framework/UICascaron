@@ -5,7 +5,7 @@ namespace UICascaron.Shell;
 
 /// <summary>
 /// La configuración del cascarón, fijada al compilar (propiedades -p:FcCanal, -p:FcCanalUrl, -p:FcReceptorUrl,
-/// -p:FcKeyId, -p:FcIngreso, -p:FcApiUrl, -p:FcOidcAutoridad, -p:FcOidcClienteId y -p:FcPantallasDeSesion del .csproj,
+/// -p:FcKeyId, -p:FcIngreso, -p:FcDesbloqueo, -p:FcApiUrl, -p:FcOidcAutoridad, -p:FcOidcClienteId y -p:FcPantallasDeSesion del .csproj,
 /// que valida las combinaciones en IngresoDelCascaron.targets). Así la misma fuente apunta a un túnel de prueba o a un
 /// servidor propio sin editar código.
 /// </summary>
@@ -19,9 +19,10 @@ public sealed class ConfiguracionDelCascaron
         KeyId = Leer("FcKeyId", "demo-2026");
         PantallasDeSesionEnElCascaron = string.Equals(Leer("FcPantallasDeSesion", "Contenido"), "Cascaron", StringComparison.OrdinalIgnoreCase);
 
-        // ADR-0002, pieza B — El ingreso con cuenta. El .csproj ya rechazó un valor desconocido, Oidc sin autoridad y las
-        // propiedades viejas (FcModoDeIngreso, FcOidcAutoridad sin FcIngreso).
-        Piezas = new PiezasDeAutenticacion(PiezasDeAutenticacion.LeerIngreso(Leer("FcIngreso", "Ninguno")));
+        // ADR-0002, piezas B y A — El ingreso con cuenta y el desbloqueo. El .csproj ya rechazó un valor desconocido, Oidc
+        // sin autoridad y las propiedades viejas (FcModoDeIngreso, FcOidcAutoridad sin FcIngreso).
+        Piezas = new PiezasDeAutenticacion(PiezasDeAutenticacion.LeerIngreso(Leer("FcIngreso", "Ninguno")),
+            PiezasDeAutenticacion.LeerDesbloqueo(Leer("FcDesbloqueo", "Ninguno")));
         Api = Piezas.Ingreso == ModoDeSesion.Api
             ? new ConfiguracionApi(new Uri(Leer("FcApiUrl", ReceptorUrl.ToString()).TrimEnd('/') + "/"))
             : null;
@@ -31,7 +32,7 @@ public sealed class ConfiguracionDelCascaron
             : null;
     }
 
-    /// <summary>ADR-0002 §2 — Las piezas de autenticación (hoy, el ingreso: -p:FcIngreso=Ninguno|Api|Oidc).</summary>
+    /// <summary>ADR-0002 §2 — Las piezas de autenticación: el ingreso (-p:FcIngreso=Ninguno|Api|Oidc) y el desbloqueo (-p:FcDesbloqueo=Ninguno|Sistema).</summary>
     public PiezasDeAutenticacion Piezas { get; }
 
     /// <summary>

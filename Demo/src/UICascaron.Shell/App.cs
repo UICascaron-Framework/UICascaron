@@ -2,6 +2,7 @@ using UICascaron.Core.Auth;
 using UICascaron.Core.Red;
 using UICascaron.Core.Update;
 using UICascaron.Shell.Actualizacion;
+using UICascaron.Shell.Auth;
 using UICascaron.Shell.Hosting;
 using UICascaron.Shell.Pages;
 using UICascaron.Shell.Sync;
@@ -26,12 +27,21 @@ public sealed class App(IServiceProvider servicios) : Application
         // P2 — Volver desde segundo plano: consulta en segundo plano (el actualizador la omite si no pasaron 15
         // minutos desde la última exitosa) y una pasada del outbox. MAUI llama a Resumed sólo al volver, no al abrir.
         // Folio 038, P4 — Pasar a segundo plano anota la hora; volver después de X minutos bloquea la entrada local.
-        ventana.Stopped += (_, _) => servicios.GetRequiredService<ISesionDelUsuario>().AlPasarASegundoPlano();
+        // ADR-0002, pieza A — Con el desbloqueo activado, la cubierta del cascarón tapa el contenido ya al salir; al volver,
+        // PresentadorDeSesion.AlVolver la saca o pone DesbloqueoPage (después de AlVolverAlFrente, que decide si bloquea).
+        ventana.Stopped += (_, _) =>
+        {
+            var sesion = servicios.GetRequiredService<ISesionDelUsuario>();
+            sesion.AlPasarASegundoPlano();
+            PresentadorDeSesion.AlPasarASegundoPlano(sesion.Actual);
+        };
 
         ventana.Resumed += (_, _) =>
         {
             Bitacora.Log("app: reanudada");
-            servicios.GetRequiredService<ISesionDelUsuario>().AlVolverAlFrente();
+            var sesion = servicios.GetRequiredService<ISesionDelUsuario>();
+            sesion.AlVolverAlFrente();
+            PresentadorDeSesion.AlVolver(sesion.Actual);
             servicios.GetRequiredService<IMonitorDeRed>().Reevaluar();   // borrador §6 — chequeo de salud al volver
             if (servicios.GetRequiredService<ContenidoActivo>().Version is not null)
                 servicios.GetRequiredService<ConsultasDelCanal>().ConsultarEnSegundoPlano(DisparadorDeConsulta.Reanudacion);

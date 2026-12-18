@@ -114,7 +114,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '2.0.0', 'v1: Inicio muestra puente 2.0.0')
+            & comprobar(await texto(p, 'inicio-version-puente') === '2.1.0', 'v1: Inicio muestra puente 2.1.0 (el que informa el simulador)')
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -122,12 +122,13 @@ try {
         const llamadas = await sim(p, () => window.puenteSimulado.llamadas.map(s => s.method));
         comprobar(llamadas[0] === 'bridge.handshake', `el primer sobre es bridge.handshake (${llamadas.slice(0, 3).join(', ')})`);
         const sobre = await sim(p, () => window.puenteSimulado.llamadas[0]);
-        comprobar(sobre.jsonrpc === '2.0' && sobre.v === '2.0.0' && typeof sobre.id === 'string', 'sobre JSON-RPC 2.0 con v=2.0.0 e id');
+        // «v» es la versión del puente contra la que se escribió el contenido (Core): cualquier 2.x es compatible.
+        comprobar(sobre.jsonrpc === '2.0' && /^2\.\d+\.\d+$/.test(sobre.v) && typeof sobre.id === 'string', `sobre JSON-RPC 2.0 con v=2.x e id (v=${sobre.v})`);
         comprobar(await hay(p, 'estado-red'), 'network.status presente → se muestra el estado de red');
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 2.0.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / 2.1.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -451,6 +452,9 @@ try {
 // usuario y clave): ingreso (y su botón deshabilitado sin servidor), desbloqueo, vencida con banda de reingreso sin
 // cortar el trabajo local, cierre que conserva pendientes, y que ningún sobre lleve tokens (P3). El modo de ingreso
 // sale del modo de la sesión («auth.session» 2.0.0): no hay ?ingreso=. Abre su propio navegador y servidor.
+// ADR-0002, pieza A («auth.session» 2.1.0): el desbloqueo con la seguridad del teléfono es del cascarón. Con
+// ?desbloqueo=sistema queda activado desde el primer arranque, sin oferta, con cuenta o sin ella; con ninguno (por
+// defecto) no está, y auth.enableUnlock contesta -32002. Bloqueada, los métodos de datos contestan -32005.
 {
     const navegadorSesion = await chromium.launch({ args: ['--no-sandbox'] });
     const servidorSesion = await servir(process.env.V1, 5112);
@@ -466,6 +470,10 @@ try {
         await pagina.waitForSelector('[data-testid=linea-de-estado]', { timeout: 60000 });
         return pagina;
     };
+    // Un sobre directo al puente simulado (sin pasar por el Kit), para ver qué contesta el cascarón.
+    let sobreDirecto = 0;
+    const directo = (pagina, method, params) => pagina.evaluate(async ([m, prm, id]) => JSON.parse(await window.HybridWebView.InvokeDotNet('Call',
+        [JSON.stringify({ jsonrpc: '2.0', v: '2.1.0', id: id, method: m, params: prm })])), [method, params || {}, 'directo-' + (++sobreDirecto)]);
     // P3 — Ninguna respuesta ni evento del puente lleva un token: sólo SesionInformada.
     const sinTokens = async pagina => !JSON.stringify(await sim(pagina, () => ({
         llamadas: window.puenteSimulado.llamadas, sesion: window.puenteSimulado.sesion()
@@ -475,10 +483,15 @@ try {
         p = await abrirSesion('?reiniciar=1&definicion=1&sesion=dispositivo&estado=enLinea');
         await p.waitForSelector('[data-testid=aviso-red]');
         comprobar(!(await hay(p, 'puerta')) && !(await hay(p, 'sesion-usuario')), 'Sesión: en modo dispositivo no hay puerta ni usuario (como A3)');
+        // Sin la pieza A (por defecto): «noDisponible» también sin cuenta, y auth.enableUnlock contesta -32002.
+        const activarSinPieza = await directo(p, 'auth.enableUnlock');
+        comprobar(await sim(p, () => window.puenteSimulado.sesion().desbloqueoLocal) === 'noDisponible' && activarSinPieza.error?.code === -32002,
+            `Dispositivo sin la pieza A: «noDisponible» y auth.enableUnlock directo contesta -32002 (${activarSinPieza.error?.code})`);
         await p.context().close();
 
         // S2. Oidc sin cuenta y sin conexión: «Ingresar» deshabilitado con motivo (sesion.ingresar es SoloEnLinea).
-        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=oidc-sinCuenta&estado=sinRed');
+        // Con el desbloqueo del sistema (pieza A), que S3 a S5 usan en la misma página.
+        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=oidc-sinCuenta&estado=sinRed&desbloqueo=sistema');
         await p.waitForSelector('[data-testid=puerta][data-estado=sinCuenta]');
         comprobar((await p.locator('#puerta-titulo').innerText()).trim().startsWith('Ingresá con tu cuenta')
             && await hay(p, 'puerta-ingresar') && !(await hay(p, 'puerta-formulario')) && !(await hay(p, 'puerta-usuario')),
@@ -489,28 +502,40 @@ try {
         await capturar(p, '21-sesion-sin-cuenta-sin-red', 'Sesión oidc sin cuenta y sin conexión: puerta «Ingresá con tu cuenta» con el botón deshabilitado y su motivo.',
             'Comprobado: puerta data-estado=sinCuenta, puerta-ingresar disabled, motivo-sesion.ingresar «Sin conexión».');
 
-        // S3. Vuelve la red: se habilita; ingresar → activa, se ofrece la seguridad del teléfono.
+        // S3. Vuelve la red: se habilita; ingresar → activa, con el desbloqueo ya activado por el cascarón y sin oferta.
         await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('enLinea'));
         await p.waitForSelector('[data-testid=puerta-ingresar]:not([disabled])');
         await p.click('[data-testid=puerta-ingresar]');
         await p.waitForSelector('[data-testid=sesion-usuario]');
         comprobar((await texto(p, 'sesion-usuario')).includes('encuestador'), 'Sesión: después de ingresar se ve el usuario');
-        comprobar(await hay(p, 'sesion-ofrecer-desbloqueo'), 'Sesión: activa con desbloqueo disponible ofrece «usar la seguridad del teléfono»');
-        await capturar(p, '22-sesion-activa-ofrece-desbloqueo', 'Sesión oidc activa recién ingresada: usuario arriba y la oferta «¿Usar la seguridad del teléfono para entrar?».',
-            'Comprobado: auth.signIn simulado, sesion-usuario «encuestador», sesion-ofrecer-desbloqueo visible.');
-        await p.click('[data-testid=sesion-activar-desbloqueo]');
-        await p.waitForFunction(() => window.puenteSimulado.sesion().desbloqueoLocal === 'activado');
-        comprobar(!(await hay(p, 'sesion-ofrecer-desbloqueo')), 'Sesión: activado el desbloqueo, la oferta desaparece');
+        const desbloqueoOidc = await sim(p, () => window.puenteSimulado.sesion().desbloqueoLocal);
+        comprobar(desbloqueoOidc === 'activado' && !(await hay(p, 'sesion-ofrecer-desbloqueo')) && !(await hay(p, 'sesion-desbloqueo-no-disponible')),
+            `Oidc con el desbloqueo del sistema: activa queda «activado» sin oferta ni aviso (${desbloqueoOidc})`);
+        await p.waitForSelector('[data-testid=sesion-bloquear]');
+        comprobar(await p.locator('[data-testid=sesion-bloquear]').isEnabled(), 'Oidc con el desbloqueo del sistema: «Bloquear» al lado de «Cerrar sesión»');
+        await capturar(p, '22-sesion-activa-desbloqueo-del-sistema', 'Sesión oidc activa recién ingresada: usuario arriba, «Bloquear» y «Cerrar sesión», sin oferta (el cascarón ya activó la seguridad del teléfono).',
+            'Comprobado: auth.signIn simulado, sesion-usuario «encuestador», desbloqueoLocal activado, sesion-bloquear visible, sin sesion-ofrecer-desbloqueo.');
 
-        // S4. Se bloquea (arranque en frío o segundo plano): puerta «Desbloquear» → activa.
-        await sim(p, () => window.puenteSimulado.cambiarSesion({ estado: 'bloqueada' }));
+        // S4. «Bloquear» (auth.lock): puerta «Desbloquear» con el usuario; los datos se rechazan con -32005 → activa.
+        await p.click('[data-testid=sesion-bloquear]');
         await p.waitForSelector('[data-testid=puerta][data-estado=bloqueada]');
         comprobar(!(await hay(p, 'sesion-usuario')), 'Sesión: bloqueada no muestra la página');
-        await capturar(p, '23-sesion-bloqueada', 'Sesión oidc bloqueada: puerta «Desbloqueá la app» (en el teléfono el diálogo es del sistema).',
-            'Comprobado: puerta data-estado=bloqueada y la página oculta.');
+        comprobar((await p.locator('[data-testid=puerta] .fc-puerta__subtitulo').innerText()).includes('encuestador')
+            && !(await hay(p, 'puerta-desbloqueo-sin-cuenta')), 'Sesión: la puerta «Desbloquear» con cuenta saluda al usuario');
+        const datosBloqueadaOidc = await directo(p, 'documents.list', { coleccion: 'notas' });
+        comprobar(datosBloqueadaOidc.error?.code === -32005, `Oidc bloqueada: documents.list directo contesta -32005 (${datosBloqueadaOidc.error?.code} ${datosBloqueadaOidc.error?.message})`);
+        await capturar(p, '23-sesion-bloqueada', 'Sesión oidc bloqueada con «Bloquear»: puerta «Desbloqueá la app» con el usuario (en el teléfono el diálogo es del sistema).',
+            'Comprobado: auth.lock simulado, puerta data-estado=bloqueada, la página oculta, documents.list directo -32005.');
         await p.click('[data-testid=puerta-desbloquear]');
         await p.waitForSelector('[data-testid=sesion-usuario]');
         comprobar(true, 'Sesión: «Desbloquear» llama auth.unlock y vuelve a la página');
+
+        // S4c. Arranque en frío o vuelta de segundo plano: el cascarón bloquea solo; la misma puerta.
+        await sim(p, () => window.puenteSimulado.cambiarSesion({ estado: 'bloqueada' }));
+        await p.waitForSelector('[data-testid=puerta][data-estado=bloqueada]');
+        await p.click('[data-testid=puerta-desbloquear]');
+        await p.waitForSelector('[data-testid=sesion-usuario]');
+        comprobar(true, 'Sesión: bloqueada por el cascarón, «Desbloquear» vuelve a la página');
 
         // S4b. D-03 = T1: sin bloqueo de pantalla el desbloqueo no se ofrece y se dice por qué, una vez.
         await sim(p, () => window.puenteSimulado.cambiarSesion({ desbloqueoLocal: 'noDisponible',
@@ -518,7 +543,7 @@ try {
         await p.waitForSelector('[data-testid=sesion-desbloqueo-no-disponible]');
         comprobar((await texto(p, 'sesion-desbloqueo-no-disponible')).includes('no tiene bloqueo de pantalla')
             && !(await hay(p, 'sesion-ofrecer-desbloqueo')), 'Sesión: sin bloqueo de pantalla no se ofrece el desbloqueo y se dice por qué (D-03)');
-        await p.click('[data-testid=sesion-desbloqueo-no-disponible] button');
+        await p.click('[data-testid=sesion-desbloqueo-no-disponible] button');   // «Entendido»
         await p.waitForSelector('[data-testid=sesion-desbloqueo-no-disponible]', { state: 'detached' });
         await sim(p, () => window.puenteSimulado.cambiarSesion({ desbloqueoLocal: 'activado', motivo: undefined }));
 
@@ -558,9 +583,10 @@ try {
         comprobar((await texto(p, 'sesion-error')).includes('Cerraste el navegador'), 'Sesión: ingreso cancelado (-32006) se explica y sigue sin cuenta');
         await p.context().close();
 
-        // S8. Ingreso Api (usuario y clave contra la API del producto): formulario propio, clave incorrecta, ingreso
-        // y el desbloqueo que todavía no se ofrece. El par de demostración es el del puente simulado (ver su cabecera).
-        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta&estado=sinRed');
+        // S8. Ingreso Api (usuario y clave contra la API del producto): formulario propio, clave incorrecta, ingreso,
+        // y con el desbloqueo del sistema (pieza A) bloquear y desbloquear. El par de demostración es el del puente
+        // simulado (ver su cabecera).
+        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta&estado=sinRed&desbloqueo=sistema');
         await p.waitForSelector('[data-testid=puerta-usuario]');
         const sesionApi = await sim(p, () => window.puenteSimulado.sesion());
         comprobar(sesionApi.modo === 'api' && sesionApi.modoDeIngreso === 'formulario',
@@ -613,15 +639,20 @@ try {
         if (await hay(p, 'puerta-spinner')) await capturar(p, '26e-login-ingresando', 'Ingreso Api: ingresando, el formulario queda y el botón muestra el spinner.',
             'Captura oportunista inmediatamente después del clic (el puente simulado responde enseguida).');
         await p.waitForSelector('[data-testid=sesion-usuario]');
-        // ADR-0002, pieza A (pendiente): con el ingreso api el desbloqueo con cuenta no se ofrece y se dice por qué.
-        // El flujo de activar, bloquear y desbloquear sigue cubierto con oidc (S3 a S5).
-        comprobar(!(await hay(p, 'sesion-bloquear')) && !(await hay(p, 'sesion-ofrecer-desbloqueo')),
-            'Ingreso Api: no hay «Bloquear» ni oferta de la seguridad del teléfono');
-        await p.waitForSelector('[data-testid=sesion-desbloqueo-no-disponible]');
-        comprobar((await texto(p, 'sesion-desbloqueo-no-disponible')).includes('todavía no está disponible'),
-            'Ingreso Api: la banda dice por qué no se ofrece el desbloqueo');
-        await capturar(p, '27-login-tradicional-activa', 'Ingreso Api activo: usuario arriba, «Cerrar sesión» y la banda de por qué no se ofrece el desbloqueo.',
-            'Comprobado: auth.signInWithPassword simulado, sin sesion-bloquear ni oferta, sesion-desbloqueo-no-disponible.');
+        // ADR-0002, pieza A: con el desbloqueo del sistema, api se bloquea y se desbloquea igual que oidc, sin oferta.
+        await p.waitForSelector('[data-testid=sesion-bloquear]');
+        const desbloqueoApi = await sim(p, () => window.puenteSimulado.sesion().desbloqueoLocal);
+        comprobar(desbloqueoApi === 'activado' && !(await hay(p, 'sesion-ofrecer-desbloqueo')) && !(await hay(p, 'sesion-desbloqueo-no-disponible')),
+            `Ingreso Api con el desbloqueo del sistema: activa queda «activado», con «Bloquear» y sin oferta ni aviso (${desbloqueoApi})`);
+        await capturar(p, '27-login-tradicional-activa', 'Ingreso Api activo: usuario arriba, «Bloquear» y «Cerrar sesión», sin oferta (el cascarón ya activó la seguridad del teléfono).',
+            'Comprobado: auth.signInWithPassword simulado, desbloqueoLocal activado, sesion-bloquear visible, sin sesion-ofrecer-desbloqueo ni sesion-desbloqueo-no-disponible.');
+        await p.click('[data-testid=sesion-bloquear]');
+        await p.waitForSelector('[data-testid=puerta][data-estado=bloqueada]');
+        comprobar(!(await hay(p, 'sesion-usuario')) && (await p.locator('[data-testid=puerta] .fc-puerta__subtitulo').innerText()).includes('encuestador'),
+            'Ingreso Api: «Bloquear» tapa la página con la puerta «Desbloquear» y el usuario');
+        await p.click('[data-testid=puerta-desbloquear]');
+        await p.waitForSelector('[data-testid=sesion-usuario]');
+        comprobar(true, 'Ingreso Api: «Desbloquear» llama auth.unlock y vuelve a la página');
         comprobar(!JSON.stringify(await sim(p, () => window.puenteSimulado.sesion())).includes('demo-encuestador'),
             'Ingreso Api: la clave no vuelve en la sesión informada');
 
@@ -647,6 +678,66 @@ try {
         await capturar(p, '29-api-cerrada-conserva', 'Ingreso Api cerrado: vuelve el formulario de ingreso y avisa que el pendiente quedó guardado para esa cuenta.',
             'Comprobado: auth.signOut simulado en modo api → sinCuenta, puerta-formulario, sesion-pendientes-conservados «Quedó 1…», outbox con 1 fila.');
         comprobar(p.errores.length === 0, `Ingreso Api: sin errores de consola (${p.errores.join(' | ')})`);
+        await p.context().close();
+
+        // S10. Sin cuenta con el desbloqueo del sistema (pieza A): arranque en frío bloqueado en modo dispositivo, la
+        // combinación nueva. La puerta «Desbloquear» sin usuario, los datos rechazados con -32005 y, al desbloquear, la página.
+        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=dispositivo-bloqueada&desbloqueo=sistema&estado=enLinea');
+        await p.waitForSelector('[data-testid=puerta][data-estado=bloqueada]');
+        const sesionSinCuenta = await sim(p, () => window.puenteSimulado.sesion());
+        comprobar(sesionSinCuenta.modo === 'dispositivo' && sesionSinCuenta.estado === 'bloqueada' && sesionSinCuenta.desbloqueoLocal === 'activado',
+            `Sin cuenta: el simulador arranca en dispositivo bloqueada con el desbloqueo activado (${sesionSinCuenta.modo}/${sesionSinCuenta.estado}/${sesionSinCuenta.desbloqueoLocal})`);
+        comprobar(await hay(p, 'puerta-desbloquear') && (await texto(p, 'puerta-desbloqueo-sin-cuenta')).includes('Desbloqueá la app con la seguridad del teléfono')
+            && !(await hay(p, 'sesion-usuario')) && !(await hay(p, 'inicio-version-puente')),
+            'Sin cuenta: bloqueada muestra la puerta «Desbloquear» sin usuario y no monta la página');
+        const datosSinCuenta = await directo(p, 'documents.list', { coleccion: 'notas' });
+        comprobar(datosSinCuenta.error?.code === -32005 && String(datosSinCuenta.error?.message).includes('bloqueada'),
+            `Sin cuenta bloqueada: documents.list directo contesta -32005 (${datosSinCuenta.error?.code} ${datosSinCuenta.error?.message})`);
+        const infoSinCuenta = await directo(p, 'device.info');
+        comprobar(!!infoSinCuenta.result && !infoSinCuenta.error, 'Sin cuenta bloqueada: device.info pasa (no muestra datos)');
+        await capturar(p, '30-sin-cuenta-bloqueada', 'App sin cuenta con el desbloqueo del sistema, bloqueada: puerta «Desbloqueá la app» sin usuario (en el teléfono la tapa el cascarón y el diálogo es del sistema).',
+            'Comprobado: sesion=dispositivo-bloqueada&desbloqueo=sistema, puerta data-estado=bloqueada, puerta-desbloqueo-sin-cuenta, sin sesion-usuario, documents.list directo -32005, device.info pasa.');
+        await p.click('[data-testid=puerta-desbloquear]');
+        await p.waitForSelector('[data-testid=inicio-version-puente]');
+        comprobar(!(await hay(p, 'puerta')) && !(await hay(p, 'sesion-usuario')), 'Sin cuenta: «Desbloquear» llama auth.unlock y muestra la página, sin barra de sesión');
+        const datosDesbloqueada = await directo(p, 'documents.list', { coleccion: 'notas' });
+        comprobar(Array.isArray(datosDesbloqueada.result?.documentos), 'Sin cuenta desbloqueada: documents.list directo vuelve a contestar');
+
+        // S10b. Sin cuenta, lo pendiente sigue saliendo con la app bloqueada (ADR-0002): se registra sin red, se
+        // bloquea con auth.lock (vale sin cuenta) y, al volver la red, el outbox se vacía con la puerta puesta.
+        await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('sinRed'));
+        await p.click('a[href=formulario]');
+        await p.waitForSelector('[data-testid=paso-1]');
+        await completarPaso1(p, 'Sara Sin Cuenta');
+        await completarPaso2(p);
+        await p.click('[data-testid=boton-siguiente]');
+        await p.waitForSelector('[data-testid=resumen]');
+        const pendientesSinCuenta = await sim(p, () => window.puenteSimulado.outbox().length);
+        comprobar(pendientesSinCuenta === 1, `Sin cuenta: la encuesta registrada sin red queda en el outbox (${pendientesSinCuenta})`);
+        const bloqueoSinCuenta = await directo(p, 'auth.lock');
+        comprobar(bloqueoSinCuenta.result?.sesion?.estado === 'bloqueada',
+            `Sin cuenta: auth.lock bloquea también sin cuenta (${bloqueoSinCuenta.result?.sesion?.estado ?? bloqueoSinCuenta.error?.message})`);
+        await p.waitForSelector('[data-testid=puerta][data-estado=bloqueada]');
+        await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('enLinea'));
+        await p.waitForFunction(() => window.puenteSimulado.outbox().length === 0);
+        comprobar(await hay(p, 'puerta-desbloquear'), 'Sin cuenta: con la app bloqueada, lo pendiente salió al volver la red y la puerta sigue');
+        await p.click('[data-testid=puerta-desbloquear]');
+        await p.waitForSelector('[data-testid=puerta]', { state: 'detached' });
+        comprobar(p.errores.length === 0, `Sin cuenta: sin errores de consola (${p.errores.join(' | ')})`);
+        await p.context().close();
+
+        // S11. Sin la pieza A (?desbloqueo=ninguno, el valor por defecto, explícito acá) y con cuenta: «noDisponible» sin
+        // motivo, sin oferta, sin «Bloquear» ni aviso, y auth.enableUnlock contesta -32002 (la oferta de antes no existe).
+        p = await abrirSesion('?reiniciar=1&definicion=1&sesion=oidc-activa&estado=enLinea&desbloqueo=ninguno');
+        await p.waitForSelector('[data-testid=sesion-usuario]');
+        const sesionNinguno = await sim(p, () => window.puenteSimulado.sesion());
+        comprobar(sesionNinguno.desbloqueoLocal === 'noDisponible' && !sesionNinguno.motivo,
+            `Sin la pieza A: activa con «noDisponible» y sin motivo (${sesionNinguno.desbloqueoLocal}, ${sesionNinguno.motivo ?? 'sin motivo'})`);
+        comprobar(!(await hay(p, 'sesion-ofrecer-desbloqueo')) && !(await hay(p, 'sesion-bloquear')) && !(await hay(p, 'sesion-desbloqueo-no-disponible')),
+            'Sin la pieza A: ni oferta de la seguridad del teléfono, ni «Bloquear», ni aviso');
+        const activarNinguno = await directo(p, 'auth.enableUnlock');
+        comprobar(activarNinguno.error?.code === -32002, `Sin la pieza A: auth.enableUnlock directo contesta -32002 (${activarNinguno.error?.code} ${activarNinguno.error?.message})`);
+        comprobar(p.errores.length === 0, `Sin la pieza A: sin errores de consola (${p.errores.join(' | ')})`);
         await p.context().close();
     } catch (e) {
         fallas.push('excepción (sesión): ' + e.message);

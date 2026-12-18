@@ -445,7 +445,7 @@ Ingresá con esa cuenta, aceptá el desbloqueo y probá la red:
 | `scripts/guion.sh parar` y `airplane-mode disable` | «Sin acceso al servidor. Hay red pero el servidor no responde. Reintentando…» |
 | `FC_INGRESO=Api scripts/guion.sh servir` | Vuelve sola a «En línea»; el outbox se vacía con el dueño `api:{id}` |
 
-El detalle (variables, dispositivo, desbloqueo y la limitación declarada) está en el [README de la demo](Demo/README.md).
+El detalle (variables, dispositivo y desbloqueo) está en el [README de la demo](Demo/README.md).
 Al terminar: `scripts/guion.sh parar` y, si querés, `scripts/guion.sh limpiar`.
 
 ## 7. Los rojos provocados

@@ -40,8 +40,11 @@ public class PiezasDeAutenticacionTests
         {
             Assert.That(requisitos[0].Id, Is.EqualTo("auth.session"));
             Assert.That(requisitos[0].Minima.ToString(), Is.EqualTo("2.0.0"));
-            Assert.That(Contracts.Puente.CatalogoDeCapacidades.Buscar("auth.session")!.Version, Is.EqualTo(requisitos[0].Minima),
-                "el catálogo tiene que traer la versión que el cascarón exige");
+            // Desde la pieza A el catálogo trae 2.1.0: alcanza con que cumpla la mínima dentro del mismo mayor.
+            var catalogo = Contracts.Puente.CatalogoDeCapacidades.Buscar("auth.session")!.Version;
+            Assert.That(catalogo.CompareTo(requisitos[0].Minima), Is.GreaterThanOrEqualTo(0),
+                "el catálogo tiene que traer la versión que el cascarón exige, o una más nueva");
+            Assert.That(catalogo.Mayor, Is.EqualTo(requisitos[0].Minima.Mayor), "del mismo mayor");
         });
     }
 

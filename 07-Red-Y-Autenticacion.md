@@ -39,8 +39,8 @@ botón dice por qué. La autenticación se arma con piezas que se eligen al comp
 Con `-p:FcIngreso=Api` la identidad entra una vez por un formulario propio: el contenido manda usuario y clave con
 `auth.signInWithPassword`, el cascarón habla con la API del producto y el contenido nunca ve tokens. `Oidc` (code +
 PKCE en el navegador del sistema, RFC 8252) queda como teoría: compila, pero la demo no trae emisor. No hay canje de
-clave contra un emisor OIDC (RFC 9700 §2.4). El desbloqueo con la seguridad del teléfono (huella, rostro, PIN o patrón)
-protege la renovación en el Keystore. Cerrar o vencer la sesión nunca borra lo pendiente. La primera versión entró en
+clave contra un emisor OIDC (RFC 9700 §2.4). Con `-p:FcDesbloqueo=Sistema`, el desbloqueo con la seguridad del teléfono (huella, rostro, PIN o
+patrón) es obligatorio, con cuenta o sin ella, y la renovación queda cifrada con una clave sellada en el Keystore. Cerrar o vencer la sesión nunca borra lo pendiente. La primera versión entró en
 la demo por pedido del PO (folio 038) y se ensayó en el emulador (E03).
 
 ## 2. Definición
@@ -64,21 +64,35 @@ la ejecutan; un evaluador puro decide con el estado de red y de sesión del mome
 **Un caso.** En modo avión, «Enviar ahora» (`SoloEnLinea`) queda deshabilitado con «Sin conexión», y «Registrar» la
 encuesta (`Encolable`) se ejecuta y queda pendiente (E03 paso `d`).
 
-**Desbloqueo local** (*local authentication* / *app lock* en la industria). La entrada a la app con la seguridad del teléfono, separada de la sesión con el servidor: abre una
-clave AES-256-GCM del `AndroidKeyStore` que sella el refresh token (DISENO §3.4).
+**Desbloqueo local** (*local authentication* / *app lock* en la industria). La entrada a la app con la seguridad del
+teléfono, separada de la sesión con el servidor. Es la pieza A: `-p:FcDesbloqueo=Ninguno` (por defecto) no la trae;
+`Sistema` la hace obligatoria, con cuenta o sin ella. El cofre tiene dos claves: una clave de datos de 32 bytes, sellada
+por una clave del `AndroidKeyStore` (o del Keychain) atada a la autenticación, y la renovación cifrada con AES-256-GCM
+con esa clave de datos (DISENO §3.4).
 
-**Cómo se aplica.** Después del primer ingreso, la app pregunta «¿Usar la seguridad del teléfono para entrar?»; si
-aceptás, los arranques siguientes muestran «Desbloquear».
+**Cómo se aplica.** Con `Sistema` no hay pregunta. Sin cuenta, la app arranca bloqueada y el primer desbloqueo configura
+el cofre. Con cuenta, el cofre se configura al primer ingreso con un diálogo del sistema, sin preguntarle al contenido;
+si lo cancelás, la sesión queda sólo en memoria hasta el próximo arranque. La sesión informa `activado` desde el
+arranque, nunca `disponible`. Si el teléfono no tiene Android 11 o más y bloqueo de pantalla, la app no abre: muestra
+una pantalla terminal con el motivo. Con `Ninguno`, `desbloqueoLocal` es `noDisponible` sin motivo, y
+`auth.enableUnlock` y `auth.lock` responden -32002.
 
 **Un caso.** E03 paso `b`: `am force-stop`, abrir, `Bloqueada`; huella simulada; entra como `encuestador` sin cuenta ni
 navegador.
 
 **Bloquear.** El botón «Bloquear» (`auth.lock`) lleva la sesión de `Activa` a `Bloqueada`, igual que el bloqueo de
-segundo plano: la página se desmonta, el despachador rechaza los datos con -32005 y se suelta el access token de
-memoria, pero no el refresh. No protege contra quien ya controle el proceso. Si el desbloqueo no está activado, el botón
-lo activa antes (`auth.enableUnlock`). La app se bloquea en frío y al volver de segundo plano después de 5 min
-(`ParametrosDeSesion.BloqueoTrasSegundoPlano`, `Oidc.cs` L228). Con `-p:FcPantallasDeSesion=Cascaron` las pantallas de
-ingreso y desbloqueo son XAML del cascarón (DISENO §3.7).
+segundo plano. Mientras está bloqueada, el cascarón tapa el contenido con su propia pantalla y el despachador responde
+-32005 a todo lo que no sea `auth.*`, `bridge.handshake`, `bridge.ready`, `device.info` o `network.status`. Bloquear
+suelta de memoria el access token y la renovación, y pone en cero la clave de datos. No protege contra quien ya controle
+el proceso. Lo pendiente sin cuenta sigue saliendo; con cuenta, sale sólo con la sesión activa. La app se bloquea en
+frío y al volver de segundo plano después de 5 min, también sin cuenta (`ParametrosDeSesion.BloqueoTrasSegundoPlano`,
+`Oidc.cs` L228). Con `Sistema`, la pantalla de desbloqueo del cascarón tapa el contenido siempre; con
+`-p:FcPantallasDeSesion=Cascaron`, también la de ingreso es XAML del cascarón (DISENO §3.7).
+
+**Clave invalidada y copia.** Sin cuenta, el cofre se vuelve a configurar con un diálogo y lo pendiente no se toca. Con
+cuenta, se borra el cofre y se pide la cuenta otra vez (§4.3). El formato viejo (`sesion.refreshSellado`) se borra al
+arrancar y también pide la cuenta. Con `Sistema`, el manifiesto lleva `allowBackup="false"` y reglas de extracción que
+dejan la base fuera de la copia en la nube y de la transferencia entre teléfonos (DISENO §7).
 
 ### 2.2 Qué problema resuelve
 
@@ -179,24 +193,21 @@ backoff, caché) también son criterio de la demo.
 | `FcIngreso` | `Ninguno` (por defecto) · `Api` · `Oidc`, sin distinguir mayúsculas | La pieza B. El modo de ingreso sale de acá: `Api` es formulario (`auth.signInWithPassword`); `Oidc` es navegador (`auth.signIn`) |
 | `FcApiUrl` | URL | Con `Api`, la raíz de la API del producto. Por defecto, `FcReceptorUrl` |
 | `FcOidcAutoridad` · `FcOidcClienteId` | URL · texto | Con `Oidc`. La autoridad es obligatoria |
+| `FcDesbloqueo` | `Ninguno` (por defecto) · `Sistema` | La pieza A. `Sistema` hace obligatorio el desbloqueo con la seguridad del teléfono, con cuenta o sin ella. En `guion.sh`, `FC_DESBLOQUEO` |
 | `FcPantallasDeSesion` | `Contenido` (por defecto) · `Cascaron` | Quién dibuja el ingreso y el desbloqueo: la puerta del contenido o las pantallas XAML del cascarón |
 
 La compilación falla y dice el motivo si llega `FcModoDeIngreso` (ya no existe), si llega `FcOidcAutoridad` sin
 `FcIngreso` o con `Api`, si el valor es desconocido, si `Oidc` no tiene autoridad o si `Api` no tiene URL.
 
-*Fuente: [`Demo/src/UICascaron.Shell/IngresoDelCascaron.targets`](Demo/src/UICascaron.Shell/IngresoDelCascaron.targets) L26–L37.*
+*Fuente: [`Demo/src/UICascaron.Shell/IngresoDelCascaron.targets`](Demo/src/UICascaron.Shell/IngresoDelCascaron.targets) L42–L53.*
 
-El puente 2.0.0 trae `auth.session` 2.0.0: `SesionInformada.modo` admite `"api"`. Con `Api`, además, el cascarón sólo
-activa un contenido que declare `auth.session >=2.0.0` en `requires` ([FC-TEM-02](02-Cascaron-Puente-Y-Capacidades.md)).
+El puente 2.0.0 trajo `auth.session` 2.0.0: `SesionInformada.modo` admite `"api"`. El puente 2.1.0 trae `auth.session`
+2.1.0: con `Sistema`, la sesión `"dispositivo"` también puede estar `bloqueada`; es semántica nueva, sin valores nuevos.
+Con `Api` o con `Sistema`, el cascarón sólo activa un contenido que declare `auth.session >=2.0.0` en `requires` ([FC-TEM-02](02-Cascaron-Puente-Y-Capacidades.md)).
 Detalle en [DISENO §3.7](Demo/DISENO-RED-Y-AUTENTICACION.md#37-contenido-la-puerta-de-la-sesión-p4-038) y
 [DISENO §6](Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional).
 
-**Limitación declarada.** Con `Api`, el desbloqueo con la seguridad del teléfono **todavía no se ofrece**: la sesión
-informa `DesbloqueoLocal.NoDisponible` con el motivo, y `auth.enableUnlock` responde -32002. El cofre de hoy sella la
-renovación, y una API que la rota la dejaría vieja: después de un arranque en frío y el desbloqueo, la renovación vieja
-volvería 401 y la sesión pasaría a Revocada. Sellar de nuevo en cada rotación pediría la huella o el PIN cada vez. Se
-resuelve con la pieza A, que rehace el cofre. Mientras tanto, una app con `Api` que necesite entrar sin red después de un
-arranque en frío no lo puede hacer (ADR-0002 §4).
+Con `Sistema`, el desbloqueo anda con `Api`: el cofre de dos claves vuelve a cifrar cada rotación sin diálogo (DISENO §3.4).
 
 ### 2.4.4 `Oidc`: la teoría
 
@@ -264,6 +275,9 @@ stateDiagram-v2
     Revocada --> Ingresando: reingreso
     Activa --> SinCuenta: Cierre
 ```
+
+Sin cuenta y con `Sistema`, la máquina tiene sólo `Activa` y `Bloqueada` (`TransicionesDeSesion.SiguienteSinCuenta`):
+arranca `Bloqueada` y la clave invalidada no la saca de ahí.
 
 Las dos son funciones puras en `Core` (`TransicionesDeRed.Siguiente`, `TransicionesDeSesion.Siguiente`), probadas en
 `tests/UICascaron.Core.Tests/Red/` y `Auth/`.
@@ -350,7 +364,9 @@ con red, el outbox **no** envía sin sesión; al reingresar como `encuestador`, 
 ingresar.
 **Precondición.** Desbloqueo activado; `adb shell locksettings clear --old 1234`.
 **Resultado.** En E03 la sesión quedó `Revocada`; después de las correcciones, desde `Bloqueada` pasa a `SinCuenta`
-(DISENO §3.2, «corrector E03»). Sin bloqueo de pantalla, el desbloqueo no se ofrece y la app dice por qué (D-03 = T1).
+(DISENO §3.2, «corrector E03»). En E03 el desbloqueo todavía se ofrecía como opción; hoy, con `Sistema`, sin bloqueo de
+pantalla la app no abre y muestra el motivo (D-03 = T1). Sin cuenta, la clave invalidada no pide cuenta: el cofre se
+vuelve a configurar con un diálogo y lo pendiente no se toca.
 
 ## 5. Preguntas guía
 

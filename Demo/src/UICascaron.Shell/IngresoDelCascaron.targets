@@ -1,5 +1,6 @@
 <!--
-  ADR-0002 §2 y §3 — Las propiedades de compilación de la pieza B (ingreso con cuenta) y su migración. Lo importa
+  ADR-0002 §2 y §3 — Las propiedades de compilación de la pieza B (ingreso con cuenta) y su migración, y la de la
+  pieza A (desbloqueo con la seguridad del sistema operativo). Lo importa
   UICascaron.Shell.csproj después de fijar FcReceptorUrl. Está aparte para que la compuerta lo pruebe con MSBuild
   solo, sin MAUI (Gate.Tests, PropiedadesDelIngresoTests).
 
@@ -9,6 +10,11 @@
     -p:FcIngreso=Oidc        code + PKCE en el navegador del sistema (RFC 8252); compila y queda sin verificar
       -p:FcOidcAutoridad=…   el emisor (obligatorio)
       -p:FcOidcClienteId=…   el cliente público (por defecto fc-demo-app)
+
+    -p:FcDesbloqueo=Ninguno  sin desbloqueo (por defecto): no se ofrece y auth.enableUnlock contesta -32002
+    -p:FcDesbloqueo=Sistema  desbloqueo obligatorio con la seguridad del teléfono, con cuenta o sin ella. Si el
+                             teléfono no tiene Android 11 o más y bloqueo de pantalla, la app no abre y dice el motivo.
+                             La base de la app queda fuera de la copia de seguridad (UICascaron.Shell.csproj)
 
   Migración (al menos durante una versión, ADR-0002 §3): FcModoDeIngreso dejó de existir y FcOidcAutoridad sola ya no
   elige el modo. La compilación falla y dice el reemplazo, en vez de compilar un cascarón sin la cuenta esperada.
@@ -20,6 +26,16 @@
     <_FcIngresoDado>$(FcIngreso)</_FcIngresoDado>
     <FcIngreso Condition="'$(FcIngreso)' == ''">Ninguno</FcIngreso>
     <FcApiUrl Condition="'$(FcApiUrl)' == '' and '$(FcIngreso)' == 'Api'">$(FcReceptorUrl)</FcApiUrl>
+    <FcDesbloqueo Condition="'$(FcDesbloqueo)' == ''">Ninguno</FcDesbloqueo>
+    <!-- ADR-0002 §5 — Con Sistema, la base de la app queda fuera de la copia de seguridad del sistema: una copia
+         restaurada en otro teléfono no abre los datos con el PIN de ese teléfono. allowBackup="false" corta la copia
+         en la nube; la transferencia directa entre teléfonos (Android 12 o más) la gobierna dataExtractionRules, que
+         excluye la base (Platforms/Android/Copia/). Con Ninguno, como antes: copia permitida y sin reglas (@null).
+         UICascaron.Shell.csproj los pasa a AndroidManifest.xml como marcadores (AndroidManifestPlaceholders). -->
+    <_FcPermiteCopia>true</_FcPermiteCopia>
+    <_FcPermiteCopia Condition="'$(FcDesbloqueo)' == 'Sistema'">false</_FcPermiteCopia>
+    <_FcReglasDeExtraccion>@null</_FcReglasDeExtraccion>
+    <_FcReglasDeExtraccion Condition="'$(FcDesbloqueo)' == 'Sistema'">@xml/extraccion_sin_base</_FcReglasDeExtraccion>
   </PropertyGroup>
 
   <Target Name="FcValidarIngreso" BeforeTargets="BeforeBuild">
@@ -42,6 +58,9 @@
     <!-- La clave viaja en el cuerpo del ingreso: sólo HTTPS. -->
     <Error Condition="'$(FcIngreso)' == 'Api' and '$(FcApiUrl)' != '' and '$(FcApiUrl.ToLowerInvariant().StartsWith(`https://`))' != 'true'"
            Text="-p:FcApiUrl tiene que ser https:// (la clave viaja en el ingreso); llegó «$(FcApiUrl)» (ADR-0002)." />
+    <!-- Pieza A. Las comparaciones de MSBuild no distinguen mayúsculas: «sistema» vale como «Sistema». -->
+    <Error Condition="'$(FcDesbloqueo)' != 'Ninguno' and '$(FcDesbloqueo)' != 'Sistema'"
+           Text="FcDesbloqueo «$(FcDesbloqueo)» no es un valor válido: Ninguno (por defecto) o Sistema (ADR-0002)." />
   </Target>
 
 </Project>

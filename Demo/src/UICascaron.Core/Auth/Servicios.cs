@@ -12,7 +12,10 @@ public interface ISesionDelUsuario
     /// <summary>Cambió la sesión. El puente emite auth.changed; la guardia reevalúa las acciones.</summary>
     event Action<SesionInformada>? Cambio;
 
-    /// <summary>Arranque en frío: SinCuenta o Bloqueada (desbloqueo activado), con Api y con Oidc.</summary>
+    /// <summary>
+    /// Arranque en frío: SinCuenta o Bloqueada (desbloqueo activado), con Api y con Oidc. Sin cuenta, Activa; con
+    /// -p:FcDesbloqueo=Sistema, Bloqueada. Con Sistema y un teléfono que no cumple la regla, TelefonoSinDesbloqueoException.
+    /// </summary>
     Task IniciarAsync();
 
     /// <summary>El dueño para una fila NUEVA del outbox: el de la identidad presente. En modo Dispositivo, el id de instalación.</summary>
@@ -49,16 +52,16 @@ public interface ISesionDelUsuario
     /// </summary>
     Task<SesionInformada> IngresarConClaveAsync(string usuario, string clave, CancellationToken ct);
 
-    /// <summary>auth.lock — bloquea ya (Activa → Bloqueada), igual que al volver de segundo plano. Exige el desbloqueo activado.</summary>
+    /// <summary>auth.lock — bloquea ya (Activa → Bloqueada), igual que al volver de segundo plano, con cuenta o sin ella. Con -p:FcDesbloqueo=Ninguno, CapacidadNoDisponible.</summary>
     Task<SesionInformada> BloquearAsync(CancellationToken ct);
 
-    /// <summary>auth.enableUnlock — sella el refresh token (o la renovación de la API) con una clave del Keystore atada a la autenticación del dispositivo.</summary>
+    /// <summary>auth.enableUnlock — con -p:FcDesbloqueo=Sistema devuelve la sesión sin cambios (lo activa el cascarón); con Ninguno, CapacidadNoDisponible.</summary>
     Task<SesionInformada> ActivarDesbloqueoAsync(CancellationToken ct);
 
-    /// <summary>auth.unlock — BiometricPrompt (huella, rostro, PIN o patrón), abre el refresh y renueva.</summary>
+    /// <summary>auth.unlock — BiometricPrompt (huella, rostro, PIN o patrón) abre la clave de datos del cofre; con cuenta, descifra la renovación y renueva. Sin cuenta, abre la puerta (la primera vez, configura el cofre).</summary>
     Task<SesionInformada> DesbloquearAsync(CancellationToken ct);
 
-    /// <summary>auth.signOut — borra tokens y clave; devuelve cuántas filas pendientes quedaron con su dueño.</summary>
+    /// <summary>auth.signOut — borra los tokens y la renovación cifrada (el cofre sigue); devuelve cuántas filas pendientes quedaron con su dueño.</summary>
     Task<(SesionInformada Sesion, int PendientesConservados)> CerrarAsync(CancellationToken ct);
 
     /// <summary>La app pasó a segundo plano (Window.Stopped): se anota la hora.</summary>

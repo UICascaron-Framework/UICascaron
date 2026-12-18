@@ -255,7 +255,11 @@ public static class EvaluadorDeAcciones
     {
         var dispositivo = sesion.Modo == ModoDeSesion.Dispositivo;
         // Entrada abierta: se puede usar la app (local). Sesión válida: lo que se envía sale con identidad (P4).
-        var entradaAbierta = dispositivo || sesion.Estado is EstadoDeSesion.Activa or EstadoDeSesion.Vencida or EstadoDeSesion.Revocada;
+        // ADR-0002, pieza A — Sin cuenta la entrada depende de la puerta: bloqueada (-p:FcDesbloqueo=Sistema), las
+        // acciones del contenido quedan bloqueadas. La sesión sigue válida: lo pendiente sale igual (PropiedadDelOutbox).
+        var entradaAbierta = dispositivo
+            ? sesion.Estado != EstadoDeSesion.Bloqueada
+            : sesion.Estado is EstadoDeSesion.Activa or EstadoDeSesion.Vencida or EstadoDeSesion.Revocada;
         var sesionValida = dispositivo || sesion.Estado == EstadoDeSesion.Activa;
         var conServidor = red is EstadoDeRed.EnLinea or EstadoDeRed.EnLineaMedida;
 

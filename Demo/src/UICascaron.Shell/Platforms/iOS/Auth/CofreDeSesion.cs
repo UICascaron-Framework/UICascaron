@@ -9,12 +9,11 @@ namespace UICascaron.Shell.Auth;
 
 // La misma excepción que Auth/CofreDeSesion.cs (Android). Cada plataforma compila sólo uno de los dos archivos
 // (el .csproj saca el de Android de los otros destinos), así que el resto del cascarón la ve igual en las dos.
-/// <summary>La clave del Keychain ya no sirve (código del dispositivo quitado, copia restaurada en otro teléfono): hay que ingresar con la cuenta.</summary>
-public sealed class ClaveInvalidadaException(string mensaje, Exception? causa = null) : Exception(mensaje, causa);
-
 /// <summary>
 /// P4 — La rama iOS del cofre (DISENO-RED-Y-AUTENTICACION.md §3.4; borrador §4 «Por plataforma»). Misma superficie y
-/// mismo contrato que el de Android (Auth/CofreDeSesion.cs), con las piezas de iOS:
+/// mismo contrato que el de Android (Auth/CofreDeSesion.cs), con las piezas de iOS. ADR-0002, pieza A: igual que en
+/// Android, es la clave del sistema (<see cref="ISelloDelSistema"/>) y sella SÓLO la clave de datos de
+/// <see cref="CofreDeLaSesion"/> (Core); la renovación se cifra con la clave de datos. Por diseño, SIN VERIFICAR:
 ///
 ///   — clave AES-256 al azar, guardada como ítem genérico del Keychain (servicio «com.uicascaron.demo», cuenta
 ///     <see cref="Alias"/>) con SecAccessControl(.userPresence): leerla exige Face ID, Touch ID o el código del
@@ -46,7 +45,7 @@ public sealed class ClaveInvalidadaException(string mensaje, Exception? causa = 
 /// (errSecUnimplemented). Una sesión sellada antes del enclave («iv.datos», 32 bytes) se sigue abriendo.
 /// Por eso el byte[] se pone en cero y el NSData leído se libera apenas se copia.
 /// </summary>
-public sealed class CofreDeSesion
+public sealed class CofreDeSesion : ISelloDelSistema
 {
     /// <summary>Cuenta del ítem en el Keychain (el mismo nombre que el alias del AndroidKeyStore).</summary>
     public const string Alias = "fc.sesion.refresh";
@@ -85,7 +84,7 @@ public sealed class CofreDeSesion
     public async Task<string> SellarAsync(string texto, CancellationToken ct)
     {
         Borrar();
-        using var contexto = await PedirAutenticacionAsync("Confirmá para guardar tu sesión en este teléfono.", ct);
+        using var contexto = await PedirAutenticacionAsync("Confirmá para proteger la app con la seguridad de este teléfono.", ct);
 
         var clave = RandomNumberGenerator.GetBytes(BytesDeClave);
         try

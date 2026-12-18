@@ -468,6 +468,7 @@ FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<receptor>:8099 scripts/g
 | Variable | Qué hace |
 | --- | --- |
 | `FC_INGRESO` | `Ninguno` (por defecto, sesión por dispositivo como en A3), `Api` u `Oidc` |
+| `FC_DESBLOQUEO` | `Ninguno` (por defecto) o `Sistema` (`-p:FcDesbloqueo`). `Sistema` hace obligatorio el desbloqueo con la seguridad del teléfono, con cuenta o sin ella, y pide Android 11 o más con bloqueo de pantalla |
 | `FC_CUENTAS` | Archivo de cuentas del receptor. Por defecto `salida/cuentas.json`; guarda sólo hashes y no se versiona |
 | `FC_API_URL` | Con `Api`, la raíz de la API si no es el receptor (`-p:FcApiUrl`) |
 | `FC_OIDC_AUTORIDAD` | Con `Oidc`, la autoridad del emisor (`-p:FcOidcAutoridad`). Queda sin verificar: la demo no trae emisor |
@@ -481,8 +482,8 @@ sesión. Cinco claves mal dan 429 durante 30 s. Detalle en `DISENO-RED-Y-AUTENTI
 
 #### Preparar el dispositivo
 
-- **Bloqueo de pantalla.** Sin bloqueo, el desbloqueo con la seguridad del teléfono no se ofrece y la app dice por qué
-  (D-03 = T1). En un emulador: `adb shell locksettings set-pin 1234`. Después se enrola una huella en Ajustes,
+- **Bloqueo de pantalla.** Con `FC_DESBLOQUEO=Sistema` y sin bloqueo, la app no abre: muestra una pantalla terminal con
+  el motivo (D-03 = T1). En un emulador: `adb shell locksettings set-pin 1111`. Después se enrola una huella en Ajustes,
   apoyando el dedo simulado con `adb emu finger touch 1` cuando lo pide.
 - **Con `Oidc`**, el navegador del sistema no lee la configuración de red del APK: la CA del emisor tiene que ser de
   confianza para el teléfono.
@@ -492,9 +493,10 @@ sesión. Cinco claves mal dan 429 durante 30 s. Detalle en `DISENO-RED-Y-AUTENTI
 La app arranca con «Cargando…» y muestra su propio formulario: el usuario y la clave que dio `cuenta-nueva`,
 «Ingresar». Con una clave mal la app lo dice; con cinco seguidas el receptor responde 429 y hay que esperar 30 s. Después:
 
-1. Acepta «¿Usar la seguridad del teléfono?» → «Sí, usarla» → patrón (o PIN, o huella). Sin este paso no aparece el
-   botón «Bloquear».
-2. «Bloquear», junto a «Cerrar sesión», bloquea la app ya, igual que al volver de segundo plano.
+1. Con `FC_DESBLOQUEO=Sistema`, el primer ingreso abre el diálogo del sistema para configurar el cofre; no hay
+   pregunta. Si lo cancelás, la sesión queda sólo en memoria hasta el próximo arranque.
+2. «Bloquear», junto a «Cerrar sesión», bloquea la app ya, igual que al volver de segundo plano. Con `Ninguno` no hay
+   desbloqueo: `auth.lock` responde -32002.
 3. «Desbloquear» abre el diálogo del sistema.
 
 Con `-p:FcPantallasDeSesion=Cascaron` el formulario es la pantalla XAML del cascarón. `guion.sh apk` no pasa
@@ -502,24 +504,34 @@ Con `-p:FcPantallasDeSesion=Cascaron` el formulario es la pantalla XAML del casc
 
 #### Cómo se prueba el desbloqueo
 
-> **Hoy no aplica con `FC_INGRESO=Api`:** con el ingreso Api el desbloqueo con la seguridad del teléfono todavía no se
-> ofrece (la app dice por qué), hasta que la pieza A de la [ADR-0002](../Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)
-> rehaga el cofre. Ver la limitación declarada en el [capítulo 07](../07-Red-Y-Autenticacion.md). Los pasos de abajo
-> quedan para cuando vuelva.
+Con `FC_DESBLOQUEO=Sistema`, sin cuenta o con `FC_INGRESO=Api`. Antes de instalar, el PIN:
+`adb shell locksettings set-pin 1111`.
 
-1. Ingresar con el formulario. La app pregunta «¿Usar la seguridad del teléfono para entrar?» → «Sí, usarla» →
-   diálogo del sistema (huella o PIN).
-2. Cerrar la app (`adb shell am force-stop com.uicascaron.demo`) y abrirla: aparece la pantalla «Desbloquear»
-   con el diálogo del sistema.
-   - Con huella: `adb emu finger touch 1`. Ese comando va a la consola del emulador; si el servidor adb es remoto,
-     se corre en la máquina del emulador.
-   - Con PIN: «Use PIN» y `adb shell input text 1234` + Enter.
-   - **Limitación declarada.** Si la API ya rotó la renovación (el acceso dura 5 min y cada renovación la rota), la que quedó
-     sellada en el cofre es vieja: después del desbloqueo la sesión pasa a «Revocada» y hay que volver a ingresar. Lo
-     pendiente no se pierde. Se resuelve con la pieza A de la ADR-0002.
-3. «Cerrar sesión» pide confirmación y avisa que lo pendiente se conserva. Después, la app vuelve a pedir cuenta.
-4. Con el desbloqueo activado, quitar el bloqueo (`adb shell locksettings clear --old 1234`) y reabrir: la sesión
-   queda «Revocada» («La seguridad del teléfono cambió…») y hay que ingresar con cuenta.
+```bash
+FC_DESBLOQUEO=Sistema FC_RID=android-x64 FC_URL_CANAL=https://<receptor>:8099 scripts/guion.sh apk
+FC_DESBLOQUEO=Sistema FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<receptor>:8099 scripts/guion.sh apk
+```
+
+1. **Primer arranque.**
+   - Sin cuenta: la app arranca bloqueada y el cascarón tapa el contenido. «Desbloquear» abre el diálogo del sistema
+     y ese primer desbloqueo configura el cofre.
+   - Con `Api`: el formulario; al ingresar, el diálogo del sistema configura el cofre.
+   - En los dos casos la sesión informa `activado` desde el arranque.
+2. **Arranque en frío.** `adb shell am force-stop com.uicascaron.demo` y abrir: queda «Bloqueada», también sin cuenta.
+   Lo mismo después de 5 min en segundo plano.
+   - Con PIN: «Use PIN» y `adb shell input text 1111` + Enter.
+   - Con huella (enrolada en Ajustes): `adb emu finger touch 1`. Ese comando va a la consola del emulador; si el
+     servidor adb es remoto, se corre en la máquina del emulador.
+   - Con `Api`, esperar más de 5 min antes de cerrar la app: la API ya rotó la renovación y, al desbloquear, la sesión
+     sigue activa. El cofre vuelve a cifrar cada rotación sin diálogo.
+   - Mientras está bloqueada, el contenido recibe -32005 en todo lo que no sea `auth.*`, `bridge.handshake`,
+     `bridge.ready`, `device.info` o `network.status`. Sin cuenta, lo pendiente sigue saliendo.
+3. «Cerrar sesión» (con `Api`) pide confirmación y avisa que lo pendiente se conserva. Después, la app vuelve a pedir
+   cuenta.
+4. **Clave invalidada.** Quitar el bloqueo (`adb shell locksettings clear --old 1111`) y abrir: la app no abre y dice
+   por qué. Poner el PIN otra vez (`adb shell locksettings set-pin 1111`) y abrir:
+   - sin cuenta, el diálogo del sistema vuelve a configurar el cofre y lo pendiente no se toca;
+   - con `Api`, el cofre se borra y hay que ingresar con cuenta. Lo pendiente no se pierde.
 5. La renovación del receptor vence a las 8 h: la app abre «Vencida», con la banda de reingreso. Se sigue trabajando
    local.
 

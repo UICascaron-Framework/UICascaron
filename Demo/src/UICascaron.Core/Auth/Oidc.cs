@@ -247,10 +247,10 @@ public static class ParametrosDeSesion
     public const string MotivoSinIngresoConClave = "Este cascarón no ingresa con usuario y clave.";
 
     /// <summary>
-    /// ADR-0002, pieza A (pendiente) — Con -p:FcIngreso=Api el desbloqueo con cuenta no se ofrece: lo sellado en el cofre
-    /// quedaría viejo en la primera rotación de la renovación. Vuelve cuando la pieza A rehaga el cofre.
+    /// ADR-0002, pieza A — auth.enableUnlock y auth.lock con -p:FcDesbloqueo=Ninguno: el puente contesta
+    /// CapacidadNoDisponible (-32002) con este texto, en todos los modos.
     /// </summary>
-    public const string MotivoDesbloqueoConApi = "Con este ingreso, el desbloqueo con la seguridad del teléfono todavía no está disponible.";
+    public const string MotivoSinDesbloqueo = "Esta app no usa la seguridad del teléfono para abrirse.";
 
     /// <summary>prompt=login: el emisor re-autentica aunque tenga una sesión SSO viva (corrector E03, P0).</summary>
     public const string PromptDelIngreso = "login";

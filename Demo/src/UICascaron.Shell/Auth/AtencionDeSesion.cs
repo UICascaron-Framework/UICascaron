@@ -37,7 +37,16 @@ public sealed class AtencionDeSesion(ISesionDelUsuario sesion)
             case "auth.enableUnlock":
                 return new { sesion = await sesion.ActivarDesbloqueoAsync(ct) };
             case "auth.unlock":
-                return new { sesion = await sesion.DesbloquearAsync(ct) };
+                try
+                {
+                    return new { sesion = await sesion.DesbloquearAsync(ct) };
+                }
+                catch (TelefonoSinDesbloqueoException ex)
+                {
+                    // Se quitó el bloqueo de pantalla: AutenticacionFallida con el motivo (la pantalla terminal la pone
+                    // DesbloqueoPage, que con -p:FcDesbloqueo=Sistema está encima del contenido).
+                    throw ExcepcionDeAutenticacion.Fallida(ex.Message, ex);
+                }
             case "auth.signOut":
             {
                 var (nueva, pendientesConservados) = await sesion.CerrarAsync(ct);

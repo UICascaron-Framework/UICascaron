@@ -324,12 +324,12 @@ en staging, el segundo muestra la cabecera azul) y una 1.2.0 «sin Listo» que v
 El diseño prevé tres disparadores: arranque en frío, ingreso exitoso y reanudación [00-Marco.md:141-142]. En el código
 hay dos implementados:
 
-- **Arranque en frío**, después de decidir qué pantalla mostrar [Demo/src/UICascaron.Shell/Pages/ArranquePage.xaml.cs:103,112].
+- **Arranque en frío**, después de decidir qué pantalla mostrar [Demo/src/UICascaron.Shell/Pages/ArranquePage.xaml.cs:109,119].
 - **Reanudación**, al volver desde segundo plano; el actualizador la omite si no pasaron 15 minutos desde la última
-  consulta exitosa [Demo/src/UICascaron.Shell/App.cs:31-32] [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:21-22].
+  consulta exitosa [Demo/src/UICascaron.Shell/App.cs:39-40] [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:21-22].
 
 ```csharp
-// Demo/src/UICascaron.Shell/App.cs:26-34 (comentarios de línea omitidos)
+// Demo/src/UICascaron.Shell/App.cs:26-49 (comentarios de línea omitidos)
 ventana.Resumed += (_, _) =>
 {
     Bitacora.Log("app: reanudada");
@@ -368,7 +368,7 @@ private static readonly TimeSpan BackoffInicial = TimeSpan.FromSeconds(5);
 private static readonly TimeSpan BackoffMaximo = TimeSpan.FromMinutes(10);
 ```
 
-Al reanudar la app, el contenedor nativo lo despierta [Demo/src/UICascaron.Shell/App.cs:32]. Estos son parámetros de la
+Al reanudar la app, el contenedor nativo lo despierta [Demo/src/UICascaron.Shell/App.cs:40]. Estos son parámetros de la
 demo, no norma; el capítulo 5 cuenta la idempotencia, el dueño de cada fila, «Enviar ahora» y la carta muerta.
 
 ```mermaid
@@ -696,7 +696,7 @@ Figura 3.2. Consulta, staging y activación. Los disparadores de la consulta son
 
 #### 3.5 Rollback por evidencia
 
-Una versión recién activada puede estar rota: un error de JavaScript, un recurso faltante, una excepción al iniciar Blazor. El contenedor nativo no puede inspeccionar el contenido por dentro, así que exige una prueba positiva: el contenido llama `bridge.ready` con su versión cuando terminó el primer render con el puente sano [Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs:26-29] [Demo/src/UICascaron.Content/Bridge/BridgeSession.cs:112-124].
+Una versión recién activada puede estar rota: un error de JavaScript, un recurso faltante, una excepción al iniciar Blazor. El contenedor nativo no puede inspeccionar el contenido por dentro, así que exige una prueba positiva: el contenido llama `bridge.ready` con su versión cuando terminó el primer render con el puente sano [Demo/src/UICascaron.Core/Contracts/Puente/TablaDeMetodos.cs:27-30] [Demo/src/UICascaron.Content/Bridge/BridgeSession.cs:123-135].
 
 ##### 3.5.1 Qué cuenta como falla
 
@@ -760,7 +760,7 @@ Se activa en dos casos [Actualizador.cs:197-198]:
 
 La semilla **no** es destino de rollback: si no queda versión sana, no se vuelve a ella (§3.4). Leerla y verificarla cuesta segundos, así que se carga sólo en el primer arranque o cuando cambió la huella de la instalación del contenedor nativo [Actualizador.cs:187-192].
 
-Un clon nuevo del repositorio no tiene claves de firma: `scripts/guion.sh claves` las genera y la semilla se firma con ellas al compilar [Demo/scripts/guion.sh:624].
+Un clon nuevo del repositorio no tiene claves de firma: `scripts/guion.sh claves` las genera y la semilla se firma con ellas al compilar [Demo/scripts/guion.sh:632].
 
 **Variante ensayada, no fusionada.** El ensayo E04 probó un **arranque superpuesto**: el WebView sirve la versión por adelantado y el contenedor nativo retiene el saludo hasta que el actualizador decide; una subvariante sirve la semilla directo desde el APK [E04] [folio 053]. Vive en ramas descartables sin fusionar y **no** es el comportamiento de `main`. Adoptarla es una decisión abierta.
 
@@ -810,7 +810,7 @@ scripts/guion.sh publicar sin-listo
 scripts/guion.sh firmar           # abrir en frío cuatro veces (Tabla 3.2)
 ```
 
-La variante `sin-listo` publica una versión que se dibuja pero no avisa `Listo` [Demo/scripts/guion.sh:123] [BridgeSession.cs:122-124]. Para retirar una versión publicada, `scripts/guion.sh retirar` [Demo/scripts/guion.sh:632].
+La variante `sin-listo` publica una versión que se dibuja pero no avisa `Listo` [Demo/scripts/guion.sh:131] [BridgeSession.cs:133-135]. Para retirar una versión publicada, `scripts/guion.sh retirar` [Demo/scripts/guion.sh:640].
 
 #### 3.10 Lista de verificación de publicación
 
@@ -955,12 +955,12 @@ En **ejecución** sólo cruza texto: `Call(string)`. No hay interfaces C# que el
 No toda fila de la tabla es igual:
 
 - Un **servicio del contenedor nativo** es una operación que el contenedor nativo siempre ofrece, sin permiso del sistema: `documents.*`, `outbox.*`, `bridge.*`. No lleva capacidad.
-- Una **capacidad** (*capability*) es una función del dispositivo con id estable y versión propia, declarada en el catálogo con sus permisos de Android, claves de `Info.plist` y `<queries>` [Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:28-55].
+- Una **capacidad** (*capability*) es una función del dispositivo con id estable y versión propia, declarada en el catálogo con sus permisos de Android, claves de `Info.plist` y `<queries>` [Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:28-59].
 
 El catálogo de la demo tiene tres entradas, y ninguna exige un permiso de tiempo de ejecución:
 
 ```csharp
-// Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:37-54
+// Demo/src/UICascaron.Core/Contracts/Puente/CatalogoDeCapacidades.cs:37-58
 new("device.info", VersionSemantica.Parse("1.0.0"), [], []),
 new("network.status", VersionSemantica.Parse("1.1.0"), ["android.permission.ACCESS_NETWORK_STATE"], []),
 new("auth.session", VersionSemantica.Parse("1.1.0"), ["android.permission.USE_BIOMETRIC"], ["NSFaceIDUsageDescription"],
@@ -996,7 +996,7 @@ Un **rango de versión** tiene siempre la forma `>=A.B.C <(A+1).0.0`. El techo n
 
 ##### 4.5.2 Detección por versión de entrada
 
-El contenido usa `auth.lock`, que llegó con el puente 1.2, pero declara `>=1.1.0`. No es un error: el contenido detecta la función por la versión de la entrada `auth.session` del catálogo. Con `auth.session` 1.0.0 el botón «Bloquear» no se muestra [Demo/src/UICascaron.Content.Kit/Auth/SesionDelContenido.cs:55-59]. El piso bajo amplía los contenedores nativos donde el contenido corre; la detección hace que degrade bien.
+El contenido usa `auth.lock`, que llegó con el puente 1.2, pero declara `>=1.1.0`. No es un error: el contenido detecta la función por la versión de la entrada `auth.session` del catálogo. Con `auth.session` 1.0.0 el botón «Bloquear» no se muestra [Demo/src/UICascaron.Content.Kit/Auth/SesionDelContenido.cs:60-64]. El piso bajo amplía los contenedores nativos donde el contenido corre; la detección hace que degrade bien.
 
 #### 4.6 Compatibilidad en tres capas
 
@@ -1022,14 +1022,14 @@ flowchart TB
 Figura 4.2. Las tres capas de compatibilidad. Seguí cada flecha «no»: cada capa atrapa un desfase distinto.
 
 1. **Predicado, antes de activar.** Un paquete se activa sólo si el puente está en `compatibleConPuente`, cada `requires` está en el catálogo y en rango, y el WebView alcanza el mínimo (nunca menos de 94). Evalúa las tres dimensiones aunque la primera falle, para que el diagnóstico diga todo lo que falta. `optional` no entra [Demo/src/UICascaron.Core/Update/PredicadoDeCompatibilidad.cs:6-70].
-2. **Despachador, en cada llamada.** Valida el sobre en orden: forma JSON-RPC, mayor de `v`, método en la tabla, capacidad en el catálogo e implementada, parámetros obligatorios y política de acciones [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:21-28] [DespachadorDelPuente.cs:98-114].
+2. **Despachador, en cada llamada.** Valida el sobre en orden: forma JSON-RPC, mayor de `v`, método en la tabla, capacidad en el catálogo e implementada, parámetros obligatorios y política de acciones [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:21-30] [DespachadorDelPuente.cs:105-121].
 3. **Contenido, después del handshake.** Vuelve a comprobar `compatibleConPuente`, porque es barato y porque el contenido pudo abrirse por otro camino (la semilla, una prueba) [BridgeSession.cs:78-84].
 
 #### 4.7 Evolución del contrato
 
 ##### 4.7.1 Menor o mayor
 
-Tabla 4.2. Clasificación de un cambio [TablaDeMetodos.cs:8-10] [02-Cascaron-Puente-Y-Capacidades.md:168].
+Tabla 4.2. Clasificación de un cambio [TablaDeMetodos.cs:9-11] [02-Cascaron-Puente-Y-Capacidades.md:168].
 
 | Cambio | Clase | Consecuencia |
 |---|---|---|
@@ -1070,7 +1070,7 @@ En el ensayo E02 se cambió la forma de un método sin subir la versión y la co
 
 Dos límites conviene decirlos:
 
-1. **El puente simulado puede desfasarse.** Para probar el contenido en un navegador, `puente-simulado.js` escribe a mano las versiones del catálogo y la del puente [Demo/src/UICascaron.Content/Testing/puente-simulado.js:42] [puente-simulado.js:57]. Ninguna prueba las ata a `CatalogoDeCapacidades.cs`.
+1. **El puente simulado puede desfasarse.** Para probar el contenido en un navegador, `puente-simulado.js` escribe a mano las versiones del catálogo y la del puente [Demo/src/UICascaron.Content/Testing/puente-simulado.js:53] [puente-simulado.js:68]. Ninguna prueba las ata a `CatalogoDeCapacidades.cs`.
 2. **`requires` no se ejercitó en el dispositivo.** La demo declara `requires: []`; un `requires` faltante se prueba sólo en el predicado y en el navegador, no en un teléfono.
 
 #### 4.9 Plantilla de método nuevo
@@ -1263,7 +1263,7 @@ Figura 5.2. Estados de una fila del outbox. Lo que hay que notar es que de `Rech
 
 #### 5.5 Encuestas y versiones de definición en vuelo
 
-Las encuestas viajan como **datos**, no como código [02-Cascaron-Puente-Y-Capacidades.md:37]. Cada respuesta registra con qué definición se tomó (`EncuestaId` y `VersionDefinicion`) [Tablas.cs:31-35]. Antes de encolar, el despachador comprueba que esa versión de la definición esté en el teléfono [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:214-215].
+Las encuestas viajan como **datos**, no como código [02-Cascaron-Puente-Y-Capacidades.md:37]. Cada respuesta registra con qué definición se tomó (`EncuestaId` y `VersionDefinicion`) [Tablas.cs:31-35]. Antes de encolar, el despachador comprueba que esa versión de la definición esté en el teléfono [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:224-225].
 
 El problema que esto resuelve es el de la **versión de definición en vuelo**: una persona completa una encuesta con la versión 3, sin red, y mientras tanto el servidor publica la versión 4. La respuesta guardada sigue siendo de la 3 y debe interpretarse como tal. Por eso la tabla `Definiciones` conserva las versiones que tienen respuestas sin enviar [Tablas.cs:83], y la carta muerta de Diagnóstico muestra la versión con que se tomó cada fila [Demo/src/UICascaron.Shell/Pages/DiagnosticoPage.xaml.cs:131].
 
@@ -1364,7 +1364,7 @@ public static IReadOnlyList<AccionDeclarada> Acciones { get; } =
 La política se aplica en dos lugares, y ninguno reemplaza al otro:
 
 1. **En el contenido**, que consulta la evaluación (`actions.policy`, `actions.check`, evento `actions.changed`) y deshabilita el botón con su motivo [PoliticaDeAcciones.cs:58-69].
-2. **En el despachador del puente**, que evalúa cada método que es una acción del negocio y, si no está permitida, responde con `AccionBloqueada` (-32005) [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:27][Demo/src/UICascaron.Core/Contracts/Puente/Sobre.cs:64].
+2. **En el despachador del puente**, que evalúa cada método que es una acción del negocio y, si no está permitida, responde con `AccionBloqueada` (-32005) [Demo/src/UICascaron.Shell/Bridge/DespachadorDelPuente.cs:29][Demo/src/UICascaron.Core/Contracts/Puente/Sobre.cs:64].
 
 El contenido puede tener un error y el despachador no. Esa es la frontera de confianza del capítulo 4.
 
@@ -1372,7 +1372,7 @@ El contenido puede tener un error y el despachador no. Esa es la frontera de con
 
 #### 6.3 Sesión e identidad
 
-La identidad la da un **emisor OIDC** (*OpenID Provider*), no el teléfono. La sesión pasa por seis estados: `SinCuenta`, `Ingresando`, `Activa`, `Bloqueada`, `Vencida` y `Revocada` [Demo/src/UICascaron.Core/Auth/Sesion.cs:24-38]. `Bloqueada` significa que hay identidad pero el refresh token está sellado en el Keystore y falta el desbloqueo local (§6.4).
+La identidad la da un **emisor OIDC** (*OpenID Provider*), no el teléfono. La sesión pasa por seis estados: `SinCuenta`, `Ingresando`, `Activa`, `Bloqueada`, `Vencida` y `Revocada` [Demo/src/UICascaron.Core/Auth/Sesion.cs:24-42]. `Bloqueada` significa que hay identidad pero el refresh token está sellado en el Keystore y falta el desbloqueo local (§6.4).
 
 El ingreso se elige al compilar con la propiedad `FcIngreso`: `Ninguno` (por defecto), `Api` u `Oidc` [07-Red-Y-Autenticacion.md §2.4.3]. `FcModoDeIngreso` ya no existe: el modo sale de `FcIngreso`.
 
@@ -1426,7 +1426,7 @@ var especificacion = new KeyGenParameterSpec.Builder(Alias, KeyStorePurpose.Encr
     .Build();
 ```
 
-La clave sólo se puede usar dentro de un `CryptoObject` de `BiometricPrompt`, el diálogo de la plataforma, sin paquete AndroidX [CofreDeSesion.cs:150-163][R35]. El desbloqueo se ofrece sólo con API 30 o superior y con bloqueo de pantalla configurado [CofreDeSesion.cs:24-26][Oidc.cs:225]. Si el Keystore invalida la clave (por ejemplo, porque se quitó el bloqueo de pantalla), la clave se borra y hay que volver a ingresar con la cuenta [CofreDeSesion.cs:15-16,27].
+La clave sólo se puede usar dentro de un `CryptoObject` de `BiometricPrompt`, el diálogo de la plataforma, sin paquete AndroidX [CofreDeSesion.cs:150-163][R35]. Con `-p:FcDesbloqueo=Sistema` el desbloqueo es obligatorio y pide API 30 o superior con bloqueo de pantalla configurado; si no, la app no abre y muestra el motivo [CofreDeSesion.cs:27-28][Oidc.cs:225]. Si el Keystore invalida la clave (por ejemplo, porque se quitó el bloqueo de pantalla), con cuenta la clave se borra y hay que volver a ingresar; sin cuenta, el cofre se vuelve a configurar sin tocar lo pendiente [CofreDeSesion.cs:89].
 
 ```mermaid
 flowchart LR
@@ -2152,7 +2152,7 @@ La regla que enseña es la del capítulo 7: **si pasa en local, pasa en el PR**,
 
 #### 10.4 El recorrido guiado con `scripts/guion.sh`
 
-`scripts/guion.sh` es el **guion único** de la demo: un subcomando por acción, sin pasos escondidos [Demo/scripts/guion.sh:624-645]. Sin argumentos, lista los subcomandos.
+`scripts/guion.sh` es el **guion único** de la demo: un subcomando por acción, sin pasos escondidos [Demo/scripts/guion.sh:632-653]. Sin argumentos, lista los subcomandos.
 
 ##### 10.4.1 Preparación
 
@@ -2176,7 +2176,7 @@ FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 scripts/guion.sh apk
 
 ##### 10.4.2 Los siete pasos
 
-`guion.sh demo` encadena todo; sólo el paso 2 es manual [Demo/scripts/guion.sh:422-459].
+`guion.sh demo` encadena todo; sólo el paso 2 es manual [Demo/scripts/guion.sh:430-467].
 
 Tabla 10.3. Recorrido v1 → v2 y qué tiene que pasar [Demo/README.md, tabla del recorrido].
 
@@ -2218,11 +2218,11 @@ public const int CargasSinListoParaFallar = 2;
 
 Es un parámetro de la demo, no un valor de producto (véase §3.5).
 
-**Cuidado con las esperas.** El guion espera un tiempo fijo por arranque (`FC_ESPERA`, 50 s por defecto). Una espera menor que lo que tarda `Listo` corta la app con la carga empezada, y dos cortes así seguidos dejan como fallida una versión sana [Demo/scripts/guion.sh:441-444]. Es el mismo fenómeno que motivó el parámetro.
+**Cuidado con las esperas.** El guion espera un tiempo fijo por arranque (`FC_ESPERA`, 50 s por defecto). Una espera menor que lo que tarda `Listo` corta la app con la carga empezada, y dos cortes así seguidos dejan como fallida una versión sana [Demo/scripts/guion.sh:449-452]. Es el mismo fenómeno que motivó el parámetro.
 
 ##### 10.4.3 Pruebas sin dispositivo
 
-- `scripts/guion.sh humo` prueba las herramientas y el receptor con claves propias en `salida/humo/`, sin tocar `claves/` ni `semilla/` [Demo/scripts/guion.sh:477-479].
+- `scripts/guion.sh humo` prueba las herramientas y el receptor con claves propias en `salida/humo/`, sin tocar `claves/` ni `semilla/` [Demo/scripts/guion.sh:485-487].
 - `src/UICascaron.Content/Testing/probar-en-navegador.sh` prueba el contenido en Chromium headless con el puente simulado [Demo/README.md].
 
 El dispositivo usado en las mediciones es un **emulador de ensayo** con Android 13 y WebView 155, y un **teléfono de medida** con Android 13 (API 33) [Demo/README.md:19-21] [folio 049]. El contenido Blazor exige Android System WebView 94 o mayor [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:10].
@@ -2437,7 +2437,7 @@ Tabla 12.2. Mecanismos de la demo y su equivalente de la industria. Equivalentes
 | Semilla embebida | `Demo/semilla/` | *Embedded update* de Expo |
 | Retirada en el índice | `IndiceDelCanal.cs` (`retiradas`) | Republicación o rollback de EAS |
 | Contenido sin AOT, interpretado en el WebView | `UICascaron.Content.csproj:18` | Condición de Google Play para código en un WebView [R3] |
-| Índice por mayor (`/canal/puente-N/`) | [Demo/scripts/guion.sh:166] | Separación por *runtime version* |
+| Índice por mayor (`/canal/puente-N/`) | [Demo/scripts/guion.sh:174] | Separación por *runtime version* |
 
 [Demo/src/UICascaron.Core/Contracts/ParametrosDeProducto.cs:15-16]
 
@@ -2816,7 +2816,7 @@ Tabla G.1. Borrador frente a demo.
 | Salud | `GET /health` | `GET /salud` (el nombre lo decide cada servidor) | [Framework-APP.md:214]; `DISENO-RED-Y-AUTENTICACION.md` |
 | Tablas | `Outbox, RegistroRed, Sesion, ContenidoVersion, Config` | `Outbox, Documentos, Definiciones, VersionesDeContenido, Configuracion` | [Framework-APP.md:292]; [ContextoDelCascaron.cs:8-12] |
 | Biometría | `SecureStorage` y un plugin comunitario a evaluar | `BiometricPrompt` y `AndroidKeyStore` directos, sin paquete | [CofreDeSesion.cs:20-25] |
-| D-03 | Decisión abierta | Cerrada (T1, API ≥ 30) | [Sesion.cs:178]; [Oidc.cs:224] |
+| D-03 | Decisión abierta | Cerrada (T1, API ≥ 30) | [Sesion.cs:213]; [Oidc.cs:224] |
 | Tipo de app | «MAUI + Blazor Hybrid» | Blazor WebAssembly servido por `HybridWebView` | [Framework-APP.md:1,27]; [01-Actualizacion-Sin-Tienda.md:63] |
 
 ### Anexo H. Historia de tramos y corrida fechada

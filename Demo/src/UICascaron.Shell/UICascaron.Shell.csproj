@@ -98,9 +98,14 @@
          -p:FcApiUrl=https://...                        con Api: raíz de la API del producto (por defecto, FcReceptorUrl)
          -p:FcOidcAutoridad=https://...                 con Oidc: el emisor (obligatorio)
          -p:FcOidcClienteId=fc-demo-app                 con Oidc: el cliente público registrado en el emisor
+         -p:FcDesbloqueo=Ninguno                        desbloqueo con la seguridad del teléfono (ADR-0002, pieza A):
+                                                        Ninguno (por defecto) o Sistema (obligatorio, con cuenta o sin
+                                                        ella; la base queda fuera de la copia de seguridad)
          -p:FcPantallasDeSesion=Contenido               quién muestra el ingreso y el desbloqueo: Contenido (la puerta de
                                                         sesión del contenido, por defecto) o Cascaron (pantallas XAML)
-       FcIngreso, FcApiUrl y la migración de FcModoDeIngreso y FcOidcAutoridad están en IngresoDelCascaron.targets.
+       FcIngreso, FcApiUrl, FcDesbloqueo y la migración de FcModoDeIngreso y FcOidcAutoridad están en
+       IngresoDelCascaron.targets. Con FcDesbloqueo=Sistema, el desbloqueo del cascarón tapa el contenido aunque
+       FcPantallasDeSesion sea Contenido.
        Los valores quedan grabados en el ensamblado y los lee ConfiguracionDelCascaron. -->
   <PropertyGroup>
     <FcCanal Condition="'$(FcCanal)' == ''">dev</FcCanal>
@@ -111,8 +116,21 @@
     <FcPantallasDeSesion Condition="'$(FcPantallasDeSesion)' == ''">Contenido</FcPantallasDeSesion>
   </PropertyGroup>
 
-  <!-- ADR-0002 — FcIngreso y FcApiUrl (después de FcReceptorUrl, que es el valor por defecto de FcApiUrl). -->
+  <!-- ADR-0002 — FcIngreso, FcApiUrl y FcDesbloqueo (después de FcReceptorUrl, el valor por defecto de FcApiUrl). -->
   <Import Project="IngresoDelCascaron.targets" />
+
+  <!-- ADR-0002 §5 — La copia de seguridad según FcDesbloqueo (los valores salen de IngresoDelCascaron.targets). -->
+  <PropertyGroup>
+    <AndroidManifestPlaceholders Condition="'$(AndroidManifestPlaceholders)' != ''">$(AndroidManifestPlaceholders);</AndroidManifestPlaceholders>
+    <AndroidManifestPlaceholders>$(AndroidManifestPlaceholders)fcPermiteCopia=$(_FcPermiteCopia);fcReglasDeExtraccion=$(_FcReglasDeExtraccion)</AndroidManifestPlaceholders>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Platforms/Android/Copia/**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'android' And '$(FcDesbloqueo)' == 'Sistema'">
+    <AndroidResource Include="Platforms/Android/Copia/extraccion_sin_base.xml"
+                     Link="Platforms/Android/Resources/xml/extraccion_sin_base.xml" />
+  </ItemGroup>
 
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
@@ -138,6 +156,10 @@
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>FcIngreso</_Parameter1>
       <_Parameter2>$(FcIngreso)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FcDesbloqueo</_Parameter1>
+      <_Parameter2>$(FcDesbloqueo)</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>FcApiUrl</_Parameter1>
