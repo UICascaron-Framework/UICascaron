@@ -3,15 +3,15 @@
   "canal": "dev",
   "puenteMayor": 2,
   "keyId": "demo-2026",
-  "emitido": "2026-12-18T14:46:57+00:00",
-  "expires": "2027-01-17T14:46:57+00:00",
+  "emitido": "2026-12-18T23:14:21+00:00",
+  "expires": "2027-01-17T23:14:21+00:00",
   "entradas": {
     "contenido": [
       {
-        "version": "1.0.0+0dfdc67",
+        "version": "1.0.0+b438c64",
         "ruta": "paquetes/contenido-1.0.0.zip",
-        "size": 3879925,
-        "sha256": "5857d36e7cacc5b5625c69492ee346ddda311479efb7a3a39bc2300c17d58024",
+        "size": 3910297,
+        "sha256": "bf8626ff686123468761c739b750216a46403909cc17cceb6cca56aa5e9445d1",
         "mandatory": false
       }
     ],
