@@ -502,6 +502,11 @@ Con `-p:FcPantallasDeSesion=Cascaron` el formulario es la pantalla XAML del casc
 
 #### Cómo se prueba el desbloqueo
 
+> **Hoy no aplica con `FC_INGRESO=Api`:** con el ingreso Api el desbloqueo con la seguridad del teléfono todavía no se
+> ofrece (la app dice por qué), hasta que la pieza A de la [ADR-0002](../Decisiones/ADR-0002-Autenticacion-Por-Piezas.md)
+> rehaga el cofre. Ver la limitación declarada en el [capítulo 07](../07-Red-Y-Autenticacion.md). Los pasos de abajo
+> quedan para cuando vuelva.
+
 1. Ingresar con el formulario. La app pregunta «¿Usar la seguridad del teléfono para entrar?» → «Sí, usarla» →
    diálogo del sistema (huella o PIN).
 2. Cerrar la app (`adb shell am force-stop com.uicascaron.demo`) y abrirla: aparece la pantalla «Desbloquear»

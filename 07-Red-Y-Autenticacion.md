@@ -191,9 +191,12 @@ activa un contenido que declare `auth.session >=2.0.0` en `requires` ([FC-TEM-02
 Detalle en [DISENO §3.7](Demo/DISENO-RED-Y-AUTENTICACION.md#37-contenido-la-puerta-de-la-sesión-p4-038) y
 [DISENO §6](Demo/DISENO-RED-Y-AUTENTICACION.md#6-contrato-del-puente-110-120-desde-el-login-tradicional).
 
-**Limitación declarada.** Con `Api` y el desbloqueo con cuenta, el cofre guarda la renovación sellada. Cuando la API la
-rota, la del cofre queda vieja. Después de un arranque en frío y el desbloqueo, la renovación vieja vuelve 401 y la
-sesión pasa a Revocada: hay que volver a ingresar. Lo pendiente no se pierde. Se resuelve con la pieza A.
+**Limitación declarada.** Con `Api`, el desbloqueo con la seguridad del teléfono **todavía no se ofrece**: la sesión
+informa `DesbloqueoLocal.NoDisponible` con el motivo, y `auth.enableUnlock` responde -32002. El cofre de hoy sella la
+renovación, y una API que la rota la dejaría vieja: después de un arranque en frío y el desbloqueo, la renovación vieja
+volvería 401 y la sesión pasaría a Revocada. Sellar de nuevo en cada rotación pediría la huella o el PIN cada vez. Se
+resuelve con la pieza A, que rehace el cofre. Mientras tanto, una app con `Api` que necesite entrar sin red después de un
+arranque en frío no lo puede hacer (ADR-0002 §4).
 
 ### 2.4.4 `Oidc`: la teoría
 

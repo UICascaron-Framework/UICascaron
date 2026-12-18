@@ -97,7 +97,8 @@ nativo. Cada una se puede usar sin las otras.
 **Nota de implementación.** El puente subió de mayor, a 2.0.0, y no sólo `auth.session`: la regla P7 del clasificador
 de cambios dice que si una entrada del catálogo cambia de mayor, cambia de mayor el puente. Si no, el contenido publicado
 que pide `auth.session <2.0.0` dejaría de encontrarla y se abriría sin puerta. La limitación del cofre con la rotación
-(con `Api` y el desbloqueo con cuenta, la renovación sellada queda vieja cuando la API la rota) pasa a la pieza A.
+(con `Api` y el desbloqueo con cuenta, la renovación sellada quedaría vieja cuando la API la rota) pasa a la pieza A: hasta
+entonces, con `Api` el desbloqueo con cuenta no se ofrece.
 
 No cambia la política de acciones por estado de red. Sí cambia lo que depende de la sesión: la entrada abierta de
 `Dispositivo` pasa a depender de la puerta.
