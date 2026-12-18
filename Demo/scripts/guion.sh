@@ -29,6 +29,8 @@
 #   respuestas              lo que recibió el receptor (GET /respuestas)
 #   tunel                   túnel efímero de cloudflared hacia el receptor (opcional; ver la nota P11 abajo)
 #   parar                   baja el receptor y el túnel
+#   cuenta-nueva <usuario> [nombre]   ADR-0002: crea una cuenta de demo del ingreso Api en $FC_CUENTAS (o le da una
+#                           clave nueva). La clave se genera y se muestra UNA vez; en el archivo queda sólo su hash
 #   apk                     compila el APK del cascarón ($FC_RID, por defecto android-arm64) apuntando a $FC_URL_CANAL
 #                           (o al túnel). Para un emulador x86_64: FC_RID=android-x64
 #   dispositivo [-H h -P p -s serie]   modelo, Android y versión del WebView del proveedor activo (P3, C-3)
@@ -59,8 +61,12 @@
 #                   aplica dominios de búsqueda; conviene poner los dos, el corto y el completo
 #   FC_PUBLICAR_EN  IP en la que «servir» publica el puerto (por ejemplo, la del tailnet); vacía = todas (R-0004)
 #   FC_DEFINICION   carpeta de definiciones/ que publican «definicion» y «humo» (por defecto poc-formulario)
-#   FC_OIDC_EMISOR  folio 038: emisor OIDC (p. ej. https://203.0.113.10:8443/realms/fc-demo, infra/keycloak/).
-#                   «servir» exige su token en POST /respuestas y «apk» compila el modo Oidc; vacío = como A3
+#   FC_INGRESO      ingreso con cuenta (ADR-0002, pieza B): Ninguno (por defecto, sesión por dispositivo como A3),
+#                   Api u Oidc. Con Api, «apk» compila -p:FcIngreso=Api contra el receptor (o FC_API_URL) y «servir»
+#                   lo levanta con --ingreso-api $FC_CUENTAS (crear antes una cuenta con «cuenta-nueva»). Oidc pide
+#                   FC_OIDC_AUTORIDAD y queda sin verificar en la demo (no trae emisor de ensayo)
+#   FC_CUENTAS      archivo de cuentas del ingreso Api (por defecto salida/cuentas.json; NO se versiona)
+#   FC_API_URL      con FC_INGRESO=Api: raíz de la API del producto, si no es el receptor (-p:FcApiUrl)
 #
 # P11 — «Un solo camino de red, medido antes de escribirlo; el túnel público queda excluido». El camino medido
 # (E02, 2026-10-26): el dispositivo llega al receptor por la IP de Tailscale de la máquina que lo corre, en HTTPS con
@@ -99,6 +105,15 @@ TOOLS_DLL=tools/UICascaron.Tools/bin/Release/net10.0/UICascaron.Tools.dll
 RECEPTOR_DLL=tools/UICascaron.Receptor/bin/Release/net10.0/UICascaron.Receptor.dll
 IMAGEN_TUNEL=cloudflare/cloudflared:2024.8.2
 TLS=claves/tls                                       # CA y certificado HTTPS de demostración (no se versionan)
+CUENTAS="${FC_CUENTAS:-salida/cuentas.json}"         # ADR-0002: cuentas del ingreso Api del receptor (sólo hashes)
+# ADR-0002 — FC_INGRESO elige la pieza B. FC_OIDC_EMISOR (con el emisor de ensayo, que salió de la demo) ya no existe.
+[ -z "${FC_OIDC_EMISOR:-}" ] || { echo "guion: FC_OIDC_EMISOR ya no existe (ADR-0002): usá FC_INGRESO=Api (receptor con cuentas) o FC_INGRESO=Oidc con FC_OIDC_AUTORIDAD" >&2; exit 2; }
+case "${FC_INGRESO:-Ninguno}" in
+  [Nn]inguno) INGRESO=Ninguno ;;
+  [Aa]pi|API) INGRESO=Api ;;
+  [Oo]idc|OIDC) INGRESO=Oidc ;;
+  *) echo "guion: FC_INGRESO «$FC_INGRESO» no es Ninguno, Api ni Oidc" >&2; exit 2 ;;
+esac
 LOCK="${FC_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/uicascaron-adb.lock}"
 
 paso() { printf '\n== %s\n' "$*"; }
@@ -234,17 +249,39 @@ cmd_tls() {
   echo "  Recompilá el APK («apk») para que lleve esta CA."
 }
 
-cmd_servir() {
-  [ -z "${FC_CONTENEDOR:-}" ] || falla "«servir» (y «humo» y «demo») levanta el receptor en un contenedor: corré sin FC_CONTENEDOR"
-  local receptor=(dotnet "$RECEPTOR_DLL")
+# El receptor didáctico: en el repo del framework, el compilado de tools/; en una app, la herramienta local del paquete.
+preparar_receptor() {
+  RECEPTOR_CMD=(dotnet "$RECEPTOR_DLL")
   if [ -d tools/UICascaron.Receptor ]; then
     [ -f "$RECEPTOR_DLL" ] && [ "${FC_SIN_BUILD:-}" = 1 ] || "${C[@]}" dotnet build tools/UICascaron.Receptor -c Release -v q -nologo
   else
     # R-0009 — En una app, el receptor didáctico es la herramienta local del paquete UICascaron.Receptor
     # (.config/dotnet-tools.json). Es de desarrollo: en producción, el canal y las respuestas los sirve tu servidor.
     "${C[@]}" bash -c 'l=$(mktemp); dotnet tool restore >"$l" 2>&1 || { cat "$l"; rm -f "$l"; exit 1; }; rm -f "$l"'
-    receptor=(dotnet tool run uicascaron-receptor)
+    RECEPTOR_CMD=(dotnet tool run uicascaron-receptor)
   fi
+}
+
+# ADR-0002 — Una cuenta de demo para el ingreso Api. La clave la genera el receptor y la muestra una sola vez.
+cmd_cuenta_nueva() {
+  [ -n "${1:-}" ] || falla "uso: guion.sh cuenta-nueva <usuario> [nombre visible]"
+  preparar_receptor
+  paso "cuenta-nueva: «$1» en $CUENTAS (anotá la clave: se muestra una sola vez)"
+  "${C[@]}" "${RECEPTOR_CMD[@]}" cuenta-nueva --cuentas "$CUENTAS" --usuario "$1" ${2:+--nombre "$2"}
+}
+
+cmd_servir() {
+  [ -z "${FC_CONTENEDOR:-}" ] || falla "«servir» (y «humo» y «demo») levanta el receptor en un contenedor: corré sin FC_CONTENEDOR"
+  preparar_receptor
+  local receptor=("${RECEPTOR_CMD[@]}")
+  # ADR-0002 — El ingreso del receptor sigue a FC_INGRESO: con Api es la API del producto (emite su token).
+  local ingreso=()
+  case "$INGRESO" in
+    Api) [ -s "$CUENTAS" ] || falla "FC_INGRESO=Api: no hay cuentas en $CUENTAS; creá una con «guion.sh cuenta-nueva <usuario>»"
+         ingreso=(--ingreso-api "$CUENTAS") ;;
+    Oidc) [ -n "${FC_OIDC_AUTORIDAD:-}" ] || falla "FC_INGRESO=Oidc necesita FC_OIDC_AUTORIDAD (el emisor; sin verificar en la demo)"
+          ingreso=(--oidc-emisor "$FC_OIDC_AUTORIDAD" --oidc-ca "$TLS/ca_demo_tls.crt") ;;
+  esac
   docker rm -f "$RECEPTOR" >/dev/null 2>&1 || true
   local esquema=http opciones="" curl_tls=()
   if [ -f "$TLS/receptor.crt" ]; then
@@ -261,7 +298,7 @@ cmd_servir() {
   paso "servir: receptor didáctico en $esquema://${FC_PUBLICAR_EN:-0.0.0.0}:$PUERTO (canal en $RAIZ, respuestas en $DATOS)"
   FC_NOMBRE="$RECEPTOR" FC_DOCKER="${FC_DOCKER:-} -d $publicar $opciones" "${C[@]}" \
     "${receptor[@]}" --urls "$esquema://0.0.0.0:8099" --canal "$RAIZ" --datos "$DATOS" ${FC_AHORA:+--ahora "$FC_AHORA"} \
-    ${FC_OIDC_EMISOR:+--oidc-emisor "$FC_OIDC_EMISOR" --oidc-ca "$TLS/ca_demo_tls.crt"} >/dev/null
+    "${ingreso[@]}" >/dev/null
   local i
   for i in $(seq 1 30); do
     curl -fsS "${curl_tls[@]}" "$esquema://localhost:$PUERTO/salud" >/dev/null 2>&1 && { curl -fsS "${curl_tls[@]}" "$esquema://localhost:$PUERTO/salud"; echo; return 0; }
@@ -273,8 +310,9 @@ cmd_servir() {
 
 # Lo que recibió el receptor: aceptadas, carta muerta y reenvíos que no se duplicaron.
 cmd_respuestas() {
-  # Corrector E03 — Con emisor OIDC, GET /respuestas exige token y filtra por dueño: el operador lee el almacén.
-  if [ -n "${FC_OIDC_EMISOR:-}" ]; then cat "$DATOS/respuestas.json" 2>/dev/null || echo "[]"; echo; return 0; fi
+  # Corrector E03 — Con cuenta (FC_INGRESO=Api u Oidc), GET /respuestas exige token y filtra por dueño: el operador
+  # lee el almacén.
+  if [ "$INGRESO" != Ninguno ]; then cat "$DATOS/respuestas.json" 2>/dev/null || echo "[]"; echo; return 0; fi
   if [ -f "$TLS/receptor.crt" ]; then curl -fsS --cacert "$TLS/ca_demo_tls.crt" "https://localhost:$PUERTO/respuestas"
   else curl -fsS "http://localhost:$PUERTO/respuestas"; fi
   echo
@@ -327,7 +365,8 @@ cmd_apk() {
   FC_VOLUMENES_PROPIOS="${FC_VOLUMENES_PROPIOS:-} fc-demo-keystore" \
   FC_DOCKER="${FC_DOCKER:-} -v fc-demo-keystore:/fc-keystore -e XDG_DATA_HOME=/fc-keystore" "${C[@]}" \
     dotnet build "$CASCARON" -c Debug -f net10.0-android -p:FcDestinos=net10.0-android -p:RuntimeIdentifier="$RID" -p:AndroidPackageFormat=apk \
-    -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" ${FC_OIDC_EMISOR:+-p:FcOidcAutoridad="$FC_OIDC_EMISOR"}
+    -p:FcCanal="$CANAL" -p:FcCanalUrl="$url" -p:FcIngreso="$INGRESO" ${FC_API_URL:+-p:FcApiUrl="$FC_API_URL"} \
+    ${FC_OIDC_AUTORIDAD:+-p:FcOidcAutoridad="$FC_OIDC_AUTORIDAD"}
   ls -l "$APK"
 }
 
@@ -673,6 +712,7 @@ case "$sub" in
   servir) cmd_servir ;;
   tunel) cmd_tunel ;;
   parar) cmd_parar ;;
+  cuenta-nueva) cmd_cuenta_nueva "$@" ;;
   apk) cmd_apk ;;
   dispositivo) cmd_dispositivo "$@" ;;
   instalar) cmd_instalar "$@" ;;
