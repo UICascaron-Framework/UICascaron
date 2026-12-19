@@ -480,6 +480,86 @@ try {
             await p.context().close();
         }
     }
+    // 12b. Menú ⋮, cabecera y chips de Inicio en el teléfono, a 360×800 y 412×915, con la letra al 100 % y al 200 %
+    // (por CSSOM, como el bloque 12). Cada opción del menú abierto se tiene que poder tocar: elementFromPoint en el
+    // centro de su caja devuelve la opción o algo suyo (no la cabecera ni la página), y la caja queda dentro de la
+    // pantalla. Los textos de la cabecera no se recortan (scrollWidth <= clientWidth) y los chips no se enciman.
+    {
+        for (const [ancho, alto] of [[360, 800], [412, 915]]) {
+            for (const [letra, tamano] of [['100 %', ''], ['200 %', '200%']]) {
+                const vista = `Teléfono ${ancho}×${alto} ${letra}`;
+                const p = await abrir(V1, '?reiniciar=1');
+                await p.setViewportSize({ width: ancho, height: alto });
+                await p.evaluate(t => { document.documentElement.style.fontSize = t; }, tamano);
+                await p.waitForSelector('[data-testid=inicio-version-contenido]');
+
+                const cabecera = await p.evaluate(() => {
+                    const medir = sel => {
+                        const el = document.querySelector(sel);
+                        if (!el || el.getClientRects().length === 0) return null;
+                        return { scroll: el.scrollWidth, cliente: el.clientWidth };
+                    };
+                    return {
+                        alto: Math.round(document.querySelector('.fc-cabecera').getBoundingClientRect().height),
+                        titulo: medir('.fc-cabecera__titulo'),
+                        version: medir('.fc-cabecera__version'),
+                        estado: medir('[data-testid=linea-de-estado]'),
+                        boton: medir('[data-testid=estado-detalle]')
+                    };
+                });
+                const sinRecorte = m => m === null || m.scroll <= m.cliente;
+                const cifras = m => m === null ? 'no se muestra' : `scrollWidth ${m.scroll}, clientWidth ${m.cliente}`;
+                comprobar(cabecera.alto === 60, `${vista}: la cabecera sigue midiendo 60 px de alto (${cabecera.alto} px)`);
+                comprobar(cabecera.titulo !== null && sinRecorte(cabecera.titulo),
+                    `${vista}: el título de la cabecera entra sin recortarse ni «…» (${cifras(cabecera.titulo)})`);
+                comprobar(sinRecorte(cabecera.version),
+                    `${vista}: la versión de la cabecera, si se muestra, no se recorta (${cifras(cabecera.version)})`);
+                comprobar(cabecera.estado !== null && sinRecorte(cabecera.estado) && sinRecorte(cabecera.boton),
+                    `${vista}: el estado de la cabecera no se recorta (línea: ${cifras(cabecera.estado)}; botón: ${cifras(cabecera.boton)})`);
+
+                const chips = await p.$$eval('.fc-principal .fc-chip', els => els
+                    .map(el => { const r = el.getBoundingClientRect(); return { texto: el.textContent.trim(), x: r.left, y: r.top, d: r.right, b: r.bottom }; })
+                    .filter(c => c.d > c.x && c.b > c.y));
+                const encimados = [];
+                for (let i = 0; i < chips.length; i++)
+                    for (let j = i + 1; j < chips.length; j++) {
+                        const a = chips[i], c = chips[j];
+                        if (a.x < c.d - 0.5 && c.x < a.d - 0.5 && a.y < c.b - 0.5 && c.y < a.b - 0.5) encimados.push(a.texto + ' / ' + c.texto);
+                    }
+                comprobar(chips.length > 0 && encimados.length === 0,
+                    `${vista}: los ${chips.length} chips de Inicio no se enciman entre sí${encimados.length ? ' (encimados: ' + encimados.join(', ') + ')' : ''}`);
+
+                await p.click('[data-testid=menu-mas]');
+                await p.waitForSelector('.fc-menu[open] .fc-menu__panel');
+                const opciones = await p.evaluate(() => [...document.querySelectorAll('.fc-menu[open] .fc-menu__opcion')]
+                    .filter(el => el.getClientRects().length > 0)
+                    .map(el => {
+                        const r = el.getBoundingClientRect();
+                        const tocado = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                        return {
+                            id: el.dataset.testid,
+                            alcanzable: tocado !== null && el.contains(tocado),
+                            tocado: tocado ? tocado.tagName.toLowerCase() + (tocado.className ? '.' + String(tocado.className).split(' ')[0] : '') : 'nada',
+                            dentro: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+                            caja: `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}`
+                        };
+                    }));
+                const ids = opciones.map(o => o.id);
+                comprobar(ids.includes('menu-diagnostico') && ids.includes('menu-versiones'),
+                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.3.0) y «Versiones» (opciones: ${ids.join(', ')})`);
+                for (const o of opciones) {
+                    comprobar(o.alcanzable,
+                        `${vista}: la opción ${o.id} del menú ⋮ se puede tocar (en el centro de su caja está ${o.alcanzable ? 'la opción' : o.tocado})`);
+                    comprobar(o.dentro,
+                        `${vista}: la opción ${o.id} del menú ⋮ queda dentro de la pantalla (caja ${o.caja} en ${ancho}×${alto})`);
+                }
+                if (ancho === 360 && letra === '200 %')
+                    await capturar(p, '46-telefono-menu-letra-200', 'Inicio a 360×800 con la letra al 200 % y el menú ⋮ abierto.',
+                        `Comprobado: ${opciones.filter(o => o.alcanzable && o.dentro).length} de ${opciones.length} opciones se pueden tocar y quedan dentro de la pantalla; título y estado sin recorte; chips sin encimarse.`);
+                await p.context().close();
+            }
+        }
+    }
 } catch (e) {
     fallas.push('excepción: ' + e.message);
     console.log('FALLA excepción: ' + e.stack);

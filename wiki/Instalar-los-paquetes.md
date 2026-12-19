@@ -46,6 +46,20 @@ La plantilla copia el cascarón y el contenido como código propio de la app (`M
 `UICascaron.Core` y `UICascaron.Content.Kit` en los `.csproj` trae lo que vive en los paquetes; lo que cambió en esas
 dos carpetas se pasa a mano.
 
+### 0.5.3
+
+La 0.5.3 corrige el contenido en el teléfono (por debajo de 600 px de ancho); no cambia el puente ni el cascarón.
+El menú ⋮ se podía abrir pero sus opciones quedaban tapadas por la cabecera, el nombre de la app se cortaba con «…»
+con la letra grande y los chips de Inicio se encimaban a 360 px. En la app generada, copiá del repo del framework:
+
+1. **Contenido** (`MiApp.Content`):
+   - de `wwwroot/css/app.css`, el bloque `@media (max-width: 599.98px)` de la barra (la cabecera sin
+     `overflow: hidden`, la versión oculta, el estado compacto con `data-cifra` y los márgenes en px) y la regla
+     nueva `.fc-lista > li:has(> .fc-chip)`, al final de «Sin recortes con letra grande»;
+   - de `Layout/MainLayout.razor`, los atributos `data-cifra` y `title` de los chips «Por enviar» y «Rechazadas» y el
+     `title` del botón del estado.
+2. **Paquetes:** subí `UICascaron.Core` y `UICascaron.Content.Kit` a 0.5.3 en los `.csproj`.
+
 ### 0.5.2
 
 La 0.5.2 no cambia el puente (sigue en 2.3.0): trae el diseño de las pantallas propias del cascarón, el splash y el
