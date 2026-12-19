@@ -2,6 +2,7 @@
 @implements IDisposable
 @using UICascaron.Core.Auth
 @inject BridgeSession Sesion
+@inject BridgeClient Puente
 @inject SesionDelContenido SesionDelUsuario
 @inject NavigationManager Navegacion
 @*
@@ -20,6 +21,8 @@
 
     Menú ⋮: no repite acciones. Lleva a Inicio, donde están las versiones y la barra de sesión de PuertaDeSesion
     («Bloquear», «Cerrar sesión» con su confirmación); en las demás páginas esa barra no se dibuja.
+    «Diagnóstico», primero, abre la pantalla Diagnóstico del cascarón (diagnostics.open, puente 2.3). Sólo se ofrece si
+    el saludo dice que el cascarón la tiene (BridgeSession.PuedeAbrirDiagnostico); si igual falla, no se muestra nada.
 *@
 
 <header class="fc-cabecera @ClaseDeVariante">
@@ -55,6 +58,10 @@
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
             </summary>
             <div class="fc-menu__panel">
+                @if (Sesion.PuedeAbrirDiagnostico)
+                {
+                    <a href="" class="fc-menu__opcion" data-testid="menu-diagnostico" @onclick="AbrirDiagnostico" @onclick:preventDefault>Diagnóstico</a>
+                }
                 <a href="" class="fc-menu__opcion" data-testid="menu-versiones" @onclick="CerrarMenu">Versiones</a>
                 @if (UsuarioDeLaSesion is { } usuario)
                 {
@@ -156,6 +163,21 @@
     private void AlternarDetalle() => _detalleElegido = !DetalleAbierto;
 
     private void CerrarMenu() => _vueltaDelMenu++;
+
+    // diagnostics.open — Cierra el menú y le pide la pantalla al cascarón. Un cascarón que no la tiene (MetodoInexistente),
+    // la app bloqueada o el navegador sin puente no rompen nada: queda en la consola y la página sigue igual.
+    private async Task AbrirDiagnostico()
+    {
+        CerrarMenu();
+        try
+        {
+            await Puente.DiagnosticsOpenAsync();
+        }
+        catch (BridgeException ex)
+        {
+            Console.WriteLine($"menú ⋮: Diagnóstico no se abrió ({ex.Code}): {ex.Message}");
+        }
+    }
 
     private void AlCambiar() => InvokeAsync(StateHasChanged);
 

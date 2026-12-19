@@ -10,7 +10,8 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.2.0          versión del puente que informa el handshake (por defecto 2.2.0)
+//   ?puente=2.3.0          versión del puente que informa el handshake (por defecto 2.3.0; con 2.2.0 o menos,
+//                          diagnostics.open contesta Método inexistente, como un cascarón anterior)
 //   ?catalogo=a,b          ids del catálogo (por defecto device.info,network.status,auth.session; «ninguno» = vacío)
 //   ?camara=1              suma «camera.capture» 1.0.0 al catálogo (puente 2.2). Por defecto no está: el formulario
 //                          muestra el texto de «versión próxima», como antes.
@@ -68,7 +69,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.2.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
+        { definicion: '1', puente: '2.3.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -180,6 +181,14 @@
         'camera.discard': p => {
             if (typeof p.id !== 'string' || !p.id) throw new ErrorDelPuente(-32602, 'Falta el id de la foto.');
             if (fotosSacadas.delete(p.id)) fotosDescartadas.push(p.id);
+            return {};
+        },
+
+        // Puente 2.3: la pantalla Diagnóstico es del cascarón; acá sólo se cuenta. Un puente anterior no tiene el método.
+        'diagnostics.open': () => {
+            const [mayor, menor] = config.puente.split('.').map(Number);
+            if (mayor === 2 && menor < 3) throw new ErrorDelPuente(-32601, 'Método inexistente: diagnostics.open');
+            diagnosticosAbiertos++;
             return {};
         },
 
@@ -439,6 +448,7 @@
     // Puente 2.2 — Fotos en memoria de la página: sacadas (esperan envío o descarte), descartadas y enviadas (id → clave).
     const fotosSacadas = new Map();
     const fotosDescartadas = [];
+    let diagnosticosAbiertos = 0;
     const fotosEnviadas = new Map();
     let numeroDeFoto = 0;
     // La miniatura: un JPEG chico dibujado en un canvas, distinto por foto. La foto completa no se simula.
@@ -554,6 +564,8 @@
         desbloqueo: () => DESBLOQUEO,
         // Puente 2.2: ids de las fotos sacadas (sin enviar ni descartar), descartadas y enviadas.
         fotos: () => ({ sacadas: [...fotosSacadas.keys()], descartadas: fotosDescartadas.slice(), enviadas: [...fotosEnviadas.keys()] }),
+        // Puente 2.3: cuántas veces el contenido pidió la pantalla Diagnóstico (diagnostics.open).
+        diagnosticos: () => diagnosticosAbiertos,
         // Folio 038: estado combinado explícito (p. ej. 'redSinServidor': hay red pero el servidor no responde).
         cambiarEstadoDeRed: estado => {
             const antes = estadoDeRed();

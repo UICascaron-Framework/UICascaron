@@ -29,7 +29,7 @@ cp -r plantilla/.template.config "$P/"
 cp -r plantilla/raiz/. "$P/"
 cp global.json "$P/"
 mkdir -p "$P/scripts" "$P/contenedor" "$P/versionado" "$P/semilla" "$P/claves" "$P/definiciones"
-cp scripts/contenedor.sh scripts/imagen.sh "$P/scripts/"
+cp scripts/contenedor.sh scripts/imagen.sh scripts/tokens.py "$P/scripts/"   # tokens.py: Shell/Estilo/EstiloDelCascaron.targets con <UICascaronEstilo>
 cp contenedor/Dockerfile "$P/contenedor/"
 cp versionado/contenido.json versionado/puente.json versionado/version-cascaron.props "$P/versionado/"
 touch "$P/semilla/.gitkeep" "$P/claves/.gitkeep" "$P/definiciones/.gitkeep"

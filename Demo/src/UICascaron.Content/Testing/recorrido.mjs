@@ -114,7 +114,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '2.2.0', 'v1: Inicio muestra puente 2.2.0 (el que informa el simulador)')
+            & comprobar(await texto(p, 'inicio-version-puente') === '2.3.0', 'v1: Inicio muestra puente 2.3.0 (el que informa el simulador)')
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -128,7 +128,7 @@ try {
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 2.2.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / 2.3.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -353,6 +353,18 @@ try {
         comprobar(await chip.getAttribute('aria-expanded') === 'false' && !(await p.locator('[data-testid=detalle-envios]').isVisible()),
             'Estado: tocando otra vez el chip se cierra el detalle');
 
+        // Menú ⋮: «Diagnóstico», primero, le pide la pantalla al cascarón (diagnostics.open, puente 2.3), cierra el menú
+        // y la página sigue donde estaba (la pantalla es nativa; en el navegador sólo se cuenta el pedido).
+        await p.click('[data-testid=menu-mas]');
+        await p.waitForSelector('[data-testid=menu-diagnostico]');
+        comprobar(await p.locator('.fc-menu__panel .fc-menu__opcion').first().getAttribute('data-testid') === 'menu-diagnostico',
+            'Menú ⋮: «Diagnóstico» es la primera opción, antes de «Versiones»');
+        await p.click('[data-testid=menu-diagnostico]');
+        comprobar(await p.waitForFunction(() => window.puenteSimulado.diagnosticos() === 1, null, { timeout: 5000 }).then(() => true, () => false)
+            && await p.waitForSelector('.fc-menu[open]', { state: 'detached', timeout: 5000 }).then(() => true, () => false)
+            && !(await hay(p, 'inicio-version-contenido')),
+            'Menú ⋮: «Diagnóstico» llama una vez a diagnostics.open, cierra el menú y no navega');
+
         // Menú ⋮: «Versiones» lleva a Inicio y el menú queda cerrado.
         await p.click('[data-testid=menu-mas]');
         await p.waitForSelector('[data-testid=menu-versiones]');
@@ -363,6 +375,15 @@ try {
         comprobar(await p.waitForSelector('.fc-menu[open]', { state: 'detached', timeout: 5000 }).then(() => true, () => false),
             'Menú ⋮: «Versiones» lleva a Inicio y el menú se cierra');
         comprobar(p.csp.length === 0 && p.errores.length === 0, `Estado y menú: sin errores de consola ni CSP (${p.errores.join(' | ')})`);
+        await p.context().close();
+
+        // Un cascarón anterior al puente 2.3 no tiene diagnostics.open: el menú no ofrece «Diagnóstico» y sigue andando.
+        p = await abrir(V1, '?reiniciar=1&definicion=1&puente=2.2.0');
+        await p.waitForSelector('[data-testid=inicio-version-puente]:has-text("2.2.0")');
+        await p.click('[data-testid=menu-mas]');
+        await p.waitForSelector('[data-testid=menu-versiones]');
+        comprobar(!(await hay(p, 'menu-diagnostico')) && await sim(p, () => window.puenteSimulado.diagnosticos()) === 0
+            && p.errores.length === 0, `Menú ⋮ con puente 2.2.0: sin «Diagnóstico» y sin errores (${p.errores.join(' | ')})`);
         await p.context().close();
 
         p = await abrir(V1, '?reiniciar=1&definicion=1&rechazadas=2');

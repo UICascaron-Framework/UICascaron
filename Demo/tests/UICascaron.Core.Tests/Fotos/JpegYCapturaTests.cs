@@ -213,7 +213,8 @@ public class JpegYCapturaTests
                 Is.EquivalentTo(new[] { "camera.capture", "camera.discard" }));
             Assert.That(TablaDeMetodos.Buscar("camera.capture")!.Parametros.All(p => p.Opcional), Is.True);
             Assert.That(TablaDeMetodos.Buscar("camera.capture")!.Respuesta.Single().Opcional, Is.True);
-            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.2.0"));
+            Assert.That(ContratoDelPuente.Version.CompareTo(VersionSemantica.Parse("2.2.0")), Is.GreaterThanOrEqualTo(0),
+                "camera.capture llegó con el puente 2.2.0");
         });
     }
 }
