@@ -85,6 +85,8 @@ done
 ! grep -rnE 'Title="UICascaron"|Text="UICascaron"|"UICascaron · ' src/*.Shell --include=*.xaml --include=*.cs || falla "el cascarón muestra «UICascaron» fijo (arriba, R-0008)"
 # R-0010: la receta del contenedor de compilación es un archivo.
 [ -f contenedor/Dockerfile ] || falla "contenedor/Dockerfile no es un archivo: la app no puede armar su contenedor (R-0010)"
+# El estilo propio (<UICascaronEstilo>) genera sus tokens con scripts/tokens.py (Shell/Estilo/EstiloDelCascaron.targets).
+[ -f scripts/tokens.py ] || falla "scripts/tokens.py no llegó a la app: EstiloDelCascaron.targets lo busca cuando la app declara <UICascaronEstilo>"
 grep -q '#if ANDROID' src/*.Shell/Bitacora.cs || falla "dotnet new borró los #if ANDROID del cascarón"
 ! grep -q 'ProjectReference' src/*/*.csproj || falla "la app tiene ProjectReference"
 
