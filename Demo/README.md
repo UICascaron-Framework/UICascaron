@@ -160,7 +160,8 @@ HTTPS con un certificado firmado por una CA que genera `guion.sh tls` en la máq
 `scripts/guion.sh humo` prueba las herramientas y el receptor sin dispositivo (47 comprobaciones, con claves propias
 en `salida/humo/claves/`: no toca `claves/` ni `semilla/`), y
 `src/UICascaron.Content/Testing/probar-en-navegador.sh` prueba el contenido en Chromium headless con el puente
-simulado (40 comprobaciones).
+simulado (169 llamadas a `comprobar(` en `Testing/recorrido.mjs`, contadas con
+`grep -v '^function comprobar' src/UICascaron.Content/Testing/recorrido.mjs | grep -o 'comprobar(' | wc -l`; el total que imprime al final puede ser algo mayor por las que están en bucles).
 
 ## El contenedor nativo en iOS
 
@@ -490,6 +491,17 @@ sesión. Cinco claves mal dan 429 durante 30 s. Detalle en `DISENO-RED-Y-AUTENTI
   apoyando el dedo simulado con `adb emu finger touch 1` cuando lo pide.
 - **Con `Oidc`**, el navegador del sistema no lee la configuración de red del APK: la CA del emisor tiene que ser de
   confianza para el teléfono.
+- **Teléfono conectado por USB y receptor en la propia máquina.** El teléfono no ve el `localhost` de la máquina:
+  `adb reverse` reenvía su puerto al de la máquina por el cable, y el APK se compila con la URL del canal en
+  `https://localhost:<puerto>` (el certificado de `guion.sh tls` ya incluye `localhost`). Con el puerto por defecto:
+
+  ```bash
+  adb reverse tcp:8099 tcp:8099                  # el mismo puerto que FC_PUERTO (8099 si no lo cambiaste)
+  FC_INGRESO=Api FC_URL_CANAL=https://localhost:8099 bash scripts/guion.sh apk
+  ```
+
+  El reenvío se borra al desconectar el cable o reiniciar adb (`adb kill-server`): hay que volver a correr
+  `adb reverse`. `adb reverse --list` muestra los vigentes.
 
 #### Ingreso Api
 

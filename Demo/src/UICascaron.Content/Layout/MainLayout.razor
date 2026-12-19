@@ -121,6 +121,7 @@
 </main>
 
 @* Navegación inferior (riel desde 600 px). La activa la marca NavLink con «active» y aria-current="page". *@
+@* Con menos de dos NavLink la barra no se dibuja ni reserva lugar (app.css): una app recién generada trae sólo Inicio. *@
 <nav class="fc-nav" aria-label="Secciones">
     <NavLink class="fc-nav__enlace" href="" Match="NavLinkMatch.All"><span class="fc-nav__icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" /></svg></span><span class="fc-nav__texto">Inicio</span></NavLink>
     <NavLink class="fc-nav__enlace" href="formulario"><span class="fc-nav__icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z" /><path d="M9 12h7M9 16h5" /></svg></span><span class="fc-nav__texto">Formulario</span></NavLink>

@@ -31,6 +31,19 @@ FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 bash scripts/guion.sh apk
 
 3. El servidor: el canal estático y el receptor de lo que envía la app (`/respuestas`, `/acciones/{accion}`, `/referencias/{conjunto}`). El receptor didáctico sirve para probar: es la herramienta local `uicascaron-receptor` (paquete `UICascaron.Receptor`), y lo levanta `scripts/guion.sh servir`. En producción va el tuyo, con esas mismas rutas.
 
+## Ingreso con cuenta
+
+`FC_INGRESO` elige cómo entra la persona a la app: `Ninguno` (por defecto: sesión por dispositivo, sin usuario ni clave), `Api` (usuario y clave contra el receptor, o contra la API del producto si definís `FC_API_URL`) u `Oidc` (un emisor OpenID Connect en `FC_OIDC_AUTORIDAD`; el framework no trae un emisor de ensayo). `guion.sh apk` lo pasa al cascarón como `-p:FcIngreso`, y con `Api` `guion.sh servir` levanta el receptor con las cuentas de `salida/cuentas.json` (otro archivo con `FC_CUENTAS`; no se versiona).
+
+`guion.sh cuenta-nueva <usuario> [nombre visible]` crea una cuenta de demo para el ingreso `Api`, o le da una clave nueva si ya existe. La clave se genera y se muestra una sola vez; en el archivo queda sólo su hash. Con `FC_CLAVE=<clave>` usa esa clave (se la pasa al receptor como `--clave`) y no la muestra: sólo para desarrollo.
+
+```bash
+bash scripts/guion.sh cuenta-nueva ana "Ana Pérez"        # anotá la clave: se muestra una vez
+FC_CLAVE=1234 bash scripts/guion.sh cuenta-nueva prueba   # clave fija, sólo para desarrollo
+FC_INGRESO=Api bash scripts/guion.sh servir               # receptor con ingreso por usuario y clave
+FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 bash scripts/guion.sh apk
+```
+
 Al subir de versión los paquetes de UICascaron (`VersionUICascaron` en `Directory.Build.props` y `.config/dotnet-tools.json`), copiá también `versionado/puente.json` de esa versión del framework: el guion lo usa para la carpeta del canal.
 Si venís de la 0.1.3 o de una anterior, subí además `VersionAspNetCore` a 10.0.16 en `Directory.Build.props`: la 10.0.11 tiene un aviso de vulnerabilidad alta y, con los avisos como error, el contenido no compila.
 

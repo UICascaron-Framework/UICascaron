@@ -158,8 +158,9 @@ html, body { height: 100%; overflow: hidden; }
     width: 100%; padding: var(--e-4) var(--e-4) var(--e-5);
 }
 
-/* Navegación inferior: tres destinos con ícono y texto. La activa se marca por el color Y por la forma (pastilla con
-   borde de la marca y etiqueta en negrita): la pastilla sola no llega a 3:1 (WCAG 2.2 1.4.11 y 1.4.1). */
+/* Navegación inferior: de tres a cinco destinos con ícono y texto (con menos de dos no se dibuja: ver más abajo). La
+   activa se marca por el color Y por la forma (pastilla con borde de la marca y etiqueta en negrita): la pastilla sola
+   no llega a 3:1 (WCAG 2.2 1.4.11 y 1.4.1). */
 .fc-nav {
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
     min-height: var(--bottomnav-h);
@@ -224,6 +225,15 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
 @media (min-width: 840px) {
     #app { grid-template-columns: calc(var(--rail-w) + var(--e-4)) minmax(0, 1fr); }
     .fc-principal { padding-inline: max(var(--e-5), calc((100% - 840px) / 2)); }
+}
+
+/* Navegación con menos de dos destinos (una app recién generada trae sólo «Inicio»): la guía de diseño pide de tres a
+   cinco y una barra de un solo destino no lleva a ningún lado. No se dibuja —ni abajo ni como riel, tampoco con el
+   teclado abierto— y no deja hueco: la fila de abajo es «auto» y se cierra sola, y la columna del riel pasa a 0. Vuelve
+   en cuanto el layout tiene dos NavLink o más. El :where() deja la grilla de la puerta de ingreso por encima. */
+#app .fc-nav:not(:has(> :nth-child(2))) { display: none; }
+@media (min-width: 600px) {
+    #app:where(:not(:has(.fc-nav > :nth-child(2)))) { grid-template-columns: 0 minmax(0, 1fr); }
 }
 
 /* --- Piezas --------------------------------------------------------------------------------------- */
