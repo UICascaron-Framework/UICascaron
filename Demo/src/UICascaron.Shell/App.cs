@@ -21,6 +21,8 @@ public sealed class App(IServiceProvider servicios) : Application
         // Los tokens son sólo de tema claro: con el sistema en oscuro, el fondo de las páginas sería oscuro y los textos no
         // llegarían a su contraste. Se fija el claro hasta que exista el oscuro (iOS: UIUserInterfaceStyle en Info.plist).
         if (!Resources.MergedDictionaries.OfType<Estilo.Tokens>().Any()) Resources.MergedDictionaries.Add(new Estilo.Tokens());
+        // ADR-0003 — Los estilos de las pantallas propias, después de los tokens: sus StaticResource los buscan acá.
+        if (!Resources.MergedDictionaries.OfType<Estilo.Componentes>().Any()) Resources.MergedDictionaries.Add(new Estilo.Componentes());
         UserAppTheme = AppTheme.Light;
         var ventana = new Window(Navegacion(servicios.GetRequiredService<ArranquePage>()));
 

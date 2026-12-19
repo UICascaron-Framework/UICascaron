@@ -3,20 +3,30 @@
      patrón). El diálogo es del sistema (BiometricPrompt); esta pantalla sólo lo pide y explica qué pasa.
      La presenta PresentadorDeSesion encima del contenido mientras la sesión está Bloqueada. ADR-0002, pieza A: con
      -p:FcDesbloqueo=Sistema también sin cuenta y aunque FcPantallasDeSesion sea Contenido; sin cuenta no muestra
-     «Cerrar sesión». -->
+     «Cerrar sesión».
+     Presentación (Guia-De-Estilo): emblema y nombre de la app, una tarjeta con la explicación y la acción principal;
+     el motivo de un fallo queda a la vista, al lado del botón. «Cerrar sesión» es la acción secundaria. -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UICascaron.Shell.Auth.DesbloqueoPage"
-             Title="Desbloquear">
+             Title="Desbloquear"
+             SafeAreaEdges="Container"
+             BackgroundColor="{StaticResource Bg}">
     <ScrollView>
-        <VerticalStackLayout Padding="24" Spacing="16">
-            <Label x:Name="NombreDeLaApp" FontSize="22" FontAttributes="Bold" />
-            <Label x:Name="Saludo" AutomationId="desbloqueo-usuario" />
-            <Label Text="Usá la seguridad del teléfono: huella, rostro, PIN o patrón. No hace falta conexión." />
-            <Button AutomationId="desbloqueo-desbloquear" Text="Desbloquear" Clicked="AlDesbloquear" />
-            <Label x:Name="Motivo" AutomationId="desbloqueo-motivo" FontSize="13" TextColor="{StaticResource Danger}" IsVisible="False" />
-            <Button x:Name="BotonCerrar" Text="Cerrar sesión" Clicked="AlCerrar" />
-            <Label x:Name="AvisoDeCierre" FontSize="13" IsVisible="False"
+        <VerticalStackLayout Padding="16" Spacing="{StaticResource Space4}">
+            <Border Style="{StaticResource CascaronTarjeta}">
+                <VerticalStackLayout Spacing="{StaticResource Space3}">
+                    <Label x:Name="NombreDeLaApp" Style="{StaticResource CascaronTitulo}" />
+                    <Label x:Name="Saludo" AutomationId="desbloqueo-usuario" Style="{StaticResource CascaronTexto}" />
+                    <Label Style="{StaticResource CascaronTextoSecundario}"
+                           Text="Usá la seguridad del teléfono: huella, rostro, PIN o patrón. No hace falta conexión." />
+                    <Button AutomationId="desbloqueo-desbloquear" Style="{StaticResource CascaronBotonPrimario}"
+                            Text="Desbloquear" Clicked="AlDesbloquear" Margin="0,4,0,0" />
+                    <Label x:Name="Motivo" AutomationId="desbloqueo-motivo" Style="{StaticResource CascaronMotivo}" IsVisible="False" />
+                </VerticalStackLayout>
+            </Border>
+            <Button x:Name="BotonCerrar" Style="{StaticResource CascaronBotonSecundario}" Text="Cerrar sesión" Clicked="AlCerrar" />
+            <Label x:Name="AvisoDeCierre" Style="{StaticResource CascaronNota}" IsVisible="False"
                    Text="Cerrar sesión borra la sesión guardada en este teléfono. Lo pendiente se conserva y se envía cuando vuelvas a ingresar con esta cuenta. Tocá de nuevo para confirmar." />
         </VerticalStackLayout>
     </ScrollView>
