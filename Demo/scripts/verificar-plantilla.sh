@@ -102,6 +102,13 @@ t=re.sub(r'\s*<add key="uicascaron"[^>]*/>','',t); t=re.sub(r'\s*<packageSource 
 t=re.sub(r'\s*<packageSourceCredentials>.*?</packageSourceCredentials>','',t,flags=re.S)
 p.write_text(t)
 PY
+# La navegación inferior de la app generada trae sólo Inicio: con menos de dos destinos la barra no se dibuja ni deja
+# hueco (app.css). Si el layout queda así, la regla tiene que haber llegado.
+destinos=$(grep -c 'class="fc-nav__enlace"' src/*.Content/Layout/MainLayout.razor || true)
+if [ "${destinos:-0}" -lt 2 ]; then
+  grep -qF '.fc-nav:not(:has(> :nth-child(2)))' src/*.Content/wwwroot/css/app.css \
+    || falla "la navegación inferior tiene $destinos destino(s) y app.css no la oculta: una barra de un solo destino no lleva a ningún lado"
+fi
 dotnet build src/*.Content -c Release -v q -nologo > build.log 2>&1 || { cat build.log; falla "el contenido de la app no compila"; }
 dotnet tool restore > /dev/null || falla "no se restauran las herramientas locales (uicascaron y uicascaron-receptor)"
 # R-0007: el guion de la app, con sus valores por defecto, arma el canal con la herramienta del paquete. Corre con el
