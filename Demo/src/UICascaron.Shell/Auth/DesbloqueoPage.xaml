@@ -10,6 +10,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UICascaron.Shell.Auth.DesbloqueoPage"
              Title="Desbloquear"
+             NavigationPage.HasNavigationBar="False"
              SafeAreaEdges="Container"
              BackgroundColor="{StaticResource Bg}">
     <ScrollView>

@@ -46,6 +46,26 @@ La plantilla copia el cascarón y el contenido como código propio de la app (`M
 `UICascaron.Core` y `UICascaron.Content.Kit` en los `.csproj` trae lo que vive en los paquetes; lo que cambió en esas
 dos carpetas se pasa a mano.
 
+### 0.5.2
+
+La 0.5.2 no cambia el puente (sigue en 2.3.0): trae el diseño de las pantallas propias del cascarón, el splash y el
+ícono de marca, y las medidas de teléfono del contenido. En la app generada, copiá del repo del framework:
+
+1. **Cascarón** (`MiApp.Shell`):
+   - `Estilo/Componentes.xaml` y `Componentes.xaml.cs`, nuevos, y la línea que los suma en `App.cs`, después de los tokens;
+   - `Estilo/EstiloDelCascaron.targets`, con el target `UICascaronColorDeMarca`;
+   - `Resources/Splash/emblema.svg` y `Resources/AppIcon/icono.svg`;
+   - las entradas `MauiSplashScreen`, `MauiIcon` y `MauiImage` del csproj;
+   - el tema `Maui.SplashTheme` en `Platforms/Android/MainActivity.cs` y `icon` y `roundIcon` en `AndroidManifest.xml`;
+   - las pantallas `Pages/ArranquePage.xaml`, `Pages/EstadoTerminalPage.xaml`, `Pages/WebViewViejoPage.xaml`,
+     `Pages/DiagnosticoPage.xaml` (con su `.xaml.cs`) y `Auth/DesbloqueoPage.xaml`. Si las cambiaste, conservá tus
+     cambios y tomá sólo los estilos `Cascaron*` y `NavigationPage.HasNavigationBar="False"`.
+2. **Contenido** (`MiApp.Content/wwwroot/css/app.css`): las secciones del final sobre la cabecera de un renglón, la
+   navegación de alto fijo, las casillas de 48 px y los cortes con letra grande, y la regla que oculta la navegación
+   con menos de dos destinos.
+3. Tu emblema va en `Resources/Splash/emblema.svg` (mismo nombre) y tu color en el `primario` de tu `tokens.json`.
+4. Subí `ApplicationVersion` en `versionado/version-cascaron.props`.
+
 ### 0.5.1
 
 Con los paquetes 0.5.1 el puente es el 2.3.0: suma `diagnostics.open`, que abre la pantalla Diagnóstico desde el
