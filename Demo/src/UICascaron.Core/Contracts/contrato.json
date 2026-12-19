@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "transporte": {
     "script": "_framework/hybridwebview.js",
     "rutaDeInvocacion": "POST /__hwvInvokeDotNet",
@@ -272,6 +272,11 @@
         }
       ],
       "capacidad": "device.info"
+    },
+    {
+      "nombre": "diagnostics.open",
+      "parametros": [],
+      "respuesta": []
     },
     {
       "nombre": "documents.delete",

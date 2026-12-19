@@ -55,6 +55,12 @@ public sealed class DespachadorDelPuente(
     /// <summary>El contenido confirmó «Listo(version)». El arranque lo usa para lanzar la consulta del canal (P2).</summary>
     public event Action<VersionSemantica>? ListoRecibido;
 
+    /// <summary>
+    /// diagnostics.open (puente 2.3): el contenido pidió la pantalla Diagnóstico desde su menú. ContenidoPage la abre en
+    /// el hilo principal, igual que al tocar el aviso de carta muerta.
+    /// </summary>
+    public event Action? DiagnosticoPedido;
+
     public async Task<string> AtenderAsync(string textoDelSobre)
     {
         SobrePedido? pedido;
@@ -221,6 +227,11 @@ public sealed class DespachadorDelPuente(
                 if (p.TryGetProperty("fotos", out _))
                     throw new ArgumentException("«fotos» va dentro del envío (envio.fotos), no al lado.");
                 return await EncolarRespuestaAsync(p.GetProperty("envio"));
+
+            // --- Pantallas propias del cascarón (puente 2.3) ---
+            case "diagnostics.open":
+                DiagnosticoPedido?.Invoke();   // la página la empuja en el hilo principal; no se espera a que se cierre
+                return new { };
 
             case "outbox.status":
             {

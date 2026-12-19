@@ -37,6 +37,7 @@ public class PuertaDelDesbloqueoTests
     [TestCase("encuestas.enqueueRespuesta")]
     [TestCase("camera.capture")]
     [TestCase("camera.discard")]
+    [TestCase("diagnostics.open")]
     [Description("Las lecturas también se rechazan (ADR-0002 §2): con la app bloqueada el contenido no ve datos")]
     public void LasLecturasSeRechazan(string metodo) =>
         Assert.That(PuertaDelDesbloqueo.Rechaza(metodo, Bloqueada), Is.True);
@@ -79,13 +80,13 @@ public class PuertaDelDesbloqueoTests
     }
 
     [Test]
-    [Description("auth.session 2.1.0 (menor: semántica nueva sin valores nuevos); el puente 2.2.0 por camera.capture, entrada nueva (P7)")]
+    [Description("auth.session 2.1.0 (menor: semántica nueva sin valores nuevos); el puente 2.2.0 por camera.capture, entrada nueva, y 2.3.0 por diagnostics.open, método nuevo (P3, P7)")]
     public void LasVersiones()
     {
         Assert.Multiple(() =>
         {
             Assert.That(CatalogoDeCapacidades.Buscar("auth.session")!.Version.ToString(), Is.EqualTo("2.1.0"));
-            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.2.0"));
+            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.3.0"));
             Assert.That(PiezasDeAutenticacion.SesionPorPiezas.ToString(), Is.EqualTo("2.0.0"));
         });
     }

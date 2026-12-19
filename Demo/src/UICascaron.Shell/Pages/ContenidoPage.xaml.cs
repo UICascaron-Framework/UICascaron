@@ -53,6 +53,7 @@ public partial class ContenidoPage : ContentPage
         Bitacora.Log($"contenido: hybridwebview agregado ({contenido.Version})");
 
         _despachador.ListoRecibido += AlRecibirListo;
+        _despachador.DiagnosticoPedido += AlPedirDiagnostico;
         _sincronizador.ConteoCambiado += AlCambiarElOutbox;
         Dispatcher.StartTimer(EsperaMaximaDelListo, () =>
         {
@@ -166,4 +167,13 @@ public partial class ContenidoPage : ContentPage
 
     private async void AlAbrirDiagnostico(object? sender, EventArgs e) =>
         await Navigation.PushAsync(App.Pantalla<DiagnosticoPage>());
+
+    // diagnostics.open — la opción «Diagnóstico» del menú ⋮ del contenido (puente 2.3). El puente llega fuera del hilo
+    // principal: la navegación se hace en él, igual que el toque del aviso.
+    private void AlPedirDiagnostico() =>
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (Navigation.NavigationStack.LastOrDefault() is DiagnosticoPage) return;   // dos toques seguidos: una sola
+            AlAbrirDiagnostico(this, EventArgs.Empty);
+        });
 }

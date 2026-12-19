@@ -6,7 +6,7 @@ namespace UICascaron.Core.Contracts.Puente;
 /// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6; 2.0: auth.session 2.0.0,
 /// ingreso Api de la ADR-0002: el mayor de una entrada del catálogo es mayor del puente, P7; 2.1: auth.session 2.1.0,
 /// desbloqueo con la seguridad del teléfono también sin cuenta, pieza A de la ADR-0002; 2.2: camera.capture 1.0.0,
-/// métodos camera.capture y camera.discard).
+/// métodos camera.capture y camera.discard; 2.3: diagnostics.open, la pantalla Diagnóstico desde el menú del contenido).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;
@@ -93,6 +93,12 @@ public static class TablaDeMetodos
             [C("id", "string")],
             [],
             Capacidad: "camera.capture"),
+
+        // --- Pantallas propias del cascarón (puente 2.3). Sin capacidad: las tiene todo cascarón desde esa versión. ---
+        new("diagnostics.open",
+            "Abre la pantalla Diagnóstico del cascarón (la misma del aviso de carta muerta) encima del contenido; se vuelve con la flecha de su barra. Contesta enseguida, sin esperar a que la persona salga. Con la app bloqueada, AccionBloqueada. Puente 2.3: un cascarón anterior contesta MetodoInexistente; el contenido mira versionPuente del saludo antes de ofrecerlo.",
+            [],
+            []),
 
         // --- Política de acciones según la red (borrador §7; puente 1.1). La evalúa el cascarón. ---
         new("actions.policy",

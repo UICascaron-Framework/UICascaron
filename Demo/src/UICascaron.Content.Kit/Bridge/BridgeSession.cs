@@ -149,6 +149,14 @@ public sealed class BridgeSession(BridgeClient puente) : IDisposable
         return Evaluar(declarada);
     }
 
+    /// <summary>
+    /// ¿El cascarón tiene diagnostics.open? Es un método sin capacidad, así que no va por el catálogo: lo trae todo
+    /// cascarón con el puente 2.3.0 o posterior, y eso lo dice el saludo. Antes del saludo, o con un cascarón anterior,
+    /// false: la opción no se ofrece.
+    /// </summary>
+    public bool PuedeAbrirDiagnostico =>
+        Handshake is { } saludo && saludo.VersionPuente.CompareTo(BridgeClient.PuenteConDiagnostico) >= 0;
+
     private Disponibilidad Evaluar(RequisitoDeCapacidad requisito)
     {
         if (Handshake is null) return new(false, "Todavía no se habló con el cascarón.");
