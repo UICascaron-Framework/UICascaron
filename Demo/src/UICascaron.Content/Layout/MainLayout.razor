@@ -37,15 +37,16 @@
             @if (Sesion.Outbox is { } outbox)
             {
                 <button type="button" class="fc-estado__boton" aria-expanded="@(DetalleAbierto ? "true" : "false")" aria-controls="fc-detalle-envios"
-                        data-testid="estado-detalle" @onclick="AlternarDetalle">
+                        title="Por enviar: @outbox.Pendientes" data-testid="estado-detalle" @onclick="AlternarDetalle">
                     @* P12 — «network.status» es opcional: si el cascarón no la trae, el chip de red no se muestra (Red/IndicadorDeRed). *@
                     <IndicadorDeRed />
-                    <span class="fc-chip fc-chip--neutro" data-testid="estado-outbox">Por enviar: @outbox.Pendientes</span>
+                    <span class="fc-chip fc-chip--neutro" data-testid="estado-outbox" data-cifra="@outbox.Pendientes">Por enviar: @outbox.Pendientes</span>
                     <span class="fc-estado__flecha" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
                 </button>
                 @if (outbox.Rechazadas > 0)
                 {
-                    <span class="fc-chip fc-chip--error" data-testid="estado-rechazadas">Rechazadas: @outbox.Rechazadas</span>
+                    <span class="fc-chip fc-chip--error" data-testid="estado-rechazadas"
+                          data-cifra="@outbox.Rechazadas" title="Rechazadas: @outbox.Rechazadas">Rechazadas: @outbox.Rechazadas</span>
                 }
             }
             else

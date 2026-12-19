@@ -554,24 +554,36 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
 
 /* Barra y navegación no se desplazan (el desplazamiento ocurre dentro de .fc-principal), así que juntas no pasan del
    20 % del alto de la vista, ni con la letra al 200 %: alturas en px y la letra de las barras acotada (el contenido
-   de la página sí crece). Barra de 60 px en un renglón: emblema, nombre y versión cortados con «…», estado y menú.
-   Navegación de 72 px. Con el teclado abierto (js/teclado.js) la navegación se oculta y la barra se achica a 48 px:
+   de la página sí crece). Barra de 60 px en un renglón: emblema, nombre, estado compacto y menú. La versión no va
+   (está en «Versiones» y en Diagnóstico) y el estado muestra el punto de la red y la cifra de lo pendiente (los
+   rótulos quedan para el lector de pantalla y el detalle sigue a un toque), para que el nombre entre sin «…». Los
+   márgenes van en px: en rem se duplicaban con la letra al 200 %. La barra no recorta (overflow visible): recortaba
+   el panel del menú ⋮, que se abre por debajo; cada texto se recorta solo. Navegación de 72 px. Con el teclado abierto (js/teclado.js) la navegación se oculta y la barra se achica a 48 px:
    sin emblema ni versión. */
 @media (max-width: 599.98px) {
     #app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera {
-        flex-wrap: nowrap; overflow: hidden;
+        flex-wrap: nowrap; gap: 8px;
         min-height: 0; height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
-        padding-block: env(safe-area-inset-top, 0px) 0;
+        padding: env(safe-area-inset-top, 0px) 4px 0 12px;
     }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-cabecera__version { display: none; }
     .fc-cabecera__titulo, .fc-cabecera__version { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .fc-cabecera__titulo { font-size: min(var(--letra-16), 18px); line-height: 22px; }
     .fc-cabecera__version { font-size: min(var(--letra-mini), 12px); line-height: 16px; }
     #app:not(:has(.fc-puerta__tarjeta)) .fc-estado {
-        flex: 0 1 auto; min-width: 0; max-width: 45%; flex-wrap: nowrap; overflow: hidden;
+        flex: none; min-width: 0; flex-wrap: nowrap; gap: 4px; overflow: hidden;
         font-size: min(var(--letra-chica), 13px);
     }
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado__boton { flex-wrap: nowrap; white-space: nowrap; min-width: 0; overflow: hidden; }
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado .fc-chip { font-size: inherit; min-width: 0; }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado__boton {
+        flex-wrap: nowrap; gap: 4px; white-space: nowrap; min-width: 0; overflow: hidden; padding: 4px; margin-left: 0;
+    }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado .fc-chip { font-size: inherit; min-width: 0; gap: 0; padding: 2px 6px; }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-testid="estado-red"] { font-size: 0; padding: 6px; }
+    /* «Por enviar: N» y «Rechazadas: N» muestran sólo la cifra (data-cifra); el texto queda en el DOM y en title. */
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-cifra] { font-size: 0; }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-cifra]::after {
+        content: attr(data-cifra); content: attr(data-cifra) / ""; font-size: min(var(--letra-chica), 13px);
+    }
     .fc-menu { order: 3; }
 
     .fc-nav {
@@ -616,3 +628,6 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
    chips va «anywhere»: son cajas que se encogen a su contenido mínimo y una clave con puntos no tiene otro corte. */
 .fc-principal { overflow-wrap: break-word; }
 .fc-principal .fc-chip { max-width: 100%; overflow-wrap: anywhere; }
+/* Renglón con chip (capacidades de Inicio): chip y texto como piezas de una fila que baja de renglón con separación;
+   como texto en línea, a 360 px el chip partido en dos líneas se encimaba con el del renglón vecino. */
+.fc-lista > li:has(> .fc-chip) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-2); }
