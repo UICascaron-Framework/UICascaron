@@ -421,6 +421,65 @@ try {
         comprobar(sinFoco && await navVisible(), 'Teclado: sin foco en un campo, una vista más baja no se toma por el teclado');
         await p.context().close();
     }
+    // 12. Medidas de teléfono a 360×800, al 100 % y con la letra al 200 %. La letra se agranda por CSSOM
+    // (style.fontSize de <html>): la CSP no deja inyectar una etiqueta <style>. «Fijo» es lo que no se va con el
+    // desplazamiento: position fixed o sticky visible y, como la página se desplaza dentro de main.fc-principal, sus
+    // hermanos visibles en el marco (barra, envíos, navegación). Las casillas se miden por la caja del propio <input>.
+    {
+        const medirFijo = () => {
+            const alto = innerHeight;
+            const principal = document.querySelector('main.fc-principal');
+            const dentro = principal && getComputedStyle(principal).overflowY !== 'visible';
+            const fijos = [...document.querySelectorAll('body *')].filter(el => {
+                const cs = getComputedStyle(el);
+                if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0 || r.bottom <= 0 || r.top >= alto) return false;
+                if (cs.position === 'fixed' || cs.position === 'sticky') return true;
+                return dentro && el !== principal && el.parentElement === principal.parentElement;
+            });
+            const sueltos = fijos.filter(el => !fijos.some(otro => otro !== el && otro.contains(el)));
+            const suma = sueltos.reduce((s, el) => {
+                const r = el.getBoundingClientRect();
+                return s + Math.min(r.bottom, alto) - Math.max(r.top, 0);
+            }, 0);
+            return {
+                porcentaje: Math.round(1000 * suma / alto) / 10,
+                detalle: sueltos.map(el => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' ' + Math.round(el.getBoundingClientRect().height)).join(', ')
+            };
+        };
+        for (const [letra, tamano] of [['100 %', ''], ['200 %', '200%']]) {
+            const p = await abrir(V1, 'formulario?reiniciar=1&definicion=1');
+            await p.setViewportSize({ width: 360, height: 800 });
+            await p.evaluate(t => { document.documentElement.style.fontSize = t; }, tamano);
+            await p.waitForSelector('[data-testid=paso-1]');
+            await completarPaso1(p, 'Ana Medida');
+
+            const paso2 = await p.evaluate(medirFijo);
+            comprobar(paso2.porcentaje < 20, `Teléfono ${letra}: en el paso 2, lo fijo ocupa menos del 20 % del alto (${paso2.porcentaje} %: ${paso2.detalle})`);
+            const casillas = await p.$$eval('input[data-testid^="opcion-etiquetas-"]', els => els.map(el => {
+                const r = el.getBoundingClientRect();
+                return { id: el.id, ancho: Math.round(r.width), alto: Math.round(r.height) };
+            }));
+            comprobar(casillas.length === 3 && casillas.every(c => c.ancho >= 48 && c.alto >= 48),
+                `Teléfono ${letra}: las casillas del paso 2 tienen un área tocable de 48×48 o más (${casillas.map(c => c.id + ' ' + c.ancho + '×' + c.alto).join(', ')})`);
+            if (letra === '200 %')
+                await capturar(p, '44-telefono-paso2-letra-200', 'Paso 2 del formulario a 360×800 con la letra al 200 %.',
+                    `Comprobado: lo fijo ocupa ${paso2.porcentaje} % del alto y las casillas miden 48×48 o más.`);
+
+            await p.locator('a.fc-nav__enlace').first().click();
+            await p.waitForSelector('[data-testid=inicio-version-contenido]');
+            const inicio = await p.evaluate(medirFijo);
+            comprobar(inicio.porcentaje < 20, `Teléfono ${letra}: en Inicio, lo fijo ocupa menos del 20 % del alto (${inicio.porcentaje} %: ${inicio.detalle})`);
+            const desborde = await p.$eval('main.fc-principal', el => ({ scroll: el.scrollWidth, cliente: el.clientWidth }));
+            comprobar(desborde.scroll <= desborde.cliente,
+                `Teléfono ${letra}: en Inicio, main.fc-principal no desborda a lo ancho (scrollWidth ${desborde.scroll}, clientWidth ${desborde.cliente})`);
+            if (letra === '200 %')
+                await capturar(p, '45-telefono-inicio-letra-200', 'Inicio a 360×800 con la letra al 200 %.',
+                    `Comprobado: lo fijo ocupa ${inicio.porcentaje} % del alto y la página no desborda a lo ancho.`);
+            await p.context().close();
+        }
+    }
 } catch (e) {
     fallas.push('excepción: ' + e.message);
     console.log('FALLA excepción: ' + e.stack);

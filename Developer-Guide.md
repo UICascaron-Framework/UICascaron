@@ -404,9 +404,9 @@ src/UICascaron.Content/Testing/probar-en-navegador.sh
 ```
 
 **Qué tiene que pasar.** El contenido corre en Chromium headless con el puente simulado y pasan todas las
-comprobaciones del recorrido (`Demo/src/UICascaron.Content/Testing/recorrido.mjs`): hoy son 169 llamadas a
+comprobaciones del recorrido (`Demo/src/UICascaron.Content/Testing/recorrido.mjs`): hoy son 173 llamadas a
 `comprobar(`, contadas desde `Demo/` con `grep -v '^function comprobar' src/UICascaron.Content/Testing/recorrido.mjs | grep -o 'comprobar(' | wc -l`. Al terminar, el recorrido imprime
-«N comprobaciones OK, 0 fallas»; N puede ser algo mayor que 169 porque hay comprobaciones dentro de bucles y de
+«N comprobaciones OK, 0 fallas»; N puede ser algo mayor que 173 porque hay comprobaciones dentro de bucles y de
 funciones que se llaman más de una vez. No se corrió en esta guía.
 
 ### Ejercicio 9 — El recorrido v1 → v2 en un dispositivo

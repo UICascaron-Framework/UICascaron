@@ -549,3 +549,70 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
     background: var(--color-aviso-fondo); color: var(--color-aviso);
 }
 .fc-aviso--solo-consulta .fc-aviso__detalle { font-size: var(--letra-chica); }
+
+/* --- Teléfono: lo fijo por debajo del 20 % del alto ------------------------------------------------ */
+
+/* Barra y navegación no se desplazan (el desplazamiento ocurre dentro de .fc-principal), así que juntas no pasan del
+   20 % del alto de la vista, ni con la letra al 200 %: alturas en px y la letra de las barras acotada (el contenido
+   de la página sí crece). Barra de 60 px en un renglón: emblema, nombre y versión cortados con «…», estado y menú.
+   Navegación de 72 px. Con el teclado abierto (js/teclado.js) la navegación se oculta y la barra se achica a 48 px:
+   sin emblema ni versión. */
+@media (max-width: 599.98px) {
+    #app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera {
+        flex-wrap: nowrap; overflow: hidden;
+        min-height: 0; height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+        padding-block: env(safe-area-inset-top, 0px) 0;
+    }
+    .fc-cabecera__titulo, .fc-cabecera__version { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fc-cabecera__titulo { font-size: min(var(--letra-16), 18px); line-height: 22px; }
+    .fc-cabecera__version { font-size: min(var(--letra-mini), 12px); line-height: 16px; }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado {
+        flex: 0 1 auto; min-width: 0; max-width: 45%; flex-wrap: nowrap; overflow: hidden;
+        font-size: min(var(--letra-chica), 13px);
+    }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado__boton { flex-wrap: nowrap; white-space: nowrap; min-width: 0; overflow: hidden; }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado .fc-chip { font-size: inherit; min-width: 0; }
+    .fc-menu { order: 3; }
+
+    .fc-nav {
+        min-height: 0; height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px)); overflow: hidden;
+        padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    }
+    .fc-nav__enlace { gap: 4px; padding: 4px; font-size: min(var(--letra-mini), 12px); line-height: 16px; white-space: nowrap; }
+    .fc-nav__icono { width: 56px; min-height: 0; height: 32px; }
+
+    html[data-teclado="abierto"] #app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera { height: calc(var(--tap-min) + env(safe-area-inset-top, 0px)); }
+    html[data-teclado="abierto"] .fc-cabecera__emblema,
+    html[data-teclado="abierto"] .fc-cabecera__version,
+    html[data-teclado="abierto"] .fc-envios { display: none; }
+}
+
+/* --- Casillas: toque de 48 × 48 px --------------------------------------------------------------- */
+
+/* La casilla nativa mide 13 px. El control mismo ocupa 48 × 48 (es lo que se toca y lo que se mide) y la casilla se
+   dibuja de 24 px en el centro: ::before es el cuadro y ::after la tilde. El anillo de foco abraza el cuadro. */
+.fc-opcion input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none;
+    flex: none; display: grid; place-items: center; inline-size: var(--tap-min); block-size: var(--tap-min);
+    margin: 0 0 0 -8px; border: 0; border-radius: var(--radio); background: transparent; cursor: pointer;
+}
+.fc-opcion input[type="checkbox"]::before,
+.fc-opcion input[type="checkbox"]::after { content: ""; grid-area: 1 / 1; box-sizing: border-box; }
+.fc-opcion input[type="checkbox"]::before {
+    inline-size: 24px; block-size: 24px; border: 2px solid var(--color-borde-control); border-radius: 4px; background: var(--color-fondo);
+}
+.fc-opcion input[type="checkbox"]::after {
+    inline-size: 7px; block-size: 13px; border: solid var(--on-color); border-width: 0 3px 3px 0;
+    transform: translateY(-2px) rotate(45deg); visibility: hidden;
+}
+.fc-opcion input[type="checkbox"]:checked::before { border-color: var(--color-marca); background: var(--color-marca); }
+.fc-opcion input[type="checkbox"]:checked::after { visibility: visible; }
+.fc-opcion input[type="checkbox"]:focus-visible { outline: 2px solid var(--color-marca); outline-offset: -10px; }
+.fc-opcion input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* --- Sin recortes con letra grande ----------------------------------------------------------------- */
+
+/* Una palabra más ancha que la columna (un identificador, una ruta) se corta en vez de ensanchar la página. En los
+   chips va «anywhere»: son cajas que se encogen a su contenido mínimo y una clave con puntos no tiene otro corte. */
+.fc-principal { overflow-wrap: break-word; }
+.fc-principal .fc-chip { max-width: 100%; overflow-wrap: anywhere; }
