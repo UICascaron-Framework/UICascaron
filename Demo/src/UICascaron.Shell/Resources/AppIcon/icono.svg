@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="456" height="456" viewBox="0 0 456 456">
+  <!-- Fondo del ícono, transparente: el color lo pone la compilación con el Primario del estilo (EstiloDelCascaron.targets).
+       El frente es Resources/Splash/emblema.svg. -->
+  <rect x="0" y="0" width="456" height="456" fill="#FFFFFF" fill-opacity="0" />
+</svg>

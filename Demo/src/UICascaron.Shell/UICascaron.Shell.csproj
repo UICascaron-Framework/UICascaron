@@ -177,6 +177,17 @@
     </AssemblyAttribute>
   </ItemGroup>
 
+  <!-- La marca nativa, en un solo lugar: el emblema es Resources/Splash/emblema.svg (blanco, sobre transparente) y el color
+       de fondo es el Primario del estilo vigente, el mismo del contenido (Estilo/EstiloDelCascaron.targets lo lee de los
+       tokens y se lo pone a los dos). El arranque (splash) lo arma MAUI desde MauiSplashScreen; en Android 12 o posterior
+       es la SplashScreen del sistema, con el tema Maui.SplashTheme de MainActivity. El ícono adaptivo usa el mismo emblema
+       como frente (@mipmap/icono en AndroidManifest.xml), y ArranquePage lo muestra como imagen (emblema.png). -->
+  <ItemGroup>
+    <MauiSplashScreen Include="Resources/Splash/emblema.svg" BaseSize="128,128" />
+    <MauiIcon Include="Resources/AppIcon/icono.svg" ForegroundFile="Resources/Splash/emblema.svg" ForegroundScale="0.65" />
+    <MauiImage Include="Resources/Splash/emblema.svg" BaseSize="128,128" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Archivos que viajan dentro del APK (o del .app de iOS, como recursos del bundle).
          FileSystem.OpenAppPackageFileAsync los lee por su LogicalName en las dos plataformas. -->
