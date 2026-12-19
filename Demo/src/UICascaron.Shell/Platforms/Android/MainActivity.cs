@@ -5,7 +5,9 @@ using UICascaron.Shell.Data;
 
 namespace UICascaron.Shell;
 
-[Activity(Theme = "@style/Maui.MainTheme.NoActionBar", MainLauncher = true, LaunchMode = LaunchMode.SingleTop,
+// Maui.SplashTheme muestra el arranque de MauiSplashScreen (en Android 12 o posterior, la SplashScreen del sistema) y
+// MauiAppCompatActivity pasa al tema principal al crear la actividad. Otro tema acá taparía el arranque.
+[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode
         | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity

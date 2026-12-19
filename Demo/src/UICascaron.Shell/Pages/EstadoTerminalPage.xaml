@@ -1,18 +1,29 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- Pantalla propia del cascarón para los estados en que el contenido no puede mostrarse (P1, P2):
      «no hay contenido sano», «actualizá la app», base incompatible o un error del arranque.
-     Los pendientes no se tocan y la sincronización del outbox sigue (P2, «Estado terminal»). -->
+     Los pendientes no se tocan y la sincronización del outbox sigue (P2, «Estado terminal»).
+     Presentación (Guia-De-Estilo): una tarjeta con el título del problema, qué pasa, qué puede hacer la persona y la
+     acción principal a la vista; el detalle técnico va aparte, en letra tenue. Diagnóstico es la acción secundaria. -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="UICascaron.Shell.Pages.EstadoTerminalPage">
+             x:Class="UICascaron.Shell.Pages.EstadoTerminalPage"
+             SafeAreaEdges="Container"
+             BackgroundColor="{StaticResource Bg}">
     <ScrollView>
-        <VerticalStackLayout Padding="24" Spacing="16">
-            <Label x:Name="Titulo" FontSize="22" FontAttributes="Bold" />
-            <Label x:Name="Explicacion" />
-            <Label x:Name="Detalle" FontSize="12" TextColor="{StaticResource Muted}" />
-            <Label x:Name="EstadoDelReintento" FontSize="13" />
-            <Button x:Name="BotonReintentar" Text="Reintentar ahora" Clicked="AlReintentar" />
-            <Button Text="Diagnóstico" Clicked="AlAbrirDiagnostico" />
+        <VerticalStackLayout Padding="16" Spacing="{StaticResource Space4}">
+            <Border Style="{StaticResource CascaronTarjeta}">
+                <VerticalStackLayout Spacing="{StaticResource Space3}">
+                    <Label x:Name="Titulo" Style="{StaticResource CascaronTitulo}" />
+                    <Label x:Name="Explicacion" Style="{StaticResource CascaronTexto}" />
+                    <Label Style="{StaticResource CascaronTextoSecundario}"
+                           Text="Si no se resuelve, abrí Diagnóstico y mostrale esos datos a quien te da soporte." />
+                    <Label x:Name="EstadoDelReintento" Style="{StaticResource CascaronNota}" />
+                    <Button x:Name="BotonReintentar" Style="{StaticResource CascaronBotonPrimario}"
+                            Text="Reintentar ahora" Clicked="AlReintentar" Margin="0,4,0,0" />
+                </VerticalStackLayout>
+            </Border>
+            <Label x:Name="Detalle" Style="{StaticResource CascaronNota}" />
+            <Button Style="{StaticResource CascaronBotonSecundario}" Text="Diagnóstico" Clicked="AlAbrirDiagnostico" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

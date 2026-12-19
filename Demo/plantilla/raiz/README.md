@@ -13,6 +13,15 @@ sin red.
 | `scripts/guion.sh` | Publicar, firmar, armar la semilla, el certificado de demostración y el APK. Corre todo en el contenedor de compilación (`scripts/contenedor.sh`): no hace falta instalar .NET ni Android. Si ya tenés el SDK de `global.json` (y, para el APK, el workload de Android, el JDK 17 y el SDK de Android), `FC_CONTENEDOR=env` usa los de tu máquina |
 | `versionado/` | Versiones del contenido, del puente y del contenedor nativo |
 
+## La marca: emblema y color
+
+El arranque (splash), el ícono y la pantalla de carga del contenedor nativo usan el mismo emblema y el mismo color:
+
+- **Emblema:** `src/NombreDeLaAppTalCual.Shell/Resources/Splash/emblema.svg`. Reemplazalo por el tuyo con el mismo nombre: un SVG blanco sobre transparente, con el dibujo dentro del círculo central de 2/3 del lienzo (es lo que muestra Android 12 o posterior).
+- **Color:** el `--primario` del estilo de la app, el mismo que toma el contenido. Si la app trae su `tokens.json` (`<UICascaronEstilo>`), el arranque y el ícono toman el `primario` de ahí al compilar; no hay otro color que cambiar.
+
+Las pantallas propias del contenedor (carga, desbloqueo, errores, diagnóstico) también salen de esos tokens.
+
 ## Primeros pasos
 
 1. Configurá el acceso a los paquetes: un token de GitHub con `read:packages` en la variable `GITHUB_PACKAGES_TOKEN` y tu usuario en `GITHUB_PACKAGES_USUARIO`. `scripts/contenedor.sh` las pasa al contenedor de compilación sin escribirlas en ningún archivo.

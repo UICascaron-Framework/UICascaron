@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- P7, folio 023 ítem 4 — Atribución: las cuatro versiones (cascarón, puente, contenido, definición), el canal y la
      huella del contrato, para atribuir un error de producción a versiones exactas. Además el estado del actualizador,
-     el motor web, la base y el outbox con su carta muerta (P5). -->
+     el motor web, la base y el outbox con su carta muerta (P5).
+     Presentación: las filas las arma el código con los estilos CascaronSeccion y CascaronFila (Estilo/Componentes.xaml),
+     dentro de una tarjeta sobre el fondo de la guía. -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UICascaron.Shell.Pages.DiagnosticoPage"
-             Title="Diagnóstico">
+             Title="Diagnóstico"
+             SafeAreaEdges="Container"
+             BackgroundColor="{StaticResource Bg}">
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Actualizar" Clicked="AlActualizar" />
     </ContentPage.ToolbarItems>
     <ScrollView>
-        <VerticalStackLayout x:Name="Filas" Padding="16" Spacing="4" />
+        <Border Style="{StaticResource CascaronTarjeta}" Margin="16">
+            <VerticalStackLayout x:Name="Filas" Spacing="{StaticResource Space1}" />
+        </Border>
     </ScrollView>
 </ContentPage>

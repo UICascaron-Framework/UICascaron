@@ -134,7 +134,7 @@ public partial class DiagnosticoPage : ContentPage
     }
 
     private void Seccion(string titulo) =>
-        Filas.Children.Add(new Label { Text = titulo, FontSize = 18, FontAttributes = FontAttributes.Bold, Margin = new Thickness(0, 12, 0, 4) });
+        Filas.Children.Add(new Label { Text = titulo, Style = Estilo.Componentes.Estilo("CascaronSeccion") });
 
     private void Fila(string titulo, string valor) =>
         Filas.Children.Add(new Label
@@ -147,6 +147,6 @@ public partial class DiagnosticoPage : ContentPage
                     new Span { Text = valor }
                 }
             },
-            FontSize = 13
+            Style = Estilo.Componentes.Estilo("CascaronFila")
         });
 }

@@ -368,7 +368,7 @@ try {
         // Menú ⋮: «Versiones» lleva a Inicio y el menú queda cerrado.
         await p.click('[data-testid=menu-mas]');
         await p.waitForSelector('[data-testid=menu-versiones]');
-        await capturar(p, '41-menu-abierto', 'Menú ⋮ abierto desde el formulario: «Versiones» (y, con una cuenta, «Sesión»), que llevan a Inicio.',
+        await capturar(p, '41-menu-abierto', 'Menú ⋮ abierto desde el formulario: «Diagnóstico» (abre la pantalla del cascarón), «Versiones» y, con una cuenta, «Sesión», que llevan a Inicio.',
             'Comprobado: menu-versiones visible al abrir menu-mas.');
         await p.click('[data-testid=menu-versiones]');
         await p.waitForSelector('[data-testid=inicio-version-contenido]');

@@ -14,6 +14,7 @@
     <UICascaronPython Condition="'$(UICascaronPython)' == ''">python3</UICascaronPython>
     <UICascaronEstiloXaml Condition="'$(UICascaronEstiloXaml)' == ''">$(MSBuildProjectDirectory)/obj/estilo/Tokens.xaml</UICascaronEstiloXaml>
     <_UICascaronTokensPyCascaron>$(MSBuildThisFileDirectory)../../../scripts/tokens.py</_UICascaronTokensPyCascaron>
+    <_UICascaronTokensDelFramework>$(MSBuildThisFileDirectory)Tokens.xaml</_UICascaronTokensDelFramework>
     <_UICascaronSoloAvisoCascaron Condition="'$(UICascaronEstiloSoloAviso)' == 'true'">--solo-aviso</_UICascaronSoloAvisoCascaron>
   </PropertyGroup>
   <ItemGroup Condition="'$(UICascaronEstilo)' != ''">
@@ -24,5 +25,25 @@
     <Error Condition="!Exists('$(UICascaronEstilo)')" Code="UIC0001" Text="UICascaronEstilo apunta a «$(UICascaronEstilo)», que no existe (ADR-0003)." />
     <Exec Command="&quot;$(UICascaronPython)&quot; &quot;$(_UICascaronTokensPyCascaron)&quot; --estilo &quot;$(UICascaronEstilo)&quot; --xaml &quot;$(UICascaronEstiloXaml)&quot; $(_UICascaronSoloAvisoCascaron)"
           EnvironmentVariables="PYTHONDONTWRITEBYTECODE=1" />
+  </Target>
+  <!-- La marca nativa toma el mismo color: el Primario de los tokens vigentes (los del producto, si trae UICascaronEstilo)
+       pasa a ser el fondo del arranque (MauiSplashScreen) y del ícono (MauiIcon). Corre antes de que MAUI junte las
+       imágenes (ResizetizeCollectItems, que además anota Color para recompilarlas cuando cambia). -->
+  <Target Name="UICascaronColorDeMarca" BeforeTargets="ResizetizeCollectItems" DependsOnTargets="UICascaronEstiloDelCascaron">
+    <PropertyGroup>
+      <_UICascaronTokensVigentes>$(_UICascaronTokensDelFramework)</_UICascaronTokensVigentes>
+      <_UICascaronTokensVigentes Condition="'$(UICascaronEstilo)' != ''">$(UICascaronEstiloXaml)</_UICascaronTokensVigentes>
+      <_UICascaronColorDeMarca>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(_UICascaronTokensVigentes)')), 'x:Key="Primario"&gt;(#[0-9A-Fa-f]{6})&lt;').Groups[1].Value)</_UICascaronColorDeMarca>
+    </PropertyGroup>
+    <Error Condition="'$(_UICascaronColorDeMarca)' == ''" Code="UIC0003" Text="No se encontró el color Primario en «$(_UICascaronTokensVigentes)»: el arranque y el ícono no tienen color de marca (ADR-0003)." />
+    <ItemGroup>
+      <MauiSplashScreen>
+        <Color>$(_UICascaronColorDeMarca)</Color>
+      </MauiSplashScreen>
+      <MauiIcon>
+        <Color>$(_UICascaronColorDeMarca)</Color>
+      </MauiIcon>
+    </ItemGroup>
+    <Message Importance="normal" Text="UICascaronColorDeMarca=$(_UICascaronColorDeMarca) (de $(_UICascaronTokensVigentes))" />
   </Target>
 </Project>
