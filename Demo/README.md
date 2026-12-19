@@ -160,7 +160,8 @@ HTTPS con un certificado firmado por una CA que genera `guion.sh tls` en la máq
 `scripts/guion.sh humo` prueba las herramientas y el receptor sin dispositivo (47 comprobaciones, con claves propias
 en `salida/humo/claves/`: no toca `claves/` ni `semilla/`), y
 `src/UICascaron.Content/Testing/probar-en-navegador.sh` prueba el contenido en Chromium headless con el puente
-simulado (40 comprobaciones).
+simulado (169 llamadas a `comprobar(` en `Testing/recorrido.mjs`, contadas con
+`grep -v '^function comprobar' src/UICascaron.Content/Testing/recorrido.mjs | grep -o 'comprobar(' | wc -l`; el total que imprime al final puede ser algo mayor por las que están en bucles).
 
 ## El contenedor nativo en iOS
 
