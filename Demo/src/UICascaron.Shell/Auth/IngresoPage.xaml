@@ -3,13 +3,17 @@
      con la cuenta. ADR-0002: con -p:FcIngreso=Api muestra usuario y clave, que van a la API del producto; con Oidc el
      ingreso se hace en el navegador del sistema (RFC 8252), nunca acá adentro. El botón se deshabilita con su motivo
      cuando la guardia no permite «sesion.ingresar» (sin servidor, borrador §7).
-     La presenta PresentadorDeSesion encima del contenido mientras la sesión está SinCuenta o Ingresando. -->
+     La presenta PresentadorDeSesion encima del contenido mientras la sesión está SinCuenta o Ingresando.
+     «Ingresar» va dentro del ScrollView y el relleno inferior suma el alto del pie fijo de abajo (la barra del sistema
+     o la franja del teclado): siempre se puede desplazar por encima. El Usuario no participa del autocompletado del
+     sistema (IngresoPage.xaml.cs, ApagarAutocompletado). -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:auth="clr-namespace:UICascaron.Shell.Auth"
              x:Class="UICascaron.Shell.Auth.IngresoPage"
              Title="Ingresar">
     <ScrollView>
-        <VerticalStackLayout Padding="24" Spacing="16">
+        <VerticalStackLayout Padding="{x:Static auth:IngresoPage.Relleno}" Spacing="16">
             <Label x:Name="NombreDeLaApp" FontSize="22" FontAttributes="Bold" />
             <Label x:Name="Explicacion"
                    Text="Ingresá con tu cuenta. Se abre el navegador del teléfono; al terminar, volvés acá." />

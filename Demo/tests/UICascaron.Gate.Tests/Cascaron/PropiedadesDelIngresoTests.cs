@@ -125,6 +125,35 @@ public class PropiedadesDelIngresoTests
         });
     }
 
+    [Test]
+    [Description("IngresoPage: el Usuario sin autocompletado ni sugerencias, e «Ingresar» dentro del ScrollView y por encima del pie")]
+    public void ElIngresoSinAutocompletadoYConIngresarVisible()
+    {
+        var xaml = System.Xml.Linq.XDocument.Load(Repositorio.Ruta("src/UICascaron.Shell/Auth/IngresoPage.xaml"));
+        var codigo = File.ReadAllText(Repositorio.Ruta("src/UICascaron.Shell/Auth/IngresoPage.xaml.cs"));
+        System.Xml.Linq.XNamespace x = "http://schemas.microsoft.com/winfx/2009/xaml";
+        var porNombre = xaml.Descendants().ToDictionary(e => (string?)e.Attribute(x + "Name") ?? Guid.NewGuid().ToString());
+        var usuario = porNombre["Usuario"];
+        var ingresar = porNombre["BotonIngresar"];
+        var pila = ingresar.Parent!;
+        Assert.Multiple(() =>
+        {
+            // Hallazgo: el teclado ofrecía cuentas guardadas en el Usuario.
+            Assert.That((string?)usuario.Attribute("IsTextPredictionEnabled"), Is.EqualTo("False"));
+            Assert.That((string?)usuario.Attribute("IsSpellCheckEnabled"), Is.EqualTo("False"));
+            Assert.That(codigo, Does.Contain("Usuario.HandlerChanged += (_, _) => ApagarAutocompletado(Usuario);"));
+            Assert.That(codigo, Does.Contain("ImportantForAutofill.NoExcludeDescendants"));
+            Assert.That(codigo, Does.Contain("InputTypes.TextFlagNoSuggestions"));
+            // Hallazgo: «Ingresar» quedaba debajo del pie fijo.
+            Assert.That(ingresar.Ancestors().Any(a => a.Name.LocalName == "ScrollView"), Is.True, "«Ingresar» fuera del ScrollView");
+            Assert.That((string?)pila.Attribute("Padding"), Is.EqualTo("{x:Static auth:IngresoPage.Relleno}"));
+            Assert.That(codigo, Does.Match(@"AltoDelPie = [1-9][0-9]+;"));
+            Assert.That(codigo, Does.Contain("Relleno = new(24, 24, 24, 24 + AltoDelPie)"));
+            // Nada fijo debajo del ScrollView que lo tape: el ScrollView es el contenido entero de la página.
+            Assert.That(xaml.Root!.Elements().Single().Name.LocalName, Is.EqualTo("ScrollView"));
+        });
+    }
+
     private (int Codigo, string Salida) MsBuild(IEnumerable<string> propiedades)
     {
         var inicio = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } d ? d : "dotnet")
