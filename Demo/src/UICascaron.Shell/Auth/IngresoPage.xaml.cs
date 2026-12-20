@@ -10,9 +10,19 @@ public partial class IngresoPage : ContentPage
     private readonly IGuardiaDeAcciones _guardia;
     private string? _error;
 
+    /// <summary>
+    /// El alto del pie fijo de abajo (la barra de navegación del sistema o la franja de sugerencias del teclado), en
+    /// unidades independientes del dispositivo. El relleno inferior lo suma para que «Ingresar» nunca quede debajo.
+    /// </summary>
+    public const double AltoDelPie = 72;
+
+    /// <summary>El relleno del formulario: 24 de cada lado y, abajo, 24 más el alto del pie.</summary>
+    public static readonly Thickness Relleno = new(24, 24, 24, 24 + AltoDelPie);
+
     public IngresoPage(ISesionDelUsuario sesion, IGuardiaDeAcciones guardia)
     {
         InitializeComponent();
+        Usuario.HandlerChanged += (_, _) => ApagarAutocompletado(Usuario);
         NombreDeLaApp.Text = AppInfo.Current.Name; // ApplicationTitle del csproj; antes del corte, «Movilidad urbana» fijo
         _sesion = sesion;
         _guardia = guardia;
@@ -31,6 +41,21 @@ public partial class IngresoPage : ContentPage
         _sesion.Cambio -= AlCambiar;
         _guardia.Cambio -= AlCambiarAcciones;
         base.OnDisappearing();
+    }
+
+    /// <summary>
+    /// El campo Usuario queda fuera del autocompletado del sistema: View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+    /// («the view is not important for autofill, and its children (if any) will not be traversed»), y sin sugerencias
+    /// del teclado. Así el teclado no ofrece cuentas guardadas que, elegidas, mandan otra credencial a la API.
+    /// </summary>
+    private static void ApagarAutocompletado(Entry campo)
+    {
+#if ANDROID
+        if (campo.Handler?.PlatformView is not Android.Widget.EditText editor) return;
+        if (OperatingSystem.IsAndroidVersionAtLeast(26))
+            editor.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;
+        editor.InputType |= Android.Text.InputTypes.TextFlagNoSuggestions;
+#endif
     }
 
     // Sin cuenta no hay adónde volver: atrás no cierra esta pantalla.

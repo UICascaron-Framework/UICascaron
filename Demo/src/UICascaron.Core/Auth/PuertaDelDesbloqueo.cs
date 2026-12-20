@@ -54,3 +54,54 @@ public static class PantallasDeSesion
         };
     }
 }
+
+/// <summary>Cómo se entra a la app según la pieza de desbloqueo, la credencial del teléfono y el ingreso con cuenta.</summary>
+public enum EntradaDeLaApp
+{
+    /// <summary>-p:FcDesbloqueo=Ninguno: sin puerta del sistema (Dispositivo, Activa; con cuenta, el ingreso).</summary>
+    SinPuerta,
+    /// <summary>Sistema y el teléfono tiene bloqueo de pantalla: el desbloqueo del sistema, y con cuenta la sesión se restaura en frío.</summary>
+    DesbloqueoDelSistema,
+    /// <summary>
+    /// Sistema, el teléfono no tiene bloqueo de pantalla y hay ingreso (Api u Oidc): el ingreso con la cuenta en cada
+    /// apertura. No se guarda nada atado a la autenticación del usuario: la renovación queda sólo en memoria.
+    /// </summary>
+    IngresoEnCadaApertura,
+    /// <summary>Sistema, el teléfono no tiene bloqueo de pantalla y no hay ingreso: la app no abre y dice el motivo.</summary>
+    NoAbre
+}
+
+/// <summary>
+/// ADR-0002 §2, enmienda 1 — El teléfono sin credencial (sin PIN, patrón, contraseña ni huella). Una clave del Keystore
+/// atada a la autenticación del usuario sólo se puede crear con bloqueo de pantalla, y queda invalidada para siempre
+/// cuando se lo quita (KeyGenParameterSpec.Builder#setUserAuthenticationRequired). Con ingreso, la cuenta reemplaza a la
+/// seguridad del teléfono: se pide en cada apertura. Sin ingreso no hay con qué probar que la persona está: la app no
+/// abre. Función pura; se prueba en Gate.Tests (PuertaDelDesbloqueoTests).
+/// </summary>
+public static class SinCredencialDelDispositivo
+{
+    public const string MotivoIngresoEnCadaApertura =
+        "Este teléfono no tiene bloqueo de pantalla: ingresá con tu cuenta cada vez que abras la app. Lo pendiente se conserva.";
+
+    /// <param name="conDesbloqueo">-p:FcDesbloqueo=Sistema.</param>
+    /// <param name="telefonoAdmite">El teléfono cumple <see cref="ReglaDelDesbloqueo"/> (Android 11 o más y bloqueo de pantalla).</param>
+    /// <param name="modo">Dispositivo (-p:FcIngreso=Ninguno), Api u Oidc.</param>
+    public static EntradaDeLaApp Entrada(bool conDesbloqueo, bool telefonoAdmite, ModoDeSesion modo) =>
+        !conDesbloqueo ? EntradaDeLaApp.SinPuerta
+        : telefonoAdmite ? EntradaDeLaApp.DesbloqueoDelSistema
+        : modo == ModoDeSesion.Dispositivo ? EntradaDeLaApp.NoAbre
+        : EntradaDeLaApp.IngresoEnCadaApertura;
+
+    /// <summary>¿Se guarda la renovación (cifrada en el cofre) para restaurar la sesión en un arranque en frío?</summary>
+    public static bool GuardaLaRenovacion(EntradaDeLaApp entrada) => entrada == EntradaDeLaApp.DesbloqueoDelSistema;
+
+    /// <summary>
+    /// El estado con cuenta en un arranque en frío. Con el desbloqueo del sistema, una identidad y su renovación
+    /// cifrada, la sesión se restaura: Bloqueada, y el desbloqueo la deja Activa sin volver a ingresar. En cualquier
+    /// otro caso, SinCuenta (el ingreso).
+    /// </summary>
+    public static EstadoDeSesion AlArrancarConCuenta(EntradaDeLaApp entrada, bool hayIdentidad, bool hayRenovacionCifrada, bool cofreActivado) =>
+        GuardaLaRenovacion(entrada)
+            ? TransicionesDeSesion.AlArrancar(hayIdentidad && hayRenovacionCifrada, cofreActivado)
+            : EstadoDeSesion.SinCuenta;
+}
