@@ -14,7 +14,8 @@
     curso vuelve a la vista previa, o se avisa que no llegó.
 
     Para volver a la pantalla del campo después de ese cierre, antes de abrir la cámara se anota la ruta en el documento
-    ColeccionDeRetorno/en-curso, y el layout llama a VolverALaCapturaAsync al arrancar.
+    ColeccionDeRetorno/en-curso, y el layout llama a VolverALaCapturaAsync al arrancar y, si la app arrancó bloqueada,
+    otra vez después del desbloqueo.
 *@
 
 <div class="fc-capacidad" data-testid="capacidad-camara">
@@ -277,18 +278,23 @@
     /// <summary>
     /// Para el layout, al arrancar: si la app se cerró con la cámara abierta, vuelve a la pantalla del campo (que, al
     /// montarse, pide camera.pending). Sin puente 2.4, sin anotación o ya en esa pantalla, no hace nada.
+    /// Devuelve false si la app está bloqueada (documents.get contesta AccionBloqueada): no se sabe todavía si hay que
+    /// volver, y el layout lo vuelve a pedir después del desbloqueo. Con el teléfono con PIN, el arranque después de
+    /// que el sistema cerró la app es siempre bloqueado, así que sin ese segundo intento la vuelta no pasaba nunca.
     /// </summary>
-    public static async Task VolverALaCapturaAsync(BridgeSession sesion, BridgeClient puente, NavigationManager navegacion)
+    public static async Task<bool> VolverALaCapturaAsync(BridgeSession sesion, BridgeClient puente, NavigationManager navegacion)
     {
-        if (!sesion.PuedeRecuperarCapturas) return;
+        if (!sesion.PuedeRecuperarCapturas) return true;
         try
         {
-            if (await puente.GetDocumentAsync(ColeccionDeRetorno, IdDeRetorno) is not { } documento) return;
+            if (await puente.GetDocumentAsync(ColeccionDeRetorno, IdDeRetorno) is not { } documento) return true;
             var ruta = documento.Json.Deserialize<Retorno>(JsonDelContrato.Opciones)?.Ruta;
-            if (string.IsNullOrEmpty(ruta) || ruta.Contains("://") || ruta.StartsWith("/", StringComparison.Ordinal)) return;
+            if (string.IsNullOrEmpty(ruta) || ruta.Contains("://") || ruta.StartsWith("/", StringComparison.Ordinal)) return true;
             if (navegacion.ToBaseRelativePath(navegacion.Uri) != ruta) navegacion.NavigateTo(ruta);
+            return true;
         }
-        catch (BridgeException) { }
+        catch (BridgeException ex) when (ex.EsBloqueada) { return false; }
+        catch (BridgeException) { return true; }
     }
 
     // Una foto en revisión que no se aceptó no se nombra en ningún lado: se descarta al salir.

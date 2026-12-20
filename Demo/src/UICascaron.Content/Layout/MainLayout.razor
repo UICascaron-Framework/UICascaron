@@ -151,11 +151,30 @@
     {
         Sesion.Cambio += AlCambiar;
         SesionDelUsuario.Cambio += AlCambiar;
+        SesionDelUsuario.Cambio += AlCambiarLaSesionDelUsuario;
         Navegacion.LocationChanged += AlNavegar;
         await Sesion.IniciarAsync();
         // camera.pending — Si el sistema cerró la app con la cámara abierta, se vuelve a la pantalla del campo de fotos,
-        // que recupera la foto en curso (o avisa que no llegó).
-        await CampoDeFotos.VolverALaCapturaAsync(Sesion, Puente, Navegacion);
+        // que recupera la foto en curso (o avisa que no llegó). Si la app arrancó bloqueada, el cascarón rechaza la
+        // lectura: se vuelve a probar cuando la sesión deja de estar bloqueada (AlCambiarLaSesionDelUsuario).
+        _vueltaPendiente = !await CampoDeFotos.VolverALaCapturaAsync(Sesion, Puente, Navegacion);
+        if (_vueltaPendiente) AlCambiarLaSesionDelUsuario();
+    }
+
+    // La vuelta a la pantalla de la cámara quedó sin resolver porque la app estaba bloqueada.
+    private bool _vueltaPendiente;
+    private bool _volviendo;
+
+    private void AlCambiarLaSesionDelUsuario()
+    {
+        if (!_vueltaPendiente || _volviendo) return;
+        if (SesionDelUsuario.Sesion is { Estado: EstadoDeSesion.Bloqueada } || !SesionDelUsuario.Conocida) return;
+        _volviendo = true;
+        _ = InvokeAsync(async () =>
+        {
+            try { _vueltaPendiente = !await CampoDeFotos.VolverALaCapturaAsync(Sesion, Puente, Navegacion); }
+            finally { _volviendo = false; }
+        });
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -196,6 +215,7 @@
     {
         Sesion.Cambio -= AlCambiar;
         SesionDelUsuario.Cambio -= AlCambiar;
+        SesionDelUsuario.Cambio -= AlCambiarLaSesionDelUsuario;
         Navegacion.LocationChanged -= AlNavegar;
     }
 }

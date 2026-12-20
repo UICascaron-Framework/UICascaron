@@ -32,11 +32,15 @@ public class MainApplication(IntPtr handle, JniHandleOwnership ownership) : Maui
         }
         try
         {
-            // La lista viene de la más reciente a la más vieja; con maxNum 1, sólo la última (pid 0: cualquiera).
+            // La lista viene de la más reciente a la más vieja, y con el pid 0 trae las de todos los procesos del paquete:
+            // la última suele ser la del proceso aislado del WebView, que muere después del nuestro. Se piden varias y se
+            // toma la del proceso principal (SalidasDelSistema.DelProcesoPrincipal, probado en Core).
             var gestor = (ActivityManager?)GetSystemService(ActivityService);
-            var ultima = gestor?.GetHistoricalProcessExitReasons(PackageName, 0, 1)?.FirstOrDefault();
-            Fallas.AlArrancar(ultima is null ? null
-                : new SalidaDelSistema((int)ultima.Reason, ultima.Status, ultima.Timestamp, ultima.Description));
+            // Un bucle y no un Select: la guarda de versión de arriba no llega al analizador dentro de una lambda (CA1416).
+            var salidas = new List<SalidaDeUnProceso>();
+            foreach (var s in gestor?.GetHistoricalProcessExitReasons(PackageName, 0, SalidasDelSistema.CuantasPedir) ?? [])
+                salidas.Add(new SalidaDeUnProceso(s.ProcessName, new SalidaDelSistema((int)s.Reason, s.Status, s.Timestamp, s.Description)));
+            Fallas.AlArrancar(SalidasDelSistema.DelProcesoPrincipal(salidas, PackageName ?? ""));
         }
         catch (Exception ex)
         {

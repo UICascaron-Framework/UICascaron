@@ -950,6 +950,12 @@ try {
             'Ingreso Api: sin cuenta, la puerta «Ingresá con tu cuenta» muestra el formulario');
         comprobar(await hay(p, 'puerta-clave') && !(await hay(p, 'inicio-version-puente')), 'Ingreso Api: formulario visible y la página sin montar');
         comprobar(await hay(p, 'puerta-tarjeta') && await hay(p, 'puerta-emblema'), 'Ingreso Api: tarjeta con emblema');
+        // Sin autocompletado en Usuario: el sistema no ofrece cuentas guardadas (el WebView además va con
+        // importantForAutofill=noExcludeDescendants en Android), ni corrector, ni mayúscula inicial.
+        const atributosUsuario = await p.$eval('[data-testid=puerta-usuario]', e => ['autocomplete', 'autocapitalize', 'autocorrect', 'spellcheck']
+            .map(n => `${n}=${e.getAttribute(n)}`).join(' '));
+        comprobar(atributosUsuario === 'autocomplete=off autocapitalize=none autocorrect=off spellcheck=false',
+            `Ingreso Api: el campo Usuario sin autocompletado (${atributosUsuario})`);
         await capturar(p, '26a-login-vacio', 'Ingreso Api: tarjeta, campos con ícono, ojito y «Ingresar» (sin red: deshabilitado con su motivo).',
             'Comprobado: puerta-tarjeta, puerta-emblema, puerta-usuario, puerta-clave.');
         await p.fill('[data-testid=puerta-usuario]', 'encuestador');
@@ -1253,7 +1259,9 @@ try {
 
         // El sistema cierra la app con la cámara abierta (puente 2.4, camera.pending). Con la foto guardada por la
         // cámara: al recargar, el formulario vuelve con las 2 fotos del borrador y la tercera en revisión.
-        for (const [falla, llega] of [['muere', true], ['muerePerdida', false]]) {
+        // La tercera vuelta arranca bloqueada (como en el teléfono con PIN): mientras está bloqueada, documents.get
+        // contesta AccionBloqueada y la vuelta al formulario tiene que esperar al desbloqueo, no perderse.
+        for (const [falla, llega, conBloqueo] of [['muere', true, false], ['muerePerdida', false, false], ['muere', true, true]]) {
             p = await abrirCamara('?reiniciar=1&camara=1');
             await alUltimoPaso(p);
             await sacarYAceptar(p);
@@ -1266,9 +1274,16 @@ try {
             comprobar(ultimoBorrador && ultimoBorrador.i < llamadas.lastIndexOf('camera.capture') && ultimoBorrador.s.params.json.fotos.length === 2,
                 `Cámara ${falla}: el borrador con las 2 fotos se guarda ANTES de camera.capture`);
             await sim(p, () => window.puenteSimulado.fallaDeCamara(''));
-            await recargar(p);
+            if (conBloqueo) {
+                await p.goto(`${BASE}/?sesion=dispositivo-bloqueada`, { waitUntil: 'load' });
+                await p.waitForSelector('[data-testid=puerta-desbloquear]', { timeout: 60000 });
+                comprobar(!(await hay(p, 'foto-vista-previa')), 'Cámara muere con bloqueo: al recargar bloqueada, la puerta de desbloqueo tapa el contenido');
+                await p.click('[data-testid=puerta-desbloquear]');
+            } else await recargar(p);
             if (llega) {
                 await p.waitForSelector('[data-testid=foto-recuperada]');
+                comprobar(new URL(p.url()).pathname.endsWith('/formulario'),
+                    `Cámara ${falla}${conBloqueo ? ' con bloqueo' : ''}: al recargar en Inicio, aterriza sola en el formulario, no en Inicio (${p.url()})`);
                 comprobar((await p.locator('[data-testid=foto-miniatura]').count()) === 2 && await hay(p, 'foto-vista-previa'),
                     'Cámara muere: al volver, el formulario está solo en pantalla, con las 2 fotos del borrador y la recuperada en revisión');
                 await capturar(p, '17-camara-recuperada', 'CampoDeFotos después de que el sistema cerró la app con la cámara abierta: la foto recuperada (camera.pending).',

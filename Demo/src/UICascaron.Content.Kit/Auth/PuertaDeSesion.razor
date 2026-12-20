@@ -249,7 +249,7 @@ else
                 <div class="fc-campo__envoltura">
                     <span class="fc-campo__icono" aria-hidden="true">@Icono(SvgPersona)</span>
                     <input id="puerta-usuario" name="username" type="text" class="fc-input fc-input--con-icono" data-testid="puerta-usuario"
-                           autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" inputmode="text"
+                           autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" inputmode="text"
                            aria-invalid="@(_errUsuario ? "true" : "false")" aria-describedby="@(_errUsuario ? "puerta-usuario-error" : null)"
                            @bind="_usuario" @bind:event="oninput" @ref="_refUsuario" readonly="@ocupada" />
                 </div>

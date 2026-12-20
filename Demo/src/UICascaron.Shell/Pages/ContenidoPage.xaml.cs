@@ -50,6 +50,16 @@ public partial class ContenidoPage : ContentPage
         // iOS — sin esto el puente sólo anda desde «/» (MAUI exige el Referer exacto): Platforms/iOS/Hosting/RefererDelPuente.cs.
         vista.HandlerChanged += (_, _) => RefererDelPuente.Instalar(vista);
 #endif
+#if ANDROID
+        // Sin autocompletado del sistema en el contenido (el Ingreso del contenido es HTML, no el Entry de IngresoPage):
+        // con noExcludeDescendants en el WebView, el servicio de autocompletado no recibe ninguno de sus campos. En el
+        // HTML va además autocomplete="off", que los gestores de claves pueden ignorar en un ingreso.
+        vista.HandlerChanged += (_, _) =>
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(26) && vista.Handler?.PlatformView is Android.Webkit.WebView web)
+                web.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;
+        };
+#endif
         Bitacora.Log($"contenido: hybridwebview agregado ({contenido.Version})");
 
         _despachador.ListoRecibido += AlRecibirListo;
