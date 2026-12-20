@@ -97,4 +97,18 @@ public class PantallasDelCascaronTests
         }
         finally { Directory.Delete(carpeta, recursive: true); }
     }
+
+    [Test]
+    [Description("Diagnóstico: el título va solo en la barra nativa (ningún ToolbarItem le quita ancho) y «Actualizar» está en la página")]
+    public void DiagnosticoDejaLaBarraAlTitulo()
+    {
+        XNamespace m = "http://schemas.microsoft.com/dotnet/2021/maui";
+        var pagina = XDocument.Load(Path.Combine(Shell, "Pages/DiagnosticoPage.xaml"));
+        Assert.That((string?)pagina.Root!.Attribute("Title"), Is.EqualTo("Diagnóstico"));
+        Assert.That(pagina.Descendants(m + "ToolbarItem").Select(t => (string?)t.Attribute("Text")), Is.Empty,
+            "Un ToolbarItem comparte la barra con el título y lo corta en un teléfono angosto o con la letra grande");
+        Assert.That(pagina.Descendants(m + "Button").Count(b => (string?)b.Attribute("Text") == "Actualizar"
+                                                            && (string?)b.Attribute("Clicked") == "AlActualizar"), Is.EqualTo(1),
+            "«Actualizar» tiene que seguir en la página, como botón");
+    }
 }
