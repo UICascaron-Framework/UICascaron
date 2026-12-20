@@ -43,7 +43,19 @@ public static class Bitacora
 #endif
     }
 
-    public static void Error(string mensaje, Exception ex) => Log($"ERROR {mensaje}: {ex.GetType().Name}: {ex.Message}");
+    /// <summary>
+    /// Quién más recibe los errores manejados. La captura de fallas (Fallas.cs) se engancha al iniciar y los anota en el
+    /// registro con la pila. Es un gancho, y no una llamada directa, porque este archivo también lo compilan herramientas
+    /// sin MAUI.
+    /// </summary>
+    public static Action<string, Exception>? ErrorAnotado { get; set; }
+
+    /// <summary>Un error manejado: a la bitácora y a quien se haya enganchado en <see cref="ErrorAnotado"/>.</summary>
+    public static void Error(string mensaje, Exception ex)
+    {
+        Log($"ERROR {mensaje}: {ex.GetType().Name}: {ex.Message}");
+        ErrorAnotado?.Invoke(mensaje, ex);
+    }
 
 #if IOS
     /// <summary>

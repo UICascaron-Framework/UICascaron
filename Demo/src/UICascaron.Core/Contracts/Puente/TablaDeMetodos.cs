@@ -6,7 +6,9 @@ namespace UICascaron.Core.Contracts.Puente;
 /// 1.4: acciones de la app y datos de referencia, acciones.ejecutar y referencias.*, T1-6; 2.0: auth.session 2.0.0,
 /// ingreso Api de la ADR-0002: el mayor de una entrada del catálogo es mayor del puente, P7; 2.1: auth.session 2.1.0,
 /// desbloqueo con la seguridad del teléfono también sin cuenta, pieza A de la ADR-0002; 2.2: camera.capture 1.0.0,
-/// métodos camera.capture y camera.discard; 2.3: diagnostics.open, la pantalla Diagnóstico desde el menú del contenido).
+/// métodos camera.capture y camera.discard; 2.3: diagnostics.open, la pantalla Diagnóstico desde el menú del contenido;
+/// 2.4: captura de fallas, diagnostics.lastExit y diagnostics.reportFault, y camera.pending, la foto que dejó una
+/// captura interrumpida).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;
@@ -94,10 +96,28 @@ public static class TablaDeMetodos
             [],
             Capacidad: "camera.capture"),
 
+        // Puente 2.4. Si el sistema cerró la app con la cámara abierta, la foto se recupera al volver.
+        new("camera.pending",
+            "La captura que quedó interrumpida porque el sistema cerró la app con la cámara abierta. Si el archivo llegó, foto trae la recuperada (como la de camera.capture) y desde esta llamada deja de estar pendiente; si no llegó, perdida va true (se avisa «la foto no llegó») y tampoco queda pendiente. Sin captura interrumpida, los dos campos faltan. Puente 2.4: un cascarón anterior contesta MetodoInexistente; uno que no interrumpe capturas contesta siempre sin campos.",
+            [],
+            [C("foto", "FotoCapturada", opcional: true), C("perdida", "bool", opcional: true)],
+            Capacidad: "camera.capture"),
+
         // --- Pantallas propias del cascarón (puente 2.3). Sin capacidad: las tiene todo cascarón desde esa versión. ---
         new("diagnostics.open",
             "Abre la pantalla Diagnóstico del cascarón (la misma del aviso de carta muerta) encima del contenido; se vuelve con la flecha de su barra. Contesta enseguida, sin esperar a que la persona salga. Con la app bloqueada, AccionBloqueada. Puente 2.3: un cascarón anterior contesta MetodoInexistente; el contenido mira versionPuente del saludo antes de ofrecerlo.",
             [],
+            []),
+
+        // --- Captura de fallas (puente 2.4). Sin capacidad: las tiene todo cascarón desde esa versión. ---
+        new("diagnostics.lastExit",
+            "El cierre inesperado anterior de la app, si la persona todavía no lo vio: clase (bajoMemoria, fallaNativa, anr, fallaAdministrada u otro), texto para mostrar después de «La app se cerró la última vez: », fecha y, en Android 11 o posterior, el código de ApplicationExitInfo. Desde esta llamada queda visto: se avisa una sola vez. Sin cierre sin ver, cierre falta. Con la app bloqueada, AccionBloqueada. Puente 2.4: un cascarón anterior contesta MetodoInexistente.",
+            [],
+            [C("cierre", "CierreAnterior", opcional: true)]),
+
+        new("diagnostics.reportFault",
+            "El contenido anota una falla suya (por ejemplo, una pantalla que no se pudo dibujar) en el registro de fallas del cascarón y en su cola local de reportes. mensaje hasta 500 caracteres, detalle hasta 4000 y pantalla hasta 200: lo que pasa se recorta. Con la app bloqueada, AccionBloqueada. Puente 2.4: un cascarón anterior contesta MetodoInexistente.",
+            [C("mensaje", "string"), C("detalle", "string", opcional: true), C("pantalla", "string", opcional: true)],
             []),
 
         // --- Política de acciones según la red (borrador §7; puente 1.1). La evalúa el cascarón. ---

@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "transporte": {
     "script": "_framework/hybridwebview.js",
     "rutaDeInvocacion": "POST /__hwvInvokeDotNet",
@@ -247,6 +247,23 @@
       "capacidad": "camera.capture"
     },
     {
+      "nombre": "camera.pending",
+      "parametros": [],
+      "respuesta": [
+        {
+          "nombre": "foto",
+          "tipo": "FotoCapturada",
+          "opcional": true
+        },
+        {
+          "nombre": "perdida",
+          "tipo": "bool",
+          "opcional": true
+        }
+      ],
+      "capacidad": "camera.capture"
+    },
+    {
       "nombre": "device.info",
       "parametros": [],
       "respuesta": [
@@ -274,8 +291,40 @@
       "capacidad": "device.info"
     },
     {
+      "nombre": "diagnostics.lastExit",
+      "parametros": [],
+      "respuesta": [
+        {
+          "nombre": "cierre",
+          "tipo": "CierreAnterior",
+          "opcional": true
+        }
+      ]
+    },
+    {
       "nombre": "diagnostics.open",
       "parametros": [],
+      "respuesta": []
+    },
+    {
+      "nombre": "diagnostics.reportFault",
+      "parametros": [
+        {
+          "nombre": "mensaje",
+          "tipo": "string",
+          "opcional": false
+        },
+        {
+          "nombre": "detalle",
+          "tipo": "string",
+          "opcional": true
+        },
+        {
+          "nombre": "pantalla",
+          "tipo": "string",
+          "opcional": true
+        }
+      ],
       "respuesta": []
     },
     {

@@ -3,6 +3,7 @@ using UICascaron.Core.Auth;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Contracts.Encuestas;
 using UICascaron.Core.Contracts.Puente;
+using UICascaron.Core.Fallas;
 using UICascaron.Core.Fotos;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Actualizacion;
@@ -31,6 +32,7 @@ namespace UICascaron.Shell.Bridge;
 ///      (borrador §7: el cascarón evalúa; la interfaz sólo deshabilita el botón)
 ///
 /// Folio 038 — Los métodos de red y acciones los resuelve Red/AtencionDeRed.cs; los auth.*, Auth/AtencionDeSesion.cs.
+/// Puente 2.4 — diagnostics.lastExit y diagnostics.reportFault los resuelve la captura de fallas (Core/Fallas/).
 /// camera.capture — camera.* los resuelve Catalogo/CamaraDelCascaron.cs. Con la app bloqueada responden -32005 como
 /// cualquier método de datos (paso 6: no están en PuertaDelDesbloqueo).
 /// </summary>
@@ -47,7 +49,8 @@ public sealed class DespachadorDelPuente(
     AtencionDeSesion atencionDeSesion,
     AtencionDeAcciones atencionDeAcciones,
     CamaraDelCascaron camara,
-    AlmacenDeFotos fotos)
+    AlmacenDeFotos fotos,
+    CapturaDeFallas fallas)
 {
     /// <summary>Colección de documentos donde quedan las respuestas de encuesta, junto a su fila del outbox.</summary>
     public const string ColeccionDeRespuestas = "respuestas";
@@ -233,6 +236,20 @@ public sealed class DespachadorDelPuente(
                 DiagnosticoPedido?.Invoke();   // la página la empuja en el hilo principal; no se espera a que se cierre
                 return new { };
 
+            // --- Captura de fallas (puente 2.4): Core/Fallas/, en archivos propios fuera de la base ---
+            case "diagnostics.lastExit":
+                return new { cierre = fallas.TomarCierreSinVer() };   // queda visto: se avisa una sola vez
+
+            case "diagnostics.reportFault":
+                fallas.Anotar(OrigenDeFalla.Contenido, "contenido", Texto(p, "mensaje"),
+                    TextoOpcional(p, "detalle"), TextoOpcional(p, "pantalla"), reportar: true);
+                return new { };
+
+            // camera.pending (puente 2.4): este cascarón abre la cámara con MediaPicker y no deja capturas interrumpidas
+            // que recuperar, así que contesta siempre sin foto.
+            case "camera.pending":
+                return new { };
+
             case "outbox.status":
             {
                 var (pendientes, rechazadas) = await db.ContarOutboxDeAsync(sesion.DuenoVisible);   // P4 — sólo lo del dueño visible
@@ -336,6 +353,9 @@ public sealed class DespachadorDelPuente(
 
     private static string Texto(JsonElement p, string nombre) =>
         p.GetProperty(nombre).GetString() ?? throw new ArgumentException($"«{nombre}» vacío.");
+
+    private static string? TextoOpcional(JsonElement p, string nombre) =>
+        p.TryGetProperty(nombre, out var valor) && valor.ValueKind == JsonValueKind.String ? valor.GetString() : null;
 
     /// <summary>Borrador §7 — AccionBloqueada: «message» es el motivo para mostrar y «data» la evaluación completa.</summary>
     private static SobreRespuesta Bloqueada(string id, EvaluacionDeAccion evaluacion) =>
