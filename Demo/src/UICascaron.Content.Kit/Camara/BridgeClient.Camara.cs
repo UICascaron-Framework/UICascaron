@@ -34,7 +34,28 @@ public sealed partial class BridgeClient
     /// </summary>
     public Task CameraDiscardAsync(string id) => CallAsync("camera.discard", new { id });
 
+    /// <summary>
+    /// camera.pending (puente 2.4) — La foto que estaba sacando la persona cuando el sistema cerró la app con la cámara
+    /// abierta. <see cref="CapturaInterrumpida.Foto"/> trae la recuperada (como la de camera.capture; desde esta llamada
+    /// deja de estar pendiente); <see cref="CapturaInterrumpida.Perdida"/> dice que la cámara no llegó a guardarla. Sin
+    /// captura interrumpida, ninguna de las dos. Con un puente anterior a <see cref="PuenteConFallas"/> no se llama: ese
+    /// cascarón contesta MetodoInexistente (<see cref="BridgeSession.PuedeRecuperarCapturas"/>).
+    /// </summary>
+    public async Task<CapturaInterrumpida> CameraPendingAsync()
+    {
+        var resultado = await CallAsync<ResultadoDePendiente>("camera.pending", new { });
+        return new CapturaInterrumpida(resultado.Foto, resultado.Perdida == true);
+    }
+
     private sealed record ResultadoDeCaptura(FotoCapturada? Foto);
+
+    private sealed record ResultadoDePendiente(FotoCapturada? Foto, bool? Perdida);
+}
+
+/// <summary>Lo que devuelve camera.pending: la foto recuperada, que no llegó, o nada.</summary>
+public sealed record CapturaInterrumpida(FotoCapturada? Foto, bool Perdida)
+{
+    public bool HayAlgo => Foto is not null || Perdida;
 }
 
 /// <summary>

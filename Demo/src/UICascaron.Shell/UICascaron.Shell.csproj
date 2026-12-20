@@ -222,6 +222,13 @@
        Así un binario de iOS nunca confía en la CA de demostración por sí mismo (README.md, «El cascarón en iOS»). -->
   <ItemGroup>
     <None Remove="Platforms/Android/Red/**" />
+    <None Remove="Platforms/Android/Camara/**" />
+  </ItemGroup>
+
+  <!-- camera.capture: las rutas del FileProvider de la cámara (Platforms/Android/CamaraDelSistema.cs). -->
+  <ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'android'">
+    <AndroidResource Include="Platforms/Android/Camara/camara_rutas.xml"
+                     Link="Platforms/Android/Resources/xml/camara_rutas.xml" />
   </ItemGroup>
 
   <ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'android'">

@@ -23,4 +23,12 @@ public class MainActivity : MauiAppCompatActivity
         if (IPlatformApplication.Current?.Services.GetService<ConfiguracionDelCascaron>() is { Piezas.ConDesbloqueo: true })
             Window?.SetFlags(Android.Views.WindowManagerFlags.Secure, Android.Views.WindowManagerFlags.Secure);
     }
+
+    // camera.capture — La cámara del sistema vuelve acá, también cuando el proceso que la abrió ya murió y éste es uno
+    // nuevo (entonces la foto la entrega camera.pending). Ver Catalogo/CamaraDelSistema.
+    protected override void OnActivityResult(int requestCode, Result resultCode, Android.Content.Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        UICascaron.Shell.Catalogo.CamaraDelSistema.AlVolver(requestCode, resultCode);
+    }
 }

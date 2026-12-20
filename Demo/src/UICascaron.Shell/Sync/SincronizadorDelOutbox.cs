@@ -59,7 +59,10 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         {
             try
             {
-                var borradas = fotos.LimpiarSueltas(arranque);
+                // Las que nombra un documento del contenido (un borrador con sus fotos) se conservan: el borrador
+                // sobrevive al cierre de la app, también al que hace el sistema con la cámara abierta.
+                var nombradas = FotosNombradas.Todas(await db.LeerConfiguracionAsync(FotosNombradas.ClaveDeConfiguracion));
+                var borradas = fotos.LimpiarSueltas(arranque, nombradas);
                 if (borradas > 0) Bitacora.Log($"cámara: {borradas} foto(s) sin usar de antes de este arranque, borradas");
                 var sinEnviar = (await db.ListarOutboxSinEnviarAsync()).Select(f => f.ClaveIdempotencia);
                 var carpetas = fotos.LimpiarEnvios(sinEnviar, arranque);

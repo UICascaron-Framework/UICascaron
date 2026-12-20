@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- camera.capture (Platforms/Android/CamaraDelSistema.cs): lo único que ProveedorDeLaCamara expone a la app de cámara
+     es files/camara, la carpeta donde espera la foto de la captura en curso. -->
+<paths>
+	<files-path name="camara" path="camara/" />
+</paths>

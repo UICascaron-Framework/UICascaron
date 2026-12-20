@@ -164,6 +164,12 @@ public sealed class BridgeSession(BridgeClient puente) : IDisposable
     public bool PuedeInformarFallas =>
         Handshake is { } saludo && saludo.VersionPuente.CompareTo(BridgeClient.PuenteConFallas) >= 0;
 
+    /// <summary>
+    /// ¿El cascarón entrega la captura que quedó interrumpida (camera.pending)? Llegó con el puente 2.4.0, como la
+    /// captura de fallas; además hace falta la capacidad camera.capture.
+    /// </summary>
+    public bool PuedeRecuperarCapturas => PuedeInformarFallas && Capacidad("camera.capture").Disponible;
+
     private Disponibilidad Evaluar(RequisitoDeCapacidad requisito)
     {
         if (Handshake is null) return new(false, "Todavía no se habló con el cascarón.");

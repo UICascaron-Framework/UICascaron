@@ -1060,8 +1060,9 @@ try {
 }
 
 // --- Puente 2.2: la cámara («camera.capture» 1.0.0) en el campo «Foto (opcional)» del formulario ---------------
-// Con ?camara=1 el catálogo la trae: agregar, ver la miniatura, quitar (camera.discard), agregar de nuevo y registrar
-// con «fotos» en el sobre de formulario.enviar; salir sin registrar descarta. ?camaraFalla=cancelar: ni miniatura ni
+// Con ?camara=1 el catálogo la trae (CampoDeFotos): agregar, revisar en la vista previa y aceptar, quitar
+// (camera.discard), repetir, el tope de 3, registrar con «fotos» en el sobre de formulario.enviar; salir sin registrar
+// deja las fotos en el borrador; y la captura interrumpida por el sistema (camera.pending) al recargar. ?camaraFalla=cancelar: ni miniatura ni
 // aviso. ?camaraFalla=negar (y negarSiempre, sincamara): el mensaje del cascarón en la banda del campo y el formulario
 // se registra igual. «fotos» viaja dentro del envío (envio.fotos). Sin
 // ?camara, el texto de la versión próxima (caso 3). Abre su propio navegador y servidor.
@@ -1095,6 +1096,20 @@ try {
         await pagina.waitForSelector('[data-testid=capacidad-camara]');
     };
     const sobres = (pagina, metodo) => pagina.evaluate(m => window.puenteSimulado.llamadas.filter(s => s.method === m), metodo);
+    // CampoDeFotos: «Agregar foto» abre la vista previa; «Aceptar» la suma a la tira.
+    const sacarYAceptar = async pagina => {
+        const antes = await pagina.locator('[data-testid=foto-miniatura]').count();
+        await pagina.click('[data-testid=foto-agregar]');
+        await pagina.waitForSelector('[data-testid=foto-vista-previa]');
+        await pagina.click('[data-testid=foto-aceptar]');
+        await pagina.waitForFunction(n => document.querySelectorAll('[data-testid=foto-miniatura]').length === n + 1, antes);
+    };
+    const borradores = pagina => pagina.evaluate(() => window.puenteSimulado.llamadas
+        .map((s, i) => ({ i, s })).filter(x => x.s.method === 'documents.put' && x.s.params?.coleccion === 'encuestas-en-curso'));
+    const recargar = async pagina => {
+        await pagina.goto(`${BASE}/`, { waitUntil: 'load' });
+        await pagina.waitForSelector('[data-testid=linea-de-estado], [data-testid=estado-puente]', { timeout: 60000 });
+    };
     try {
         // Agregar, quitar, agregar de nuevo y registrar.
         p = await abrirCamara('?reiniciar=1&camara=1');
@@ -1104,6 +1119,12 @@ try {
         const alto = (await p.locator('[data-testid=foto-agregar]').boundingBox())?.height ?? 0;
         comprobar(alto >= 48, `Cámara: «Agregar foto» con toque de 48 px como mínimo (${alto})`);
         await p.click('[data-testid=foto-agregar]');
+        await p.waitForSelector('[data-testid=foto-vista-previa]');
+        comprobar(!(await hay(p, 'foto-miniatura')) && ((await p.locator('[data-testid=foto-revision]').getAttribute('src')) || '').startsWith('data:image/jpeg'),
+            'Cámara: la foto nueva va primero a la vista previa (con su miniatura), no a la tira');
+        comprobar(await hay(p, 'foto-aceptar') && await hay(p, 'foto-repetir') && !(await hay(p, 'foto-agregar')),
+            'Cámara: la vista previa ofrece «Aceptar» y «Repetir», y mientras tanto no «Agregar foto»');
+        await p.click('[data-testid=foto-aceptar]');
         await p.waitForSelector('[data-testid=foto-miniatura]');
         const primera = (await sim(p, () => window.puenteSimulado.fotos())).sacadas;
         const captura = (await sobres(p, 'camera.capture'))[0];
@@ -1117,8 +1138,7 @@ try {
         const descartes = (await sobres(p, 'camera.discard')).map(s => s.params?.id);
         comprobar(primera.length === 1 && descartes.length === 1 && descartes[0] === primera[0],
             `Cámara: «Quitar» llama a camera.discard con el id de la foto (${descartes.join(', ')} / ${primera.join(', ')})`);
-        await p.click('[data-testid=foto-agregar]');
-        await p.waitForSelector('[data-testid=foto-miniatura]');
+        await sacarYAceptar(p);
         const segunda = (await sim(p, () => window.puenteSimulado.fotos())).sacadas;
         comprobar(segunda.length === 1 && (await p.locator('[data-testid=foto-miniatura]').count()) === 1, `Cámara: agregada de nuevo, 1 miniatura (${segunda.join(', ')})`);
         await capturar(p, '13-camara-foto', 'Último paso del formulario con camera.capture (?camara=1): una foto agregada, con su miniatura y «Quitar».',
@@ -1135,17 +1155,92 @@ try {
         comprobar(p.csp.length === 0 && p.errores.length === 0, `Cámara: sin errores de consola ni CSP (${p.csp.concat(p.errores).join(' | ')})`);
         await p.context().close();
 
-        // Salir sin registrar: la foto sacada se descarta.
+        // Salir sin registrar: la foto queda en el borrador (no se descarta) y vuelve con el formulario.
+        p = await abrirCamara('?reiniciar=1&camara=1');
+        await alUltimoPaso(p);
+        await sacarYAceptar(p);
+        const sacada = (await sim(p, () => window.puenteSimulado.fotos())).sacadas;
+        const enBorrador = (await borradores(p)).pop()?.s.params?.json?.fotos?.map(f => f.id) || [];
+        comprobar(enBorrador.length === 1 && enBorrador[0] === sacada[0], `Cámara: «Aceptar» guarda el borrador con la lista de fotos (${enBorrador.join(', ')})`);
+        await p.click('.fc-nav__enlace[href=""]');
+        await p.click('a[href=formulario]');
+        await p.waitForSelector('[data-testid=foto-miniatura]');
+        comprobar((await sobres(p, 'camera.discard')).length === 0 && (await p.locator('[data-testid=foto-miniatura]').count()) === 1,
+            'Cámara: salir sin registrar no descarta la foto; al volver, el formulario la trae del borrador');
+        await p.context().close();
+
+        // Repetir: la foto en revisión se descarta y la cámara se abre de nuevo; «Aceptar» suma la nueva.
         p = await abrirCamara('?reiniciar=1&camara=1');
         await alUltimoPaso(p);
         await p.click('[data-testid=foto-agregar]');
+        await p.waitForSelector('[data-testid=foto-vista-previa]');
+        const enRevision = (await sim(p, () => window.puenteSimulado.fotos())).sacadas[0];
+        await p.click('[data-testid=foto-repetir]');
+        await p.waitForFunction(() => window.puenteSimulado.llamadas.filter(s => s.method === 'camera.capture').length === 2);
+        await p.waitForSelector('[data-testid=foto-aceptar]:not([disabled])');
+        const trasRepetir = await sim(p, () => window.puenteSimulado.fotos());
+        comprobar(trasRepetir.descartadas.includes(enRevision) && trasRepetir.sacadas.length === 1 && trasRepetir.sacadas[0] !== enRevision,
+            `Cámara: «Repetir» descarta la foto en revisión y vuelve a abrir la cámara (descartadas ${trasRepetir.descartadas.join(', ')})`);
+        await p.click('[data-testid=foto-aceptar]');
         await p.waitForSelector('[data-testid=foto-miniatura]');
-        const sacada = (await sim(p, () => window.puenteSimulado.fotos())).sacadas;
-        await p.click('.fc-nav__enlace[href=""]');
-        await p.waitForFunction(() => window.puenteSimulado.llamadas.some(s => s.method === 'camera.discard'));
-        const alSalir = (await sobres(p, 'camera.discard')).map(s => s.params?.id);
-        comprobar(alSalir.length === 1 && alSalir[0] === sacada[0], `Cámara: salir sin registrar descarta la foto (${alSalir.join(', ')})`);
+        comprobar((await p.locator('[data-testid=foto-miniatura]').count()) === 1, 'Cámara: tras «Repetir» y «Aceptar», una sola foto en la tira');
+        await capturar(p, '15-camara-repetir', 'CampoDeFotos: la foto repetida y aceptada, con la tira de miniaturas.',
+            'Comprobado: «Repetir» llama a camera.discard con la foto en revisión y a camera.capture otra vez.');
+
+        // Tope: 3 fotos y «Agregar foto» deshabilitado con el motivo; quitar una lo vuelve a habilitar.
+        await sacarYAceptar(p);
+        await sacarYAceptar(p);
+        comprobar(!(await hay(p, 'foto-agregar')) && (await texto(p, 'foto-tope')).includes('3 fotos'),
+            `Cámara: con 3 fotos (el tope) no hay «Agregar foto» y se dice el porqué («${(await texto(p, 'foto-tope')).trim()}»)`);
+        await capturar(p, '16-camara-tope', 'CampoDeFotos con el tope lleno (3): «Agregar foto» deshabilitado y el motivo.',
+            'Comprobado: la tira tiene 3 miniaturas y el motivo del tope.');
+        await p.locator('[data-testid=foto-quitar]').nth(1).click();
+        await p.waitForSelector('[data-testid=foto-agregar]');
+        const trasQuitar = (await borradores(p)).pop()?.s.params?.json?.fotos || [];
+        comprobar((await p.locator('[data-testid=foto-miniatura]').count()) === 2 && trasQuitar.length === 2,
+            `Cámara: quitar una deja 2 en la tira y en el borrador (${trasQuitar.length})`);
+        comprobar(p.errores.length === 0, `Cámara (repetir y tope): sin errores de consola (${p.errores.join(' | ')})`);
         await p.context().close();
+
+        // El sistema cierra la app con la cámara abierta (puente 2.4, camera.pending). Con la foto guardada por la
+        // cámara: al recargar, el formulario vuelve con las 2 fotos del borrador y la tercera en revisión.
+        for (const [falla, llega] of [['muere', true], ['muerePerdida', false]]) {
+            p = await abrirCamara('?reiniciar=1&camara=1');
+            await alUltimoPaso(p);
+            await sacarYAceptar(p);
+            await sacarYAceptar(p);
+            await p.evaluate(f => window.puenteSimulado.fallaDeCamara(f), falla);
+            await p.click('[data-testid=foto-agregar]');
+            await p.waitForFunction(() => window.puenteSimulado.capturaPendiente() !== null);
+            const llamadas = await p.evaluate(() => window.puenteSimulado.llamadas.map(s => s.method));
+            const ultimoBorrador = (await borradores(p)).pop();
+            comprobar(ultimoBorrador && ultimoBorrador.i < llamadas.lastIndexOf('camera.capture') && ultimoBorrador.s.params.json.fotos.length === 2,
+                `Cámara ${falla}: el borrador con las 2 fotos se guarda ANTES de camera.capture`);
+            await sim(p, () => window.puenteSimulado.fallaDeCamara(''));
+            await recargar(p);
+            if (llega) {
+                await p.waitForSelector('[data-testid=foto-recuperada]');
+                comprobar((await p.locator('[data-testid=foto-miniatura]').count()) === 2 && await hay(p, 'foto-vista-previa'),
+                    'Cámara muere: al volver, el formulario está solo en pantalla, con las 2 fotos del borrador y la recuperada en revisión');
+                await capturar(p, '17-camara-recuperada', 'CampoDeFotos después de que el sistema cerró la app con la cámara abierta: la foto recuperada (camera.pending).',
+                    'Comprobado: el borrador volvió con 2 fotos y la tercera en revisión, con el aviso.');
+                await p.click('[data-testid=foto-aceptar]');
+                await p.waitForFunction(() => document.querySelectorAll('[data-testid=foto-miniatura]').length === 3);
+                comprobar((await sobres(p, 'camera.pending')).length >= 1 && await sim(p, () => window.puenteSimulado.capturaPendiente()) === null,
+                    'Cámara muere: camera.pending entregó la foto y la consumió; «Aceptar» deja 3 en la tira (N+1)');
+                await p.click('[data-testid=boton-siguiente]');
+                await p.waitForSelector('[data-testid=resumen]');
+                const envioRecuperado = (await sobres(p, 'encuestas.enqueueRespuesta')).pop();
+                comprobar(envioRecuperado?.params?.envio?.fotos?.length === 3, `Cámara muere: se registra con las 3 fotos (${JSON.stringify(envioRecuperado?.params?.envio?.fotos)})`);
+            } else {
+                await p.waitForSelector('[data-testid=foto-error]');
+                comprobar((await texto(p, 'foto-error')).includes('La foto no llegó') && (await p.locator('[data-testid=foto-miniatura]').count()) === 2
+                    && !(await hay(p, 'foto-vista-previa')),
+                    'Cámara muerePerdida: al volver, las 2 fotos del borrador y el aviso «La foto no llegó»');
+            }
+            comprobar(p.errores.length === 0, `Cámara ${falla}: sin errores de consola (${p.errores.join(' | ')})`);
+            await p.context().close();
+        }
 
         // La persona cancela: ni miniatura ni aviso.
         p = await abrirCamara('?reiniciar=1&camara=1&camaraFalla=cancelar');
