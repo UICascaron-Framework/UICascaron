@@ -388,6 +388,10 @@ de pantalla y sin ingreso con cuenta, la app no abre y muestra el motivo (D-03 =
 ingresa con la cuenta en cada apertura y no se guarda la renovación (ADR-0002, enmienda 1). Sin cuenta, la clave invalidada no pide cuenta: el cofre se
 vuelve a configurar con un diálogo y lo pendiente no se toca.
 
+Desde la 0.6.0 (cascarón 2.5.0), la pantalla de ingreso deja «Ingresar» por encima del pie y del teclado, y el campo
+Usuario queda fuera del autocompletado del sistema. La sesión con ingreso `Api` se restaura después de un arranque en
+frío, también cuando el sistema mató el proceso con la cámara abierta ([FC-TEM-04 §4.3](04-Estrategia-De-Pruebas.md#43-la-muerte-forzada-con-la-cámara-abierta)).
+
 ### 4.4 El diálogo de PIN de Android 13
 
 **Qué se vio.** En un teléfono con Android 13 y bloqueo por PIN, el diálogo del sistema que pide el PIN para desbloquear

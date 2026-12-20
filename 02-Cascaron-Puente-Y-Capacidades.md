@@ -280,6 +280,30 @@ la deja `Rechazada` con su motivo
 **Clase del cambio:** menor, por §2.6. El simulador del puente lo imita con `?camara=1`
 ([README de la demo](Demo/README.md)).
 
+### 2.10 El puente 2.4.0
+
+El puente 2.4.0 suma tres métodos y no cambia ninguno de los que había: es un **cambio menor** por §2.6. Un contenido
+que los usa pregunta antes por la versión (§2.5); con un cascarón de puente 2.3, no los llama.
+
+| Método | Parámetros | Respuesta | Para qué |
+| --- | --- | --- | --- |
+| `camera.pending` | — | `{foto?, perdida?}` | Si el sistema mató el proceso con la cámara abierta, entrega la foto recuperada (`foto`, igual que en `camera.capture`) o `{perdida: true}`. Contesta **una sola vez**; sin captura interrumpida, contesta vacío. Pide la capacidad `camera.capture` |
+| `diagnostics.lastExit` | — | `{cierre?}` | La causa del cierre anterior, si fue anormal: clase (bajo memoria, falla nativa, ANR, falla administrada u otro), texto, fecha y código. Se avisa una vez |
+| `diagnostics.reportFault` | `mensaje`, `detalle?`, `pantalla?` | `{}` | El contenido anota una falla propia (por ejemplo, la que atrapó el límite de error de una pantalla) en el registro de fallas del cascarón |
+
+**`camera.pending` y la muerte del proceso.** En Android, antes de abrir la cámara el cascarón guarda en la
+configuración una marca con el archivo de destino (`files/camara`, con un FileProvider propio). Si la app vuelve en un
+proceso nuevo, el desenlace se decide por el archivo: si existe y es una imagen, se procesa como cualquier foto (sin
+metadatos de ubicación, a `sueltas/`) y se entrega; si no, la captura se da por perdida. El componente `CampoDeFotos`
+del Kit guarda el borrador antes de cada captura y llama a `camera.pending` al volver a su pantalla. La limpieza del
+arranque conserva las sueltas que nombra un documento del contenido.
+
+**`diagnostics.lastExit` en Android.** Sale de `ActivityManager.getHistoricalProcessExitReasons`, que existe desde
+Android 11; antes, el método responde sin cierre. Un cierre forzado desde afuera (`am kill`, «Forzar detención») no
+siempre se distingue de una muerte por memoria: la clase se toma de lo que informa el sistema, no se supone.
+
+**El simulador del navegador** informa 2.4.0 y acepta `?cierre=` para probar la banda del cierre anterior.
+
 ## 3. Aplicación por escenario
 
 | Escenario | Qué aporta este tema | Según el contexto |
