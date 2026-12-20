@@ -1,5 +1,6 @@
 using System.Globalization;
 using UICascaron.Core.Contracts.Puente;
+using UICascaron.Core.Fallas;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Actualizacion;
 using UICascaron.Shell.Data;
@@ -131,6 +132,33 @@ public partial class DiagnosticoPage : ContentPage
             Fila($"Carta muerta {fila.EncuestaId} v{fila.VersionDefinicion}", $"{fila.ClaveIdempotencia}: {fila.UltimoError}");
         foreach (var evento in await _db.UltimosEventosDeContenidoAsync(5))
             Fila("Historial", $"{DateTimeOffset.FromUnixTimeMilliseconds(evento.En).ToLocalTime():MM-dd HH:mm:ss} {evento.Evento} {evento.Version}");
+
+        LlenarFallas();
+    }
+
+    // --- Captura de fallas (puente 2.4): el cierre anterior, la última salida que informó el sistema y el registro ---
+    private void LlenarFallas()
+    {
+        Seccion("Fallas");
+        if (Fallas.Captura is not { } captura)
+        {
+            Fila("Registro", "la captura de fallas no arrancó");
+            return;
+        }
+        var estado = captura.LeerEstadoDelCierre();
+        Fila("Cierre anterior", estado.Cierre is { } cierre
+            ? $"{cierre.Fecha.ToLocalTime():yyyy-MM-dd HH:mm:ss} La app se cerró la última vez: {cierre.Texto} ({cierre.Clase}" +
+              $"{(cierre.Codigo is { } codigo ? $", {CausaDeCierre.Nombre(codigo)} {codigo}, estado {cierre.Estado}" : "")}" +
+              $"{(cierre.Detalle is { } detalle ? $", {detalle}" : "")}){(estado.Visto ? "" : " — todavía no se avisó")}"
+            : "ninguno inesperado");
+        Fila("Última salida del sistema", estado.UltimaSalida is { } salida
+            ? $"{DateTimeOffset.FromUnixTimeMilliseconds(salida.MarcaMs).ToLocalTime():yyyy-MM-dd HH:mm:ss} {CausaDeCierre.Nombre(salida.Codigo)} " +
+              $"(código {salida.Codigo}, estado {salida.Estado}){(salida.Descripcion is { } d ? $": {d}" : "")}"
+            : "ninguna informada (Android 11 o posterior la informa)");
+        Fila("Registro", $"{captura.Registro.Bytes.ToString(CultureInfo.InvariantCulture)} B en {Fallas.Carpeta}");
+        Fila("Reportes pendientes", $"{captura.Cola.Pendientes.ToString(CultureInfo.InvariantCulture)} (sin puerto de reporte, quedan en el teléfono)");
+        foreach (var falla in captura.Registro.Leer(10).Reverse())
+            Fila($"{falla.Fecha.ToLocalTime():MM-dd HH:mm:ss} {falla.Origen} {falla.Tipo}", falla.Mensaje);
     }
 
     private void Seccion(string titulo) =>

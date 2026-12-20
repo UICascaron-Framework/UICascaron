@@ -10,8 +10,11 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.3.0          versión del puente que informa el handshake (por defecto 2.3.0; con 2.2.0 o menos,
-//                          diagnostics.open contesta Método inexistente, como un cascarón anterior)
+//   ?puente=2.4.0          versión del puente que informa el handshake (por defecto 2.4.0). Como un cascarón
+//                          anterior: con 2.2.0 o menos, diagnostics.open contesta Método inexistente; con 2.3.0 o
+//                          menos, también diagnostics.lastExit, diagnostics.reportFault y camera.pending
+//   ?cierre=bajoMemoria    puente 2.4: el cierre inesperado anterior que devuelve diagnostics.lastExit, UNA vez
+//                          (bajoMemoria, fallaNativa, anr, fallaAdministrada u otro; sin el parámetro, ninguno)
 //   ?catalogo=a,b          ids del catálogo (por defecto device.info,network.status,auth.session; «ninguno» = vacío)
 //   ?camara=1              suma «camera.capture» 1.0.0 al catálogo (puente 2.2). Por defecto no está: el formulario
 //                          muestra el texto de «versión próxima», como antes.
@@ -69,7 +72,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.3.0', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
+        { definicion: '1', puente: '2.4.0', cierre: '', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -192,6 +195,28 @@
             return {};
         },
 
+        // Puente 2.4: la captura de fallas. lastExit entrega el cierre de ?cierre= una sola vez (queda visto, también
+        // después de recargar la página); reportFault anota la falla del contenido en memoria, recortada como el cascarón.
+        'diagnostics.lastExit': () => {
+            exigirPuente24('diagnostics.lastExit');
+            cierresPedidos++;
+            if (!config.cierre || sessionStorage.getItem(CLAVE_CIERRE_VISTO) === '1') return {};
+            sessionStorage.setItem(CLAVE_CIERRE_VISTO, '1');
+            return { cierre: { clase: config.cierre, texto: TEXTOS_DEL_CIERRE[config.cierre] || TEXTOS_DEL_CIERRE.otro, fecha: new Date(Date.now() - 60000).toISOString(), codigo: CODIGOS_DEL_CIERRE[config.cierre] } };
+        },
+        'diagnostics.reportFault': p => {
+            exigirPuente24('diagnostics.reportFault');
+            if (typeof p.mensaje !== 'string') throw new ErrorDelPuente(-32602, 'Falta el parámetro «mensaje» (string).');
+            const recortar = (t, tope) => typeof t === 'string' && t.length > tope ? t.slice(0, tope - 1) + '…' : t;
+            fallasDelContenido.push({ mensaje: recortar(p.mensaje, 500), detalle: recortar(p.detalle, 4000), pantalla: recortar(p.pantalla, 200) });
+            return {};
+        },
+        // Puente 2.4: el simulador no interrumpe capturas, así que no hay ninguna pendiente (como el cascarón con MediaPicker).
+        'camera.pending': () => {
+            exigirPuente24('camera.pending');
+            return {};
+        },
+
         'device.info': () => ({ fabricante: 'Simulador', modelo: 'Navegador', plataforma: 'Web', versionSistema: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0] || '?' }),
         'network.status': () => Object.assign({ conectado: config.red === '1', estado: estadoDeRed() }, motivoDeRed() ? { motivo: motivoDeRed() } : {}),
 
@@ -299,7 +324,7 @@
     };
     const capacidadDe = {
         'device.info': 'device.info', 'network.status': 'network.status',
-        'camera.capture': 'camera.capture', 'camera.discard': 'camera.capture',
+        'camera.capture': 'camera.capture', 'camera.discard': 'camera.capture', 'camera.pending': 'camera.capture',
         'auth.status': 'auth.session', 'auth.signIn': 'auth.session', 'auth.enableUnlock': 'auth.session',
         'auth.signInWithPassword': 'auth.session', 'auth.lock': 'auth.session',
         'auth.unlock': 'auth.session', 'auth.signOut': 'auth.session'
@@ -449,6 +474,23 @@
     const fotosSacadas = new Map();
     const fotosDescartadas = [];
     let diagnosticosAbiertos = 0;
+    // Puente 2.4: captura de fallas.
+    const CLAVE_CIERRE_VISTO = 'puente-simulado.cierreVisto';
+    if (consulta.has('reiniciar') || consulta.has('cierre')) sessionStorage.removeItem(CLAVE_CIERRE_VISTO);
+    const TEXTOS_DEL_CIERRE = {   // CausaDeCierre.Texto (Core/Fallas)
+        bajoMemoria: 'el teléfono se quedó sin memoria y el sistema la cerró',
+        fallaNativa: 'falló una parte nativa de la app',
+        anr: 'dejó de responder y el sistema la cerró',
+        fallaAdministrada: 'tuvo un error y se cerró',
+        otro: 'el sistema la cerró'
+    };
+    const CODIGOS_DEL_CIERRE = { bajoMemoria: 3, fallaNativa: 5, anr: 6, fallaAdministrada: 4, otro: 13 };   // ApplicationExitInfo
+    const fallasDelContenido = [];
+    let cierresPedidos = 0;
+    function exigirPuente24(metodo) {
+        const [mayor, menor] = config.puente.split('.').map(Number);
+        if (mayor === 2 && menor < 4) throw new ErrorDelPuente(-32601, 'Método inexistente: ' + metodo);
+    }
     const fotosEnviadas = new Map();
     let numeroDeFoto = 0;
     // La miniatura: un JPEG chico dibujado en un canvas, distinto por foto. La foto completa no se simula.
@@ -566,6 +608,9 @@
         fotos: () => ({ sacadas: [...fotosSacadas.keys()], descartadas: fotosDescartadas.slice(), enviadas: [...fotosEnviadas.keys()] }),
         // Puente 2.3: cuántas veces el contenido pidió la pantalla Diagnóstico (diagnostics.open).
         diagnosticos: () => diagnosticosAbiertos,
+        // Puente 2.4: las fallas que anotó el contenido (diagnostics.reportFault) y cuántas veces pidió el cierre anterior.
+        fallasDelContenido: () => fallasDelContenido.slice(),
+        cierresPedidos: () => cierresPedidos,
         // Folio 038: estado combinado explícito (p. ej. 'redSinServidor': hay red pero el servidor no responde).
         cambiarEstadoDeRed: estado => {
             const antes = estadoDeRed();

@@ -1,0 +1,63 @@
+@inherits ErrorBoundary
+@implements IDisposable
+@inject NavigationManager Navegacion
+@inject BridgeSession Sesion
+@inject BridgeClient Puente
+@*
+    Límite de error por pantalla (puente 2.4). El marco lo pone alrededor de @Body: si una pantalla falla al dibujarse
+    o en su ciclo de vida, en su lugar queda un texto de estado y «Volver a Inicio»; la barra, el menú, la navegación y
+    las otras pantallas siguen andando. Al navegar a otra pantalla el límite se reinicia.
+
+    La falla va al registro del cascarón por diagnostics.reportFault, con la pantalla donde ocurrió, si el cascarón la
+    tiene (BridgeSession.PuedeInformarFallas); si no, o si el puente falla, queda sólo en la consola.
+*@
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    <section class="fc-banda fc-banda--error" role="alert" data-testid="limite-de-error">
+        <strong>Esta pantalla tuvo un problema y no se pudo mostrar.</strong>
+        <span>Lo demás de la app sigue andando. El error quedó anotado en el teléfono.</span>
+        <span class="fc-acciones fc-acciones--inicio">
+            <button type="button" class="fc-boton" data-testid="limite-volver" @onclick="VolverAInicio">Volver a Inicio</button>
+        </span>
+    </section>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Navegacion.LocationChanged += AlNavegar;
+    }
+
+    // No llama a la base, que anota la excepción como error de la consola: acá ya está contenida y se anota en el
+    // cascarón. En la consola queda una línea informativa.
+    protected override async Task OnErrorAsync(Exception exception)
+    {
+        var pantalla = "/" + Navegacion.ToBaseRelativePath(Navegacion.Uri).Split('?', '#')[0];
+        Console.WriteLine($"límite de error en {pantalla}: {exception.GetType().Name}: {exception.Message}");
+        if (!Sesion.PuedeInformarFallas) return;
+        try
+        {
+            await Puente.DiagnosticsReportFaultAsync($"{exception.GetType().FullName}: {exception.Message}", exception.ToString(), pantalla);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"límite de error: la falla no se anotó en el cascarón: {ex.Message}");
+        }
+    }
+
+    private void VolverAInicio()
+    {
+        Navegacion.NavigateTo("");
+        Recover();
+    }
+
+    private void AlNavegar(object? remitente, LocationChangedEventArgs e) => InvokeAsync(Recover);
+
+    void IDisposable.Dispose() => Navegacion.LocationChanged -= AlNavegar;
+}
