@@ -206,12 +206,17 @@ public sealed class DespachadorDelPuente(
                 var version = await db.GuardarDocumentoAsync(
                     Texto(p, "coleccion"), Texto(p, "id"), p.GetProperty("versionDeForma").GetInt32(),
                     p.GetProperty("json").GetRawText(), esperada);
+                await AnotarFotosNombradasAsync(Texto(p, "coleccion"), Texto(p, "id"), FotosNombradas.En(p.GetProperty("json").GetRawText()));
                 return new { version };
             }
 
             case "documents.delete":
+            {
                 ColeccionDelContenido(Texto(p, "coleccion"));
-                return new { borrado = await db.BorrarDocumentoAsync(Texto(p, "coleccion"), Texto(p, "id")) };
+                var borrado = await db.BorrarDocumentoAsync(Texto(p, "coleccion"), Texto(p, "id"));
+                await AnotarFotosNombradasAsync(Texto(p, "coleccion"), Texto(p, "id"), []);
+                return new { borrado };
+            }
 
             // --- Encuestas (P1, P13) ---
             case "encuestas.getDefinicion":
@@ -245,11 +250,6 @@ public sealed class DespachadorDelPuente(
                     TextoOpcional(p, "detalle"), TextoOpcional(p, "pantalla"), reportar: true);
                 return new { };
 
-            // camera.pending (puente 2.4): este cascarón abre la cámara con MediaPicker y no deja capturas interrumpidas
-            // que recuperar, así que contesta siempre sin foto.
-            case "camera.pending":
-                return new { };
-
             case "outbox.status":
             {
                 var (pendientes, rechazadas) = await db.ContarOutboxDeAsync(sesion.DuenoVisible);   // P4 — sólo lo del dueño visible
@@ -261,6 +261,26 @@ public sealed class DespachadorDelPuente(
                 if (ImplementacionesDelCatalogo.Todas.TryGetValue(metodo, out var capacidad))
                     return capacidad();
                 throw new InvalidOperationException($"«{metodo}» está en la tabla y este cascarón no lo implementa.");
+        }
+    }
+
+    /// <summary>
+    /// camera.pending — Las fotos que nombra un documento del contenido (el borrador de un formulario con su lista de
+    /// fotos) no son huérfanas: la limpieza del arranque las conserva (SincronizadorDelOutbox). Si anotarlo falla, el
+    /// documento ya quedó guardado; lo peor es que el próximo arranque borre esas fotos, y eso queda en la bitácora.
+    /// </summary>
+    private async Task AnotarFotosNombradasAsync(string coleccion, string id, IReadOnlyList<string> fotos)
+    {
+        try
+        {
+            var mapa = await db.LeerConfiguracionAsync(FotosNombradas.ClaveDeConfiguracion);
+            if (fotos.Count == 0 && (mapa is null || !mapa.Contains(FotosNombradas.Documento(coleccion, id)))) return;
+            await db.EscribirConfiguracionAsync(FotosNombradas.ClaveDeConfiguracion,
+                FotosNombradas.Actualizar(mapa, FotosNombradas.Documento(coleccion, id), fotos));
+        }
+        catch (Exception ex)
+        {
+            Bitacora.Error("cámara: no se pudieron anotar las fotos del documento", ex);
         }
     }
 

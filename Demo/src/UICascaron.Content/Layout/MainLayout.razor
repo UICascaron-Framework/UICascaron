@@ -153,6 +153,9 @@
         SesionDelUsuario.Cambio += AlCambiar;
         Navegacion.LocationChanged += AlNavegar;
         await Sesion.IniciarAsync();
+        // camera.pending — Si el sistema cerró la app con la cámara abierta, se vuelve a la pantalla del campo de fotos,
+        // que recupera la foto en curso (o avisa que no llegó).
+        await CampoDeFotos.VolverALaCapturaAsync(Sesion, Puente, Navegacion);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

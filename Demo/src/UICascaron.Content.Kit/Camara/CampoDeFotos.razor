@@ -1,0 +1,303 @@
+@namespace UICascaron.Content.Camara
+@inject BridgeClient Puente
+@inject BridgeSession Sesion
+@inject NavigationManager Navegacion
+@implements IAsyncDisposable
+@*
+    camera.capture — Un campo con varias fotos: la tira de miniaturas (Agregar y Quitar), con un tope declarado
+    (MaximoDeFotos), y la vista previa de cada foto nueva, con «Aceptar» o «Repetir». El contrato del puente no cambia:
+    la vista previa es de este componente (la miniatura que devuelve camera.capture) y el tope también.
+
+    Las fotos aceptadas son las de Fotos, la lista del dueño del campo, que viaja en su borrador. GuardarBorrador se
+    llama ANTES de cada camera.capture y después de aceptar o quitar: si el sistema cierra la app con la cámara abierta,
+    el borrador ya tiene las fotos tomadas. Al montarse, el campo pide camera.pending (puente 2.4): la foto que estaba en
+    curso vuelve a la vista previa, o se avisa que no llegó.
+
+    Para volver a la pantalla del campo después de ese cierre, antes de abrir la cámara se anota la ruta en el documento
+    ColeccionDeRetorno/en-curso, y el layout llama a VolverALaCapturaAsync al arrancar.
+*@
+
+<div class="fc-capacidad" data-testid="capacidad-camara">
+    <span class="fc-campo__etiqueta" id="@($"{IdDelCampo}-etiqueta")">@Etiqueta</span>
+
+    @if (_aviso is { } aviso)
+    {
+        <p class="fc-banda @(aviso.EsError ? "fc-banda--error" : "fc-banda--info")" role="status" data-testid="foto-error">
+            <strong>@aviso.Titulo</strong>
+            <span data-testid="foto-error-mensaje">@aviso.Texto</span>
+        </p>
+    }
+
+    @if (Fotos.Count > 0)
+    {
+        <ul class="fc-fotos" aria-labelledby="@($"{IdDelCampo}-etiqueta")" data-testid="foto-tira">
+            @for (var i = 0; i < Fotos.Count; i++)
+            {
+                var foto = Fotos[i];
+                var numero = i + 1;
+                <li class="fc-foto" @key="foto.Id">
+                    <img class="fc-foto__miniatura" src="@foto.Miniatura" alt="Foto @numero de @Fotos.Count" data-testid="foto-miniatura" />
+                    <button type="button" class="fc-boton fc-boton--secundario" data-testid="foto-quitar" disabled="@Ocupado"
+                            aria-label="Quitar la foto @numero" @onclick="() => QuitarAsync(foto)">Quitar</button>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (_enRevision is { } nueva)
+    {
+        <div class="fc-foto-revision" role="group" aria-label="Revisar la foto nueva" data-testid="foto-vista-previa">
+            @if (_recuperada)
+            {
+                <p class="fc-banda fc-banda--info" role="status" data-testid="foto-recuperada">
+                    <strong>Recuperamos la foto</strong>
+                    <span>La app se cerró mientras la cámara estaba abierta, pero la foto llegó. Revisala.</span>
+                </p>
+            }
+            <img class="fc-foto-revision__imagen" src="@nueva.Miniatura" alt="La foto nueva, para revisar" data-testid="foto-revision" />
+            <div class="fc-foto-revision__acciones">
+                <button type="button" class="fc-boton" data-testid="foto-aceptar" disabled="@Ocupado" @ref="_aceptar" @onclick="AceptarAsync">Aceptar</button>
+                <button type="button" class="fc-boton fc-boton--secundario" data-testid="foto-repetir" disabled="@Ocupado" @onclick="RepetirAsync">Repetir</button>
+            </div>
+        </div>
+    }
+    else if (UICascaron.Core.Fotos.TopeDeFotos.PuedeAgregar(Fotos.Count, MaximoDeFotos))
+    {
+        <div>
+            <button type="button" class="fc-boton fc-boton--secundario" data-testid="foto-agregar" @ref="_agregar"
+                    disabled="@Ocupado" aria-busy="@(_sacando ? "true" : null)" @onclick="AgregarAsync">
+                @(_sacando ? "Abriendo la cámara…" : "Agregar foto")
+            </button>
+        </div>
+    }
+    else
+    {
+        <button type="button" class="fc-boton fc-boton--secundario" disabled aria-describedby="@($"{IdDelCampo}-tope")">Agregar foto</button>
+        <span class="fc-nota" id="@($"{IdDelCampo}-tope")" data-testid="foto-tope">@UICascaron.Core.Fotos.TopeDeFotos.Motivo(MaximoDeFotos)</span>
+    }
+</div>
+
+@code {
+    /// <summary>Colección del documento que anota la pantalla con la cámara abierta.</summary>
+    public const string ColeccionDeRetorno = "kit-camara";
+    private const string IdDeRetorno = "en-curso";
+
+    /// <summary>Las fotos aceptadas. Es la lista del borrador del dueño: el campo la cambia y llama a GuardarBorrador.</summary>
+    [Parameter, EditorRequired] public List<FotoCapturada> Fotos { get; set; } = [];
+
+    /// <summary>Guarda el borrador con la lista de fotos (documents.put). Antes de cada captura y después de cada cambio.</summary>
+    [Parameter, EditorRequired] public Func<Task> GuardarBorrador { get; set; } = () => Task.CompletedTask;
+
+    /// <summary>El tope, de 1 a 20 (TopeDeFotos). Lleno, «Agregar foto» queda deshabilitado y se dice por qué.</summary>
+    [Parameter] public int MaximoDeFotos { get; set; } = 3;
+
+    [Parameter] public string Etiqueta { get; set; } = "Foto (opcional)";
+
+    /// <summary>Prefijo de los id del campo (etiqueta y tope), por si hay dos en la misma pantalla.</summary>
+    [Parameter] public string IdDelCampo { get; set; } = "foto";
+
+    /// <summary>maxLado y calidad de camera.capture.</summary>
+    [Parameter] public int MaxLado { get; set; } = BridgeClient.MaxLadoPorDefecto;
+    [Parameter] public int Calidad { get; set; } = BridgeClient.CalidadPorDefecto;
+
+    private FotoCapturada? _enRevision;
+    private bool _recuperada;
+    private bool _sacando;
+    private bool _guardando;
+    private AvisoDeFoto? _aviso;
+    private ElementReference _agregar;
+    private ElementReference _aceptar;
+    private bool _enfocarAceptar;
+    private bool _enfocarAgregar;
+
+    private bool Ocupado => _sacando || _guardando;
+
+    private sealed record AvisoDeFoto(string Titulo, string Texto, bool EsError);
+
+    protected override async Task OnInitializedAsync()
+    {
+        UICascaron.Core.Fotos.TopeDeFotos.Validar(MaximoDeFotos);
+        // Un borrador de una versión con un tope mayor: las que sobran se descartan.
+        var sobran = UICascaron.Core.Fotos.TopeDeFotos.Recortar(Fotos, MaximoDeFotos);
+        if (sobran.Count > 0)
+        {
+            await GuardarBorrador();
+            foreach (var foto in sobran) await DescartarAsync(foto.Id);
+        }
+
+        if (!Sesion.PuedeRecuperarCapturas) return;
+        try
+        {
+            var interrumpida = await Puente.CameraPendingAsync();
+            if (interrumpida.Foto is { } foto)
+            {
+                if (UICascaron.Core.Fotos.TopeDeFotos.PuedeAgregar(Fotos.Count, MaximoDeFotos))
+                {
+                    _enRevision = foto;
+                    _recuperada = true;
+                    _enfocarAceptar = true;
+                }
+                else await DescartarAsync(foto.Id);
+            }
+            else if (interrumpida.Perdida)
+            {
+                _aviso = new("La foto no llegó", "La app se cerró mientras la cámara estaba abierta y la foto no se guardó. Las anteriores están. Sacala de nuevo.", EsError: false);
+            }
+        }
+        catch (BridgeException) { }
+        await OlvidarRetornoAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // El botón que se usó desaparece o se deshabilita: el foco va al que sigue (sin JS: ElementReference.FocusAsync).
+        if (_enfocarAceptar && _enRevision is not null)
+        {
+            _enfocarAceptar = false;
+            try { await _aceptar.FocusAsync(); } catch (Microsoft.JSInterop.JSException) { }
+        }
+        else if (_enfocarAgregar && _enRevision is null && !Ocupado)
+        {
+            _enfocarAgregar = false;
+            // Con el tope lleno «Agregar foto» no está habilitado: el foco queda donde estaba.
+            if (UICascaron.Core.Fotos.TopeDeFotos.PuedeAgregar(Fotos.Count, MaximoDeFotos))
+            {
+                try { await _agregar.FocusAsync(); } catch (Microsoft.JSInterop.JSException) { }
+            }
+        }
+    }
+
+    private async Task AgregarAsync()
+    {
+        if (Ocupado || _enRevision is not null || !UICascaron.Core.Fotos.TopeDeFotos.PuedeAgregar(Fotos.Count, MaximoDeFotos)) return;
+        _sacando = true;
+        _aviso = null;
+        _recuperada = false;
+        try
+        {
+            // ANTES de abrir la cámara: el borrador con las fotos ya aceptadas y la pantalla a la que hay que volver.
+            await GuardarBorrador();
+            await AnotarRetornoAsync();
+            // null: la persona canceló. No es un error y no se dice nada.
+            if (await Puente.CameraCaptureAsync(MaxLado, Calidad) is { } foto)
+            {
+                _enRevision = foto;
+                _enfocarAceptar = true;
+            }
+            else _enfocarAgregar = true;
+        }
+        catch (BridgeException excepcion)
+        {
+            _aviso = excepcion.EsPermisoDenegado ? new("Sin permiso para la cámara", excepcion.Mensaje, EsError: false)
+                : excepcion.EsCapacidadNoDisponible ? new("Sin cámara", excepcion.Mensaje, EsError: false)
+                : excepcion.EsBloqueada ? new("La app está bloqueada", excepcion.Mensaje, EsError: false)
+                : new("No se pudo sacar la foto", excepcion.Mensaje, EsError: true);
+            _enfocarAgregar = true;
+        }
+        finally
+        {
+            _sacando = false;
+            await OlvidarRetornoAsync();
+        }
+    }
+
+    private async Task AceptarAsync()
+    {
+        if (Ocupado || _enRevision is not { } foto) return;
+        _guardando = true;
+        try
+        {
+            Fotos.Add(foto);
+            _enRevision = null;
+            _recuperada = false;
+            _enfocarAgregar = true;
+            await GuardarBorrador();
+        }
+        catch (BridgeException excepcion)
+        {
+            _aviso = new("No se pudo guardar el borrador", excepcion.Mensaje, EsError: true);
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private async Task RepetirAsync()
+    {
+        if (Ocupado || _enRevision is not { } foto) return;
+        _enRevision = null;
+        await DescartarAsync(foto.Id);
+        await AgregarAsync();
+    }
+
+    private async Task QuitarAsync(FotoCapturada foto)
+    {
+        if (Ocupado || !Fotos.Remove(foto)) return;
+        _guardando = true;
+        _aviso = null;
+        try
+        {
+            // Primero el borrador sin ella, después el descarte: el borrador nunca nombra una foto borrada.
+            await GuardarBorrador();
+            await DescartarAsync(foto.Id);
+        }
+        catch (BridgeException excepcion)
+        {
+            _aviso = new("No se pudo guardar el borrador", excepcion.Mensaje, EsError: true);
+        }
+        finally
+        {
+            _guardando = false;
+            _enfocarAgregar = true;
+        }
+    }
+
+    // La foto ya no se nombra en ningún envío. Si el descarte falla, queda huérfana y el cascarón la borra al arrancar.
+    private async Task DescartarAsync(string id)
+    {
+        try { await Puente.CameraDiscardAsync(id); }
+        catch (BridgeException) { }
+    }
+
+    private async Task AnotarRetornoAsync()
+    {
+        try { await Puente.PutDocumentAsync(ColeccionDeRetorno, IdDeRetorno, 1, new Retorno(Navegacion.ToBaseRelativePath(Navegacion.Uri))); }
+        catch (BridgeException) { }
+    }
+
+    private async Task OlvidarRetornoAsync()
+    {
+        try { await Puente.DeleteDocumentAsync(ColeccionDeRetorno, IdDeRetorno); }
+        catch (BridgeException) { }
+    }
+
+    private sealed record Retorno(string Ruta);
+
+    /// <summary>
+    /// Para el layout, al arrancar: si la app se cerró con la cámara abierta, vuelve a la pantalla del campo (que, al
+    /// montarse, pide camera.pending). Sin puente 2.4, sin anotación o ya en esa pantalla, no hace nada.
+    /// </summary>
+    public static async Task VolverALaCapturaAsync(BridgeSession sesion, BridgeClient puente, NavigationManager navegacion)
+    {
+        if (!sesion.PuedeRecuperarCapturas) return;
+        try
+        {
+            if (await puente.GetDocumentAsync(ColeccionDeRetorno, IdDeRetorno) is not { } documento) return;
+            var ruta = documento.Json.Deserialize<Retorno>(JsonDelContrato.Opciones)?.Ruta;
+            if (string.IsNullOrEmpty(ruta) || ruta.Contains("://") || ruta.StartsWith("/", StringComparison.Ordinal)) return;
+            if (navegacion.ToBaseRelativePath(navegacion.Uri) != ruta) navegacion.NavigateTo(ruta);
+        }
+        catch (BridgeException) { }
+    }
+
+    // Una foto en revisión que no se aceptó no se nombra en ningún lado: se descarta al salir.
+    public async ValueTask DisposeAsync()
+    {
+        if (_enRevision is { } foto)
+        {
+            _enRevision = null;
+            await DescartarAsync(foto.Id);
+        }
+    }
+}

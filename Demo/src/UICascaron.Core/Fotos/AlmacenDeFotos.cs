@@ -140,9 +140,11 @@ public sealed class AlmacenDeFotos
     /// Fotos huérfanas: el contenido guarda los ids de las sueltas sólo en la memoria de la página, así que si la app se
     /// cerró antes de registrar la respuesta nadie va a llamar camera.discard. El cascarón las borra al arrancar: toda
     /// suelta escrita antes de <paramref name="anterioresA"/> (el arranque de este proceso) ya no tiene quién la nombre.
-    /// Las adjuntadas a una fila (envios/) no se tocan. Devuelve cuántas borró.
+    /// Las adjuntadas a una fila (envios/) no se tocan, ni las de <paramref name="conservar"/>: las que nombra un
+    /// documento del contenido (el borrador de un formulario guarda su lista de fotos; <see cref="FotosNombradas"/>).
+    /// Devuelve cuántas borró.
     /// </summary>
-    public int LimpiarSueltas(DateTimeOffset anterioresA)
+    public int LimpiarSueltas(DateTimeOffset anterioresA, IReadOnlySet<string>? conservar = null)
     {
         var carpeta = Path.Combine(Raiz, Sueltas);
         if (!Directory.Exists(carpeta)) return 0;
@@ -150,6 +152,7 @@ public sealed class AlmacenDeFotos
         foreach (var archivo in Directory.EnumerateFiles(carpeta))
         {
             if (File.GetLastWriteTimeUtc(archivo) >= anterioresA.UtcDateTime) continue;
+            if (conservar is not null && conservar.Contains(Path.GetFileNameWithoutExtension(archivo))) continue;
             File.Delete(archivo);
             borradas++;
         }

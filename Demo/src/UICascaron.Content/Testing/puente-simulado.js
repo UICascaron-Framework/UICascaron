@@ -25,6 +25,10 @@
 //                            negarSiempre  permiso negado para siempre: PermisoDenegado (-32003), que manda a Ajustes
 //                            sincamara     el teléfono no tiene cámara: CapacidadNoDisponible (-32002)
 //                            bloqueada     la app está bloqueada: AccionBloqueada (-32005)
+//                            muere         el sistema cierra la app con la cámara abierta y la cámara llega a guardar
+//                                          la foto: camera.capture no contesta nunca y queda una captura pendiente
+//                                          (en localStorage); después de recargar, camera.pending la entrega
+//                            muerePerdida  lo mismo, pero la foto no llega: camera.pending contesta {perdida: true}
 //                          maxLado (256 a 4096, por defecto 1600) y calidad (30 a 95, por defecto 80): fuera de rango,
 //                          ParametrosInvalidos (-32602). La foto simulada es una miniatura que se dibuja en un canvas
 //                          (data URL JPEG); la «foto completa» no existe: sólo se anotan sus medidas.
@@ -153,6 +157,7 @@
             if (desconocida !== undefined && !repetida) throw new ErrorDelPuente(-32602, 'Foto desconocida o ya descartada: ' + desconocida + '.');
             if (!repetida) {
                 for (const id of fotos) { fotosEnviadas.set(id, e.claveIdempotencia); fotosSacadas.delete(id); }
+                guardarFotos();
                 datos.outbox.push(e); guardar();
             }
             emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: rechazadas() });
@@ -174,16 +179,17 @@
             if (config.camaraFalla === 'negarSiempre') throw new ErrorDelPuente(-32003, MENSAJE_CAMARA_NEGADA_SIEMPRE);
             if (config.camaraFalla === 'sincamara') throw new ErrorDelPuente(-32002, MENSAJE_SIN_CAMARA);
             if (config.camaraFalla === 'bloqueada') throw new ErrorDelPuente(-32005, MENSAJE_BLOQUEADA);
-            // Como si la cámara diera 4000 × 3000 y el cascarón la achicara hasta maxLado (nunca la agranda).
-            const ancho = Math.min(4000, maxLado), alto = Math.round(ancho * 3 / 4);
-            const id = 'foto-sim-' + (++numeroDeFoto);
-            const foto = { id: id, tipo: 'image/jpeg', ancho: ancho, alto: alto, bytes: Math.round(ancho * alto * calidad / 400), miniatura: miniaturaSimulada(numeroDeFoto) };
-            fotosSacadas.set(id, foto);
-            return { foto: foto };
+            if (config.camaraFalla === 'muere' || config.camaraFalla === 'muerePerdida') {
+                // Puente 2.4: la marca de la captura queda guardada antes de abrir la cámara; la respuesta no llega nunca.
+                datos.camaraPendiente = { llega: config.camaraFalla === 'muere', maxLado: maxLado, calidad: calidad };
+                guardar();
+                return new Promise(() => {});
+            }
+            return { foto: sacarFoto(maxLado, calidad) };
         },
         'camera.discard': p => {
             if (typeof p.id !== 'string' || !p.id) throw new ErrorDelPuente(-32602, 'Falta el id de la foto.');
-            if (fotosSacadas.delete(p.id)) fotosDescartadas.push(p.id);
+            if (fotosSacadas.delete(p.id)) { fotosDescartadas.push(p.id); guardarFotos(); }
             return {};
         },
 
@@ -211,10 +217,14 @@
             fallasDelContenido.push({ mensaje: recortar(p.mensaje, 500), detalle: recortar(p.detalle, 4000), pantalla: recortar(p.pantalla, 200) });
             return {};
         },
-        // Puente 2.4: el simulador no interrumpe capturas, así que no hay ninguna pendiente (como el cascarón con MediaPicker).
+        // Puente 2.4: la captura que dejó ?camaraFalla=muere o muerePerdida, una sola vez (como el cascarón, que borra la marca).
         'camera.pending': () => {
             exigirPuente24('camera.pending');
-            return {};
+            const pendiente = datos.camaraPendiente;
+            if (!pendiente) return {};
+            delete datos.camaraPendiente;
+            guardar();
+            return pendiente.llega ? { foto: sacarFoto(pendiente.maxLado, pendiente.calidad) } : { perdida: true };
         },
 
         'device.info': () => ({ fabricante: 'Simulador', modelo: 'Navegador', plataforma: 'Web', versionSistema: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0] || '?' }),
@@ -470,8 +480,20 @@
     const MENSAJE_CAMARA_NEGADA_SIEMPRE = 'La app no tiene permiso para usar la cámara. Para sacar la foto, activalo en Ajustes > Apps > esta app > Permisos > Cámara.';
     const MENSAJE_SIN_CAMARA = 'Este teléfono no tiene una cámara que la app pueda usar.';
 
-    // Puente 2.2 — Fotos en memoria de la página: sacadas (esperan envío o descarte), descartadas y enviadas (id → clave).
-    const fotosSacadas = new Map();
+    // Puente 2.2 — Fotos sacadas (esperan envío o descarte), descartadas y enviadas (id → clave). Las sacadas se guardan
+    // con los datos (localStorage), como en el cascarón: un borrador que sobrevive a una recarga las sigue nombrando.
+    const fotosSacadas = new Map(Object.entries(datos.fotosSacadas || {}));
+    const guardarFotos = () => { datos.fotosSacadas = Object.fromEntries(fotosSacadas); guardar(); };
+    function sacarFoto(maxLado, calidad) {
+        // Como si la cámara diera 4000 × 3000 y el cascarón la achicara hasta maxLado (nunca la agranda).
+        const ancho = Math.min(4000, maxLado), alto = Math.round(ancho * 3 / 4);
+        datos.numeroDeFoto = (datos.numeroDeFoto || 0) + 1;
+        const id = 'foto-sim-' + datos.numeroDeFoto;
+        const foto = { id: id, tipo: 'image/jpeg', ancho: ancho, alto: alto, bytes: Math.round(ancho * alto * calidad / 400), miniatura: miniaturaSimulada(datos.numeroDeFoto) };
+        fotosSacadas.set(id, foto);
+        guardarFotos();
+        return foto;
+    }
     const fotosDescartadas = [];
     let diagnosticosAbiertos = 0;
     // Puente 2.4: captura de fallas.
@@ -492,7 +514,6 @@
         if (mayor === 2 && menor < 4) throw new ErrorDelPuente(-32601, 'Método inexistente: ' + metodo);
     }
     const fotosEnviadas = new Map();
-    let numeroDeFoto = 0;
     // La miniatura: un JPEG chico dibujado en un canvas, distinto por foto. La foto completa no se simula.
     function miniaturaSimulada(numero) {
         const lienzo = document.createElement('canvas');
@@ -606,6 +627,9 @@
         desbloqueo: () => DESBLOQUEO,
         // Puente 2.2: ids de las fotos sacadas (sin enviar ni descartar), descartadas y enviadas.
         fotos: () => ({ sacadas: [...fotosSacadas.keys()], descartadas: fotosDescartadas.slice(), enviadas: [...fotosEnviadas.keys()] }),
+        // Puente 2.4: cambia ?camaraFalla= sin recargar (p. ej. 'muere' para la tercera foto, '' para volver a la normal).
+        fallaDeCamara: falla => { config.camaraFalla = falla; sessionStorage.setItem(CLAVE_CONFIG, JSON.stringify(config)); },
+        capturaPendiente: () => datos.camaraPendiente || null,
         // Puente 2.3: cuántas veces el contenido pidió la pantalla Diagnóstico (diagnostics.open).
         diagnosticos: () => diagnosticosAbiertos,
         // Puente 2.4: las fallas que anotó el contenido (diagnostics.reportFault) y cuántas veces pidió el cierre anterior.

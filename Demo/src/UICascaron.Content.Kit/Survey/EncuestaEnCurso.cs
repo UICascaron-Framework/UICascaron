@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using UICascaron.Content.Bridge;
 using UICascaron.Core.Definiciones;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Contracts.Encuestas;
@@ -51,6 +52,12 @@ public sealed class EncuestaEnCurso
     public PasoDeEncuesta PasoActual => Definicion.Pasos[Paso - 1];
 
     public bool EsUltimoPaso => Paso == TotalDePasos;
+
+    /// <summary>
+    /// camera.capture — Las fotos aceptadas del formulario (sus ids van en «envio.fotos» al registrar). Viajan en el
+    /// borrador: si el sistema cierra la app con la cámara abierta, el formulario vuelve con ellas.
+    /// </summary>
+    public List<FotoCapturada> Fotos { get; } = [];
 
     /// <summary>Errores del último intento de avanzar, por id de pregunta.</summary>
     public IReadOnlyDictionary<string, string> Errores { get; private set; } = new Dictionary<string, string>();
@@ -181,16 +188,20 @@ public sealed class EncuestaEnCurso
         string ClaveIdempotencia,
         DateTimeOffset IniciadaEn,
         int Paso,
-        Dictionary<string, JsonElement> Valores);
+        Dictionary<string, JsonElement> Valores,
+        List<FotoCapturada>? Fotos = null);
 
     public Borrador ComoBorrador() => new(
         Definicion, ClaveIdempotencia, IniciadaEn, Paso,
-        Definicion.Preguntas.Where(p => _valores.ContainsKey(p.Id)).ToDictionary(p => p.Id, p => AJson(p, _valores[p.Id])));
+        Definicion.Preguntas.Where(p => _valores.ContainsKey(p.Id)).ToDictionary(p => p.Id, p => AJson(p, _valores[p.Id])),
+        [.. Fotos]);
 
     public static EncuestaEnCurso DesdeBorrador(Borrador borrador)
     {
         var encuesta = new EncuestaEnCurso(borrador.Definicion, borrador.ClaveIdempotencia, borrador.IniciadaEn,
             Math.Clamp(borrador.Paso, 1, borrador.Definicion.Pasos.Count));
+        // Un borrador de antes de la 0.6.0 no trae fotos (las de entonces vivían sólo en la memoria de la página).
+        if (borrador.Fotos is { } fotos) encuesta.Fotos.AddRange(fotos);
 
         foreach (var pregunta in borrador.Definicion.Preguntas)
         {
