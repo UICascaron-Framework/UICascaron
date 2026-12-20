@@ -1,0 +1,37 @@
+@inject BridgeSession Sesion
+@inject BridgeClient Puente
+@*
+    Aviso del cierre anterior (puente 2.4): si la app se cerró sin que la persona lo pidiera (poca memoria, una falla,
+    el sistema), una banda única «La app se cerró la última vez: …». La pide a diagnostics.lastExit, que la entrega
+    una sola vez: desde esa llamada queda vista. «Entendido» la quita de la pantalla. Con un cascarón anterior al
+    puente 2.4 no se pide nada.
+*@
+
+@if (_cierre is { } cierre && !_cerrado)
+{
+    <section class="fc-banda fc-banda--info" role="status" data-testid="aviso-cierre-anterior" data-clase="@cierre.Clase">
+        <strong>La app se cerró la última vez: @cierre.Texto.</strong>
+        <span>Si estabas cargando algo, revisá que haya quedado guardado.</span>
+        <span class="fc-acciones fc-acciones--inicio">
+            <button type="button" class="fc-boton fc-boton--secundario" data-testid="aviso-cierre-entendido" @onclick="() => _cerrado = true">Entendido</button>
+        </span>
+    </section>
+}
+
+@code {
+    private CierreAnterior? _cierre;
+    private bool _cerrado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Sesion.PuedeInformarFallas) return;
+        try
+        {
+            _cierre = await Puente.DiagnosticsLastExitAsync();
+        }
+        catch (BridgeException ex)
+        {
+            Console.WriteLine($"aviso del cierre anterior: no se pudo pedir ({ex.Code}): {ex.Message}");
+        }
+    }
+}

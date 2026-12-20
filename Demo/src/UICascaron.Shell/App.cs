@@ -26,6 +26,10 @@ public sealed class App(IServiceProvider servicios) : Application
         UserAppTheme = AppTheme.Light;
         var ventana = new Window(Navegacion(servicios.GetRequiredService<ArranquePage>()));
 
+        // Captura de fallas — Si la app registró un IPuertoDeReporte, una pasada de la cola al abrir. Sin puerto (el
+        // framework no trae ninguno), las fallas quedan pendientes en la cola local.
+        _ = Fallas.ReportarSiHayPuertoAsync(servicios);
+
         // P2 — Volver desde segundo plano: consulta en segundo plano (el actualizador la omite si no pasaron 15
         // minutos desde la última exitosa) y una pasada del outbox. MAUI llama a Resumed sólo al volver, no al abrir.
         // Folio 038, P4 — Pasar a segundo plano anota la hora; volver después de X minutos bloquea la entrada local.

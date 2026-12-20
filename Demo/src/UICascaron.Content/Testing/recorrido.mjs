@@ -114,7 +114,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '2.3.0', 'v1: Inicio muestra puente 2.3.0 (el que informa el simulador)')
+            & comprobar(await texto(p, 'inicio-version-puente') === '2.4.0', 'v1: Inicio muestra puente 2.4.0 (el que informa el simulador)')
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -128,7 +128,7 @@ try {
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 2.3.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / 2.4.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -287,6 +287,58 @@ try {
         await capturar(p, '10b-inicio-sin-listo', 'Inicio del contenido sin Listo (1.2.0): se dibuja como cualquier versión.',
             `Comprobado: versión 1.2.0 dibujada, marca primer-render y Listo NO recibido por el puente en 15 s (R-0012)${listo === null ? '' : ' (FALLA: llegó Listo)'}.`);
         await p.context().close();
+    }
+
+    // 8c. Puente 2.4 — Límite de error por pantalla: /falla-adrede falla a propósito sólo en la variante defectuosa
+    // (sin-listo). El marco sigue, la falla llega al cascarón (diagnostics.reportFault) y las otras pantallas andan.
+    {
+        const p = await abrir(V3, 'falla-adrede?reiniciar=1&definicion=1');
+        await p.waitForSelector('[data-testid=limite-de-error]');
+        const llego = await p.waitForFunction(() => window.puenteSimulado.fallasDelContenido().length > 0, null, { timeout: 5000 })
+            .then(() => true, () => false);
+        const fallas = await sim(p, () => window.puenteSimulado.fallasDelContenido());
+        comprobar((await texto(p, 'limite-de-error')).includes('Esta pantalla tuvo un problema y no se pudo mostrar.') && await hay(p, 'linea-de-estado'),
+            'Límite de error: la pantalla que falla muestra el texto de estado y «Volver a Inicio», y el marco sigue');
+        comprobar(llego && fallas.length === 1 && fallas[0].pantalla === '/falla-adrede' && fallas[0].mensaje.includes('Falla adrede'),
+            `Límite de error: la falla llegó al cascarón por diagnostics.reportFault, una vez y con su pantalla (${JSON.stringify(fallas.map(f => f.pantalla))})`);
+        await capturar(p, '10c-limite-de-error', 'Pantalla que falla a propósito (variante defectuosa): en su lugar, el límite de error con «Volver a Inicio»; la barra y la navegación siguen.',
+            'Comprobado: limite-de-error visible, linea-de-estado presente, una falla anotada por diagnostics.reportFault con pantalla /falla-adrede.');
+        await p.click('[data-testid=limite-volver]');
+        await p.waitForSelector('[data-testid=inicio-version-contenido]');
+        comprobar(!(await hay(p, 'limite-de-error')), 'Límite de error: «Volver a Inicio» lleva a Inicio y el límite se reinicia');
+        await p.click('a.fc-nav__enlace[href="formulario"]');
+        const formulario = await p.waitForSelector('[data-testid=titulo-formulario]', { timeout: 15000 }).then(() => true, () => false);
+        comprobar(formulario && !(await hay(p, 'limite-de-error')), 'Límite de error: otra pantalla (Formulario) anda después de la falla');
+        const ajenos = p.errores.filter(e => !e.includes('Falla adrede'));
+        comprobar(p.csp.length === 0 && ajenos.length === 0, `Límite de error: sin otros errores de consola ni CSP (${ajenos.join(' | ')})`);
+        await p.context().close();
+    }
+
+    // 8d. Puente 2.4 — Aviso del cierre anterior: el cascarón (simulado) informa un cierre por poca memoria. Inicio lo
+    // muestra una vez; al volver a Inicio ya no está, porque diagnostics.lastExit lo entrega una sola vez.
+    {
+        const p = await abrir(V1, '?reiniciar=1&definicion=1&cierre=bajoMemoria');
+        await p.waitForSelector('[data-testid=aviso-cierre-anterior]');
+        comprobar((await texto(p, 'aviso-cierre-anterior')).includes('La app se cerró la última vez: el teléfono se quedó sin memoria y el sistema la cerró.'),
+            'Cierre anterior: Inicio muestra «La app se cerró la última vez: …» con la causa (bajo memoria)');
+        await capturar(p, '10d-aviso-cierre-anterior', 'Inicio después de un cierre por poca memoria: la banda «La app se cerró la última vez: …», una sola vez.',
+            'Comprobado: aviso-cierre-anterior con el texto de bajoMemoria, pedido por diagnostics.lastExit.');
+        await p.click('a.fc-nav__enlace[href="formulario"]');
+        await p.waitForSelector('[data-testid=titulo-formulario]');
+        await p.click('a.fc-nav__enlace[href=""]');
+        await p.waitForSelector('[data-testid=inicio-version-contenido]');
+        await p.waitForFunction(() => window.puenteSimulado.cierresPedidos() >= 2, null, { timeout: 5000 }).catch(() => {});
+        comprobar(!(await hay(p, 'aviso-cierre-anterior')) && await sim(p, () => window.puenteSimulado.cierresPedidos()) >= 2,
+            'Cierre anterior: al volver a Inicio la banda ya no aparece (diagnostics.lastExit la entrega una sola vez)');
+        comprobar(p.csp.length === 0 && p.errores.length === 0, `Cierre anterior: sin errores de consola ni CSP (${p.errores.join(' | ')})`);
+        await p.context().close();
+
+        // Sin cierre, no hay banda; y con un cascarón anterior al puente 2.4 el contenido no pide nada.
+        const q = await abrir(V1, '?reiniciar=1&definicion=1&puente=2.3.0');
+        await q.waitForSelector('[data-testid=inicio-version-contenido]');
+        comprobar(!(await hay(q, 'aviso-cierre-anterior')) && await sim(q, () => window.puenteSimulado.cierresPedidos()) === 0
+            && q.errores.length === 0, `Cierre anterior con puente 2.3.0: no se pide ni se muestra, sin errores (${q.errores.join(' | ')})`);
+        await q.context().close();
     }
 
     // 9. Acciones sin red (T1-6): Actas, datos de referencia vigentes, outbox vacío y «sólo consulta» ----------
@@ -546,7 +598,7 @@ try {
                     }));
                 const ids = opciones.map(o => o.id);
                 comprobar(ids.includes('menu-diagnostico') && ids.includes('menu-versiones'),
-                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.3.0) y «Versiones» (opciones: ${ids.join(', ')})`);
+                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.4.0) y «Versiones» (opciones: ${ids.join(', ')})`);
                 for (const o of opciones) {
                     comprobar(o.alcanzable,
                         `${vista}: la opción ${o.id} del menú ⋮ se puede tocar (en el centro de su caja está ${o.alcanzable ? 'la opción' : o.tocado})`);

@@ -157,6 +157,13 @@ public sealed class BridgeSession(BridgeClient puente) : IDisposable
     public bool PuedeAbrirDiagnostico =>
         Handshake is { } saludo && saludo.VersionPuente.CompareTo(BridgeClient.PuenteConDiagnostico) >= 0;
 
+    /// <summary>
+    /// ¿El cascarón tiene la captura de fallas (diagnostics.lastExit y diagnostics.reportFault)? Como diagnostics.open,
+    /// son métodos sin capacidad: los trae todo cascarón con el puente 2.4.0 o posterior.
+    /// </summary>
+    public bool PuedeInformarFallas =>
+        Handshake is { } saludo && saludo.VersionPuente.CompareTo(BridgeClient.PuenteConFallas) >= 0;
+
     private Disponibilidad Evaluar(RequisitoDeCapacidad requisito)
     {
         if (Handshake is null) return new(false, "Todavía no se habló con el cascarón.");

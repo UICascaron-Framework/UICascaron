@@ -1,0 +1,16 @@
+@page "/falla-adrede"
+@*
+    Pantalla que falla A PROPÓSITO, sólo en la variante defectuosa de la demo (-p:ContenidoSinListo=true, la misma que
+    prueba la vuelta atrás, R-0012): con ella el recorrido del navegador comprueba el límite de error por pantalla
+    (Shared/LimiteDePantalla). En las demás variantes no falla: dice que no existe, como una ruta desconocida.
+*@
+
+<p class="fc-nota" data-testid="falla-adrede-ausente">No existe esa pantalla.</p>
+
+@code {
+    protected override void OnInitialized()
+    {
+        if (ContentInfo.SinListo)
+            throw new InvalidOperationException("Falla adrede de la variante defectuosa: el límite de error de la pantalla la tiene que contener.");
+    }
+}

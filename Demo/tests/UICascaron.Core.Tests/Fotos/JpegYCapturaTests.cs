@@ -198,7 +198,7 @@ public class JpegYCapturaTests
     }
 
     [Test]
-    [Description("Catálogo: camera.capture 1.0.0 con CAMERA, IMAGE_CAPTURE y NSCameraUsageDescription; dos métodos que la usan")]
+    [Description("Catálogo: camera.capture 1.0.0 con CAMERA, IMAGE_CAPTURE y NSCameraUsageDescription; tres métodos que la usan (camera.pending desde el puente 2.4)")]
     public void LaEntradaDelCatalogo()
     {
         var entrada = CatalogoDeCapacidades.Buscar("camera.capture");
@@ -210,7 +210,7 @@ public class JpegYCapturaTests
             Assert.That(entrada.ConsultasAndroidDeclaradas, Is.EqualTo(new[] { "android.media.action.IMAGE_CAPTURE" }));
             Assert.That(entrada.ClavesDeUsoIos, Is.EqualTo(new[] { "NSCameraUsageDescription" }));
             Assert.That(TablaDeMetodos.Metodos.Where(m => m.Capacidad == "camera.capture").Select(m => m.Nombre),
-                Is.EquivalentTo(new[] { "camera.capture", "camera.discard" }));
+                Is.EquivalentTo(new[] { "camera.capture", "camera.discard", "camera.pending" }));
             Assert.That(TablaDeMetodos.Buscar("camera.capture")!.Parametros.All(p => p.Opcional), Is.True);
             Assert.That(TablaDeMetodos.Buscar("camera.capture")!.Respuesta.Single().Opcional, Is.True);
             Assert.That(ContratoDelPuente.Version.CompareTo(VersionSemantica.Parse("2.2.0")), Is.GreaterThanOrEqualTo(0),

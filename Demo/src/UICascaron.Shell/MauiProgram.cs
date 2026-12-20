@@ -22,10 +22,15 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        // Captura de fallas, lo primero: desde acá una excepción sin manejar o una tarea no observada queda en el
+        // registro de fallas (Fallas.cs), aunque el contenedor de servicios todavía no exista.
+        var fallas = Fallas.Iniciar();
+
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
 
         var s = builder.Services;
+        s.AddSingleton(fallas);
 
         s.AddSingleton<ConfiguracionDelCascaron>();
 
