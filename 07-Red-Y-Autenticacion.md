@@ -383,9 +383,20 @@ con red, el outbox **no** envía sin sesión; al reingresar como `encuestador`, 
 ingresar.
 **Precondición.** Desbloqueo activado; `adb shell locksettings clear --old 1234`.
 **Resultado.** En E03 la sesión quedó `Revocada`; después de las correcciones, desde `Bloqueada` pasa a `SinCuenta`
-(DISENO §3.2, «corrector E03»). En E03 el desbloqueo todavía se ofrecía como opción; hoy, con `Sistema`, sin bloqueo de
-pantalla la app no abre y muestra el motivo (D-03 = T1). Sin cuenta, la clave invalidada no pide cuenta: el cofre se
+(DISENO §3.2, «corrector E03»). En E03 el desbloqueo todavía se ofrecía como opción. Hoy, con `Sistema`, sin bloqueo
+de pantalla y sin ingreso con cuenta, la app no abre y muestra el motivo (D-03 = T1). Con ingreso (`Api` u `Oidc`), se
+ingresa con la cuenta en cada apertura y no se guarda la renovación (ADR-0002, enmienda 1). Sin cuenta, la clave invalidada no pide cuenta: el cofre se
 vuelve a configurar con un diálogo y lo pendiente no se toca.
+
+### 4.4 El diálogo de PIN de Android 13
+
+**Qué se vio.** En un teléfono con Android 13 y bloqueo por PIN, el diálogo del sistema que pide el PIN para desbloquear
+la app ocupa la pantalla entera, no trae un botón «Cancelar» y no se cierra tocando afuera. Quien lo ve por primera vez
+puede creer que la app quedó trabada.
+**Qué hace el cascarón.** Si la persona cancela, la pantalla de desbloqueo del cascarón sigue al frente con su botón
+«Desbloquear», y lo pendiente sigue saliendo. Que el diálogo se cierre con el botón Atrás del sistema queda
+[SIN VERIFICAR].
+**Sin bloqueo de pantalla.** Ver el §4.3: con ingreso, la app pide la cuenta en cada apertura.
 
 ## 5. Preguntas guía
 

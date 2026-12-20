@@ -45,9 +45,17 @@ public partial class DesbloqueoPage : ContentPage
         }
         catch (TelefonoSinDesbloqueoException ex)
         {
-            // ADR-0002 §2 — Se quitó el bloqueo de pantalla: la app no abre y dice el motivo.
+            // ADR-0002 §2, enmienda 1 — Se quitó el bloqueo de pantalla. Con ingreso, la cuenta reemplaza a la seguridad
+            // del teléfono: la sesión ya pasó a SinCuenta y el presentador pone el ingreso. Sin ingreso, la app no abre
+            // y dice el motivo.
             Bitacora.Log("desbloqueo: el teléfono ya no admite la seguridad del sistema");
-            App.MostrarRaiz(App.Pantalla<Pages.EstadoTerminalPage>().Configurar(Pages.MotivoTerminal.SinDesbloqueoDelSistema, ex.Message));
+            if (SinCredencialDelDispositivo.Entrada(conDesbloqueo: true, telefonoAdmite: false, _sesion.Actual.Modo) == EntradaDeLaApp.NoAbre)
+                App.MostrarRaiz(App.Pantalla<Pages.EstadoTerminalPage>().Configurar(Pages.MotivoTerminal.SinDesbloqueoDelSistema, ex.Message));
+            else
+            {
+                Motivo.Text = SinCredencialDelDispositivo.MotivoIngresoEnCadaApertura;
+                Motivo.IsVisible = true;
+            }
         }
         catch (ExcepcionDeAutenticacion ex)
         {

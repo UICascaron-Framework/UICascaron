@@ -90,4 +90,40 @@ public class PuertaDelDesbloqueoTests
             Assert.That(PiezasDeAutenticacion.SesionPorPiezas.ToString(), Is.EqualTo("2.0.0"));
         });
     }
+
+    // ADR-0002 §2, enmienda 1 — La tabla Sistema × {con credencial, sin credencial} × {Api, Oidc, Ninguno}, escrita a mano.
+    [TestCase(true, true, ModoDeSesion.Api, EntradaDeLaApp.DesbloqueoDelSistema)]
+    [TestCase(true, true, ModoDeSesion.Oidc, EntradaDeLaApp.DesbloqueoDelSistema)]
+    [TestCase(true, true, ModoDeSesion.Dispositivo, EntradaDeLaApp.DesbloqueoDelSistema)]
+    [TestCase(true, false, ModoDeSesion.Api, EntradaDeLaApp.IngresoEnCadaApertura)]
+    [TestCase(true, false, ModoDeSesion.Oidc, EntradaDeLaApp.IngresoEnCadaApertura)]
+    [TestCase(true, false, ModoDeSesion.Dispositivo, EntradaDeLaApp.NoAbre)]
+    [TestCase(false, false, ModoDeSesion.Api, EntradaDeLaApp.SinPuerta)]
+    [TestCase(false, false, ModoDeSesion.Dispositivo, EntradaDeLaApp.SinPuerta)]
+    [TestCase(false, true, ModoDeSesion.Api, EntradaDeLaApp.SinPuerta)]
+    [Description("Sin credencial del teléfono: con ingreso, el ingreso en cada apertura; sin ingreso, la app no abre")]
+    public void LaEntradaSegunLaCredencialYElIngreso(bool conDesbloqueo, bool conCredencial, ModoDeSesion modo, EntradaDeLaApp esperada) =>
+        Assert.That(SinCredencialDelDispositivo.Entrada(conDesbloqueo, conCredencial, modo), Is.EqualTo(esperada));
+
+    [Test]
+    [Description("Sólo el desbloqueo del sistema guarda la renovación: sin credencial nada queda atado a la autenticación")]
+    public void SoloElDesbloqueoDelSistemaGuardaLaRenovacion()
+    {
+        var guardan = Enum.GetValues<EntradaDeLaApp>().Where(SinCredencialDelDispositivo.GuardaLaRenovacion);
+        Assert.That(guardan, Is.EquivalentTo(new[] { EntradaDeLaApp.DesbloqueoDelSistema }));
+    }
+
+    [Test]
+    [Description("La regla del teléfono alimenta la entrada: sin bloqueo de pantalla o con Android 10, sin credencial")]
+    public void LaReglaDelTelefonoAlimentaLaEntrada()
+    {
+        static bool Admite(int api, bool seguro) =>
+            ReglaDelDesbloqueo.Evaluar(api, seguro, activado: true).Desbloqueo != DesbloqueoLocal.NoDisponible;
+        Assert.Multiple(() =>
+        {
+            Assert.That(SinCredencialDelDispositivo.Entrada(true, Admite(33, seguro: false), ModoDeSesion.Api), Is.EqualTo(EntradaDeLaApp.IngresoEnCadaApertura));
+            Assert.That(SinCredencialDelDispositivo.Entrada(true, Admite(33, seguro: true), ModoDeSesion.Api), Is.EqualTo(EntradaDeLaApp.DesbloqueoDelSistema));
+            Assert.That(SinCredencialDelDispositivo.Entrada(true, Admite(29, seguro: true), ModoDeSesion.Dispositivo), Is.EqualTo(EntradaDeLaApp.NoAbre));
+        });
+    }
 }

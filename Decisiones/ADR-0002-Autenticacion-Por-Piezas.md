@@ -24,6 +24,7 @@ traces: [FC-DECISIONES, FC-GUIA-LIBRO, FC-ADR-0001, FC-TEM-07]
 4. [Consecuencias](#4-consecuencias)
 5. [Riesgos](#5-riesgos)
 6. [Fuentes](#6-fuentes)
+7. [Enmienda 1 — El teléfono sin bloqueo de pantalla](#7-enmienda-1--el-teléfono-sin-bloqueo-de-pantalla)
 
 ## 1. Contexto
 
@@ -65,7 +66,9 @@ nativo. Cada una se puede usar sin las otras.
 - **Con `Sistema`, el desbloqueo es obligatorio.** Se activa en el primer arranque, sin «Ahora no». La regla de hoy no
   cambia: Android 11 o más nuevo y bloqueo de pantalla configurado (`ReglaDelDesbloqueo`, `Sesion.cs:171-185`). Lo que
   cambia es qué pasa si el teléfono no la cumple: la app no abre y dice el motivo. Una app que tiene que andar en
-  teléfonos más viejos no usa la pieza A.
+  teléfonos más viejos no usa la pieza A. **Enmendado (§7):** si la app tiene ingreso con cuenta (`Api` u `Oidc`), un
+  teléfono sin bloqueo de pantalla no la deja cerrada: se ingresa con la cuenta en cada apertura. Sin ingreso, sigue
+  sin abrir.
 - **Sin cuenta, lo pendiente sigue saliendo con la app bloqueada.** El envío del outbox no muestra datos, y en el campo no
   se pierde nada por bloquear el teléfono. Con cuenta sigue la regla de hoy: una fila sale con la sesión en `Activa`
   (`Sesion.cs:205-206`).
@@ -159,3 +162,37 @@ No cambia la política de acciones por estado de red. Sí cambia lo que depende 
 - Android: `KeyGenParameterSpec.Builder.setUserAuthenticationParameters` (API 30), `BiometricPrompt` y Credential Manager.
 - Apple: LocalAuthentication, el Keychain con control de acceso y AuthenticationServices (llaves de acceso).
 - [`07-Red-Y-Autenticacion.md`](../07-Red-Y-Autenticacion.md) y [`Demo/DISENO-RED-Y-AUTENTICACION.md`](../Demo/DISENO-RED-Y-AUTENTICACION.md).
+
+## 7. Enmienda 1 — El teléfono sin bloqueo de pantalla
+
+**Qué cambia.** El §2 decía que, con `-p:FcDesbloqueo=Sistema`, un teléfono sin bloqueo de pantalla (sin PIN, patrón,
+contraseña ni huella) deja la app sin abrir. Eso sigue valiendo sólo sin ingreso con cuenta. Con ingreso, la cuenta
+reemplaza a la seguridad del teléfono.
+
+**Por qué.** La clave del sistema que sella el cofre está atada a la autenticación del usuario, y Android no la deja
+crear ni usar sin bloqueo de pantalla. La [documentación de `KeyGenParameterSpec.Builder#setUserAuthenticationRequired`](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec.Builder#setUserAuthenticationRequired(boolean))
+dice: «The key can only be generated if secure lock screen is set up» y «The key will become *irreversibly
+invalidated* once the secure lock screen is disabled». Una persona que quita el PIN no tiene cómo volver a abrir la app
+con la seguridad del teléfono; si la app tiene ingreso, sí tiene cómo probar quién es: su usuario y su clave.
+
+**La regla** (`SinCredencialDelDispositivo.Entrada`, en `Core/Auth/PuertaDelDesbloqueo.cs`):
+
+| Pieza de desbloqueo | Bloqueo de pantalla | Ingreso | Entrada |
+|---|---|---|---|
+| `Ninguno` | cualquiera | cualquiera | sin puerta, como antes |
+| `Sistema` | sí | cualquiera | el desbloqueo del sistema; con cuenta, la sesión se restaura en un arranque en frío |
+| `Sistema` | no | `Api` u `Oidc` | el ingreso con la cuenta en cada apertura |
+| `Sistema` | no | `Ninguno` | la app no abre y dice el motivo |
+
+**Lo que se guarda.** Sólo con el desbloqueo del sistema se guarda la renovación, cifrada en el cofre, y por eso sólo
+ahí la sesión sobrevive a la muerte del proceso (un cierre forzado o la falta de memoria con la cámara abierta). Sin
+bloqueo de pantalla no se guarda nada atado a la autenticación del usuario: la renovación queda en memoria, y lo
+sellado que haya quedado se borra, porque ya no se puede abrir. Lo pendiente del outbox no se toca: queda con su dueño
+y sale cuando la misma cuenta vuelve a ingresar.
+
+**Si el bloqueo se quita con la app abierta.** Con cuenta, el próximo desbloqueo encuentra la clave invalidada: la
+sesión pasa a `SinCuenta`, el motivo lo explica y la pantalla de ingreso queda al frente. Sin cuenta, la app pasa a su
+pantalla terminal con el motivo, como antes.
+
+**Si el bloqueo vuelve.** El arranque siguiente vuelve a la regla del §2: el primer ingreso configura el cofre y, desde
+ahí, la sesión se restaura con el desbloqueo.
