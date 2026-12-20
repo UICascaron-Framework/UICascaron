@@ -140,6 +140,34 @@ rc=1
 *Salida registrada: `scripts/ci-local.sh --hasta 4` en el contenedor `fc-demo-build:f327f6144f9b` (SDK de
 `contenedor/Dockerfile`), 2026-10-26.*
 
+### 4.3 La muerte forzada con la cámara abierta
+
+**Qué demuestra.** Que una foto (o el borrador con las fotos ya aceptadas) sobrevive cuando el sistema mata la app
+mientras la cámara está al frente, y que la próxima apertura avisa el cierre. En Android, con la cámara del sistema al
+frente, la app queda en segundo plano y es la primera candidata cuando falta memoria.
+
+**Las capas automáticas.** La muerte no se puede provocar en una prueba unitaria, así que se parte en tres:
+
+| Capa | Qué cubre |
+| --- | --- |
+| `Core.Tests` (`CapturaPendienteTests`) | La marca de la captura, el desenlace por archivo (recuperada sólo con un JPEG presente y completo; si no, perdida) y los pasos pedida → recuperada o perdida → entregada, sin entregar dos veces |
+| `Gate.Tests` (`CapturaInterrumpidaTests`) | Que `camera.capture` no gana parámetros y que las tres respuestas de `camera.pending` (`{}`, `{foto}` y `{perdida: true}`) son del contrato |
+| Recorrido del navegador | Con el puente simulado: vista previa, Repetir, tope, salir sin registrar y las muertes `muere` y `muerePerdida`, con recarga de la página |
+
+**En el dispositivo (manual, antes de cada versión que toque la cámara o el ciclo de vida).**
+1. Instalar el APK, abrir, desbloquear e ingresar.
+2. En el formulario, aceptar dos fotos y tocar «Agregar foto» para una tercera.
+3. Con la cámara al frente, matar el proceso: `adb shell am kill <paquete>` (la app ya está en segundo plano) y
+   comprobar con `adb shell pidof <paquete>` que no queda proceso.
+4. Disparar la cámara y confirmar la foto.
+5. Al volver: el desbloqueo o el ingreso, después la pantalla del formulario con tres fotos (o dos y el aviso «la foto
+   no llegó») y la banda del cierre anterior.
+
+**Qué se mide.** Las fotos antes y después; si existe el archivo pendiente y cuánto pesa; la causa que informa
+`diagnostics.lastExit`. Qué clase deja `am kill` no se supone: se mide y se anota. La opción de desarrollador «No
+conservar actividades» sirve en un emulador, pero en un teléfono es un ajuste global: no se usa en uno que se usa para
+otra cosa.
+
 ## 5. Preguntas guía
 
 1. ¿Qué capa de la tabla 4.1 cubre mi cambio?

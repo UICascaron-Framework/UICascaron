@@ -46,6 +46,37 @@ La plantilla copia el cascarón y el contenido como código propio de la app (`M
 `UICascaron.Core` y `UICascaron.Content.Kit` en los `.csproj` trae lo que vive en los paquetes; lo que cambió en esas
 dos carpetas se pasa a mano.
 
+### 0.6.0
+
+La 0.6.0 sube el puente a **2.4.0** (aditivo: `diagnostics.lastExit`, `diagnostics.reportFault` y `camera.pending`) y
+el cascarón a **2.5.0**. Trae la [captura de fallas](Captura-de-fallas), el [componente de foto](Componente-de-foto)
+que sobrevive a la muerte del proceso y el ingreso en un teléfono sin bloqueo de pantalla. Los paquetes solos no
+alcanzan: el cascarón cambió código nativo. En la app generada, copiá del repo del framework:
+
+1. **Cascarón** (`MiApp.Shell`):
+   - fallas: `Fallas.cs`, nuevo; los cambios de `App.cs`, `MauiProgram.cs`, `Bitacora.cs` y
+     `Platforms/Android/MainApplication.cs`; la sección «Fallas» de `Pages/DiagnosticoPage.xaml` y su `.xaml.cs`
+     («Actualizar» pasa de la barra a la página);
+   - cámara: `Platforms/Android/CamaraDelSistema.cs` y `Platforms/Android/Camara/camara_rutas.xml`, nuevos; el
+     `OnActivityResult` de `Platforms/Android/MainActivity.cs`; los dos `ItemGroup` de `camara_rutas.xml` del csproj;
+     `Catalogo/CamaraDelCascaron.cs` y `Sync/SincronizadorDelOutbox.cs`;
+   - puente: `Bridge/DespachadorDelPuente.cs`, con los tres métodos nuevos;
+   - sesión: `Auth/SesionDelUsuario.cs`, `Auth/DesbloqueoPage.xaml.cs`, `Auth/IngresoPage.xaml` y su `.xaml.cs`.
+   Si cambiaste alguno, conservá tus cambios y tomá sólo lo nuevo.
+2. **Contenido** (`MiApp.Content`):
+   - `Layout/MainLayout.razor`: `<LimiteDePantalla>` alrededor de `@Body` y la cabecera sin la versión;
+   - `Pages/Inicio.razor`: `<AvisoDeCierreAnterior />` arriba;
+   - tus formularios con foto: `<CampoDeFotos>` en lugar del botón propio, y el borrador con la lista de fotos (ver
+     `Pages/Formulario.razor`);
+   - `_Imports.razor`: `@using UICascaron.Content.Camara` (el namespace del campo de foto en el Kit);
+   - `wwwroot/css/app.css`: el teléfono pasa a ser la base (lo ancho desde `min-width: 600px`), la cabecera de alto
+     mínimo con letra en rem y los estilos del campo de foto.
+3. **Paquetes:** subí `UICascaron.Core` y `UICascaron.Content.Kit` a 0.6.0 en los `.csproj`.
+4. Subí `ApplicationVersion` en `versionado/version-cascaron.props`.
+
+Para probar: el procedimiento de la muerte forzada con la cámara abierta está en
+[Estrategia de pruebas §4.3](https://github.com/UICascaron-Framework/UICascaron/blob/main/04-Estrategia-De-Pruebas.md#43-la-muerte-forzada-con-la-cámara-abierta).
+
 ### 0.5.3
 
 La 0.5.3 corrige el contenido en el teléfono (por debajo de 600 px de ancho); no cambia el puente ni el cascarón.
