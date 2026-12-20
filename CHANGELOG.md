@@ -11,7 +11,7 @@ Cada versión dice qué número cambió y por qué. Hay tres números distintos,
 Los pasos para llevar cada versión a una app ya generada están en la wiki,
 [Instalar los paquetes → Actualizar una app ya generada](wiki/Instalar-los-paquetes.md#actualizar-una-app-ya-generada).
 
-## 0.6.1 (sin publicar)
+## 0.6.1
 
 - Cierre anterior: «Última salida del sistema» es la del proceso de la app. Se piden varias salidas al sistema y se toma la del proceso principal; antes se tomaba la última del paquete, que suele ser la del proceso aislado del WebView («isolated not needed»).
 - Cámara: si el sistema cierra la app con la cámara abierta y la app arranca bloqueada, después del desbloqueo vuelve sola a la pantalla del campo de fotos. Antes la lectura de la pantalla anotada se rechazaba por el bloqueo y no se volvía a intentar.
