@@ -10,12 +10,16 @@
              Title="Diagnóstico"
              SafeAreaEdges="Container"
              BackgroundColor="{StaticResource Bg}">
-    <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Actualizar" Clicked="AlActualizar" />
-    </ContentPage.ToolbarItems>
+    <!-- «Actualizar» va en la página y no en la barra: un ToolbarItem le quitaba ancho al título, que en un teléfono
+         angosto o con la letra grande se cortaba («Diagnós…»). Sola con la flecha de volver, la barra deja el ancho
+         entero para el título. -->
     <ScrollView>
-        <Border Style="{StaticResource CascaronTarjeta}" Margin="16">
-            <VerticalStackLayout x:Name="Filas" Spacing="{StaticResource Space1}" />
-        </Border>
+        <VerticalStackLayout Margin="16" Spacing="{StaticResource Space1}">
+            <Button Text="Actualizar" Clicked="AlActualizar" Style="{StaticResource CascaronBotonSecundario}"
+                    HorizontalOptions="End" />
+            <Border Style="{StaticResource CascaronTarjeta}">
+                <VerticalStackLayout x:Name="Filas" Spacing="{StaticResource Space1}" />
+            </Border>
+        </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

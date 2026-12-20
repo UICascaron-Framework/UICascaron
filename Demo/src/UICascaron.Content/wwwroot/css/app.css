@@ -86,7 +86,7 @@ html, body { height: 100%; overflow: hidden; }
 .fc-principal { grid-area: principal; }
 .fc-nav { grid-area: nav; }
 
-/* Barra superior: emblema, nombre y versión, estado y menú. Alto mínimo, nunca fijo: con letra grande baja a otro
+/* Barra superior: emblema, nombre, estado y menú (la versión está en Diagnóstico). Alto mínimo, nunca fijo: con letra grande baja a otro
    renglón. En el teléfono el estado va en su propio renglón, debajo del nombre; el menú queda arriba a la derecha. */
 .fc-cabecera {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-2);
@@ -203,6 +203,80 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
 #app:has(.fc-puerta__tarjeta) .fc-cabecera--novedades { background: var(--color-novedades); }
 #app:has(.fc-puerta__tarjeta) .fc-estado { order: 0; flex: none; justify-content: center; }
 #app:has(.fc-puerta__tarjeta) .fc-cabecera__marca { order: 1; flex: none; align-items: center; }
+
+/* --- Teléfono: la base, de móvil hacia arriba; desde 600 px se deshace ------------------------------ */
+
+/* Barra y navegación no se desplazan (el desplazamiento ocurre dentro de .fc-principal). Con la letra al 100 % suman
+   menos del 20 % del alto: la barra pone en un renglón emblema, nombre, estado compacto y menú, con 60 px de alto
+   mínimo. Con la letra grande la barra crece: alto mínimo (nunca fijo) y letra en rem. Si el nombre no entra al lado
+   del estado, el estado y el menú bajan a un segundo renglón, y el nombre puede ocupar dos; nada se recorta ni lleva
+   «…». La versión no va en la barra (está en Diagnóstico). El estado muestra el punto de la red y la cifra de lo
+   pendiente (los rótulos quedan para el lector de pantalla y el detalle sigue a un toque). Los márgenes van en px: en
+   rem se duplicaban con la letra al 200 %. La barra no recorta (overflow visible): recortaba el panel del menú ⋮, que
+   se abre por debajo. Navegación de 72 px. Con el teclado abierto (js/teclado.js) la navegación se oculta y la barra
+   baja a 48 px de alto mínimo, sin emblema. */
+#app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera {
+    gap: 4px 8px;
+    min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 4px 0 12px;
+}
+#app:not(:has(.fc-puerta__tarjeta)) .fc-cabecera__marca { flex: 1 1 auto; }
+#app:not(:has(.fc-puerta__tarjeta)) .fc-estado {
+    flex: none; min-width: 0; flex-wrap: nowrap; gap: 4px; overflow: hidden; font-size: var(--letra-chica);
+}
+#app:not(:has(.fc-puerta__tarjeta)) .fc-estado__boton {
+    flex-wrap: nowrap; gap: 4px; white-space: nowrap; min-width: 0; overflow: hidden; padding: 4px; margin-left: 0;
+}
+#app:not(:has(.fc-puerta__tarjeta)) .fc-estado .fc-chip { font-size: inherit; min-width: 0; gap: 0; padding: 2px 6px; }
+#app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-testid="estado-red"] { font-size: 0; padding: 6px; }
+/* «Por enviar: N» y «Rechazadas: N» muestran sólo la cifra (data-cifra); el texto queda en el DOM y en title. */
+#app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-cifra] { font-size: 0; }
+#app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-cifra]::after {
+    content: attr(data-cifra); content: attr(data-cifra) / ""; font-size: var(--letra-chica);
+}
+/* En el segundo renglón, el menú queda a la derecha. */
+.fc-menu { order: 3; margin-left: auto; }
+
+.fc-nav {
+    min-height: 0; height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px)); overflow: hidden;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+}
+.fc-nav__enlace { gap: 4px; padding: 4px; font-size: min(var(--letra-mini), 12px); line-height: 16px; white-space: nowrap; }
+.fc-nav__icono { width: 56px; min-height: 0; height: 32px; }
+
+html[data-teclado="abierto"] #app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera { min-height: calc(var(--tap-min) + env(safe-area-inset-top, 0px)); }
+html[data-teclado="abierto"] .fc-cabecera__emblema,
+html[data-teclado="abierto"] .fc-envios { display: none; }
+
+/* Desde 600 px vuelven los valores de las piezas (arriba): la barra con márgenes en rem, el estado con sus rótulos,
+   el menú en su lugar, la navegación como riel y, con el teclado abierto, el emblema y los envíos a la vista. */
+@media (min-width: 600px) {
+    #app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera {
+        gap: var(--e-1) var(--e-2); min-height: var(--topbar-h);
+        padding: calc(var(--e-1) + env(safe-area-inset-top, 0px)) var(--e-1) var(--e-1) var(--e-3);
+    }
+    html[data-teclado="abierto"] #app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera { min-height: var(--topbar-h); }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-cabecera__marca { flex: 1 1 0; }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado {
+        flex: 0 1 auto; min-width: auto; flex-wrap: wrap; gap: var(--e-1) var(--e-2); overflow: visible; font-size: inherit;
+    }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado__boton {
+        flex-wrap: wrap; gap: var(--e-1); white-space: normal; min-width: auto; overflow: visible;
+        padding: var(--e-1); margin-left: calc(-1 * var(--e-1));
+    }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado .fc-chip,
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-testid="estado-red"],
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-cifra] {
+        font-size: var(--letra-chica); min-width: auto; gap: 0.375rem; padding: 0.25rem 0.625rem;
+    }
+    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-cifra]::after { content: none; }
+    .fc-menu { order: 1; margin-left: 0; }
+    .fc-nav { height: auto; }
+    .fc-nav__enlace { gap: var(--e-1); padding: var(--e-1); font-size: var(--letra-mini); line-height: inherit; white-space: normal; }
+    .fc-nav__icono { width: 3.5rem; min-height: 2rem; height: auto; }
+    html[data-teclado="abierto"] .fc-cabecera__emblema { display: grid; }
+    html[data-teclado="abierto"] .fc-envios { display: flex; }
+}
 
 /* Tablet o teléfono horizontal ancho: riel a la izquierda y contenido de hasta 640 px. */
 @media (min-width: 600px) {
@@ -549,55 +623,6 @@ html[data-teclado="abierto"] .fc-nav { display: none; }
     background: var(--color-aviso-fondo); color: var(--color-aviso);
 }
 .fc-aviso--solo-consulta .fc-aviso__detalle { font-size: var(--letra-chica); }
-
-/* --- Teléfono: lo fijo por debajo del 20 % del alto ------------------------------------------------ */
-
-/* Barra y navegación no se desplazan (el desplazamiento ocurre dentro de .fc-principal), así que juntas no pasan del
-   20 % del alto de la vista, ni con la letra al 200 %: alturas en px y la letra de las barras acotada (el contenido
-   de la página sí crece). Barra de 60 px en un renglón: emblema, nombre, estado compacto y menú. La versión no va
-   (está en «Versiones» y en Diagnóstico) y el estado muestra el punto de la red y la cifra de lo pendiente (los
-   rótulos quedan para el lector de pantalla y el detalle sigue a un toque), para que el nombre entre sin «…». Los
-   márgenes van en px: en rem se duplicaban con la letra al 200 %. La barra no recorta (overflow visible): recortaba
-   el panel del menú ⋮, que se abre por debajo; cada texto se recorta solo. Navegación de 72 px. Con el teclado abierto (js/teclado.js) la navegación se oculta y la barra se achica a 48 px:
-   sin emblema ni versión. */
-@media (max-width: 599.98px) {
-    #app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera {
-        flex-wrap: nowrap; gap: 8px;
-        min-height: 0; height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
-        padding: env(safe-area-inset-top, 0px) 4px 0 12px;
-    }
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-cabecera__version { display: none; }
-    .fc-cabecera__titulo, .fc-cabecera__version { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .fc-cabecera__titulo { font-size: min(var(--letra-16), 18px); line-height: 22px; }
-    .fc-cabecera__version { font-size: min(var(--letra-mini), 12px); line-height: 16px; }
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado {
-        flex: none; min-width: 0; flex-wrap: nowrap; gap: 4px; overflow: hidden;
-        font-size: min(var(--letra-chica), 13px);
-    }
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado__boton {
-        flex-wrap: nowrap; gap: 4px; white-space: nowrap; min-width: 0; overflow: hidden; padding: 4px; margin-left: 0;
-    }
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado .fc-chip { font-size: inherit; min-width: 0; gap: 0; padding: 2px 6px; }
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-testid="estado-red"] { font-size: 0; padding: 6px; }
-    /* «Por enviar: N» y «Rechazadas: N» muestran sólo la cifra (data-cifra); el texto queda en el DOM y en title. */
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-cifra] { font-size: 0; }
-    #app:not(:has(.fc-puerta__tarjeta)) .fc-estado [data-cifra]::after {
-        content: attr(data-cifra); content: attr(data-cifra) / ""; font-size: min(var(--letra-chica), 13px);
-    }
-    .fc-menu { order: 3; }
-
-    .fc-nav {
-        min-height: 0; height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px)); overflow: hidden;
-        padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
-    }
-    .fc-nav__enlace { gap: 4px; padding: 4px; font-size: min(var(--letra-mini), 12px); line-height: 16px; white-space: nowrap; }
-    .fc-nav__icono { width: 56px; min-height: 0; height: 32px; }
-
-    html[data-teclado="abierto"] #app:not(:has(.fc-puerta__tarjeta)) > .fc-cabecera { height: calc(var(--tap-min) + env(safe-area-inset-top, 0px)); }
-    html[data-teclado="abierto"] .fc-cabecera__emblema,
-    html[data-teclado="abierto"] .fc-cabecera__version,
-    html[data-teclado="abierto"] .fc-envios { display: none; }
-}
 
 /* --- Casillas: toque de 48 × 48 px --------------------------------------------------------------- */
 

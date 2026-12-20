@@ -368,8 +368,15 @@ try {
         // Menú ⋮: «Versiones» lleva a Inicio y el menú queda cerrado.
         await p.click('[data-testid=menu-mas]');
         await p.waitForSelector('[data-testid=menu-versiones]');
-        await capturar(p, '41-menu-abierto', 'Menú ⋮ abierto desde el formulario: «Diagnóstico» (abre la pantalla del cascarón), «Versiones» y, con una cuenta, «Sesión», que llevan a Inicio.',
-            'Comprobado: menu-versiones visible al abrir menu-mas.');
+        // El texto de la captura sale de las opciones que el menú muestra de verdad, en su orden.
+        const NOMBRES_DEL_MENU = { 'menu-diagnostico': 'Diagnóstico', 'menu-versiones': 'Versiones', 'menu-sesion': 'Sesión' };
+        const opciones41 = await p.$$eval('.fc-menu[open] .fc-menu__opcion', els => els
+            .filter(el => el.getClientRects().length > 0).map(el => el.dataset.testid));
+        comprobar(opciones41[0] === 'menu-diagnostico' && opciones41.includes('menu-versiones') && opciones41.every(o => o in NOMBRES_DEL_MENU),
+            `Menú ⋮ desde el formulario: «Diagnóstico» primero y «Versiones» (opciones: ${opciones41.join(', ')})`);
+        await capturar(p, '41-menu-abierto',
+            `Menú ⋮ abierto desde el formulario, con ${opciones41.length} opciones: ${opciones41.map(o => '«' + NOMBRES_DEL_MENU[o] + '»').join(', ')}. «Diagnóstico» abre la pantalla del cascarón; las demás llevan a Inicio.`,
+            `Comprobado: opciones visibles ${opciones41.join(', ')}, en ese orden.`);
         await p.click('[data-testid=menu-versiones]');
         await p.waitForSelector('[data-testid=inicio-version-contenido]');
         comprobar(await p.waitForSelector('.fc-menu[open]', { state: 'detached', timeout: 5000 }).then(() => true, () => false),
@@ -456,7 +463,12 @@ try {
             await completarPaso1(p, 'Ana Medida');
 
             const paso2 = await p.evaluate(medirFijo);
-            comprobar(paso2.porcentaje < 20, `Teléfono ${letra}: en el paso 2, lo fijo ocupa menos del 20 % del alto (${paso2.porcentaje} %: ${paso2.detalle})`);
+            // C-2 (recomendado) mide lo fijo con la letra al 100 %. Al 200 % la barra crece con la letra (C-19,
+            // obligatorio) y la cuenta se anota, sin exigir el 20 %.
+            if (letra === '100 %')
+                comprobar(paso2.porcentaje < 20, `Teléfono ${letra}: en el paso 2, lo fijo ocupa menos del 20 % del alto (${paso2.porcentaje} %: ${paso2.detalle})`);
+            else
+                console.log(`  (anotado) Teléfono ${letra}: en el paso 2, lo fijo ocupa ${paso2.porcentaje} % del alto (${paso2.detalle})`);
             const casillas = await p.$$eval('input[data-testid^="opcion-etiquetas-"]', els => els.map(el => {
                 const r = el.getBoundingClientRect();
                 return { id: el.id, ancho: Math.round(r.width), alto: Math.round(r.height) };
@@ -470,7 +482,10 @@ try {
             await p.locator('a.fc-nav__enlace').first().click();
             await p.waitForSelector('[data-testid=inicio-version-contenido]');
             const inicio = await p.evaluate(medirFijo);
-            comprobar(inicio.porcentaje < 20, `Teléfono ${letra}: en Inicio, lo fijo ocupa menos del 20 % del alto (${inicio.porcentaje} %: ${inicio.detalle})`);
+            if (letra === '100 %')
+                comprobar(inicio.porcentaje < 20, `Teléfono ${letra}: en Inicio, lo fijo ocupa menos del 20 % del alto (${inicio.porcentaje} %: ${inicio.detalle})`);
+            else
+                console.log(`  (anotado) Teléfono ${letra}: en Inicio, lo fijo ocupa ${inicio.porcentaje} % del alto (${inicio.detalle})`);
             const desborde = await p.$eval('main.fc-principal', el => ({ scroll: el.scrollWidth, cliente: el.clientWidth }));
             comprobar(desborde.scroll <= desborde.cliente,
                 `Teléfono ${letra}: en Inicio, main.fc-principal no desborda a lo ancho (scrollWidth ${desborde.scroll}, clientWidth ${desborde.cliente})`);
@@ -486,6 +501,7 @@ try {
     // pantalla. Los textos de la cabecera no se recortan (scrollWidth <= clientWidth) y los chips no se enciman.
     {
         for (const [ancho, alto] of [[360, 800], [412, 915]]) {
+            let tituloAl100 = null;
             for (const [letra, tamano] of [['100 %', ''], ['200 %', '200%']]) {
                 const vista = `Teléfono ${ancho}×${alto} ${letra}`;
                 const p = await abrir(V1, '?reiniciar=1');
@@ -499,21 +515,37 @@ try {
                         if (!el || el.getClientRects().length === 0) return null;
                         return { scroll: el.scrollWidth, cliente: el.clientWidth };
                     };
+                    const barra = document.querySelector('.fc-cabecera').getBoundingClientRect();
+                    const tit = document.querySelector('.fc-cabecera__titulo').getBoundingClientRect();
+                    const menu = document.querySelector('[data-testid=menu-mas]').getBoundingClientRect();
+                    const tocado = document.elementFromPoint(menu.left + menu.width / 2, menu.top + menu.height / 2);
                     return {
-                        alto: Math.round(document.querySelector('.fc-cabecera').getBoundingClientRect().height),
+                        alto: Math.round(barra.height),
+                        altoTitulo: Math.round(tit.height),
+                        tituloDentro: tit.top >= barra.top - 0.5 && tit.bottom <= barra.bottom + 0.5,
+                        menuTocable: tocado !== null && document.querySelector('[data-testid=menu-mas]').contains(tocado),
+                        menuTocado: tocado ? tocado.tagName.toLowerCase() + (tocado.className ? '.' + String(tocado.className).split(' ')[0] : '') : 'nada',
+                        version: document.querySelector('.fc-cabecera__version') !== null,
                         titulo: medir('.fc-cabecera__titulo'),
-                        version: medir('.fc-cabecera__version'),
                         estado: medir('[data-testid=linea-de-estado]'),
                         boton: medir('[data-testid=estado-detalle]')
                     };
                 });
                 const sinRecorte = m => m === null || m.scroll <= m.cliente;
                 const cifras = m => m === null ? 'no se muestra' : `scrollWidth ${m.scroll}, clientWidth ${m.cliente}`;
-                comprobar(cabecera.alto === 60, `${vista}: la cabecera sigue midiendo 60 px de alto (${cabecera.alto} px)`);
+                if (letra === '100 %') {
+                    tituloAl100 = cabecera.altoTitulo;
+                    comprobar(cabecera.alto === 60, `${vista}: la cabecera mide 60 px de alto (${cabecera.alto} px)`);
+                } else {
+                    // C-19: la letra de la barra está en rem y el alto es mínimo, no fijo: el título crece y la barra lo contiene.
+                    comprobar(tituloAl100 !== null && cabecera.altoTitulo > tituloAl100,
+                        `${vista}: el título de la cabecera crece con la letra (${tituloAl100} px al 100 %, ${cabecera.altoTitulo} px al 200 %)`);
+                }
+                comprobar(cabecera.tituloDentro, `${vista}: la cabecera (${cabecera.alto} px) contiene al título (${cabecera.altoTitulo} px), no lo tapa ni lo corta`);
+                comprobar(cabecera.menuTocable, `${vista}: el menú ⋮ de la cabecera se puede tocar (en el centro de su caja está ${cabecera.menuTocable ? 'el menú' : cabecera.menuTocado})`);
+                comprobar(!cabecera.version, `${vista}: la cabecera no muestra la versión del contenido (está en Diagnóstico)`);
                 comprobar(cabecera.titulo !== null && sinRecorte(cabecera.titulo),
                     `${vista}: el título de la cabecera entra sin recortarse ni «…» (${cifras(cabecera.titulo)})`);
-                comprobar(sinRecorte(cabecera.version),
-                    `${vista}: la versión de la cabecera, si se muestra, no se recorta (${cifras(cabecera.version)})`);
                 comprobar(cabecera.estado !== null && sinRecorte(cabecera.estado) && sinRecorte(cabecera.boton),
                     `${vista}: el estado de la cabecera no se recorta (línea: ${cifras(cabecera.estado)}; botón: ${cifras(cabecera.boton)})`);
 
@@ -558,6 +590,23 @@ try {
                         `Comprobado: ${opciones.filter(o => o.alcanzable && o.dentro).length} de ${opciones.length} opciones se pueden tocar y quedan dentro de la pantalla; título y estado sin recorte; chips sin encimarse.`);
                 await p.context().close();
             }
+        }
+    }
+    // 12c. C-4: los cortes son de móvil hacia arriba (sólo min-width 600 y 840). A 599 px rige el teléfono (navegación
+    // abajo, en columnas, y el menú ⋮ al final de la barra); a 600 px, el riel (navegación en filas) y el menú en su lugar.
+    // Con un max-width: 599.98px, un ancho fraccionario entre 599,98 y 600 quedaba sin ninguno de los dos.
+    {
+        for (const [ancho, esperado] of [[599, { flujo: 'column', orden: '3' }], [600, { flujo: 'row', orden: '1' }]]) {
+            const p = await abrir(V1, '?reiniciar=1');
+            await p.setViewportSize({ width: ancho, height: 800 });
+            await p.waitForSelector('[data-testid=inicio-version-contenido]');
+            const medida = await p.evaluate(() => ({
+                flujo: getComputedStyle(document.querySelector('.fc-nav')).gridAutoFlow,
+                orden: getComputedStyle(document.querySelector('.fc-menu')).order
+            }));
+            comprobar(medida.flujo === esperado.flujo && medida.orden === esperado.orden,
+                `Ancho ${ancho} px: navegación en ${medida.flujo} (se esperaba ${esperado.flujo}) y menú ⋮ con order ${medida.orden} (se esperaba ${esperado.orden})`);
+            await p.context().close();
         }
     }
 } catch (e) {
