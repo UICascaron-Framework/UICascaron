@@ -6,6 +6,6 @@
 -->
 <Project>
   <PropertyGroup>
-    <VersionDePaquetes>0.6.0</VersionDePaquetes>
+    <VersionDePaquetes>0.6.1</VersionDePaquetes>
   </PropertyGroup>
 </Project>
