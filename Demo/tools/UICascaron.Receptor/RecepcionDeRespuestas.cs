@@ -21,13 +21,26 @@ namespace UICascaron.Receptor;
 ///
 /// Códigos: 201 creada · 200 repetida o modificada · 400 mal formada · 403 de otra identidad (corrector E03) ·
 /// 412 / 428 concurrencia · 422 carta muerta.
+///
+/// ADR-0004, K2-8 y K2-9 — Con la pieza del paquete completo encendida (ReglaDelPaqueteCompleto.cs):
+///   — la contestación suma «paquete» = {estado, faltan}; los códigos no cambian (un Incompleto sigue siendo 201/200);
+///   — cada pedido del dueño deja el último contacto del teléfono (respuesta 13 del PO);
+///   — GET /respuestas suma «completas», «incompletas» y «paquetes» (clave → estado) sin cambiar «aceptadas»;
+///   — GET /respuestas/incompletas: lo que le falta a cada una y la marca «trabado»;
+///   — POST /respuestas/{clave}/cierre {motivo, firma}: el cierre a mano como CerradoSinAdjunto (respuesta 14 del PO).
 /// </summary>
 internal static class RecepcionDeRespuestas
 {
     /// <param name="conAutenticacion">Con --ingreso-api (ADR-0002) o --oidc-emisor, POST /respuestas exige un token válido (401 si no) y
     /// guarda el «sub» como dueño de la respuesta (P4).</param>
-    public static void Mapear(WebApplication app, AlmacenDeRespuestas almacen, RegistroDeDefiniciones registro, IReloj reloj, bool conAutenticacion = false)
+    /// <param name="regla">ADR-0004, K2-8 — La pieza del paquete completo; null = encendida con la cifra por defecto.</param>
+    public static void Mapear(WebApplication app, AlmacenDeRespuestas almacen, RegistroDeDefiniciones registro, IReloj reloj, bool conAutenticacion = false,
+        ReglaDelPaqueteCompleto? regla = null)
     {
+        var paquete = regla ?? ReglaDelPaqueteCompleto.PorDefecto;
+        // Respuesta 13 del PO — Con la pieza encendida, cada pedido del dueño deja el último contacto del teléfono.
+        DateTimeOffset? Contacto(RespuestaRecibida r, DateTimeOffset ahora) => paquete.Encendida ? ahora : r.UltimoContacto;
+
         var recepcion = app.MapPost("/respuestas", async (HttpContext http, ILogger<Program> log) =>
         {
             // P4 — La identidad del dueño: el «sub» del token ya validado (firma, iss, aud, exp).
@@ -71,7 +84,7 @@ internal static class RecepcionDeRespuestas
                             return ((428, existente, false), false);
 
                         // 1. La misma respuesta otra vez: se cuenta y se contesta lo mismo que la primera vez.
-                        var repetida = existente with { Reenvios = existente.Reenvios + 1 };
+                        var repetida = existente with { Reenvios = existente.Reenvios + 1, UltimoContacto = Contacto(existente, ahora) };
                         respuestas[repetida.Clave] = repetida;
                         return ((StatusDe(repetida, 200), repetida, true), true);
                     }
@@ -84,7 +97,9 @@ internal static class RecepcionDeRespuestas
                     {
                         Dueno = existente.Dueno,
                         Usuario = existente.Usuario ?? usuario,
-                        FotosRecibidas = existente.FotosRecibidas
+                        FotosRecibidas = existente.FotosRecibidas,
+                        UltimoContacto = Contacto(existente, ahora),
+                        Cierre = existente.Cierre
                     };
                     respuestas[modificada.Clave] = modificada;
                     return ((StatusDe(modificada, 200), modificada, false), true);
@@ -94,6 +109,7 @@ internal static class RecepcionDeRespuestas
                 if (ifMatch.Length > 0) return ((412, null, false), false);
 
                 var creada = Nueva(envio, clasificacion, 1, ahora, null, 0) with { Dueno = dueno, Usuario = usuario };
+                creada = creada with { UltimoContacto = Contacto(creada, ahora) };
                 respuestas[creada.Clave] = creada;
                 return ((StatusDe(creada, 201), creada, false), true);
             });
@@ -109,7 +125,7 @@ internal static class RecepcionDeRespuestas
                 412 => Problema(412, guardada is null
                     ? "If-Match sobre una respuesta que no existe"
                     : $"If-Match no coincide: la versión actual es {guardada.Version}", guardada),
-                _ => Respuesta(http, status, guardada!, duplicada)
+                _ => Respuesta(http, status, guardada!, duplicada, paquete.Contestar(guardada))
             };
         });
 
@@ -121,12 +137,51 @@ internal static class RecepcionDeRespuestas
         var listado = app.MapGet("/respuestas", (HttpContext http) =>
         {
             var todas = almacen.Todas().Where(r => !conAutenticacion || r.Dueno == http.User.FindFirst("sub")?.Value).ToList();
+            var ahora = reloj.Ahora;
+            // K2-9 — «aceptadas» no cambia de sentido; «completas» (Completo y CerradoSinAdjunto) es lo que cuenta en
+            // totales y exportes (respuesta 12 del PO) y un incompleto se ve marcado aparte. Apagada, como antes.
             return Results.Json(new
             {
                 aceptadas = todas.Where(r => r.Estado == EstadoDeRecepcion.Aceptada),
                 cartaMuerta = todas.Where(r => r.Estado == EstadoDeRecepcion.CartaMuerta),
-                reenviosQueNoSeDuplicaron = todas.Sum(r => r.Reenvios)
+                reenviosQueNoSeDuplicaron = todas.Sum(r => r.Reenvios),
+                completas = paquete.Encendida ? todas.Where(ReglaDelPaqueteCompleto.Cuenta) : null,
+                incompletas = paquete.Encendida ? Incompletas(todas, paquete, ahora) : null,
+                paquetes = paquete.Encendida ? todas.ToDictionary(r => r.Clave, ReglaDelPaqueteCompleto.Estado) : null
             }, JsonDelContrato.Opciones);
+        });
+        // K2-8, respuesta 13 del PO — La vista de incompletos: lo que le falta a cada uno y «trabado» desde el último contacto.
+        var incompletas = app.MapGet("/respuestas/incompletas", (HttpContext http) =>
+            paquete.Encendida
+                ? Results.Json(Incompletas(almacen.Todas().Where(r => !conAutenticacion || r.Dueno == http.User.FindFirst("sub")?.Value), paquete, reloj.Ahora),
+                    JsonDelContrato.Opciones)
+                : Results.NotFound());
+        // Respuesta 14 del PO — El cierre a mano de un incompleto, con motivo y firma. El receptor no tiene un rol de
+        // administración: lo protege lo mismo que los listados (con cuentas, sólo el dueño de la respuesta; ajena = 404).
+        var cierre = app.MapPost("/respuestas/{clave}/cierre", async (string clave, HttpContext http, ILogger<Program> log) =>
+        {
+            if (!paquete.Encendida) return Results.NotFound();
+            PedidoDeCierre? pedido;
+            try
+            {
+                pedido = await JsonSerializer.DeserializeAsync<PedidoDeCierre>(http.Request.Body, JsonDelContrato.Opciones);
+            }
+            catch (JsonException e)
+            {
+                return Problema(400, $"el cuerpo no es un cierre {{motivo, firma}}: {e.Message}");
+            }
+            var dueno = http.User.FindFirst("sub")?.Value;
+            var (status, detalle, cerrada) = almacen.Con<(int, string, RespuestaRecibida?)>(respuestas =>
+            {
+                if (!respuestas.TryGetValue(clave, out var r) || conAutenticacion && r.Dueno != dueno) return ((404, "no hay una respuesta con esa clave", null), false);
+                var resultado = paquete.Cerrar(r, pedido?.Motivo, pedido?.Firma, reloj.Ahora);
+                if (resultado.Cerrada is { } c) respuestas[clave] = c;
+                return (resultado, resultado.Cerrada is not null);
+            });
+            log.LogInformation("cierre: {Clave} → {Status} {Detalle}", clave, status, detalle);
+            return cerrada is null
+                ? Problema(status, detalle)
+                : Results.Json(new { clave, detalle, cierre = cerrada.Cierre, paquete = paquete.Contestar(cerrada) }, JsonDelContrato.Opciones);
         });
 
         var una = app.MapGet("/respuestas/{clave}", (string clave, HttpContext http) =>
@@ -141,6 +196,8 @@ internal static class RecepcionDeRespuestas
         if (conAutenticacion)
         {
             listado.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            incompletas.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            cierre.RequireAuthorization(AutenticacionDelReceptor.Politica);
             una.RequireAuthorization(AutenticacionDelReceptor.Politica);
         }
     }
@@ -155,7 +212,7 @@ internal static class RecepcionDeRespuestas
             case RegistroDeDefiniciones.Situacion.NoPublicada:
                 return new(EstadoDeRecepcion.CartaMuerta, $"la definición {envio.EncuestaId} v{envio.VersionDefinicion} no está publicada", null, null);
             case RegistroDeDefiniciones.Situacion.Retirada:
-                return new(EstadoDeRecepcion.CartaMuerta, $"la definición {envio.EncuestaId} v{envio.VersionDefinicion} se retiró el {consulta.RetiroEl:yyyy-MM-dd} (P13.5)", null, null);
+                return new(EstadoDeRecepcion.CartaMuerta, $"la definición {envio.EncuestaId} v{envio.VersionDefinicion} {ReglaDelPaqueteCompleto.MarcaDeRetiro} {consulta.RetiroEl:yyyy-MM-dd} (P13.5)", null, null);
         }
 
         var errores = ValidacionDeValores.Validar(consulta.Definicion!, envio.Valores);
@@ -172,7 +229,18 @@ internal static class RecepcionDeRespuestas
     private static int StatusDe(RespuestaRecibida r, int siAceptada) =>
         r.Estado == EstadoDeRecepcion.CartaMuerta ? 422 : siAceptada;
 
-    private static IResult Respuesta(HttpContext http, int status, RespuestaRecibida r, bool duplicada)
+    /// <summary>K2-8, respuesta 13 del PO — Un renglón de la vista de incompletos.</summary>
+    private sealed record Incompleta(string Clave, string EncuestaId, DateTimeOffset RecibidaEn, DateTimeOffset UltimoContacto, IReadOnlyList<string> Faltan, bool Trabado);
+
+    /// <summary>Respuesta 14 del PO — El cuerpo del cierre a mano.</summary>
+    private sealed record PedidoDeCierre(string? Motivo, string? Firma);
+
+    private static List<Incompleta> Incompletas(IEnumerable<RespuestaRecibida> respuestas, ReglaDelPaqueteCompleto regla, DateTimeOffset ahora) =>
+        [.. respuestas.Where(r => ReglaDelPaqueteCompleto.Estado(r) == EstadoDelPaquete.Incompleto)
+            .Select(r => new Incompleta(r.Clave, r.Envio.EncuestaId, r.RecibidaEn, r.UltimoContacto ?? r.RecibidaEn,
+                ReglaDelPaqueteCompleto.Faltan(r), regla.Trabado(r, ahora)))];
+
+    private static IResult Respuesta(HttpContext http, int status, RespuestaRecibida r, bool duplicada, RespuestaDelPaquete? paquete)
     {
         http.Response.Headers.ETag = Etiqueta(r.Version);
         if (status == 201) http.Response.Headers.Location = $"/respuestas/{Uri.EscapeDataString(r.Clave)}";
@@ -185,7 +253,8 @@ internal static class RecepcionDeRespuestas
             duplicada,
             motivo = r.Motivo,
             errores = r.Errores,
-            aviso = r.Aviso
+            aviso = r.Aviso,
+            paquete
         }, JsonDelContrato.Opciones, statusCode: status);
     }
 

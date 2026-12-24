@@ -41,10 +41,10 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     private readonly HttpClient _http = fabrica.CrearParaReceptor(configuracion.ReceptorUrl, TimeSpan.FromSeconds(20));
 
     /// <param name="token">Corrector E03 — El access token del dueño de la fila (null en modo Dispositivo).</param>
-    public async Task<(ResultadoDeEnvio Resultado, string Detalle)> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
+    public async Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
     {
         if (RutaDe(fila.Accion) is not { } ruta)
-            return (ResultadoDeEnvio.Rechazada, $"acción desconocida «{fila.Accion}»");
+            return new(ResultadoDeEnvio.Rechazada, $"acción desconocida «{fila.Accion}»");
 
         using var pedido = new HttpRequestMessage(HttpMethod.Post, ruta)
         {
@@ -60,7 +60,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     }
 
     /// <summary>camera.capture — PUT de una foto de la respuesta <paramref name="clave"/>.</summary>
-    public async Task<(ResultadoDeEnvio Resultado, string Detalle)> EnviarFotoAsync(string clave, string id, byte[] jpeg, string? token, CancellationToken ct)
+    public async Task<TramoDeEnvio> EnviarFotoAsync(string clave, string id, byte[] jpeg, string? token, CancellationToken ct)
     {
         using var pedido = new HttpRequestMessage(HttpMethod.Put, RutaDeFoto(clave, id))
         {
@@ -75,7 +75,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     public static string RutaDeFoto(string clave, string id) =>
         $"respuestas/{Uri.EscapeDataString(clave)}/fotos/{Uri.EscapeDataString(id)}";
 
-    private async Task<(ResultadoDeEnvio Resultado, string Detalle)> MandarAsync(HttpRequestMessage pedido, CancellationToken ct)
+    private async Task<TramoDeEnvio> MandarAsync(HttpRequestMessage pedido, CancellationToken ct)
     {
         try
         {
@@ -83,19 +83,22 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             var codigo = (int)respuesta.StatusCode;
             var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
             var detalle = $"HTTP {codigo} {Recortar(cuerpo)}";
+            // K2-8 — El «paquete» (estado y faltan) viene con la respuesta y con cada adjunto, también en un 422 de un
+            // adjunto que no coincide con el manifiesto. Sin él, el receptor tiene la pieza apagada: lo de siempre.
+            var paquete = EnvioConFotos.PaqueteDe(cuerpo);
 
-            if (respuesta.IsSuccessStatusCode) return (ResultadoDeEnvio.Aceptada, detalle);
+            if (respuesta.IsSuccessStatusCode) return new(ResultadoDeEnvio.Aceptada, detalle) { Paquete = paquete };
             // Folio 038, P4 — 401: la sesión dejó de valer, la fila no tiene la culpa. Se reintenta (ManejadorDeSesion
             // ya le avisó a la sesión, que renueva una vez o pasa a Revocada y deja de enviar).
-            if (respuesta.StatusCode == HttpStatusCode.Unauthorized) return (ResultadoDeEnvio.Reintentar, detalle);
+            if (respuesta.StatusCode == HttpStatusCode.Unauthorized) return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
             if (respuesta.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || codigo >= 500)
-                return (ResultadoDeEnvio.Reintentar, detalle);
-            return (ResultadoDeEnvio.Rechazada, detalle);
+                return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
+            return new(ResultadoDeEnvio.Rechazada, detalle) { Paquete = paquete };
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             // Corrector E03 (H-4) — Toda falla de transporte se reintenta (en Android, también WebException).
-            return (ResultadoDeEnvio.Reintentar, ex.Message);
+            return new(ResultadoDeEnvio.Reintentar, ex.Message);
         }
     }
 

@@ -305,6 +305,12 @@ public sealed class DespachadorDelPuente(
 
         // camera.capture — Las fotos se adjuntan a la fila ANTES de guardarla: el sincronizador nunca ve la fila sin ellas.
         await AdjuntarFotosAsync(envio);
+        // K2-8 — El manifiesto (id, tipo, bytes y SHA-256 de cada adjunto) lo arma el contenedor al guardar la fila, de
+        // los archivos ya adjuntados; lo que haya mandado el contenido en «manifiesto» no cuenta. «fotos» sigue igual.
+        if (envio.Fotos is { Count: > 0 } adjuntos)
+            envio = envio with { Manifiesto = await fotos.ManifiestoAsync(envio.ClaveIdempotencia, adjuntos) };
+        else if (envio.Manifiesto is not null)
+            envio = envio with { Manifiesto = null };
 
         var payload = JsonDelContrato.Escribir(envio);
         var documento = new FilaDeDocumento

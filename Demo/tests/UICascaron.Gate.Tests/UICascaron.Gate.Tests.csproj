@@ -55,6 +55,8 @@
     <!-- camera.capture — Las fotos del receptor, sin levantar el servidor (Receptor/FotosDelReceptorTests.cs). -->
     <Compile Include="../../tools/UICascaron.Receptor/AlmacenDeRespuestas.cs" Link="Receptor/AlmacenDeRespuestas.cs" />
     <Compile Include="../../tools/UICascaron.Receptor/FotosRecibidas.cs" Link="Receptor/FotosRecibidas.cs" />
+    <!-- ADR-0004, K2-8 — La regla del paquete completo, sin levantar el servidor (Receptor/PaqueteCompletoTests.cs). -->
+    <Compile Include="../../tools/UICascaron.Receptor/ReglaDelPaqueteCompleto.cs" Link="Receptor/ReglaDelPaqueteCompleto.cs" />
     <Compile Include="../UICascaron.Core.Tests/Fotos/MuestrasJpeg.cs" Link="Receptor/MuestrasJpeg.cs" />
   </ItemGroup>
 

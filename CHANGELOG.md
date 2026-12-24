@@ -11,6 +11,16 @@ Cada versión dice qué número cambió y por qué. Hay tres números distintos,
 Los pasos para llevar cada versión a una app ya generada están en la wiki,
 [Instalar los paquetes → Actualizar una app ya generada](wiki/Instalar-los-paquetes.md#actualizar-una-app-ya-generada).
 
+## Sin publicar
+
+### Paquete completo (ADR-0004, K2-1, K2-7 y K2-8)
+
+- El cascarón arma el `manifiesto` de cada respuesta con adjuntos al guardar la fila: por adjunto, `id`, `tipo`, `bytes` y `sha256`. `fotos` sigue como forma vieja.
+- Si el receptor contesta con `paquete`, la fila pasa a `Enviada` sólo con `completo` o `cerradoSinAdjunto`; con `faltan` vuelve a subir sólo esos adjuntos, aunque tengan su marca `.ok`; `incompleto` no cuenta intentos ni va a carta muerta.
+- Los adjuntos aceptados se guardan hasta el `completo` y después los días de `-p:FcDiasDeLoEnviado` (por defecto 7, valor inicial sin medir).
+- Sin `paquete` en la respuesta (receptor con la pieza apagada), el teléfono hace lo de antes.
+- El campo `adjuntos` y el sentido nuevo de `enviado` quedan en la propuesta de `EstadoDeEnvio` (FC-TEM-02 §2.8); el puente no cambia todavía.
+
 ## 0.6.1
 
 - Cierre anterior: «Última salida del sistema» es la del proceso de la app. Se piden varias salidas al sistema y se toma la del proceso principal; antes se tomaba la última del paquete, que suele ser la del proceso aislado del WebView («isolated not needed»).
