@@ -75,6 +75,8 @@ public static class MauiProgram
         s.AddSingleton<CofreDeSesion>();
         s.AddSingleton<ISesionDelUsuario, SesionDelUsuario>();
         s.AddSingleton<AtencionDeSesion>();
+        s.AddSingleton<UICascaron.Shell.Configuracion.ConfiguracionDelEquipo>();      // ADR-0005 en borrador
+        s.AddSingleton<UICascaron.Shell.Configuracion.AtencionDeConfiguracion>();
 
         // Borrador §6 «Actividad» — Todo HttpClient del framework sale de la fábrica, con sus DelegatingHandler.
         s.AddSingleton<FabricaHttp>();

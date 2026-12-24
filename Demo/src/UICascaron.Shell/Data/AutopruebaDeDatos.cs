@@ -32,6 +32,7 @@ public static class AutopruebaDeDatos
         nameof(IDb.ListarDefinicionesAsync),
         nameof(IDb.UltimosEventosDeContenidoAsync),
         nameof(IDb.LeerConfiguracionAsync),
+        nameof(IDb.ListarAjustesAsync),
     ];
 
     public static async Task<bool> CorrerAsync(IDb db, CancellationToken ct = default)
@@ -88,6 +89,7 @@ public static class AutopruebaDeDatos
         });
         await Probar(nameof(IDb.UltimosEventosDeContenidoAsync), async () => (await db.UltimosEventosDeContenidoAsync(5, ct)).Count);
         await Probar(nameof(IDb.LeerConfiguracionAsync), async () => await db.LeerConfiguracionAsync(Clave, ct) is null ? 0 : 1);
+        await Probar(nameof(IDb.ListarAjustesAsync), async () => (await db.ListarAjustesAsync(ct)).Count);
 
         await db.BorrarDocumentoAsync(Coleccion, "fila", ct);
 

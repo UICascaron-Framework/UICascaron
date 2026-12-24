@@ -42,6 +42,9 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     /// <summary>Cambió el conteo (pendientes, en carta muerta). La pantalla de contenido muestra la carta muerta (P5).</summary>
     public event Action<int, int>? ConteoCambiado;
 
+    /// <summary>ADR-0005 en borrador, K2-2 — Terminó una pasada (ya liberada): es un punto seguro para la configuración.</summary>
+    public event Action? PasadaTerminada;
+
     /// <summary>
     /// Arranca el bucle (una sola vez) y se suscribe a la red y a la sesión. El evento network.changed ya no lo emite
     /// el sincronizador: lo emite el monitor de red (Shell/Red/MonitorDeRed.cs).
@@ -141,6 +144,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         finally
         {
             _unaPasada.Release();
+            PasadaTerminada?.Invoke();
         }
     }
 

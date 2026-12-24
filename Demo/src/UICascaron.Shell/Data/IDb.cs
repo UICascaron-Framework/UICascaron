@@ -48,6 +48,13 @@ public interface IDb
     Task<IReadOnlyList<FilaDeVersionDeContenido>> UltimosEventosDeContenidoAsync(int cantidad, CancellationToken ct = default);
     Task<string?> LeerConfiguracionAsync(string clave, CancellationToken ct = default);
     Task EscribirConfiguracionAsync(string clave, string valor, CancellationToken ct = default);
+
+    /// <summary>ADR-0005 en borrador — Todas las filas de la tabla «ajustes».</summary>
+    Task<IReadOnlyList<FilaDeAjuste>> ListarAjustesAsync(CancellationToken ct = default);
+    /// <summary>Guarda una fila de «ajustes»; con valor null la borra.</summary>
+    Task GuardarAjusteAsync(string dueno, string clave, string? valor, CancellationToken ct = default);
+    /// <summary>Pieza 2.2 — Borra la elección de esa clave para todos los dueños del equipo (volver a lo sugerido).</summary>
+    Task BorrarEleccionesDeClaveAsync(string clave, CancellationToken ct = default);
 }
 
 /// <summary>La base del teléfono tiene otro número de esquema: este binario no arranca sobre ella (C-1, VPI §2.7 cláusula 2).</summary>

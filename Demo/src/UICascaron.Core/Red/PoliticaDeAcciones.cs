@@ -84,6 +84,9 @@ public static class AccionesDelFramework
     /// <summary>T1-6 — Bajar un conjunto de datos de referencia del servidor (referencias.actualizar).</summary>
     public const string ActualizarReferencias = "referencias.actualizar";
 
+    /// <summary>ADR-0005 en borrador — Elegir un ajuste (config.set): se guarda en el teléfono, no necesita red.</summary>
+    public const string AjustarConfiguracion = "configuracion.ajustar";
+
     /// <summary>El método del puente con que el contenido ejecuta una acción de la app (T1-6).</summary>
     public const string MetodoEjecutar = "acciones.ejecutar";
 
@@ -98,7 +101,9 @@ public static class AccionesDelFramework
         new(Ingresar, ClaseDeAccion.SoloEnLinea, ["auth.signIn", "auth.signInWithPassword"],
             "Ingresar con la cuenta (formulario propio o navegador del sistema): necesita llegar al emisor."),
         new(ActualizarReferencias, ClaseDeAccion.SoloEnLinea, ["referencias.actualizar"],
-            "Bajar un conjunto de datos de referencia (el plan del día, las zonas): necesita el servidor.")
+            "Bajar un conjunto de datos de referencia (el plan del día, las zonas): necesita el servidor."),
+        new(AjustarConfiguracion, ClaseDeAccion.SoloLocal, ["config.set"],
+            "Elegir un ajuste de la configuración en dos capas: se guarda en el teléfono (el fijo y el acceso cerrado los niega el servicio, no la política).")
     ];
 }
 

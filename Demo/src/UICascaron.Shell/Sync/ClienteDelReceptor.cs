@@ -122,5 +122,52 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         }
     }
 
+    /// <summary>
+    /// ADR-0005 en borrador, K2-2 y K2-4 — Baja la capa del administrador de este equipo (y de la cuenta, si hay sesión).
+    /// Viaja en cualquier contacto con el receptor, aun con la sincronización automática apagada; no abre contactos
+    /// de fondo propios. null con el detalle si no hubo respuesta válida.
+    /// </summary>
+    public async Task<(UICascaron.Core.Configuracion.CapaDelAdministrador? Capa, string Detalle)> BajarConfiguracionAsync(
+        string instalacion, string? cuenta, string? token, CancellationToken ct)
+    {
+        var ruta = "referencias/configuracion?instalacion=" + Uri.EscapeDataString(instalacion)
+            + (cuenta is null ? "" : "&cuenta=" + Uri.EscapeDataString(cuenta));
+        using var pedido = new HttpRequestMessage(HttpMethod.Get, ruta);
+        if (token is not null)
+            pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        try
+        {
+            using var respuesta = await _http.SendAsync(pedido, ct);
+            var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
+            if (!respuesta.IsSuccessStatusCode) return (null, $"HTTP {(int)respuesta.StatusCode} {Recortar(cuerpo)}");
+            using var doc = System.Text.Json.JsonDocument.Parse(cuerpo);
+            return (UICascaron.Core.Configuracion.MensajesDelReceptor.LeerCapa(doc.RootElement), $"HTTP {(int)respuesta.StatusCode}");
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    /// <summary>K2-12 — Sube el acuse de la última configuración recibida (aplicada o rechazada). true si el receptor lo tomó.</summary>
+    public async Task<(bool Enviado, string Detalle)> EnviarAcuseDeConfiguracionAsync(System.Text.Json.Nodes.JsonObject acuse, string? token, CancellationToken ct)
+    {
+        using var pedido = new HttpRequestMessage(HttpMethod.Post, "referencias/configuracion/acuse")
+        {
+            Content = new StringContent(acuse.ToJsonString(), System.Text.Encoding.UTF8, "application/json")
+        };
+        if (token is not null)
+            pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        try
+        {
+            using var respuesta = await _http.SendAsync(pedido, ct);
+            return (respuesta.IsSuccessStatusCode, $"HTTP {(int)respuesta.StatusCode}");
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            return (false, ex.Message);
+        }
+    }
+
     private static string Recortar(string texto) => texto.Length <= 200 ? texto : texto[..200] + "…";
 }

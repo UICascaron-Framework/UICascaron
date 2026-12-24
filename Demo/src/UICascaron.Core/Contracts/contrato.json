@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
+  "version": "2.5.0",
   "transporte": {
     "script": "_framework/hybridwebview.js",
     "rutaDeInvocacion": "POST /__hwvInvokeDotNet",
@@ -262,6 +262,62 @@
         }
       ],
       "capacidad": "camera.capture"
+    },
+    {
+      "nombre": "config.get",
+      "parametros": [
+        {
+          "nombre": "claves",
+          "tipo": "string[]",
+          "opcional": true
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "ajustes",
+          "tipo": "Ajuste[]",
+          "opcional": false
+        },
+        {
+          "nombre": "version",
+          "tipo": "VersionDeConfiguracion",
+          "opcional": true
+        },
+        {
+          "nombre": "acceso",
+          "tipo": "string",
+          "opcional": false
+        },
+        {
+          "nombre": "avisos",
+          "tipo": "AvisoDeConfiguracion[]",
+          "opcional": false
+        }
+      ],
+      "capacidad": "config.managed"
+    },
+    {
+      "nombre": "config.set",
+      "parametros": [
+        {
+          "nombre": "clave",
+          "tipo": "string",
+          "opcional": false
+        },
+        {
+          "nombre": "valor",
+          "tipo": "json",
+          "opcional": false
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "ajuste",
+          "tipo": "Ajuste",
+          "opcional": false
+        }
+      ],
+      "capacidad": "config.managed"
     },
     {
       "nombre": "device.info",
@@ -585,6 +641,21 @@
       ]
     },
     {
+      "nombre": "config.changed",
+      "parametros": [
+        {
+          "nombre": "claves",
+          "tipo": "string[]",
+          "opcional": false
+        },
+        {
+          "nombre": "version",
+          "tipo": "VersionDeConfiguracion",
+          "opcional": false
+        }
+      ]
+    },
+    {
       "nombre": "network.changed",
       "parametros": [
         {
@@ -627,6 +698,10 @@
     },
     {
       "id": "camera.capture",
+      "version": "1.0.0"
+    },
+    {
+      "id": "config.managed",
       "version": "1.0.0"
     },
     {
