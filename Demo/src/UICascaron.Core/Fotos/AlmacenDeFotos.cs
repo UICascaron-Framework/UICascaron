@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using UICascaron.Core.Contracts.Encuestas;
 
 namespace UICascaron.Core.Fotos;
@@ -26,6 +27,8 @@ public enum EstadoDeLaFoto
 ///   envios/{carpeta}/{id}.jpg  adjuntada a la fila del outbox de esa clave, esperando el envío
 ///   envios/{carpeta}/{id}.ok   marca: el receptor la aceptó. Sin paquete en la respuesta, el .jpg ya se borró; con
 ///                              paquete (K2-1), el .jpg se guarda hasta el Completo y la marca evita la resubida
+///   envios/{carpeta}/{id}.intentos  K2-4: intentos fallidos de esa foto, el último motivo y sus bytes (JSON); se borra
+///                              cuando el receptor la acepta
 ///   envios/{carpeta}/.completo marca: el receptor dio el paquete por completo (o cerrado sin adjunto) en esa fecha; la
 ///                              carpeta se guarda los días de lo enviado (respuesta 9 del PO) y después se borra
 ///
@@ -39,6 +42,7 @@ public sealed class AlmacenDeFotos
     private const string Extension = ".jpg";
     private const string MarcaDeEnviada = ".ok";
     private const string MarcaDeCompleto = ".completo";
+    private const string MarcaDeIntentos = ".intentos";
     /// <summary>K2-8 — El tipo (MIME) de lo que guarda este almacén: fotos de camera.capture, siempre JPEG.</summary>
     public const string TipoDeFoto = "image/jpeg";
 
@@ -139,7 +143,63 @@ public sealed class AlmacenDeFotos
         Directory.CreateDirectory(carpeta);
         File.WriteAllBytes(Path.Combine(carpeta, IdDeFoto.Validar(id) + MarcaDeEnviada), []);
         if (!conservar) File.Delete(Path.Combine(carpeta, id + Extension));
+        File.Delete(Path.Combine(carpeta, id + MarcaDeIntentos));
     }
+
+    /// <summary>
+    /// K2-4 — Suma un intento fallido a la foto <paramref name="id"/> de la fila <paramref name="clave"/> (no a la fila) y
+    /// guarda el último motivo y los bytes, junto a la foto, como las marcas .ok y .completo. Devuelve el total.
+    /// </summary>
+    public int SumarIntento(string clave, string id, string motivo, long bytes)
+    {
+        var carpeta = CarpetaDe(clave);
+        Directory.CreateDirectory(carpeta);
+        var ruta = Path.Combine(carpeta, IdDeFoto.Validar(id) + MarcaDeIntentos);
+        var intentos = (LeerIntentos(ruta)?.Intentos ?? 0) + 1;
+        var temporal = ruta + ".tmp";
+        File.WriteAllText(temporal, JsonSerializer.Serialize(new IntentosGuardados(intentos, motivo, bytes)));
+        File.Move(temporal, ruta, overwrite: true);
+        return intentos;
+    }
+
+    /// <summary>K2-4 — Los intentos fallidos de una foto, o null si no tiene ninguno.</summary>
+    public IntentosDelAdjunto? IntentosDe(string clave, string id)
+    {
+        var carpeta = CarpetaDe(clave);
+        return LeerIntentos(Path.Combine(carpeta, IdDeFoto.Validar(id) + MarcaDeIntentos)) is { } g
+            ? new IntentosDelAdjunto(Path.GetFileName(carpeta), id, g.Intentos, g.Motivo, g.Bytes)
+            : null;
+    }
+
+    /// <summary>K2-4 — Para Diagnóstico: las fotos pendientes (sin marca .ok) que ya tuvieron algún intento fallido.</summary>
+    public IReadOnlyList<IntentosDelAdjunto> IntentosPendientes()
+    {
+        var raiz = Path.Combine(Raiz, Envios);
+        if (!Directory.Exists(raiz)) return [];
+        var lista = new List<IntentosDelAdjunto>();
+        foreach (var ruta in Directory.EnumerateFiles(raiz, "*" + MarcaDeIntentos, SearchOption.AllDirectories))
+        {
+            if (File.Exists(Path.ChangeExtension(ruta, MarcaDeEnviada))) continue;
+            if (LeerIntentos(ruta) is { } g)
+                lista.Add(new IntentosDelAdjunto(Path.GetFileName(Path.GetDirectoryName(ruta)!), Path.GetFileNameWithoutExtension(ruta),
+                    g.Intentos, g.Motivo, g.Bytes));
+        }
+        return [.. lista.OrderByDescending(i => i.Intentos)];
+    }
+
+    private static IntentosGuardados? LeerIntentos(string ruta)
+    {
+        try
+        {
+            return File.Exists(ruta) ? JsonSerializer.Deserialize<IntentosGuardados>(File.ReadAllText(ruta)) : null;
+        }
+        catch (JsonException)
+        {
+            return null;   // una marca rota cuenta como sin intentos: el contador vuelve a empezar, la foto no se pierde
+        }
+    }
+
+    private sealed record IntentosGuardados(int Intentos, string? Motivo, long Bytes);
 
     /// <summary>
     /// K2-8 — El manifiesto de la fila: por foto, id, tipo, bytes y SHA-256 en hex minúsculas, calculados de los archivos
@@ -271,3 +331,6 @@ public sealed class AlmacenDeFotos
             ? clave
             : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(clave))).ToLowerInvariant();
 }
+
+/// <summary>K2-4 — Los intentos fallidos de un adjunto pendiente: su carpeta (la clave segura), su id, el último motivo y sus bytes.</summary>
+public sealed record IntentosDelAdjunto(string Carpeta, string Id, int Intentos, string? Motivo, long Bytes);

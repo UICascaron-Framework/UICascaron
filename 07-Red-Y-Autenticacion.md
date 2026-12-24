@@ -381,6 +381,21 @@ El contrato de la foto y su almacenamiento están en
 [FC-TEM-02 §2.9](02-Cascaron-Puente-Y-Capacidades.md#29-fotos); el PUT del receptor, en
 [DISENO §3.5](Demo/DISENO-RED-Y-AUTENTICACION.md#35-outbox-con-dueño-p4-p5).
 
+**Topes del adjunto, vigía y contador (K2-4, ADR-0004).** Cifras de la prueba medida de la bandeja (escenarios E5 y E6): con la subida de `edge` o `umts`, de unos 120 kbit/s, 20 s alcanzan para una foto de unos 300 KB; con un solo tope por pedido, una foto de 1 MB en red lenta no llega nunca. Por eso cada tramo tiene su tope (`Core/Outbox/TopesDelEnvio.cs`):
+
+| Tope | Valor | Por qué |
+|---|---|---|
+| Conexión (DNS, TCP y TLS) | 10 s, aparte del pedido | En E3 un DNS de 5 s dejó la bandeja sin enviar con un tope de 3 s; 10 s lo pasan con margen. En Android, `AndroidMessageHandler.ConnectTimeout`; en iOS el manejador nativo no lo tiene y manda el tope del pedido |
+| Fila (JSON) | 20 s fijo | La fila sin fotos es chica; en E1 y E5 todas llegaron con 20 s |
+| Adjunto (PUT) | `min(300 s, 20 s + bytes / 15 000 B/s)` | Piso de 20 s (la foto de 300 KB de E5) más el tiempo a 120 kbit/s; techo de 300 s, donde entra la foto de 3 MB de E5 (unos 230 s). Más de unos 4,2 MB necesita la subida reanudable |
+| Vigía de «sin avance» | 30 s sin un byte del cuerpo | Deja pasar los cortes de 5 s de E6 y el vaciado del búfer del socket (unos 450 KB a 120 kbit/s); corta una subida colgada mucho antes del techo |
+
+- **El vigía** mira el cuerpo del PUT, en tramos de 16 KB: si en 30 s no pasa ninguno, corta el pedido aunque no se haya llegado al tope. Terminado el cuerpo, la respuesta la espera el tope del adjunto. Un corte del vigía o del tope es una falla de red: la fila se reintenta con el backoff de siempre (K2-7), nunca va a carta muerta.
+- **El contador** suma un intento a la foto que no llegó, no a la fila ni a las otras fotos, y lo guarda junto a ella (`envios/{carpeta}/{id}.intentos`, con el último motivo y los bytes); se borra cuando el receptor la acepta. El paquete incompleto no suma. Diagnóstico muestra, en «Outbox», las fotos por subir y, por cada pendiente que ya falló, sus intentos, sus bytes y el último motivo.
+- **El aviso** aparece desde el tercer intento fallido de una misma foto: «la foto X no termina de subir: probá con wifi», en el detalle de la fila y en Diagnóstico. Uno puede ser un corte de paso y dos, mala suerte; tres seguidos, cada uno con un tope ya calculado para 120 kbit/s, dicen que la red está por debajo de la mínima medida.
+- **En la bitácora:** un corte se ve como `red: foto {id} cortada, vigía: sin avance en 30 s ({enviados} de {total} bytes)` (o `tope del adjunto: {s} s (…)`), y después `outbox: {clave} intento {n} → Pendiente (foto {id}: vigía: … (intento {k} de la foto))`, con `; la foto {id} no termina de subir: probá con wifi` desde el tercero.
+- **Lo que falta medir:** el vigía de 30 s, el umbral de 3 intentos y el tope de conexión salen de E3, E5 y E6 y de un criterio; el tamaño real del búfer del socket en el teléfono no se midió. Se confirman con la prueba en el emulador.
+
 ## 3. Aplicación por escenario
 
 | Escenario | Qué aporta | Según el contexto |

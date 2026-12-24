@@ -1,4 +1,5 @@
 using UICascaron.Core.Auth;
+using UICascaron.Core.Outbox;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Auth;
 using UICascaron.Shell.Red;
@@ -17,20 +18,34 @@ namespace UICascaron.Shell;
 /// manejador nativo (NSUrlSessionHandler), que respeta App Transport Security con sus valores por defecto; la CA de
 /// demostración no va en la app sino en el simulador (UICascaron.Shell.csproj, README «El cascarón en iOS»).
 /// El chequeo de salud del monitor NO usa esta fábrica: si pasara por ManejadorDeRed se contaría dos veces.
+///
+/// K2-4 — El tope de la conexión (DNS, TCP y TLS) va aparte del tope del pedido y es corto (TopesDelEnvio.Conexion):
+/// en Android, AndroidMessageHandler.ConnectTimeout; fuera de los teléfonos, SocketsHttpHandler.ConnectTimeout. En iOS
+/// el manejador nativo no tiene un tope de conexión propio: ahí manda sólo el tope del pedido.
 /// </summary>
 public sealed class FabricaHttp(ISesionDelUsuario sesion, IMonitorDeRed red)
 {
     public HttpClient CrearParaReceptor(Uri baseAddress, TimeSpan timeout) =>
-        new(new ManejadorDeSesion(sesion) { InnerHandler = new ManejadorDeRed(red, "receptor") { InnerHandler = new HttpClientHandler() } })
+        new(new ManejadorDeSesion(sesion) { InnerHandler = new ManejadorDeRed(red, "receptor") { InnerHandler = ManejadorNativo() } })
         {
             BaseAddress = baseAddress,
             Timeout = timeout
         };
 
     public HttpClient CrearParaCanal(Uri baseAddress, TimeSpan timeout) =>
-        new(new ManejadorDeRed(red, "canal") { InnerHandler = new HttpClientHandler() })
+        new(new ManejadorDeRed(red, "canal") { InnerHandler = ManejadorNativo() })
         {
             BaseAddress = baseAddress,
             Timeout = timeout
         };
+
+    /// <summary>K2-4 — El manejador de la plataforma, con el tope corto de conexión donde la plataforma lo tiene.</summary>
+    private static HttpMessageHandler ManejadorNativo() =>
+#if ANDROID
+        new Xamarin.Android.Net.AndroidMessageHandler { ConnectTimeout = TopesDelEnvio.Conexion };
+#elif IOS || MACCATALYST
+        new HttpClientHandler();
+#else
+        new SocketsHttpHandler { ConnectTimeout = TopesDelEnvio.Conexion };
+#endif
 }

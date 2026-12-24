@@ -1,6 +1,8 @@
 using System.Globalization;
 using UICascaron.Core.Contracts.Puente;
 using UICascaron.Core.Fallas;
+using UICascaron.Core.Fotos;
+using UICascaron.Core.Outbox;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Actualizacion;
 using UICascaron.Shell.Data;
@@ -23,10 +25,11 @@ public partial class DiagnosticoPage : ContentPage
     private readonly MotorWeb _motor;
     private readonly IMonitorDeRed _red;
     private readonly IGuardiaDeAcciones _guardia;
+    private readonly AlmacenDeFotos _fotos;
 
     public DiagnosticoPage(IDb db, ProveedorDelActualizador proveedor, ConsultasDelCanal consultas,
         ContenidoActivo contenido, ConfiguracionDelCascaron configuracion, MotorWeb motor,
-        IMonitorDeRed red, IGuardiaDeAcciones guardia)
+        IMonitorDeRed red, IGuardiaDeAcciones guardia, AlmacenDeFotos fotos)
     {
         InitializeComponent();
         _db = db;
@@ -37,6 +40,7 @@ public partial class DiagnosticoPage : ContentPage
         _motor = motor;
         _red = red;
         _guardia = guardia;
+        _fotos = fotos;
     }
 
     protected override async void OnAppearing()
@@ -130,6 +134,13 @@ public partial class DiagnosticoPage : ContentPage
         Fila("En carta muerta", rechazadas.ToString(System.Globalization.CultureInfo.InvariantCulture));
         foreach (var fila in (await _db.ListarOutboxSinEnviarAsync()).Where(f => f.Estado is EstadoDeFila.Rechazada or EstadoDeFila.Error))
             Fila($"Carta muerta {fila.EncuestaId} v{fila.VersionDefinicion}", $"{fila.ClaveIdempotencia}: {fila.UltimoError}");
+        // K2-4 — Los adjuntos pendientes que ya fallaron: intentos de cada foto (no de la fila), último motivo y bytes;
+        // desde TopesDelEnvio.IntentosParaAvisar, el aviso al encuestador.
+        var (_, fotosPendientes) = _fotos.Contar();
+        Fila("Fotos por subir", fotosPendientes.ToString(CultureInfo.InvariantCulture));
+        foreach (var adjunto in _fotos.IntentosPendientes())
+            Fila($"Foto {adjunto.Id}", $"{adjunto.Intentos} intento(s), {adjunto.Bytes} bytes — {adjunto.Motivo ?? "sin motivo"}"
+                                       + (TopesDelEnvio.AvisoDe(adjunto.Id, adjunto.Intentos) is { } aviso ? $" — {aviso}" : ""));
         foreach (var evento in await _db.UltimosEventosDeContenidoAsync(5))
             Fila("Historial", $"{DateTimeOffset.FromUnixTimeMilliseconds(evento.En).ToLocalTime():MM-dd HH:mm:ss} {evento.Evento} {evento.Version}");
 

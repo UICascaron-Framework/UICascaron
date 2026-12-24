@@ -100,6 +100,23 @@ public static class EnvioConFotos
     /// <summary>K2-7 — Si un resultado cuenta como intento de la fila: todos menos el paquete incompleto, que no es una falla.</summary>
     public static bool CuentaIntento(ResultadoDeEnvio resultado) => resultado != ResultadoDeEnvio.Incompleto;
 
+    /// <summary>
+    /// K2-4 — Una foto que no llegó: suma un intento a ESA foto (no a la fila ni a las otras fotos), guardado con ella, y
+    /// desde <see cref="TopesDelEnvio.IntentosParaAvisar"/> agrega el aviso al encuestador al detalle de la fila. El
+    /// paquete incompleto no es una falla y no suma (K2-7).
+    /// </summary>
+    private static TramoDeEnvio FallaDeFoto(AlmacenDeFotos almacen, string clave, string id, long bytes, TramoDeEnvio foto, ResultadoDeEnvio resultado)
+    {
+        var detalle = $"foto {id}: {foto.Detalle}";
+        if (CuentaIntento(resultado))
+        {
+            var intentos = almacen.SumarIntento(clave, id, foto.Detalle, bytes);
+            detalle += $" (intento {intentos} de la foto)";
+            if (TopesDelEnvio.AvisoDe(id, intentos) is { } aviso) detalle += $"; {aviso}";
+        }
+        return foto with { Resultado = resultado, Detalle = detalle };
+    }
+
     public static string MotivoPorFaltantes(IEnumerable<string> ids) =>
         $"Falta en el teléfono la foto {string.Join(", ", ids)}: la respuesta no se puede completar. Hay que cargarla de nuevo.";
 
@@ -133,7 +150,7 @@ public static class EnvioConFotos
             var bytes = await almacen.LeerAsync(clave, id, ct);
             if (bytes is null) return new(ResultadoDeEnvio.Rechazada, MotivoPorFaltantes([id]));
             var foto = await enviarFoto(id, bytes, ct);
-            if (foto.Resultado != ResultadoDeEnvio.Aceptada) return foto with { Detalle = $"foto {id}: {foto.Detalle}" };
+            if (foto.Resultado != ResultadoDeEnvio.Aceptada) return FallaDeFoto(almacen, clave, id, bytes.Length, foto, foto.Resultado);
             almacen.MarcarEnviada(clave, id);
         }
 
@@ -177,7 +194,7 @@ public static class EnvioConFotos
                 var resultado = foto.Resultado == ResultadoDeEnvio.Rechazada && foto.Paquete?.Estado == EstadoDelPaquete.Incompleto
                     ? ResultadoDeEnvio.Reintentar
                     : foto.Resultado;
-                return foto with { Resultado = resultado, Detalle = $"foto {id}: {foto.Detalle}" };
+                return FallaDeFoto(almacen, clave, id, bytes.Length, foto, resultado);
             }
             almacen.MarcarEnviada(clave, id, conservar: true);
             subidas++;

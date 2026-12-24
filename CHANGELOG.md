@@ -13,6 +13,12 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Topes del adjunto (ADR-0004, K2-4)
+
+- El PUT de cada foto tiene su propio tope, que crece con el tamaño: `min(300 s, 20 s + bytes / 15 000 B/s)`, con la velocidad mínima de unos 120 kbit/s medida en la prueba de la bandeja (E5 y E6). La fila (JSON) sigue con su tope fijo de 20 s, y la conexión tiene un tope corto propio de 10 s (en Android). Antes, un solo tope de 20 s por pedido no dejaba llegar nunca una foto de 1 MB en red lenta.
+- Vigía de «sin avance»: si el cuerpo del PUT no avanza un byte en 30 s, el pedido se corta y la fila se reintenta (K2-7), sin carta muerta.
+- Contador de intentos por foto (`{id}.intentos`, junto a la foto), visible en Diagnóstico con el último motivo y los bytes; desde el tercer intento, el aviso «la foto X no termina de subir: probá con wifi».
+
 ### Paquete completo (ADR-0004, K2-1, K2-7 y K2-8)
 
 - El cascarón arma el `manifiesto` de cada respuesta con adjuntos al guardar la fila: por adjunto, `id`, `tipo`, `bytes` y `sha256`. `fotos` sigue como forma vieja.
