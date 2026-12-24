@@ -32,4 +32,9 @@
     </AssemblyAttribute>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- ADR-0005 en borrador, K2-5: el esquema de ajustes de la demo, que lee EsquemaDeAjustes.Demo. -->
+    <EmbeddedResource Include="Configuracion/ajustes.demo.json" LogicalName="UICascaron.Core.Configuracion.ajustes.demo.json" />
+  </ItemGroup>
+
 </Project>

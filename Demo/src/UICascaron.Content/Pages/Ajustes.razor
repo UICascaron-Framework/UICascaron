@@ -1,0 +1,142 @@
+@page "/ajustes"
+@using System.Text.Json
+@using UICascaron.Content.Configuracion
+@inject ConfiguracionDelContenido Configuracion
+@implements IDisposable
+@*
+    ADR-0005 en borrador — La página «Ajustes» de la demo: cada ajuste con el valor que rige y de dónde sale.
+    - fijo: candado y «Lo definió el administrador: <motivo>» (ADR-0005 en borrador, §2); sugerido: «Sugerido (lo podés cambiar)»;
+    - con el acceso cerrado, todo deshabilitado salvo las claves libres (tema, tamaño de letra e idioma: respuesta 9 del
+      PO), con el motivo del administrador;
+    - el aviso de «volver a lo sugerido» cuando llega (avisos de config.get).
+    Acá los ajustes se guardan, se resuelven y se muestran: el comportamiento de cada uno (tema, red, envío) no se conecta.
+    Las opciones salen del esquema de la demo (Core/Configuracion/ajustes.demo.json): config.get no las trae.
+*@
+
+<PageTitle>UICascaron PoC — Ajustes</PageTitle>
+
+<h1>Ajustes</h1>
+
+@if (Configuracion.Actual is not { } actual)
+{
+    <p class="fc-nota" data-testid="ajustes-sin-configuracion">Este cascarón no informa la configuración (puente 2.5, config.managed).</p>
+}
+else
+{
+    @foreach (var aviso in actual.Avisos)
+    {
+        <div class="fc-banda fc-banda--info" role="status" data-testid="ajustes-aviso">@aviso.Texto</div>
+    }
+    @if (actual.Cerrada)
+    {
+        <div class="fc-banda fc-banda--info" data-testid="ajustes-cerrada">El administrador cerró la configuración@(MotivoDeCierre(actual) is { } m ? $": {m}" : "."). Sólo podés cambiar el tema, el tamaño de letra y el idioma.</div>
+    }
+    @if (_error is not null)
+    {
+        <div class="fc-banda fc-banda--error" role="alert" data-testid="ajustes-error">@_error</div>
+    }
+    <div class="fc-tarjeta">
+        @foreach (var a in actual.Ajustes)
+        {
+            var deshabilitado = Deshabilitado(actual, a);
+            <div class="fc-campo" data-testid="ajuste-@a.Clave">
+                <label class="fc-campo__etiqueta" for="ajuste-@a.Clave">
+                    @if (a.EsFijo)
+                    {
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-label="Fijo"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                    }
+                    @Etiqueta(a.Clave)
+                </label>
+                @if (a.Valor.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    <input id="ajuste-@a.Clave" type="checkbox" checked="@a.Valor.GetBoolean()" disabled="@deshabilitado"
+                           @onchange="e => FijarAsync(a.Clave, e.Value is true)" />
+                }
+                else if (Opciones.TryGetValue(a.Clave, out var opciones))
+                {
+                    <select id="ajuste-@a.Clave" class="fc-input" disabled="@deshabilitado" @onchange="e => FijarAsync(a.Clave, e.Value?.ToString())">
+                        @foreach (var o in opciones)
+                        {
+                            <option value="@o" selected="@(a.Valor.ValueKind == JsonValueKind.String && a.Valor.GetString() == o)">@o</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    <span id="ajuste-@a.Clave" class="fc-mono">@a.Valor.GetRawText()</span>
+                }
+                @if (a.EsFijo)
+                {
+                    <p class="fc-nota" data-testid="ajuste-motivo">Lo definió el administrador@(a.Motivo is { Length: > 0 } ? $": {a.Motivo}" : ".")</p>
+                }
+                else if (actual.Cerrada && !a.Libre)
+                {
+                    <p class="fc-nota">El administrador cerró la configuración@(MotivoDeCierre(actual) is { } m ? $": {m}" : ".")</p>
+                }
+                else if (a.EsSugerido)
+                {
+                    <p class="fc-nota">Sugerido (lo podés cambiar)</p>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    // Las opciones del esquema de la demo, para los ajustes de tipo opción.
+    private static readonly Dictionary<string, string[]> Opciones = new(StringComparer.Ordinal)
+    {
+        ["sync.red"] = ["solo_wifi", "cualquiera", "sistema"],
+        ["envio.red"] = ["solo_wifi", "cualquiera", "sistema"],
+        ["ui.tema"] = ["sistema", "claro", "oscuro"],
+        ["ui.tamanoLetra"] = ["normal", "grande", "muy_grande"],
+        ["ui.idioma"] = ["es"],
+        ["config.acceso"] = ["abierta", "cerrada"],
+    };
+
+    private static readonly Dictionary<string, string> Etiquetas = new(StringComparer.Ordinal)
+    {
+        ["sync.automatica"] = "Sincronizar solo",
+        ["sync.red"] = "Red para sincronizar",
+        ["envio.appCerrada"] = "Enviar con la app cerrada",
+        ["envio.red"] = "Red para enviar",
+        ["ui.tema"] = "Tema",
+        ["ui.tamanoLetra"] = "Tamaño de letra",
+        ["ui.idioma"] = "Idioma",
+        ["config.acceso"] = "Acceso a la configuración",
+    };
+
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Configuracion.Cambio += AlCambiar;
+        await Configuracion.IniciarAsync();
+    }
+
+    private static string Etiqueta(string clave) => Etiquetas.TryGetValue(clave, out var e) ? e : clave;
+
+    // config.acceso nunca se cambia desde acá; con el acceso cerrado sólo quedan las claves libres.
+    private static bool Deshabilitado(ConfiguracionInformada actual, AjusteDelPuente a) =>
+        a.EsFijo || a.Clave == "config.acceso" || (actual.Cerrada && !a.Libre);
+
+    private static string? MotivoDeCierre(ConfiguracionInformada actual) =>
+        actual.Ajustes.FirstOrDefault(a => a.Clave == "config.acceso")?.Motivo;
+
+    private async Task FijarAsync(string clave, object? valor)
+    {
+        _error = null;
+        try
+        {
+            await Configuracion.FijarAsync(clave, valor);
+        }
+        catch (BridgeException ex)
+        {
+            _error = ex.EsAjusteFijo ? $"Lo definió el administrador{(ex.Motivo is { Length: > 0 } m ? $": {m}" : ".")}" : ex.Mensaje;
+        }
+    }
+
+    private void AlCambiar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Configuracion.Cambio -= AlCambiar;
+}

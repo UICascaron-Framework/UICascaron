@@ -49,6 +49,7 @@ public sealed class DespachadorDelPuente(
     AtencionDeSesion atencionDeSesion,
     AtencionDeAcciones atencionDeAcciones,
     CamaraDelCascaron camara,
+    UICascaron.Shell.Configuracion.AtencionDeConfiguracion atencionDeConfiguracion,
     AlmacenDeFotos fotos,
     CapturaDeFallas fallas)
 {
@@ -105,6 +106,12 @@ public sealed class DespachadorDelPuente(
         catch (ConflictoDeVersionException ex)
         {
             return Responder(Fallo(id, CodigosDeError.ConflictoDeVersion, ex.Message));
+        }
+        catch (UICascaron.Shell.Configuracion.ExcepcionDeAjuste ex)
+        {
+            // Puente 2.5 — config.set negado: AjusteFijo con data.motivo (ADR-0005 en borrador, §2, configuración en dos capas; K2-15 para la configuración cerrada).
+            var data = ex.Motivo is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(new { motivo = ex.Motivo }, JsonDelContrato.Opciones);
+            return Responder(new SobreRespuesta(SobrePedido.VersionJsonRpc, VersionDelPuente, id, Error: new ErrorDelSobre(ex.Codigo, ex.Message, data)));
         }
         catch (ExcepcionDeCapacidad ex)
         {
@@ -165,6 +172,7 @@ public sealed class DespachadorDelPuente(
         if (AtencionDeAcciones.Atiende(metodo)) return await atencionDeAcciones.ResolverAsync(metodo, p, CancellationToken.None);
         if (AtencionDeSesion.Atiende(metodo)) return await atencionDeSesion.ResolverAsync(metodo, p, CancellationToken.None);
         if (CamaraDelCascaron.Atiende(metodo)) return await camara.ResolverAsync(metodo, p, CancellationToken.None);
+        if (UICascaron.Shell.Configuracion.AtencionDeConfiguracion.Atiende(metodo)) return await atencionDeConfiguracion.ResolverAsync(metodo, p, CancellationToken.None);
 
         switch (metodo)
         {

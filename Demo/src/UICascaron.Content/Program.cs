@@ -28,6 +28,8 @@ builder.Services.AddScoped<BridgeSession>();
 // Folio 038 — Estado de red y política de acciones (Red/), sesión del usuario (Auth/). Los dos escuchan los eventos
 // del cascarón por BridgeSession.EventoRecibido y nunca ven tokens (P3).
 builder.Services.AddScoped<EstadoDeRedDelContenido>();
+// ADR-0005 en borrador — La configuración en dos capas que informa el cascarón (página «Ajustes»).
+builder.Services.AddScoped<UICascaron.Content.Configuracion.ConfiguracionDelContenido>();
 builder.Services.AddScoped<SesionDelContenido>();
 builder.Services.AddScoped<Foco>();
 

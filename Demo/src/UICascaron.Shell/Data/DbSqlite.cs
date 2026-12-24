@@ -68,12 +68,12 @@ public sealed class DbSqlite : IDb
                 crear.Transaction = transaccion.GetDbTransaction();
                 crear.CommandText = _sqlDeCreacion;
                 await crear.ExecuteNonQueryAsync(ct);
-            }
+            } await EjecutarAsync(db, EsquemaDelCascaron.SqlDeAjustes, ct);   // misma línea: no correr las posiciones del modelo compilado
             await db.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {EsquemaDelCascaron.Version}", ct);
             await transaccion.CommitAsync(ct);
             Bitacora.Log($"db: creada {_ruta} con esquema {EsquemaDelCascaron.Version}");
         }
-        else if (version != EsquemaDelCascaron.Version)
+        else if (version == 1 && EsquemaDelCascaron.Version == 2) await SubirDelEsquema1Async(db, ct); else if (version != EsquemaDelCascaron.Version)
         {
             throw new EsquemaIncompatibleException(version, EsquemaDelCascaron.Version);
         }
@@ -295,6 +295,60 @@ public sealed class DbSqlite : IDb
         if (fila is null) db.Configuracion.Add(new FilaDeConfiguracion { Clave = clave, Valor = valor });
         else fila.Valor = valor;
         await db.SaveChangesAsync(ct);
+    }
+
+    // --- Ajustes (ADR-0005 en borrador): SQL propio, fuera del modelo compilado ---
+
+    public async Task<IReadOnlyList<FilaDeAjuste>> ListarAjustesAsync(CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        await db.Database.OpenConnectionAsync(ct);
+        await using var comando = db.Database.GetDbConnection().CreateCommand();
+        comando.CommandText = "SELECT \"Dueno\", \"Clave\", \"Valor\" FROM \"ajustes\"";
+        var filas = new List<FilaDeAjuste>();
+        await using var lector = await comando.ExecuteReaderAsync(ct);
+        while (await lector.ReadAsync(ct))
+            filas.Add(new FilaDeAjuste { Dueno = lector.GetString(0), Clave = lector.GetString(1), Valor = lector.GetString(2) });
+        return filas;
+    }
+
+    public async Task GuardarAjusteAsync(string dueno, string clave, string? valor, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        if (valor is null)
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM \"ajustes\" WHERE \"Dueno\" = {0} AND \"Clave\" = {1}", [dueno, clave], ct);
+        else
+            await db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO \"ajustes\" (\"Dueno\", \"Clave\", \"Valor\") VALUES ({0}, {1}, {2}) " +
+                "ON CONFLICT(\"Dueno\", \"Clave\") DO UPDATE SET \"Valor\" = excluded.\"Valor\"", [dueno, clave, valor], ct);
+    }
+
+    public async Task BorrarEleccionesDeClaveAsync(string clave, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        await db.Database.ExecuteSqlRawAsync(
+            "DELETE FROM \"ajustes\" WHERE \"Clave\" = {0} AND (\"Dueno\" LIKE 'cuenta:%' OR \"Dueno\" LIKE 'instalacion:%')", [clave], ct);
+    }
+
+    /// <summary>Esquema 2 (ADR-0005 en borrador): el único paso de subida es sumar la tabla «ajustes», en una transacción.</summary>
+    private static async Task SubirDelEsquema1Async(ContextoDelCascaron db, CancellationToken ct)
+    {
+        await using var transaccion = await db.Database.BeginTransactionAsync(ct);
+        await EjecutarAsync(db, EsquemaDelCascaron.SqlDeAjustes, ct);
+        await db.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {EsquemaDelCascaron.Version}", ct);
+        await transaccion.CommitAsync(ct);
+        Bitacora.Log($"db: esquema 1 subido a {EsquemaDelCascaron.Version} (tabla ajustes)");
+    }
+
+    private static async Task EjecutarAsync(ContextoDelCascaron db, string sql, CancellationToken ct)
+    {
+        await using var comando = db.Database.GetDbConnection().CreateCommand();
+        comando.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+        comando.CommandText = sql;
+        await comando.ExecuteNonQueryAsync(ct);
     }
 
     private ContextoDelCascaron NuevoContexto() => new(_opciones);

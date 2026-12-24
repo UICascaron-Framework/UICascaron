@@ -104,3 +104,16 @@ public sealed class FilaDeConfiguracion
     public string Clave { get; set; } = "";
     public string Valor { get; set; } = "";
 }
+
+/// <summary>
+/// ADR-0005 en borrador — Una fila de la tabla «ajustes» (aparte de «configuracion»): la capa del administrador vigente y
+/// la pendiente, el acuse, los avisos, los «volver a lo sugerido» ya aplicados y las elecciones por dueño
+/// («cuenta:…» o «instalacion:…», respuesta 8 del PO). Se lee y escribe con SQL propio en <see cref="DbSqlite"/>, fuera del
+/// modelo compilado de EF.
+/// </summary>
+public sealed class FilaDeAjuste
+{
+    public string Dueno { get; set; } = "";
+    public string Clave { get; set; } = "";
+    public string Valor { get; set; } = "";
+}

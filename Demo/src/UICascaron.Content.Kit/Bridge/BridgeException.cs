@@ -43,6 +43,16 @@ public sealed class BridgeException(string metodo, int code, string mensaje, Exc
     /// <summary>La llamada no llegó a tener respuesta del cascarón (el transporte del puente falló). Código ErrorInterno.</summary>
     public bool EsDelTransporte { get; private init; }
 
+    /// <summary>Puente 2.5 — data.motivo del error, si vino (AjusteFijo: el motivo del administrador, ADR-0005 en borrador, §2).</summary>
+    public string? Motivo { get; init; }
+
+    /// <summary>Puente 2.5 — config.set negado porque la clave está fija o la configuración está cerrada.</summary>
+    public bool EsAjusteFijo => Code == CodigosDeError.AjusteFijo;
+
+    internal static string? MotivoDe(System.Text.Json.JsonElement? data) =>
+        data is { ValueKind: System.Text.Json.JsonValueKind.Object } d && d.TryGetProperty("motivo", out var m)
+            && m.ValueKind == System.Text.Json.JsonValueKind.String ? m.GetString() : null;
+
     internal static BridgeException DelTransporte(string metodo, Exception causa) =>
         new(metodo, CodigosDeError.ErrorInterno, "El cascarón no respondió a la llamada. Probá de nuevo.", causa) { EsDelTransporte = true };
 

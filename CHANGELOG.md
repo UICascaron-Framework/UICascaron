@@ -11,6 +11,24 @@ Cada versión dice qué número cambió y por qué. Hay tres números distintos,
 Los pasos para llevar cada versión a una app ya generada están en la wiki,
 [Instalar los paquetes → Actualizar una app ya generada](wiki/Instalar-los-paquetes.md#actualizar-una-app-ya-generada).
 
+## Sin publicar
+
+### Configuración en dos capas (puente 2.5.0, cambio menor)
+
+- `config.get`, `config.set`, el evento `config.changed` y la entrada del catálogo `config.managed` 1.0.0, con los
+  errores `AjusteFijo` (-32008, con `data.motivo`), `AjusteDesconocido` (-32009) y `ValorInvalido` (-32010)
+  ([FC-TEM-02 §2.11](02-Cascaron-Puente-Y-Capacidades.md#211-el-puente-250-la-configuración-en-dos-capas)).
+- Kit: `BridgeClient.ConfigGetAsync` y `ConfigSetAsync`, `ConfiguracionDelContenido` (se actualiza con
+  `config.changed`) y `BridgeException.Motivo`.
+- Demo: la página «Ajustes» en el menú y el puente simulado en 2.5.0.
+- Receptor de la demo: la versión se lleva por equipo (huella de la configuración efectiva y número que sube cuando
+  cambia) con la época del receptor; antes era la suma de los archivos y bajaba si se borraba la excepción de un equipo.
+
+Pendientes:
+
+- La tabla `ajustes` se crea con SQL propio, fuera del modelo compilado de EF, hasta que se regenere el modelo.
+- El almacén de ajustes serializa por reflexión; no está probado con recorte en Release.
+
 ## 0.6.1
 
 - Cierre anterior: «Última salida del sistema» es la del proceso de la app. Se piden varias salidas al sistema y se toma la del proceso principal; antes se tomaba la última del paquete, que suele ser la del proceso aislado del WebView («isolated not needed»).

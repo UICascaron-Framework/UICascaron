@@ -304,6 +304,45 @@ siempre se distingue de una muerte por memoria: la clase se toma de lo que infor
 
 **El simulador del navegador** informa 2.4.0 y acepta `?cierre=` para probar la banda del cierre anterior.
 
+### 2.11 El puente 2.5.0: la configuración en dos capas
+
+El puente 2.5.0 suma dos métodos, un evento y una entrada del catálogo, y no cambia ninguno de los que había: es un
+**cambio menor** por §2.6. Un cascarón anterior contesta `MetodoInexistente`; el contenido pregunta antes por la
+capacidad `config.managed` (§2.5). La configuración tiene dos capas: la del administrador, que baja del servidor con
+ajustes **fijos** o **sugeridos**, y la de la persona (ADR-0005 (borrador)).
+
+| Método o evento | Parámetros | Respuesta | Para qué |
+| --- | --- | --- | --- |
+| `config.get` | `claves?` | `{ajustes, version?, acceso, avisos}` | Los ajustes que rigen, todos o los pedidos. Cada `Ajuste` trae `clave`, `valor`, `modo` (`fijo`, `sugerido`, `usuario` o `defecto`), `motivo` del administrador si es fijo, `fecha` si es del usuario y `libre`. El orden es fijo > usuario > sugerido > defecto (ADR-0005 (borrador), K2-1). `version` falta si nunca se aplicó una configuración; `acceso` es `abierta` o `cerrada`; `avisos` trae los «volver a lo sugerido» aplicados |
+| `config.set` | `clave`, `valor` | `{ajuste}` | La persona elige un valor: va a la capa usuario de la cuenta de la sesión, o de la instalación sin cuenta (respuesta 8 del PO). Es la acción `SoloLocal` `configuracion.ajustar` |
+| `config.changed` (evento) | `{claves, version}` | — | Se aplicó una configuración en un punto seguro (al arrancar, al volver al frente o al terminar una ronda de sincronización) y cambió el valor, el modo o el motivo de esas claves |
+
+**Entrada del catálogo.** `config.managed` 1.0.0: el cascarón resuelve la configuración en dos capas y atiende
+`config.get` y `config.set`.
+
+**Errores.** `config.set` se niega con un código del puente y el texto para mostrar:
+
+| Código | Nombre | Cuándo | Fuente |
+| --- | --- | --- | --- |
+| -32008 | `AjusteFijo` | La clave está fija (`data.motivo`: el motivo del administrador), la configuración está cerrada (`data.motivo`: `configuracion_cerrada`) o la clave es `config.acceso` (`data.motivo`: `solo_administrador`). Las claves libres —tema, tamaño de letra e idioma— nunca se niegan | ADR-0005 (borrador), §2 y K2-15; respuesta 9 del PO |
+| -32009 | `AjusteDesconocido` | El esquema de la app no conoce la clave | ADR-0005 (borrador), K2-5 |
+| -32010 | `ValorInvalido` | El valor no es del tipo de la clave o no está entre sus opciones | ADR-0005 (borrador), K2-5 |
+
+**La versión de la configuración.** Es `{epoca, numero}` y se compara primero por la época. El teléfono rechaza toda
+versión menor que la aplicada (ADR-0005 (borrador), K2-4). Por eso el receptor de la demo lleva el número **por
+equipo**: guarda la huella de la configuración efectiva de cada equipo y sube su número cuando la huella cambia, también
+cuando se borra la excepción del equipo. La época es la del receptor y nace con sus datos: si se borran, la época nueva
+es mayor y ningún equipo queda trabado. `Demo/scripts/probar-configuracion.sh` prueba el caso.
+
+**En el Kit y en la demo.** `BridgeClient.ConfigGetAsync` y `ConfigSetAsync` son las dos filas; `AjusteFijo` llega como
+`BridgeException` con `EsAjusteFijo` y el `Motivo`. `ConfiguracionDelContenido` guarda la última respuesta y la vuelve a
+pedir con `config.changed`. La página «Ajustes» del menú muestra cada ajuste con su candado y «Lo definió el
+administrador: <motivo>», o «Sugerido (lo podés cambiar)»; con el acceso cerrado deshabilita todo salvo las claves libres.
+La página guarda y muestra: el comportamiento de cada ajuste (tema, red, envío) no está conectado.
+
+**El simulador del navegador** informa 2.5.0, con `config.get` y `config.set` contra el esquema de la demo en memoria;
+`?acceso=cerrada` cierra la configuración.
+
 ## 3. Aplicación por escenario
 
 | Escenario | Qué aporta este tema | Según el contexto |

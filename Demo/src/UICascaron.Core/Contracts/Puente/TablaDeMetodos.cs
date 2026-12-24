@@ -8,7 +8,7 @@ namespace UICascaron.Core.Contracts.Puente;
 /// desbloqueo con la seguridad del teléfono también sin cuenta, pieza A de la ADR-0002; 2.2: camera.capture 1.0.0,
 /// métodos camera.capture y camera.discard; 2.3: diagnostics.open, la pantalla Diagnóstico desde el menú del contenido;
 /// 2.4: captura de fallas, diagnostics.lastExit y diagnostics.reportFault, y camera.pending, la foto que dejó una
-/// captura interrumpida).
+/// captura interrumpida; 2.5: configuración en dos capas, config.get, config.set y config.changed, y config.managed 1.0.0).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;
@@ -102,6 +102,19 @@ public static class TablaDeMetodos
             [],
             [C("foto", "FotoCapturada", opcional: true), C("perdida", "bool", opcional: true)],
             Capacidad: "camera.capture"),
+
+        // --- Configuración en dos capas (puente 2.5, ADR-0005 en borrador). Core: Configuracion/ServicioDeConfiguracion. ---
+        new("config.get",
+            "Los ajustes que rigen, clave por clave (fijo > usuario > sugerido > defecto, K2-1), todos o los de claves: valor, modo (fijo, sugerido, usuario o defecto), motivo del administrador si es fijo, fecha si es del usuario, y libre (nunca se niega). version es la de la última configuración aplicada (falta si nunca llegó una); acceso, abierta o cerrada; avisos, los de «volver a lo sugerido». Leer no es una acción: nunca se bloquea. Puente 2.5: un cascarón anterior contesta MetodoInexistente.",
+            [C("claves", "string[]", opcional: true)],
+            [C("ajustes", "Ajuste[]"), C("version", "VersionDeConfiguracion", opcional: true), C("acceso", "string"), C("avisos", "AvisoDeConfiguracion[]")],
+            Capacidad: "config.managed"),
+
+        new("config.set",
+            "La persona elige un valor (capa usuario de la cuenta de la sesión, o de la instalación sin cuenta: respuesta 8 del PO). AjusteFijo con data.motivo si la clave está fija, si la configuración está cerrada (configuracion_cerrada; las claves libres nunca se niegan, respuesta 9 del PO) o si es config.acceso; AjusteDesconocido si el esquema no la conoce; ValorInvalido si el valor no es del tipo. Acción SoloLocal configuracion.ajustar. Puente 2.5: un cascarón anterior contesta MetodoInexistente.",
+            [C("clave", "string"), C("valor", "json")],
+            [C("ajuste", "Ajuste")],
+            Capacidad: "config.managed"),
 
         // --- Pantallas propias del cascarón (puente 2.3). Sin capacidad: las tiene todo cascarón desde esa versión. ---
         new("diagnostics.open",
@@ -206,7 +219,9 @@ public static class TablaDeMetodos
         new("outbox.changed", "Cambió la cantidad de filas del outbox.", [C("pendientes", "int"), C("rechazadas", "int")]),
         new("actions.changed", "Cambió la evaluación de alguna acción (por la red o por la sesión). Puente 1.1.",
             [C("acciones", "EvaluacionDeAccion[]")]),
-        new("auth.changed", "Cambió la sesión. Puente 1.1.", [C("sesion", "SesionInformada")])
+        new("auth.changed", "Cambió la sesión. Puente 1.1.", [C("sesion", "SesionInformada")]),
+        new("config.changed", "Se aplicó una configuración en un punto seguro (al arrancar, al volver al frente o al terminar una ronda de sincronización) y cambió el valor, el modo o el motivo de esas claves. Puente 2.5.",
+            [C("claves", "string[]"), C("version", "VersionDeConfiguracion")])
     ];
 
     public static MetodoDelPuente? Buscar(string nombre) =>
