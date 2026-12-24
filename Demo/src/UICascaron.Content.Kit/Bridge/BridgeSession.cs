@@ -158,6 +158,13 @@ public sealed class BridgeSession(BridgeClient puente) : IDisposable
         Handshake is { } saludo && saludo.VersionPuente.CompareTo(BridgeClient.PuenteConDiagnostico) >= 0;
 
     /// <summary>
+    /// ¿El cascarón tiene la configuración en dos capas (config.get, config.set)? Es una capacidad, así que la dice el
+    /// catálogo del saludo: config.managed. Antes del saludo, o con un cascarón sin ella, false: «Ajustes» no se ofrece.
+    /// </summary>
+    public bool TieneConfiguracion =>
+        Handshake is { } saludo && saludo.Catalogo.Any(e => e.Id == "config.managed");
+
+    /// <summary>
     /// ¿El cascarón tiene la captura de fallas (diagnostics.lastExit y diagnostics.reportFault)? Como diagnostics.open,
     /// son métodos sin capacidad: los trae todo cascarón con el puente 2.4.0 o posterior.
     /// </summary>
