@@ -51,6 +51,14 @@ IReloj reloj = builder.Configuration["ahora"] is { } ahora
     ? new RelojFijo(DateTimeOffset.Parse(ahora, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal))
     : new RelojDelSistema();
 
+// ADR-0004, regla 10 y K2-8 — La pieza del paquete completo, por app (cada app corre su receptor): encendida por defecto,
+// «--paquete-completo false» la apaga; la cifra de «trabado» en horas (respuesta 13 del PO), por defecto
+// ReglaDelPaqueteCompleto.PlazoDeTrabadoPorDefecto. Las cuatro preguntas de la regla 10, en ReglaDelPaqueteCompleto.cs.
+var reglaDelPaquete = new ReglaDelPaqueteCompleto(
+    builder.Configuration.GetValue("paquete-completo", true),
+    builder.Configuration["trabado-horas"] is { } horas
+        ? TimeSpan.FromHours(double.Parse(horas, CultureInfo.InvariantCulture))
+        : ReglaDelPaqueteCompleto.PlazoDeTrabadoPorDefecto);
 // Con --ingreso-api (ADR-0002) o --oidc-emisor, las respuestas exigen un token válido (AutenticacionDelReceptor.cs).
 var conAutenticacion = AutenticacionDelReceptor.Configurar(builder, reloj);
 
@@ -60,9 +68,9 @@ AutenticacionDelReceptor.Usar(app, conAutenticacion);
 app.MapGet("/salud", () => Results.Ok(new { estado = "ok", canal = Path.GetFullPath(raizDelCanal), ahora = reloj.Ahora }));
 CanalEstatico.Mapear(app, raizDelCanal);
 var almacenDeRespuestas = new AlmacenDeRespuestas(carpetaDeDatos);
-RecepcionDeRespuestas.Mapear(app, almacenDeRespuestas, new RegistroDeDefiniciones(raizDelCanal, reloj), reloj, conAutenticacion);
+RecepcionDeRespuestas.Mapear(app, almacenDeRespuestas, new RegistroDeDefiniciones(raizDelCanal, reloj), reloj, conAutenticacion, reglaDelPaquete);
 // camera.capture — Las fotos de cada respuesta, junto a ella (FotosRecibidas.cs).
-RecepcionDeFotos.Mapear(app, new FotosRecibidas(almacenDeRespuestas, carpetaDeDatos, reloj), conAutenticacion);
+RecepcionDeFotos.Mapear(app, new FotosRecibidas(almacenDeRespuestas, carpetaDeDatos, reloj, reglaDelPaquete), conAutenticacion);
 RecepcionDeAcciones.Mapear(app, carpetaDeReferencias, carpetaDeDatos, reloj, conAutenticacion);
 
 app.Logger.LogInformation("receptor didáctico: canal en {Canal}, respuestas en {Datos}, reloj {Ahora:yyyy-MM-dd HH:mm}Z",
@@ -88,6 +96,7 @@ internal static class Ayuda
         Uso:
           uicascaron-receptor [--urls http://0.0.0.0:8099] [--canal salida/canal] [--datos salida/receptor]
                               [--referencias referencias] [--ahora 2026-12-01T00:00:00Z]
+                              [--paquete-completo true|false] [--trabado-horas 48]
                               [--ingreso-api <cuentas.json> | --oidc-emisor <url> [--oidc-audiencia fc-receptor] [--oidc-ca <ca.crt>]]
           uicascaron-receptor cuenta-nueva --cuentas <cuentas.json> --usuario <usuario> [--nombre <nombre visible>]
                                            [--clave <clave>]
@@ -99,6 +108,12 @@ internal static class Ayuda
                           en {datos}/fotos/{clave}/{id}.jpg (PUT /respuestas/{clave}/fotos/{id})
           --referencias   conjuntos de datos de referencia para GET /referencias/{conjunto} (por defecto referencias)
           --ahora         fija el reloj del receptor (para ver qué pasa después del retiro de una definición)
+          --paquete-completo  la regla del paquete completo (ADR-0004, K2-8; encendida por defecto): verifica cada
+                          adjunto contra el manifiesto (tipo, bytes y SHA-256), contesta «paquete» = {estado, faltan}
+                          a la respuesta y a cada adjunto, suma completas e incompletas a GET /respuestas, la vista
+                          GET /respuestas/incompletas y el cierre POST /respuestas/{clave}/cierre {motivo, firma}.
+                          «false» vuelve a lo de antes. Pensada para UNA instancia del receptor
+          --trabado-horas horas sin contacto del teléfono para marcar «trabado» un incompleto (por defecto 48)
           --ingreso-api   ingreso con usuario y clave de la ADR-0002 (el cascarón compilado con -p:FcIngreso=Api):
                           atiende POST /sesion/ingreso, /sesion/renovacion y /sesion/cierre con las cuentas del archivo,
                           emite tokens opacos en memoria (acceso 5 min, renovación 8 h con rotación; se pierden al

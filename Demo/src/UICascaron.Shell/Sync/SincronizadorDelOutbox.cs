@@ -21,10 +21,13 @@ namespace UICascaron.Shell.Sync;
 ///     (reconexión automática, borrador §7) y al volver la sesión a Activa;
 ///   — camera.capture: una respuesta con fotos manda primero la respuesta y después cada foto, y cuenta como enviada
 ///     sólo cuando llegaron todas; una foto que falta en el teléfono la manda a carta muerta con su motivo, y las
-///     enviadas se borran del teléfono (Core/Outbox/EnvioConFotos.cs).
+///     enviadas se borran del teléfono (Core/Outbox/EnvioConFotos.cs);
+///   — K2-1, K2-8: si el receptor contesta con «paquete», la fila pasa a Enviada sólo con Completo o CerradoSinAdjunto;
+///     con «faltan» vuelve a subir esos adjuntos; Incompleto no cuenta intento (K2-7); los archivos se guardan hasta el
+///     Completo y después FcDiasDeLoEnviado días (respuesta 9 del PO). Sin «paquete», lo de antes.
 /// </summary>
 public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, EmisorDeEventos emisor, IMonitorDeRed red, ISesionDelUsuario sesion,
-    AlmacenDeFotos fotos)
+    AlmacenDeFotos fotos, ConfiguracionDelCascaron configuracion)
 {
     private static readonly TimeSpan EsperaEntrePasadas = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BackoffInicial = TimeSpan.FromSeconds(5);
@@ -67,6 +70,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
                 var sinEnviar = (await db.ListarOutboxSinEnviarAsync()).Select(f => f.ClaveIdempotencia);
                 var carpetas = fotos.LimpiarEnvios(sinEnviar, arranque);
                 if (carpetas > 0) Bitacora.Log($"cámara: {carpetas} carpeta(s) de envío sin fila pendiente, borradas");
+                LimpiarLoEnviado();
             }
             catch (Exception ex) { Bitacora.Error("cámara: limpieza de fotos sueltas", ex); }
         });
@@ -180,8 +184,10 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
             }
         }
 
-        var (resultado, detalle) = await EnviarConSusFotosAsync(fila, token, ct);
-        fila.Intentos++;
+        var tramo = await EnviarConSusFotosAsync(fila, token, ct);
+        var (resultado, detalle) = tramo;
+        // K2-7 — Un paquete incompleto no es una falla: no cuenta un intento. El detalle queda a la vista (Diagnóstico).
+        if (EnvioConFotos.CuentaIntento(resultado)) fila.Intentos++;
         fila.UltimoError = resultado == ResultadoDeEnvio.Aceptada ? null : detalle;
 
         switch (resultado)
@@ -193,6 +199,10 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
             case ResultadoDeEnvio.Rechazada:
                 fila.Estado = EstadoDeFila.Rechazada;
                 break;
+            case ResultadoDeEnvio.Incompleto:
+                // K2-8 — Sigue pendiente: la próxima pasada pregunta de nuevo y sube lo que el servidor diga que falta.
+                fila.ProximoIntentoEn = DateTimeOffset.UtcNow.Add(BackoffInicial).ToUnixTimeMilliseconds();
+                break;
             default:
                 var espera = TimeSpan.FromTicks(Math.Min(BackoffMaximo.Ticks, BackoffInicial.Ticks << Math.Min(fila.Intentos - 1, 16)));
                 fila.ProximoIntentoEn = DateTimeOffset.UtcNow.Add(espera).ToUnixTimeMilliseconds();
@@ -203,7 +213,18 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         Bitacora.Log($"outbox: {fila.ClaveIdempotencia} intento {fila.Intentos} → {fila.Estado} ({detalle})");
         // camera.capture — Las fotos de una fila enviada (sus marcas) se borran DESPUÉS de guardarla: si la app se corta
         // antes, el próximo intento ve las fotos como enviadas y no la manda a carta muerta.
-        if (fila.Estado == EstadoDeFila.Enviada)
+        // K2-1, respuesta 9 del PO — Con paquete (Completo o CerradoSinAdjunto), la carpeta se guarda los días de lo enviado
+        // y después se borra; sin paquete (receptor con la pieza apagada), se borra ya, como antes.
+        if (fila.Estado == EstadoDeFila.Enviada && tramo.Paquete is not null)
+        {
+            try
+            {
+                fotos.MarcarCompleto(fila.ClaveIdempotencia, DateTimeOffset.UtcNow);
+                LimpiarLoEnviado();
+            }
+            catch (Exception ex) { Bitacora.Error($"cámara: guardar lo enviado de {fila.ClaveIdempotencia}", ex); }
+        }
+        else if (fila.Estado == EstadoDeFila.Enviada)
         {
             try { fotos.BorrarEnvio(fila.ClaveIdempotencia); }
             catch (Exception ex) { Bitacora.Error($"cámara: borrar las fotos enviadas de {fila.ClaveIdempotencia}", ex); }
@@ -215,17 +236,23 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     /// camera.capture — Una respuesta con fotos (envio.fotos) sale con la regla de Core/Outbox/EnvioConFotos.cs; el
     /// resto de las filas, igual que siempre.
     /// </summary>
-    private async Task<(ResultadoDeEnvio Resultado, string Detalle)> EnviarConSusFotosAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
+    /// <summary>Respuesta 9 del PO — Borra lo enviado con paquete completo de hace más de FcDiasDeLoEnviado días.</summary>
+    private void LimpiarLoEnviado()
+    {
+        var borradas = fotos.LimpiarCompletos(DateTimeOffset.UtcNow, configuracion.DiasDeLoEnviado);
+        if (borradas > 0) Bitacora.Log($"cámara: {borradas} carpeta(s) enviada(s) hace más de {configuracion.DiasDeLoEnviado} día(s), borradas");
+    }
+
+    private async Task<TramoDeEnvio> EnviarConSusFotosAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
     {
         var ids = fila.Accion == ClienteDelReceptor.AccionCrearRespuesta ? EnvioConFotos.FotosDe(fila.Payload) : [];
         if (ids.Count == 0) return await receptor.EnviarAsync(fila, token, ct);
 
-        var tramo = await EnvioConFotos.EnviarAsync(
+        return await EnvioConFotos.EnviarAsync(
             fila.ClaveIdempotencia, ids, fotos,
-            async c => { var (r, d) = await receptor.EnviarAsync(fila, token, c); return new TramoDeEnvio(r, d); },
-            async (id, jpeg, c) => { var (r, d) = await receptor.EnviarFotoAsync(fila.ClaveIdempotencia, id, jpeg, token, c); return new TramoDeEnvio(r, d); },
+            c => receptor.EnviarAsync(fila, token, c),
+            (id, jpeg, c) => receptor.EnviarFotoAsync(fila.ClaveIdempotencia, id, jpeg, token, c),
             ct);
-        return (tramo.Resultado, tramo.Detalle);
     }
 
     private async Task<(int Pendientes, int Rechazadas)> AvisarSiCambioAsync(CancellationToken ct)

@@ -239,6 +239,12 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
 | `outbox.status` | Campo opcional nuevo en la respuesta | `enviando: int` |
 | `outbox.changed` | Campos opcionales nuevos | `enviando: int`, `claves: string[]` (las que cambiaron de estado) |
 
+- **`adjuntos`** (ADR-0004, K2-1 y K2-8): campo opcional de `EstadoDeEnvio`, sólo en filas con adjuntos, con dos listas
+  de ids: `subidos` (los que el receptor aceptó) y `faltan` (los que el receptor dice que le faltan, de su `paquete`).
+- **`enviado`, con la regla del paquete completo:** si el receptor contesta con `paquete`, la fila es `enviado` sólo con
+  `completo` o `cerradoSinAdjunto`; con `incompleto` sigue `pendiente`, sin sumar intentos
+  ([FC-TEM-07 §2.7](07-Red-Y-Autenticacion.md#27-fotos-en-el-envío)). Sin `paquete`, como antes: cuando llegaron la
+  respuesta y todas sus fotos.
 - **`enviando`** es el estado de una fila mientras dura su envío. `Rechazada` y `Error` se informan los dos como
   `rechazado`, y `motivo` dice cuál fue.
 - **Sólo el dueño visible.** Como `outbox.status`, cuenta y lista sólo las filas de la sesión que ve la pantalla

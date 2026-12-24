@@ -345,6 +345,38 @@ Una respuesta con fotos es una sola fila del outbox. Las fotos no tienen fila pr
 - **Copia de seguridad.** Con `Sistema`, las reglas de extracción dejan fuera la carpeta `fotos`, igual que la base: son
   datos de la persona y no viajan a la nube ni a otro teléfono (§2.1, «Clave invalidada y copia»).
 
+**La regla del paquete completo** (ADR-0004, K2-1, K2-7 y K2-8). Un registro cuenta sólo cuando el servidor tiene sus
+datos y todos sus adjuntos, cada uno con los bytes y la huella que declaró el teléfono. Lo completo lo deduce el
+servidor, no una marca del teléfono.
+
+- **Teléfono.** Al guardar la fila, el cascarón arma el `manifiesto`: por adjunto, `id`, `tipo` (MIME), `bytes` y
+  `sha256` en hex minúsculas, calculados de los archivos ya adjuntados (`AlmacenDeFotos.ManifiestoAsync`). Lo arma el
+  contenedor, no el contenido; `fotos` sigue como forma vieja. Si la respuesta trae `paquete`:
+  - la fila pasa a `Enviada` sólo con `completo` o `cerradoSinAdjunto`;
+  - con `faltan`, vuelve a subir sólo esos adjuntos, aunque tengan su marca `.ok`: el servidor manda;
+  - `incompleto` no es una falla: la fila sigue pendiente, no cuenta un intento y nunca va a carta muerta (K2-7);
+  - un adjunto que no coincide con el manifiesto (422, sigue en `faltan`) se reintenta con el backoff de siempre;
+    `cartaMuerta` o `versionRetirada` rechazan la fila, como hoy;
+  - lo aceptado deja su `.ok`, pero el archivo se guarda hasta el `completo` (K2-1). Después, la carpeta se guarda los
+    días de `-p:FcDiasDeLoEnviado` (por defecto 7, valor inicial sin medir) y se borra (respuesta 9 del PO).
+- **Receptor.** Contesta `"paquete":{"estado","faltan"}` al `POST /respuestas` y al PUT de cada adjunto
+  (`/respuestas/{clave}/fotos/{id}` o `/respuestas/{clave}/adjuntos/{id}`). Verifica cada adjunto contra el manifiesto
+  y da 422 con su motivo al que no coincide. El `estado` de siempre (`aceptada`, `cartaMuerta`) no cambia.
+
+Las cuatro preguntas de la regla 10 del ADR-0004:
+
+| Pregunta | Respuesta |
+| --- | --- |
+| Qué problema resuelve | Hoy el servidor da por recibida una respuesta antes que sus fotos y el teléfono borra cada foto al aceptarla: un adjunto que el servidor perdió no se repone |
+| Cómo se activa | La enciende o la apaga el receptor (`--paquete-completo`). El teléfono no tiene interruptor propio: hace la regla nueva si la respuesta trae `paquete` |
+| Qué cuesta | Espacio en el teléfono: los adjuntos se guardan hasta el `completo` y después sus días. Un hash SHA-256 por adjunto al guardar la fila. El aviso de espacio libre bajo un umbral (K2-1) todavía no está |
+| Qué pasa apagada | Si la respuesta no trae `paquete`, el teléfono hace lo de antes: la fila pasa a `Enviada` cuando llegaron la respuesta y sus fotos, y cada foto se borra al aceptarla. El manifiesto viaja igual y el receptor apagado lo ignora |
+
+Cómo se ve en la app: mientras el paquete está incompleto, la fila sigue contando en `outbox.status` y en «Pendientes de
+envío» de Diagnóstico, y la bitácora repite `outbox: {clave} intento N → Pendiente (… paquete Incompleto, faltan …)`
+con el mismo N, porque no suma intentos. Con el `completo`, la fila pasa a `Enviada`, la cuenta de pendientes baja y la
+bitácora dice `→ Enviada (… paquete Completo)`.
+
 El contrato de la foto y su almacenamiento están en
 [FC-TEM-02 §2.9](02-Cascaron-Puente-Y-Capacidades.md#29-fotos); el PUT del receptor, en
 [DISENO §3.5](Demo/DISENO-RED-Y-AUTENTICACION.md#35-outbox-con-dueño-p4-p5).

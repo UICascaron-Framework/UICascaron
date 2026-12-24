@@ -17,6 +17,8 @@ public sealed class ConfiguracionDelCascaron
         CanalUrl = new Uri(Leer("FcCanalUrl", "https://canal.invalid").TrimEnd('/') + "/");
         ReceptorUrl = new Uri(Leer("FcReceptorUrl", CanalUrl.ToString()).TrimEnd('/') + "/");
         KeyId = Leer("FcKeyId", "demo-2026");
+        DiasDeLoEnviado = int.TryParse(Leer("FcDiasDeLoEnviado", "7"), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var dias) && dias >= 0 ? dias : 7;
         PantallasDeSesionEnElCascaron = string.Equals(Leer("FcPantallasDeSesion", "Contenido"), "Cascaron", StringComparison.OrdinalIgnoreCase);
 
         // ADR-0002, piezas B y A — El ingreso con cuenta y el desbloqueo. El .csproj ya rechazó un valor desconocido, Oidc
@@ -68,6 +70,13 @@ public sealed class ConfiguracionDelCascaron
     /// se configura aparte). Viaja al contenido en SesionInformada.ModoDeIngreso.
     /// </summary>
     public ModoDeIngreso? ModoDeIngreso => Piezas.ModoDeIngreso;
+
+    /// <summary>
+    /// Respuesta 9 del PO, K2-1 — Los días que el teléfono guarda los adjuntos de una fila después del Completo del
+    /// servidor (-p:FcDiasDeLoEnviado, por app). 7 es un valor inicial sin medir. Cuando entre la configuración remota,
+    /// pasa a ser un ajuste del administrador por app (Propuesta del expediente 0003, §3.3 «Cómo se activa»).
+    /// </summary>
+    public int DiasDeLoEnviado { get; }
 
     /// <summary>keyId de la clave pública embebida (claves/publica-demo.pem).</summary>
     public string KeyId { get; }
