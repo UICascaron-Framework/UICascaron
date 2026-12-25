@@ -117,11 +117,14 @@ public class SubidaReanudableTests
         Assert.That(_bitacora, Does.Contain($"red: adjunto {_id} huella no coincide (422): vuelve a 0"));
     }
 
-    [Test]
-    [Description("K2-12 — Un 404 en el HEAD: el adjunto va por el PUT entero, queda en modo «entero» y no se insiste")]
-    public async Task Un404EnElHeadPasaAlPutEntero()
+    [TestCase(404)]
+    [TestCase(405)]   // ASP.NET contesta 405 a un HEAD sin endpoint: es el receptor sin la subida reanudable
+    [TestCase(501)]
+    [Description("K2-12 — Un 404, 405 o 501 en el HEAD: el adjunto va por el PUT entero, queda en modo «entero» y no se insiste")]
+    public async Task UnHeadSinRutaPasaAlPutEntero(int codigo)
     {
         _receptor.SinRuta = true;
+        _receptor.CodigoSinRuta = (HttpStatusCode)codigo;
         await _almacen.GuardarSueltaAsync(_id, _bytes);
         _almacen.Asociar(Clave, [_id]);
         var subida = Subida();
@@ -137,8 +140,8 @@ public class SubidaReanudableTests
                 Entero, CancellationToken.None, (id, b, c) => subida.SubirAsync(_almacen, Clave, id, Tipo, b, null, c));
 
         Assert.That(enteros, Is.EqualTo(2));
-        Assert.That(_receptor.Pedidos, Is.EqualTo(new[] { "HEAD" }), "después del 404, sin más HEAD");
-        Assert.That(_bitacora, Does.Contain($"red: adjunto {_id} sin subida reanudable en el receptor (HEAD 404): va por el PUT entero"));
+        Assert.That(_receptor.Pedidos, Is.EqualTo(new[] { "HEAD" }), $"después del {codigo}, sin más HEAD");
+        Assert.That(_bitacora, Does.Contain($"red: adjunto {_id} sin subida reanudable en el receptor (HEAD {codigo}): va por el PUT entero"));
     }
 
     [Test]
@@ -242,6 +245,7 @@ public class SubidaReanudableTests
         private bool _completo;
         public string Huella { get; set; } = Sha(esperado);
         public bool SinRuta { get; set; }
+        public HttpStatusCode CodigoSinRuta { get; set; } = HttpStatusCode.NotFound;
         public int Forzar409 { get; set; }
         public Func<int, CancellationToken, Task>? AntesDeLaParte { get; set; }
         public List<string> Pedidos { get; } = [];
@@ -261,7 +265,7 @@ public class SubidaReanudableTests
             var rango = pedido.Content?.Headers.ContentRange;
             Pedidos.Add(rango is null ? pedido.Method.Method : $"{pedido.Method.Method} {rango}");
             Assert.That(pedido.RequestUri!.AbsolutePath, Does.EndWith("/subida"));
-            if (SinRuta) return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (SinRuta) return new HttpResponseMessage(CodigoSinRuta);
             if (pedido.Method == HttpMethod.Head) return Con(HttpStatusCode.OK, null);
             if (pedido.Method == HttpMethod.Delete)
             {

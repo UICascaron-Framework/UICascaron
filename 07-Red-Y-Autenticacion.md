@@ -424,10 +424,10 @@ mitad no vuelve a empezar desde 0: va por partes, debajo de su PUT e invisible p
   todavía no es RFC y cambió varias veces en 2026, y porque su respuesta 104 rompe el cliente HTTP de Android (OkHttp
   no espera respuestas 1xx que no pidió). Tampoco tus, porque exige sumar paquetes y la regla es no sumar dependencias.
   Las partes no van sobre el PUT de siempre: un receptor viejo no mira `Content-Range` y guardaría la primera parte
-  como el archivo entero (RFC 9110 §14.5); en el recurso aparte, el receptor viejo contesta 404.
+  como el archivo entero (RFC 9110 §14.5); en el recurso aparte, el receptor viejo contesta 404 o, como ASP.NET ante un HEAD sin endpoint, 405 (medido en el emulador).
 - **El contrato.** `HEAD` dice cuánto tiene el receptor (`Upload-Offset`). Cada parte va por `PUT` con
   `Content-Range: bytes a-b/L` y vuelve con 204; la última contesta lo mismo que el PUT entero (el 201 con el
-  `paquete` de K2-8, y sigue la regla del paquete completo). Un 404 en el HEAD quiere decir «usar el PUT entero»: el
+  `paquete` de K2-8, y sigue la regla del paquete completo). Un 404, 405 o 501 en el HEAD quiere decir «usar el PUT entero»: el
   adjunto queda en modo `entero` y no se insiste. Un 409 se corrige con un HEAD (hasta tres veces por intento). Un 422
   (la huella del archivo no coincide con el manifiesto) vuelve a 0 y cuenta un intento. **La verdad es el HEAD:** al
   arrancar, después de un error o de un cambio de red (K2-5 recrea el cliente y cancela la parte en vuelo), el
@@ -454,7 +454,7 @@ mitad no vuelve a empezar desde 0: va por partes, debajo de su PUT e invisible p
   adjunto en el teléfono en cada intento; un archivo chico por adjunto. Una parte cortada se pierde entera.
 - **Bitácora** (`adb logcat -s FC`): `red: adjunto {id} reanuda desde el HEAD: {N}/{L} confirmados`,
   `red: adjunto {id} parte {a}-{b}/{L} confirmada` (la última suma `; adjunto completo (HTTP {código})`),
-  `red: adjunto {id} sin subida reanudable en el receptor (HEAD 404): va por el PUT entero`,
+  `red: adjunto {id} sin subida reanudable en el receptor (HEAD {código}): va por el PUT entero`,
   `red: adjunto {id} parte {a}-{b}/{L}: 409, el receptor tiene {N}; se corrige con un HEAD`,
   `red: adjunto {id} huella no coincide (422): vuelve a 0`,
   `red: adjunto {id} parte {a}-{b}/{L} cancelada por cambio de red ({x} de {n} bytes)` y
@@ -464,6 +464,8 @@ mitad no vuelve a empezar desde 0: va por partes, debajo de su PUT e invisible p
   se borran con la carpeta del envío. **Reabrir si** sale el RFC del IETF y hay que hablar con un servidor ajeno.
 - **Falta medir:** cortar la red a mitad de una parte en un teléfono real y ver que el HEAD devuelve el borde anterior
   y que el archivo final coincide con su SHA-256.
+
+- **Lo que se vio en el emulador** (partes de 256 KiB y una foto de 1 MB): la subida de punta a punta, la reanudación desde el HEAD en un borde de parte después de un corte de 40 s con la red a ~120 kbit/s (entraron al receptor L más una parte, no 2L), después de cerrar la app y después de apagar el Wi-Fi, sin carta muerta, y el HEAD, el 409 y el DELETE con curl. El receptor de antes contesta 405 al HEAD, y por eso el teléfono también lo toma como «usar el PUT entero». Con la red del emulador, la parte abandonada siguió abierta un rato en el receptor y dio «409, hay otro PUT en curso», que costó un intento de más: el candado se libera cuando esa parte termina o vence.
 
 **La subida reanudable, del lado del receptor** (ADR-0004, K2-12). Va debajo del PUT de cada adjunto y es invisible
 para el contenido: la identidad sigue siendo `{clave, id}`, con su dueño y la huella del manifiesto (K2-8). El recurso es

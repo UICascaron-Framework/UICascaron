@@ -38,8 +38,10 @@ public sealed record ConfiguracionReanudable(IReadOnlyList<string> Tipos, int Pa
 /// ADR-0004, K2-12 (Propuesta §3.4) — La subida reanudable de un adjunto, debajo de su PUT e invisible para el contenido.
 /// Contrato con el receptor sobre <c>R = respuestas/{clave}/adjuntos/{id}/subida</c> (nombres de encabezados del borrador del IETF -16):
 ///   HEAD R                         200 + Upload-Offset (lo confirmado), Upload-Length y, si ya está entero,
-///                                  Upload-Complete: ?1; 404 = receptor sin la ruta o adjunto fuera del manifiesto:
-///                                  el adjunto va por el PUT entero y no se insiste (queda en modo «entero»)
+///                                  Upload-Complete: ?1; 404 = receptor sin la ruta o adjunto fuera del manifiesto, y
+///                                  405 o 501 = receptor que no conoce la ruta (ASP.NET contesta 405 a un HEAD sin
+///                                  endpoint, medido en el emulador): el adjunto va por el PUT entero y no se insiste
+///                                  (queda en modo «entero»)
 ///   PUT R + Content-Range a-b/L    204 + Upload-Offset = b+1; la última parte contesta como el PUT entero (201 con el
 ///                                  paquete de K2-8); 409 = a no es lo confirmado: se corrige con un HEAD; 422 = la
 ///                                  huella del archivo no coincide: vuelve a 0 y cuenta un intento
@@ -86,10 +88,10 @@ public sealed class SubidaReanudable(
         while (true)
         {
             if (cabeza.Tramo is { } fallaDelHead) return fallaDelHead;
-            if (cabeza.Codigo == 404)
+            if (cabeza.Codigo is 404 or 405 or 501)
             {
                 almacen.GuardarSubida(clave, id, estado with { Modo = EstadoDeSubida.Entero, Confirmados = 0 });
-                bitacora($"red: adjunto {id} sin subida reanudable en el receptor (HEAD 404): va por el PUT entero");
+                bitacora($"red: adjunto {id} sin subida reanudable en el receptor (HEAD {cabeza.Codigo}): va por el PUT entero");
                 return null;
             }
 
@@ -144,7 +146,7 @@ public sealed class SubidaReanudable(
         {
             using var respuesta = await http().SendAsync(pedido, vence.Token);
             var codigo = (int)respuesta.StatusCode;
-            if (codigo is 200 or 404) return new(codigo, Offset(respuesta), Completo(respuesta), null);
+            if (codigo is 200 or 404 or 405 or 501) return new(codigo, Offset(respuesta), Completo(respuesta), null);
             var cuerpo = await respuesta.Content.ReadAsStringAsync(vence.Token);
             return new(codigo, null, false, EnvioConFotos.TramoDeRespuesta(codigo, cuerpo) with { Paquete = null });
         }

@@ -18,7 +18,7 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 - `-p:FcReanudableTipos=video` (por prefijo del tipo MIME; `ninguno` la apaga) y `-p:FcReanudableParteKiB=4096` (valor inicial sin medir).
 - El teléfono guarda `{id}.subida` (`modo`, `confirmados`, `intentos`, `L`, `sha256`) después de cada 204. Tope y vigía por parte (K2-4). DELETE de lo parcial cuando la fila pasa a carta muerta o a revisión.
 - Puente 2.5.0: `EstadoDeEnvio.adjuntos` suma `avance? [{id, bytes, confirmados}]`.
-- Bitácora: `red: adjunto {id} parte {a}-{b}/{L} confirmada`, `red: adjunto {id} reanuda desde el HEAD: {N}/{L} confirmados` y `red: adjunto {id} sin subida reanudable en el receptor (HEAD 404): va por el PUT entero`.
+- Bitácora: `red: adjunto {id} parte {a}-{b}/{L} confirmada`, `red: adjunto {id} reanuda desde el HEAD: {N}/{L} confirmados` y `red: adjunto {id} sin subida reanudable en el receptor (HEAD {código}): va por el PUT entero`.
 
 ### Subida reanudable en el receptor (ADR-0004, K2-12)
 - Nuevo recurso `/respuestas/{clave}/adjuntos/{id}/subida`, debajo del PUT de cada adjunto y con su misma autorización: `HEAD` (`Upload-Offset`, `Upload-Length`, `Upload-Complete`, `Upload-Limit`), `PUT` por partes con `Content-Range` (204; la última, lo mismo que el PUT entero) y `DELETE`. Códigos 400, 404, 409, 413, 422 y 200 «repetida». Sin dependencias nuevas.
