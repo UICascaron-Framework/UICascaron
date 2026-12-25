@@ -61,6 +61,8 @@ public static class MauiProgram
         s.AddSingleton<PuenteDelCascaron>();
 
         // Folio 038, borrador §6–§7 — Red combinada y política de acciones (Shell/Red/, DISENO §2 y §4).
+        // K2-5 (B2) — Al cambiar de red, recrea los clientes del receptor y del canal y corta el PUT en vuelo.
+        s.AddSingleton(_ => new UICascaron.Core.Red.RenovadorDeClientes(Bitacora.Log));
         s.AddSingleton<IMonitorDeRed, MonitorDeRed>();
         // T1-6 — Las acciones del negocio las declara la app (acá, las de la PoC) y los datos de referencia los guarda
         // el cascarón. Una app hecha con la plantilla cambia AccionesDeLaPoc.Declarar() por las suyas.

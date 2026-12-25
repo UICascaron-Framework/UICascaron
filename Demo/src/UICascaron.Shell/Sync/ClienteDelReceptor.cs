@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using UICascaron.Core.Outbox;
+using UICascaron.Core.Red;
 using UICascaron.Shell.Data;
 
 namespace UICascaron.Shell.Sync;
@@ -40,8 +41,9 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     // Folio 038 — Por la cadena de FabricaHttp: Bearer de la sesión (P4) y registro + estado de red (borrador §6).
     // K2-4 — Dos clientes, los dos con el tope corto de conexión (FabricaHttp): el de las filas, con el tope fijo y chico
     // del JSON, y el de los adjuntos sin tope propio, porque cada PUT lleva el suyo (crece con el tamaño) y el vigía.
-    private readonly HttpClient _http = fabrica.CrearParaReceptor(configuracion.ReceptorUrl, TopesDelEnvio.DelJson);
-    private readonly HttpClient _httpDeAdjuntos = fabrica.CrearParaReceptor(configuracion.ReceptorUrl, Timeout.InfiniteTimeSpan);
+    // K2-5 (B2) — Renovables: se piden en cada uso (.Actual) y después de un cambio de red salen por un cliente nuevo.
+    private readonly ClienteRenovable _http = fabrica.RenovableParaReceptor(configuracion.ReceptorUrl, TopesDelEnvio.DelJson);
+    private readonly ClienteRenovable _httpDeAdjuntos = fabrica.RenovableParaReceptor(configuracion.ReceptorUrl, Timeout.InfiniteTimeSpan);
 
     /// <param name="token">Corrector E03 — El access token del dueño de la fila (null en modo Dispositivo).</param>
     public async Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
@@ -59,7 +61,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         if (fila.VersionEsperada is int esperada)
             pedido.Headers.TryAddWithoutValidation("If-Match", $"\"{esperada}\"");
 
-        return await MandarAsync(_http, pedido, ct, ct);
+        return await MandarAsync(_http.Actual, pedido, ct, ct);
     }
 
     /// <summary>
@@ -79,10 +81,20 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         var tope = TopesDelEnvio.TopeDelAdjunto(jpeg.Length);
-        using var vence = CancellationTokenSource.CreateLinkedTokenSource(ct, vigia.Token);
+        // K2-5 (B2) — El corte de la red vigente entra en el mismo token: un cambio de red cancela el PUT en vuelo.
+        var corteDeRed = fabrica.CorteDeRed;
+        using var vence = CancellationTokenSource.CreateLinkedTokenSource(ct, vigia.Token, corteDeRed);
         vence.CancelAfter(tope);
-        var tramo = await MandarAsync(_httpDeAdjuntos, pedido, vence.Token, ct);
+        var tramo = await MandarAsync(_httpDeAdjuntos.Actual, pedido, vence.Token, ct);
         if (ct.IsCancellationRequested || !vence.IsCancellationRequested) return tramo;
+
+        if (corteDeRed.IsCancellationRequested)
+        {
+            // Falla de red que no suma al contador de la foto (K2-4); la idempotencia por {clave, id} absorbe el doble envío.
+            var cancelada = RenovadorDeClientes.FotoCancelada(id, vigia.Bytes, jpeg.Length, out var linea);
+            Bitacora.Log(linea);
+            return cancelada;
+        }
 
         var motivo = vigia.Corto
             ? $"vigía: sin avance en {TopesDelEnvio.SinAvance.TotalSeconds:0} s ({vigia.Bytes} de {jpeg.Length} bytes)"
@@ -135,7 +147,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         try
         {
-            using var respuesta = await _http.SendAsync(pedido, ct);
+            using var respuesta = await _http.Actual.SendAsync(pedido, ct);
             var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
             if (!respuesta.IsSuccessStatusCode) return (null, $"HTTP {(int)respuesta.StatusCode} {Recortar(cuerpo)}");
             var leido = UICascaron.Core.Contracts.JsonDelContrato.Leer<UICascaron.Core.Red.ConjuntoDelServidor>(cuerpo);

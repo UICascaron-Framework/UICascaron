@@ -13,6 +13,12 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Clientes al cambiar de red (ADR-0004, K2-5, B2)
+- Al cambiar de red se recrean los clientes HTTP del receptor y del canal (`ClienteRenovable`, `RenovadorDeClientes`) y se cancela el PUT en vuelo: falla de red que se reintenta, nunca va a carta muerta y no suma al contador de la foto.
+- `network.changed` y `network.status` llevan el motivo «Reconectando…» con el estado `RedSinServidor` hasta el próximo chequeo bueno; el puente no suma valores.
+- Bitácora: `red: clientes recreados (<de> → <a>)` y `red: foto {id} cancelada por cambio de red ({enviados} de {total} bytes)`.
+- El reintento corto de DNS (B4) queda pendiente de una medida en un teléfono real (`07-Red-Y-Autenticacion.md`).
+
 ### El estado de cada envío y el aviso de espacio (puente 2.5.0, cambio menor)
 
 - `outbox.items {claves?}` → `{envios: EstadoDeEnvio[]}` (`clave`, `estado` pendiente/enviando/enviado/rechazado/enRevision, `intentos`, `enviadoEn?`, `motivo?`, `adjuntos? {subidos, faltan}`), sólo del dueño visible; recibo de 24 h. `outbox.status` suma `enviando`; `outbox.changed`, `enviando` y `claves`. En el Kit, `OutboxItemsAsync`. 02 §2.8 pasa a contrato vigente.
