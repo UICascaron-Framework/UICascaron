@@ -29,6 +29,8 @@ public enum EstadoDeLaFoto
 ///                              paquete (K2-1), el .jpg se guarda hasta el Completo y la marca evita la resubida
 ///   envios/{carpeta}/{id}.intentos  K2-4: intentos fallidos de esa foto, el último motivo y sus bytes (JSON); se borra
 ///                              cuando el receptor la acepta
+///   envios/{carpeta}/{id}.subida  ADR-0004, K2-12: la subida reanudable de ese adjunto (modo, confirmados, intentos, L
+///                              y sha256, JSON); se actualiza después de cada parte confirmada y se borra con la marca .ok
 ///   envios/{carpeta}/.completo marca: el receptor dio el paquete por completo (o cerrado sin adjunto) en esa fecha; la
 ///                              carpeta se guarda los días de lo enviado (respuesta 9 del PO) y después se borra
 ///
@@ -43,6 +45,7 @@ public sealed class AlmacenDeFotos
     private const string MarcaDeEnviada = ".ok";
     private const string MarcaDeCompleto = ".completo";
     private const string MarcaDeIntentos = ".intentos";
+    private const string MarcaDeSubida = ".subida";
     /// <summary>K2-8 — El tipo (MIME) de lo que guarda este almacén: fotos de camera.capture, siempre JPEG.</summary>
     public const string TipoDeFoto = "image/jpeg";
 
@@ -144,6 +147,36 @@ public sealed class AlmacenDeFotos
         File.WriteAllBytes(Path.Combine(carpeta, IdDeFoto.Validar(id) + MarcaDeEnviada), []);
         if (!conservar) File.Delete(Path.Combine(carpeta, id + Extension));
         File.Delete(Path.Combine(carpeta, id + MarcaDeIntentos));
+        File.Delete(Path.Combine(carpeta, id + MarcaDeSubida));
+    }
+
+    /// <summary>
+    /// ADR-0004, K2-12 — Lo que el teléfono sabe de la subida reanudable de un adjunto, o null si no tiene. Los intentos
+    /// son los del contador de K2-4 (<see cref="IntentosDe"/>): uno solo para el aviso «probá con wifi».
+    /// </summary>
+    public EstadoDeSubida? SubidaDe(string clave, string id)
+    {
+        var ruta = Path.Combine(CarpetaDe(clave), IdDeFoto.Validar(id) + MarcaDeSubida);
+        try
+        {
+            if (!File.Exists(ruta) || JsonSerializer.Deserialize<EstadoDeSubida>(File.ReadAllText(ruta)) is not { } leido) return null;
+            return leido with { Intentos = IntentosDe(clave, id)?.Intentos ?? 0 };
+        }
+        catch (JsonException)
+        {
+            return null;   // una marca rota cuenta como sin subida: el HEAD dice desde dónde seguir (la verdad es el HEAD)
+        }
+    }
+
+    /// <summary>ADR-0004, K2-12 — Guarda el estado de la subida reanudable (temporal + mover), con los intentos de K2-4.</summary>
+    public void GuardarSubida(string clave, string id, EstadoDeSubida estado)
+    {
+        var carpeta = CarpetaDe(clave);
+        Directory.CreateDirectory(carpeta);
+        var ruta = Path.Combine(carpeta, IdDeFoto.Validar(id) + MarcaDeSubida);
+        var temporal = ruta + ".tmp";
+        File.WriteAllText(temporal, JsonSerializer.Serialize(estado with { Intentos = IntentosDe(clave, id)?.Intentos ?? 0 }));
+        File.Move(temporal, ruta, overwrite: true);
     }
 
     /// <summary>
@@ -352,3 +385,14 @@ public sealed class AlmacenDeFotos
 
 /// <summary>K2-4 — Los intentos fallidos de un adjunto pendiente: su carpeta (la clave segura), su id, el último motivo y sus bytes.</summary>
 public sealed record IntentosDelAdjunto(string Carpeta, string Id, int Intentos, string? Motivo, long Bytes);
+
+/// <summary>
+/// ADR-0004, K2-12 — La subida reanudable de un adjunto, guardada en el teléfono: <c>modo</c> (<see cref="Reanudable"/> o
+/// <see cref="Entero"/>, después de un 404 en el HEAD), los bytes <c>confirmados</c> por el último Upload-Offset, los
+/// <c>intentos</c> (los de K2-4), <c>L</c> (los bytes del adjunto) y su <c>sha256</c> en hex minúsculas.
+/// </summary>
+public sealed record EstadoDeSubida(string Modo, long Confirmados, int Intentos, long L, string Sha256)
+{
+    public const string Reanudable = "reanudable";
+    public const string Entero = "entero";
+}

@@ -13,6 +13,21 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Subida reanudable, del lado del teléfono (ADR-0004, K2-12)
+- Un adjunto de un tipo activado que supera una parte sube por partes sobre `/respuestas/{clave}/adjuntos/{id}/subida`: HEAD para saber cuánto tiene el receptor, PUT con `Content-Range` y 204 por parte, y la última contesta como el PUT entero (con el `paquete`). Un 404 en el HEAD vuelve al PUT entero; un 409 se corrige con un HEAD; un 422 vuelve a 0 y cuenta un intento. La verdad es el HEAD.
+- `-p:FcReanudableTipos=video` (por prefijo del tipo MIME; `ninguno` la apaga) y `-p:FcReanudableParteKiB=4096` (valor inicial sin medir).
+- El teléfono guarda `{id}.subida` (`modo`, `confirmados`, `intentos`, `L`, `sha256`) después de cada 204. Tope y vigía por parte (K2-4). DELETE de lo parcial cuando la fila pasa a carta muerta o a revisión.
+- Puente 2.5.0: `EstadoDeEnvio.adjuntos` suma `avance? [{id, bytes, confirmados}]`.
+- Bitácora: `red: adjunto {id} parte {a}-{b}/{L} confirmada`, `red: adjunto {id} reanuda desde el HEAD: {N}/{L} confirmados` y `red: adjunto {id} sin subida reanudable en el receptor (HEAD {código}): va por el PUT entero`.
+
+### Subida reanudable en el receptor (ADR-0004, K2-12)
+- Nuevo recurso `/respuestas/{clave}/adjuntos/{id}/subida`, debajo del PUT de cada adjunto y con su misma autorización: `HEAD` (`Upload-Offset`, `Upload-Length`, `Upload-Complete`, `Upload-Limit`), `PUT` por partes con `Content-Range` (204; la última, lo mismo que el PUT entero) y `DELETE`. Códigos 400, 404, 409, 413, 422 y 200 «repetida». Sin dependencias nuevas.
+- Cada parte es atómica y hay un candado por `{clave, id}`. La última se verifica con el SHA-256 del manifiesto y pasa por la regla del PUT entero (`SubidasPorPartes`, sin HTTP, con pruebas en `Gate.Tests`).
+- Lo parcial queda en `{datos}/parciales/` y se borra al completar, ante una huella que no coincide, con un DELETE, cuando la respuesta pasa a `VersionRetirada` o a carta muerta, y a los 7 días sin avance (se barre al arrancar y en cada HEAD o PUT de la clave).
+- Opción `--parte-max-kib` (5120 por defecto). `/fotos/{id}` no tiene subida por partes.
+- Adjuntos grandes (K3 8, el video): el PUT entero sigue con 10 MB y un adjunto más grande sólo entra por partes, con su propio tope por adjunto, la opción `--reanudable-max-mib` (2048 por defecto, un valor inicial sin medir): un `Upload-Length` más grande da 413 en el HEAD y en la primera parte.
+- La verificación final va por flujo: el SHA-256 se calcula leyendo el `.part`, la regla del PUT entero recibe el archivo (nueva sobrecarga `FotosRecibidas.RecibirAdjunto` con un `FileInfo` y su huella; el camino de `byte[]` queda igual) y el `.part` aceptado se mueve al lugar del adjunto. La estructura se comprueba sólo en JPEG.
+
 ### Clientes al cambiar de red (ADR-0004, K2-5, B2)
 - Al cambiar de red se recrean los clientes HTTP del receptor y del canal (`ClienteRenovable`, `RenovadorDeClientes`) y se cancela el PUT en vuelo: falla de red que se reintenta, nunca va a carta muerta y no suma al contador de la foto.
 - `network.changed` y `network.status` llevan el motivo «Reconectando…» con el estado `RedSinServidor` hasta el próximo chequeo bueno; el puente no suma valores.

@@ -5,8 +5,14 @@ namespace UICascaron.Core.Outbox;
 /// <summary>
 /// ADR-0004, K2-1 y K2-8 — Los adjuntos de un envío según el receptor: <c>subidos</c>, los que su <c>paquete</c> ya no
 /// nombra en «faltan» (quedan con su marca en el almacén), y <c>faltan</c>, los demás. Sólo en filas con adjuntos.
+/// ADR-0004, K2-12 (Propuesta §3.4) — <c>avance</c>, opcional: por cada adjunto pendiente que va por la subida reanudable,
+/// sus bytes y los confirmados por el receptor (el último Upload-Offset). Null si ninguno va por partes.
 /// </summary>
-public sealed record AdjuntosDelEnvio(IReadOnlyList<string> Subidos, IReadOnlyList<string> Faltan);
+public sealed record AdjuntosDelEnvio(IReadOnlyList<string> Subidos, IReadOnlyList<string> Faltan,
+    IReadOnlyList<AvanceDelAdjunto>? Avance = null);
+
+/// <summary>K2-12 — El avance de un adjunto por la subida reanudable: id, bytes y bytes confirmados por el receptor.</summary>
+public sealed record AvanceDelAdjunto(string Id, long Bytes, long Confirmados);
 
 /// <summary>
 /// Puente 2.5.0, outbox.items (02 §2.8) — El estado de un envío, por su clave de idempotencia. <c>enviadoEn</c> en ms
@@ -67,6 +73,11 @@ public static class EstadosDeEnvio
         if (fotos.Count == 0) return null;
         var subidos = fotos.Where(id => almacen.Estado(clave, id) is var e
                                         && (e == EstadoDeLaFoto.Enviada || terminada && e == EstadoDeLaFoto.Falta)).ToArray();
-        return new(subidos, fotos.Except(subidos, StringComparer.Ordinal).ToArray());
+        // K2-12 — El avance de los pendientes que van por partes (el último Upload-Offset guardado después de cada 204).
+        var avance = fotos.Except(subidos, StringComparer.Ordinal)
+            .Where(id => almacen.Estado(clave, id) == EstadoDeLaFoto.Pendiente)
+            .Select(id => almacen.SubidaDe(clave, id) is { Modo: EstadoDeSubida.Reanudable } s ? new AvanceDelAdjunto(id, s.L, s.Confirmados) : null)
+            .OfType<AvanceDelAdjunto>().ToArray();
+        return new(subidos, fotos.Except(subidos, StringComparer.Ordinal).ToArray(), avance.Length > 0 ? avance : null);
     }
 }

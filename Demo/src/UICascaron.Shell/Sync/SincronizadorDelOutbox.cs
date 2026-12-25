@@ -283,7 +283,10 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
             fila.ClaveIdempotencia, ids, fotos,
             c => receptor.EnviarAsync(fila, token, c),
             (id, jpeg, c) => receptor.EnviarFotoAsync(fila.ClaveIdempotencia, id, jpeg, token, c),
-            ct);
+            ct,
+            // ADR-0004, K2-12 — Debajo del PUT de cada adjunto: por partes si su tipo está activado y supera una parte.
+            (id, bytes, c) => receptor.SubirReanudableAsync(fotos, fila.ClaveIdempotencia, id, AlmacenDeFotos.TipoDeFoto, bytes, token, c),
+            (id, c) => receptor.DescartarSubidaAsync(fila.ClaveIdempotencia, id, token, c));
     }
 
     /// <summary>
