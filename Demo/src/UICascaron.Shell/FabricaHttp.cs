@@ -23,8 +23,21 @@ namespace UICascaron.Shell;
 /// en Android, AndroidMessageHandler.ConnectTimeout; fuera de los teléfonos, SocketsHttpHandler.ConnectTimeout. En iOS
 /// el manejador nativo no tiene un tope de conexión propio: ahí manda sólo el tope del pedido.
 /// </summary>
-public sealed class FabricaHttp(ISesionDelUsuario sesion, IMonitorDeRed red)
+///
+/// K2-5 (B2) — Al cambiar de red se recrean los clientes del receptor y del canal: quien los usa guarda un
+/// <see cref="ClienteRenovable"/> (Renovable…) y pide el HttpClient en cada uso; el próximo pedido después del cambio sale
+/// por uno nuevo, con el mismo manejador nativo (conexión nueva y el nombre resuelto otra vez).
+public sealed class FabricaHttp(ISesionDelUsuario sesion, IMonitorDeRed red, RenovadorDeClientes renovador)
 {
+    public ClienteRenovable RenovableParaReceptor(Uri baseAddress, TimeSpan timeout) =>
+        new(renovador, () => CrearParaReceptor(baseAddress, timeout));
+
+    public ClienteRenovable RenovableParaCanal(Uri baseAddress, TimeSpan timeout) =>
+        new(renovador, () => CrearParaCanal(baseAddress, timeout));
+
+    /// <summary>K2-5 (B2) — El corte de la red vigente: un cambio de red lo cancela. Se pide en cada envío.</summary>
+    public CancellationToken CorteDeRed => renovador.Corte;
+
     public HttpClient CrearParaReceptor(Uri baseAddress, TimeSpan timeout) =>
         new(new ManejadorDeSesion(sesion) { InnerHandler = new ManejadorDeRed(red, "receptor") { InnerHandler = ManejadorNativo() } })
         {

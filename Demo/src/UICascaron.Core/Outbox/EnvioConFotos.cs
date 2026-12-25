@@ -29,6 +29,12 @@ public sealed record TramoDeEnvio(ResultadoDeEnvio Resultado, string Detalle)
     /// pieza apagada o es anterior a ella: entonces el teléfono hace lo de siempre.
     /// </summary>
     public RespuestaDelPaquete? Paquete { get; init; }
+
+    /// <summary>
+    /// K2-5 (B2) — El pedido lo cortó un cambio de red (<see cref="Red.RenovadorDeClientes"/>): es falla de red
+    /// (Reintentar, nunca carta muerta) y no suma al contador de la foto (K2-4), porque el corte no es culpa del adjunto.
+    /// </summary>
+    public bool CortePorCambioDeRed { get; init; }
 }
 
 /// <summary>
@@ -108,7 +114,8 @@ public static class EnvioConFotos
     private static TramoDeEnvio FallaDeFoto(AlmacenDeFotos almacen, string clave, string id, long bytes, TramoDeEnvio foto, ResultadoDeEnvio resultado)
     {
         var detalle = $"foto {id}: {foto.Detalle}";
-        if (CuentaIntento(resultado))
+        // K2-5 (B2) — El corte por cambio de red no suma: el motivo queda en el detalle (y en la bitácora).
+        if (CuentaIntento(resultado) && !foto.CortePorCambioDeRed)
         {
             var intentos = almacen.SumarIntento(clave, id, foto.Detalle, bytes);
             detalle += $" (intento {intentos} de la foto)";

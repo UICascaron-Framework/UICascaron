@@ -396,6 +396,16 @@ El contrato de la foto y su almacenamiento están en
 - **En la bitácora:** un corte se ve como `red: foto {id} cortada, vigía: sin avance en 30 s ({enviados} de {total} bytes)` (o `tope del adjunto: {s} s (…)`), y después `outbox: {clave} intento {n} → Pendiente (foto {id}: vigía: … (intento {k} de la foto))`, con `; la foto {id} no termina de subir: probá con wifi` desde el tercero.
 - **Lo que falta medir:** el vigía de 30 s, el umbral de 3 intentos y el tope de conexión salen de E3, E5 y E6 y de un criterio; el tamaño real del búfer del socket en el teléfono no se midió. Se confirman con la prueba en el emulador.
 
+**Clientes al cambiar de red (K2-5, B2; ADR-0004).** Regla: cuando el monitor de red ve un cambio de red (otro perfil, como de WiFi a datos, o la vuelta de «sin red» a «con red»; un evento repetido con la misma huella no cuenta), se recrean los `HttpClient` del receptor y del canal y se cancela el PUT en vuelo (`Core/Red/RenovadorDeClientes.cs`).
+
+- Quien usa un cliente guarda un `ClienteRenovable` y pide `.Actual` en cada uso: el próximo pedido abre una conexión nueva y resuelve el nombre otra vez, con el mismo manejador de la plataforma (en Android, `AndroidMessageHandler`).
+- El PUT cortado es falla de red: la fila se reintenta y nunca va a carta muerta (K2-7), y no suma al contador de la foto (K2-4), porque el corte no es culpa del adjunto. El doble envío lo absorbe la idempotencia por clave y por `{clave, id}`.
+- La persona ve «Reconectando…» en `motivo`, con el estado `RedSinServidor` de siempre, hasta el próximo chequeo de salud bueno. El puente no suma valores.
+- En la bitácora (logcat): `red: clientes recreados (WiFi → Cellular)` por cada recreación y `red: foto {id} cancelada por cambio de red ({enviados} de {total} bytes)` por cada PUT cortado.
+- Lo que se vio en el emulador: la recreación al volver el Wi-Fi (`red: clientes recreados (sin red → WiFi)`) y la fila siguiente aceptada. La cancelación del PUT no se pudo provocar: apagar el Wi-Fi del emulador aborta el socket antes de que la app cancele, y la fila se reintenta igual, sin carta muerta y sin duplicarse en el receptor. La cancelación sirve para el caso en que el socket viejo queda colgado, como al pasar de Wi-Fi a datos en un teléfono; se mide en un teléfono real, junto con la B4.
+
+**Pendiente: el reintento corto de DNS (K2-5, B4).** No se hace todavía. La K2-5 lo condiciona a que la prueba E3, con un DNS de hasta 30 s, muestre en un **teléfono real** que el chequeo de salud corta a tiempo, y la E3 se midió en el emulador (`Expedientes/0003-Sincronizacion-Resiliente/Prueba-F2.md` §4 y §6). Además, con un DNS de 5 s o más, lo que deja la bandeja sin enviar con la red sana es el tope de 3 s del chequeo de salud, y un reintento corto no cambia eso; la prueba propone separar el tope de la resolución del tope del pedido. Queda pendiente de esa medida en un teléfono real; el chequeo de salud no cambia.
+
 ## 3. Aplicación por escenario
 
 | Escenario | Qué aporta | Según el contexto |

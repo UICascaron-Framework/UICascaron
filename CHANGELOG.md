@@ -13,6 +13,12 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Clientes al cambiar de red (ADR-0004, K2-5, B2)
+- Al cambiar de red se recrean los clientes HTTP del receptor y del canal (`ClienteRenovable`, `RenovadorDeClientes`) y se cancela el PUT en vuelo: falla de red que se reintenta, nunca va a carta muerta y no suma al contador de la foto.
+- `network.changed` y `network.status` llevan el motivo «Reconectando…» con el estado `RedSinServidor` hasta el próximo chequeo bueno; el puente no suma valores.
+- Bitácora: `red: clientes recreados (<de> → <a>)` y `red: foto {id} cancelada por cambio de red ({enviados} de {total} bytes)`.
+- El reintento corto de DNS (B4) queda pendiente de una medida en un teléfono real (`07-Red-Y-Autenticacion.md`).
+
 ### Topes del adjunto (ADR-0004, K2-4)
 
 - El PUT de cada foto tiene su propio tope, que crece con el tamaño: `min(300 s, 20 s + bytes / 15 000 B/s)`, con la velocidad mínima de unos 120 kbit/s medida en la prueba de la bandeja (E5 y E6). La fila (JSON) sigue con su tope fijo de 20 s, y la conexión tiene un tope corto propio de 10 s (en Android). Antes, un solo tope de 20 s por pedido no dejaba llegar nunca una foto de 1 MB en red lenta.

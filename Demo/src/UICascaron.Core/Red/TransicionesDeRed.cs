@@ -28,13 +28,27 @@ public static class TransicionesDeRed
             // En línea (con o sin datos móviles): una falla lleva a RedSinServidor; el perfil decide si es medida.
             _ => senal switch
             {
-                SenalDeRed.SaludFalla or SenalDeRed.LlamadaFallida => EstadoDeRed.RedSinServidor,
+                // K2-5 (B2) — Un cambio de red también: los clientes son nuevos y sólo el chequeo de salud dice si llegan.
+                SenalDeRed.SaludFalla or SenalDeRed.LlamadaFallida or SenalDeRed.CambioDeRed => EstadoDeRed.RedSinServidor,
                 SenalDeRed.PerfilMedido => EstadoDeRed.EnLineaMedida,
                 SenalDeRed.PerfilNoMedido => EstadoDeRed.EnLinea,
                 _ => enLinea   // SaludOk o SistemaConRed: se confirma, recalculando con el perfil vigente
             }
         };
     }
+
+    /// <summary>
+    /// K2-5 (B2) — El texto para la persona, con «Reconectando…» en lugar del de RedSinServidor mientras dura la
+    /// recreación de los clientes después de un cambio de red.
+    /// </summary>
+    public static string? MotivoDe(EstadoDeRed estado, bool reconectando) =>
+        reconectando && estado == EstadoDeRed.RedSinServidor ? MotivoReconectando : MotivoDe(estado);
+
+    /// <summary>
+    /// K2-5 (B2) — Después de un cambio de red, hasta el próximo chequeo de salud bueno. Va en «motivo» con el estado
+    /// RedSinServidor de siempre: el puente no suma valores.
+    /// </summary>
+    public const string MotivoReconectando = "Reconectando…";
 
     /// <summary>
     /// El texto para la persona en cada estado (DISENO §2.1). En línea no hay nada que avisar. Lo envía el cascarón en
