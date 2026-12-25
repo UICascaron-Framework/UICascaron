@@ -36,7 +36,7 @@ public sealed record ConfiguracionReanudable(IReadOnlyList<string> Tipos, int Pa
 
 /// <summary>
 /// ADR-0004, K2-12 (Propuesta §3.4) — La subida reanudable de un adjunto, debajo de su PUT e invisible para el contenido.
-/// Contrato con el receptor sobre <c>R = respuestas/{clave}/adjuntos/{id}/subida</c> (encabezados del IETF -15):
+/// Contrato con el receptor sobre <c>R = respuestas/{clave}/adjuntos/{id}/subida</c> (nombres de encabezados del borrador del IETF -16):
 ///   HEAD R                         200 + Upload-Offset (lo confirmado), Upload-Length y, si ya está entero,
 ///                                  Upload-Complete: ?1; 404 = receptor sin la ruta o adjunto fuera del manifiesto:
 ///                                  el adjunto va por el PUT entero y no se insiste (queda en modo «entero»)
