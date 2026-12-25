@@ -465,6 +465,46 @@ mitad no vuelve a empezar desde 0: va por partes, debajo de su PUT e invisible p
 - **Falta medir:** cortar la red a mitad de una parte en un teléfono real y ver que el HEAD devuelve el borde anterior
   y que el archivo final coincide con su SHA-256.
 
+**La subida reanudable, del lado del receptor** (ADR-0004, K2-12). Va debajo del PUT de cada adjunto y es invisible
+para el contenido: la identidad sigue siendo `{clave, id}`, con su dueño y la huella del manifiesto (K2-8). El recurso es
+aparte, `/respuestas/{clave}/adjuntos/{id}/subida`, porque el PUT de siempre no mira `Content-Range` y guardaría una parte
+como si fuera el adjunto entero (RFC 9110 §14.5). Tiene la misma autorización que el PUT del adjunto y tampoco tiene
+mínimo de tasa del cuerpo (K2-4). Los encabezados toman los nombres del borrador del IETF, pero el protocolo es propio:
+no hay creación, ni PATCH, ni respuestas 1xx. `/fotos/{id}` no tiene `/subida`: las fotos van enteras.
+
+- `HEAD …/subida` contesta 200 con `Upload-Offset` (los bytes confirmados), `Upload-Length` (los bytes del manifiesto),
+  `Upload-Complete` (`?1` si el adjunto ya está entero, por cualquiera de los dos caminos) y
+  `Upload-Limit: max-size=<tope del adjunto>, max-append-size=<bytes por parte>, max-age=<segundos que le quedan a lo parcial>` (los nombres y su sentido son los del borrador del IETF -16, §5.1), sin caché. Da 404 si la
+  respuesta no está, si es ajena, si su manifiesto no declara ese id o si la pieza del paquete completo está apagada; el
+  teléfono lo lee como «usar el PUT entero».
+- `PUT …/subida` con `Content-Range: bytes a-b/L` y `Content-Length: b-a+1` agrega la parte si `a` es lo confirmado y
+  contesta 204 con el nuevo `Upload-Offset`. La última parte da lo mismo que el PUT entero (201 con `paquete`) más
+  `Upload-Complete: ?1`: el receptor calcula el SHA-256 de todo leyendo el `.part` como flujo, lo compara con el
+  manifiesto y pasa el archivo (no un `byte[]`) por la misma regla que el PUT entero (dueño, idempotencia con la huella,
+  estructura si es un JPEG y paquete completo); si se acepta, el `.part` se mueve al lugar del adjunto, sin copiarlo
+  en memoria. Una huella que no coincide da 422
+  «huella no coincide» con `Upload-Offset: 0`, y lo parcial se borra. Un `a` que no coincide, una parte repetida, una
+  subida vencida u otro PUT del mismo adjunto en curso (hay un candado por `{clave, id}`) dan 409 con el `Upload-Offset`
+  real. Un rango mal formado, un `L` distinto del manifiesto o un `Content-Length` que no es `b-a+1` dan 400; una parte
+  más grande que `max-append-size`, 413; un `L` más grande que el tope del adjunto (abajo), 413 en el HEAD y en cada parte. El adjunto ya completo con la misma huella da 200 «repetida».
+- `DELETE …/subida` borra lo parcial y contesta 204, también si no había nada.
+
+Cada parte es atómica: se escribe en un temporal y se agrega sólo si llegó entera. Un cuerpo cortado o una conexión
+abortada (K2-5) la descartan entera, así que `Upload-Offset` siempre cae en el borde de una parte y una respuesta perdida
+se arregla con un HEAD. Lo parcial vive en `{datos}/parciales/{clave}/{id}.part`, con `{id}.json` al lado (largo, huella,
+dueño, creación, último avance y bytes confirmados). Se borra al completar, ante una huella que no coincide, con un DELETE,
+cuando la respuesta pasa a `VersionRetirada` o a carta muerta, y a los 7 días sin avance: el vencimiento se barre al
+arrancar y en cada HEAD o PUT de esa clave. Lo parcial no cuenta en `faltan` ni en las aceptadas (K2-8, K2-9), y cada
+HEAD o parte del dueño cuenta como contacto del teléfono (respuesta 13 del PO). El tamaño máximo de una parte es la
+opción `--parte-max-kib` (5120 por defecto: la parte de 4 MiB de la app más un margen); el receptor fija el
+`MaxRequestBodySize` de Kestrel de esa ruta en ese valor. El PUT entero sigue con el tope de 10 MB
+(`FotosRecibidas.LimiteDeBytes`): un adjunto más grande, como un video (K3 8), sólo entra por partes. La subida por
+partes tiene su propio tope por adjunto, la opción `--reanudable-max-mib` (2048 por defecto, un valor inicial sin medir):
+un `Upload-Length` más grande da 413 en el HEAD y en la primera parte. Se anuncia en `Upload-Limit` como `max-size`, el
+tamaño total de la subida en el borrador del IETF. La comprobación de estructura sigue sólo para JPEG: una foto se lee entera y por
+eso sigue con los 10 MB; un video no se abre. Como el paquete completo, está pensado
+para una sola instancia del receptor: lo parcial en el disco local no se comparte.
+
 ### 2.8 La hora del servidor, la automática y la bajada (ADR-0004)
 
 **La hora del servidor (regla 5, K2-3).** En las dos cadenas de `FabricaHttp`, la del receptor y la del canal, el primer eslabón es `ManejadorDeHoraDelServidor`. Lee el encabezado `Date` de cada respuesta y guarda el desfase, que es la hora del servidor menos la del teléfono al recibirla, junto con la hora de la última respuesta. Los dos datos se conservan entre arranques. `RelojDelServidor` (Core) da la hora del teléfono más ese desfase; si todavía no hay desfase, da la del teléfono. Con esa hora se calculan el `fin` del comprobante y el vencimiento de la sesión, que antes se calculaba y se comparaba con la hora del teléfono, tanto con Oidc como con Api. Así, si la persona corrige el reloj entre el ingreso y la renovación, la sesión ya no vence antes ni después de lo que dijo el servidor. Cuando el desfase pasa `-p:FcUmbralDeDesfaseSeg`, la persona ve «Revisá la hora del teléfono» y la bitácora lo anota. El umbral es de 300 s, un valor inicial sin medir. La captura nunca se bloquea por el reloj. `Date` tiene resolución de un segundo y llega con la demora de la red, así que el desfase arrastra ese error, muy por debajo del umbral.
