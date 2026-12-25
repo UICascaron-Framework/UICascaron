@@ -30,7 +30,7 @@ internal static class RecepcionDeSubidas
                 Encabezados(http, r);
                 http.Response.Headers["Upload-Complete"] = r.Completo ? "?1" : "?0";
                 http.Response.Headers["Upload-Limit"] = string.Create(CultureInfo.InvariantCulture,
-                    $"max-size={subidas.MaximoDeLaParte}, max-age={(long)(r.Vence ?? SubidasPorPartes.Vencimiento).TotalSeconds}");
+                    $"max-size={subidas.MaximoDelAdjunto}, max-append-size={subidas.MaximoDeLaParte}, max-age={(long)(r.Vence ?? SubidasPorPartes.Vencimiento).TotalSeconds}");
             }
             http.Response.Headers.CacheControl = "no-store";
             return Results.StatusCode(r.Status);

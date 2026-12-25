@@ -424,17 +424,19 @@ no hay creación, ni PATCH, ni respuestas 1xx. `/fotos/{id}` no tiene `/subida`:
 
 - `HEAD …/subida` contesta 200 con `Upload-Offset` (los bytes confirmados), `Upload-Length` (los bytes del manifiesto),
   `Upload-Complete` (`?1` si el adjunto ya está entero, por cualquiera de los dos caminos) y
-  `Upload-Limit: max-size=<bytes por parte>, max-age=<segundos que le quedan a lo parcial>`, sin caché. Da 404 si la
+  `Upload-Limit: max-size=<tope del adjunto>, max-append-size=<bytes por parte>, max-age=<segundos que le quedan a lo parcial>` (los nombres y su sentido son los del borrador del IETF -16, §5.1), sin caché. Da 404 si la
   respuesta no está, si es ajena, si su manifiesto no declara ese id o si la pieza del paquete completo está apagada; el
   teléfono lo lee como «usar el PUT entero».
 - `PUT …/subida` con `Content-Range: bytes a-b/L` y `Content-Length: b-a+1` agrega la parte si `a` es lo confirmado y
   contesta 204 con el nuevo `Upload-Offset`. La última parte da lo mismo que el PUT entero (201 con `paquete`) más
-  `Upload-Complete: ?1`: el receptor calcula el SHA-256 de todo, lo compara con el manifiesto y pasa el adjunto por la
-  misma regla que el PUT entero (estructura, idempotencia, dueño y paquete completo). Una huella que no coincide da 422
+  `Upload-Complete: ?1`: el receptor calcula el SHA-256 de todo leyendo el `.part` como flujo, lo compara con el
+  manifiesto y pasa el archivo (no un `byte[]`) por la misma regla que el PUT entero (dueño, idempotencia con la huella,
+  estructura si es un JPEG y paquete completo); si se acepta, el `.part` se mueve al lugar del adjunto, sin copiarlo
+  en memoria. Una huella que no coincide da 422
   «huella no coincide» con `Upload-Offset: 0`, y lo parcial se borra. Un `a` que no coincide, una parte repetida, una
   subida vencida u otro PUT del mismo adjunto en curso (hay un candado por `{clave, id}`) dan 409 con el `Upload-Offset`
   real. Un rango mal formado, un `L` distinto del manifiesto o un `Content-Length` que no es `b-a+1` dan 400; una parte
-  más grande que `max-size`, 413. El adjunto ya completo con la misma huella da 200 «repetida».
+  más grande que `max-append-size`, 413; un `L` más grande que el tope del adjunto (abajo), 413 en el HEAD y en cada parte. El adjunto ya completo con la misma huella da 200 «repetida».
 - `DELETE …/subida` borra lo parcial y contesta 204, también si no había nada.
 
 Cada parte es atómica: se escribe en un temporal y se agrega sólo si llegó entera. Un cuerpo cortado o una conexión
@@ -445,8 +447,12 @@ cuando la respuesta pasa a `VersionRetirada` o a carta muerta, y a los 7 días s
 arrancar y en cada HEAD o PUT de esa clave. Lo parcial no cuenta en `faltan` ni en las aceptadas (K2-8, K2-9), y cada
 HEAD o parte del dueño cuenta como contacto del teléfono (respuesta 13 del PO). El tamaño máximo de una parte es la
 opción `--parte-max-kib` (5120 por defecto: la parte de 4 MiB de la app más un margen); el receptor fija el
-`MaxRequestBodySize` de Kestrel de esa ruta en ese valor. El adjunto entero sigue con el tope de 10 MB del PUT entero
-(`FotosRecibidas.LimiteDeBytes`): uno más grande da 413 desde la primera parte. Como el paquete completo, está pensado
+`MaxRequestBodySize` de Kestrel de esa ruta en ese valor. El PUT entero sigue con el tope de 10 MB
+(`FotosRecibidas.LimiteDeBytes`): un adjunto más grande, como un video (K3 8), sólo entra por partes. La subida por
+partes tiene su propio tope por adjunto, la opción `--reanudable-max-mib` (2048 por defecto, un valor inicial sin medir):
+un `Upload-Length` más grande da 413 en el HEAD y en la primera parte. Se anuncia en `Upload-Limit` como `max-size`, el
+tamaño total de la subida en el borrador del IETF. La comprobación de estructura sigue sólo para JPEG: una foto se lee entera y por
+eso sigue con los 10 MB; un video no se abre. Como el paquete completo, está pensado
 para una sola instancia del receptor: lo parcial en el disco local no se comparte.
 
 ### 2.8 La hora del servidor, la automática y la bajada (ADR-0004)

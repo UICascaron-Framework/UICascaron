@@ -308,4 +308,101 @@ public class SubidasPorPartesTests
             Assert.That(Confirmados(), Is.EqualTo(0));
         });
     }
+
+    // ADR-0004, K3 8 (el video) — Adjuntos grandes: la subida por partes tiene su propio tope por adjunto
+    // (--reanudable-max-mib) y el PUT entero sigue con 10 MB. Topes chicos para no escribir gigas.
+    private const long MiB = 1024 * 1024;
+
+    private void SembrarCon(byte[] bytes)
+    {
+        var manifiesto = new List<AdjuntoDelManifiesto> { new(_video, "video/mp4", bytes.Length, ReglaDelPaqueteCompleto.Huella(bytes)) };
+        var envio = new EnvioDeRespuesta("clave-1", "poc-formulario", 1, VersionSemantica.Parse("1.0.0"), _reloj.Ahora,
+            new Dictionary<string, JsonElement>(), null, manifiesto);
+        var r = new RespuestaRecibida("clave-1", 1, EstadoDeRecepcion.Aceptada, null, null, null, _reloj.Ahora, null, 0, envio);
+        _almacen.Con<bool>(rs => { rs[r.Clave] = r; return (true, true); });
+    }
+
+    private SubidasPorPartes Grandes(long maximoDelAdjunto) =>
+        new(_almacen, new FotosRecibidas(_almacen, _datos, _reloj, Encendida), _datos, _reloj, Encendida,
+            maximoDeLaParte: 4 * MiB, maximoDelAdjunto: maximoDelAdjunto);
+
+    private static Task<RespuestaDeSubida> ParteDe(SubidasPorPartes subidas, byte[] bytes, long a, long b, string id) =>
+        subidas.PonerParteAsync("clave-1", id, null, $"bytes {a}-{b}/{bytes.Length}", b - a + 1, new Cuerpo(bytes[(int)a..(int)(b + 1)]));
+
+    /// <summary>Un adjunto de 10 MiB + 1000 bytes (más que el PUT entero) en partes de 4 MiB; devuelve las respuestas.</summary>
+    private async Task<(byte[] Bytes, SubidasPorPartes Subidas, List<RespuestaDeSubida> Partes)> SubirGrande()
+    {
+        var bytes = new byte[10 * MiB + 1000];
+        new Random(2160).NextBytes(bytes);
+        SembrarCon(bytes);
+        var subidas = Grandes(maximoDelAdjunto: 16 * MiB);
+        var partes = new List<RespuestaDeSubida>();
+        for (long a = 0; a < bytes.Length; a += 4 * MiB)
+            partes.Add(await ParteDe(subidas, bytes, a, Math.Min(a + 4 * MiB, bytes.Length) - 1, _video));
+        return (bytes, subidas, partes);
+    }
+
+    [Test]
+    [Description("K3 8 — Un adjunto de más de 10 MB entra por partes: 201 con el paquete, la huella verificada leyendo el archivo como flujo y el .part movido al lugar del adjunto")]
+    public async Task AdjuntoDeMasDeDiezMegasPorPartesQuedaAceptado()
+    {
+        var (bytes, subidas, partes) = await SubirGrande();
+        var recibido = _almacen.Todas().Single().FotosRecibidas!.Single();
+        var ruta = new FotosRecibidas(_almacen, _datos, _reloj, Encendida).Ruta("clave-1", _video, "video/mp4");
+        string huellaDelArchivo;
+        using (var flujo = File.OpenRead(ruta)) huellaDelArchivo = ReglaDelPaqueteCompleto.Huella(flujo);
+        Assert.Multiple(() =>
+        {
+            Assert.That(bytes.LongLength, Is.GreaterThan(FotosRecibidas.LimiteDeBytes));
+            Assert.That(partes.Take(partes.Count - 1).Select(p => p.Status), Is.All.EqualTo(204));
+            Assert.That((partes[^1].Status, partes[^1].Completo, partes[^1].Paquete!.Estado), Is.EqualTo((201, true, EstadoDelPaquete.Completo)));
+            Assert.That((recibido.Bytes, recibido.Sha256), Is.EqualTo((bytes.LongLength, ReglaDelPaqueteCompleto.Huella(bytes))));
+            Assert.That(huellaDelArchivo, Is.EqualTo(recibido.Sha256), "el archivo aceptado es el que se subió");
+            Assert.That(HayParcial(subidas), Is.False, "el .part se movió: no queda nada en parciales");
+        });
+    }
+
+    [Test]
+    [Description("K3 8 — Repetir la última parte de un adjunto grande ya completo da 200 «repetida» y no lo duplica")]
+    public async Task UltimaParteRepetidaDeUnAdjuntoGrandeDaRepetida()
+    {
+        var (bytes, subidas, _) = await SubirGrande();
+        var a = bytes.Length / (4 * MiB) * 4 * MiB;
+        var otra = await ParteDe(subidas, bytes, a, bytes.Length - 1, _video);
+        Assert.Multiple(() =>
+        {
+            Assert.That((otra.Status, otra.Detalle, otra.Completo), Is.EqualTo((200, "repetida, no se duplicó", true)));
+            Assert.That(_almacen.Todas().Single().FotosRecibidas, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    [Description("K3 8 — Un Upload-Length (L del manifiesto) sobre --reanudable-max-mib da 413 en el HEAD y en la primera parte")]
+    public async Task LargoSobreElTopeDeLaReanudableDa413()
+    {
+        var bytes = new byte[2 * MiB];
+        SembrarCon(bytes);
+        var subidas = Grandes(maximoDelAdjunto: 1 * MiB);
+        var cabeza = subidas.Consultar("clave-1", _video, null);
+        var primera = await ParteDe(subidas, bytes, 0, 1023, _video);
+        Assert.Multiple(() =>
+        {
+            Assert.That(cabeza.Status, Is.EqualTo(413));
+            Assert.That(primera.Status, Is.EqualTo(413));
+            Assert.That(HayParcial(subidas), Is.False);
+        });
+    }
+
+    [Test]
+    [Description("K3 8 — El PUT entero sigue con 10 MB: un adjunto más grande da 413 y sólo entra por partes")]
+    public void PutEnteroDeMasDeDiezMegasSigueDando413()
+    {
+        var bytes = new byte[FotosRecibidas.LimiteDeBytes + 1];
+        SembrarCon(bytes);
+        var r = new FotosRecibidas(_almacen, _datos, _reloj, Encendida).RecibirAdjunto("clave-1", _video, null, "video/mp4", bytes);
+        Assert.That(r.Status, Is.EqualTo(413));
+    }
+
+    private static bool HayParcial(SubidasPorPartes subidas) =>
+        Directory.Exists(subidas.Carpeta) && Directory.EnumerateFiles(subidas.Carpeta, "*", SearchOption.AllDirectories).Any();
 }

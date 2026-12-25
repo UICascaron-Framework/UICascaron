@@ -41,10 +41,17 @@ internal sealed record RespuestaDeSubida(int Status, string Detalle, long? Despl
 /// K2-9). Pensado para UNA instancia del receptor, como el paquete completo: lo parcial en disco local no se comparte.
 /// </summary>
 internal sealed class SubidasPorPartes(AlmacenDeRespuestas almacen, FotosRecibidas fotos, string carpetaDeDatos, IReloj reloj,
-    ReglaDelPaqueteCompleto? regla = null, long? maximoDeLaParte = null)
+    ReglaDelPaqueteCompleto? regla = null, long? maximoDeLaParte = null, long? maximoDelAdjunto = null)
 {
     /// <summary>K2-12 — La parte de la app es de 4 MiB (provisional); el receptor admite 1 MiB más de margen.</summary>
     public const long MaximoDeLaPartePorDefecto = 5 * 1024 * 1024;
+
+    /// <summary>
+    /// K3 8 de la ADR-0004 (el video) — El tope de un adjunto entero por partes, propio de la subida reanudable: el PUT
+    /// entero sigue con FotosRecibidas.LimiteDeBytes (10 MB) y un adjunto más grande sólo entra por partes. 2048 MiB es
+    /// un valor inicial SIN MEDIR (no salió de videos reales); se cambia con --reanudable-max-mib.
+    /// </summary>
+    public const long MaximoDelAdjuntoPorDefecto = 2048L * 1024 * 1024;
 
     /// <summary>K2-12 — Lo parcial vence a los 7 días sin avance.</summary>
     public static readonly TimeSpan Vencimiento = TimeSpan.FromDays(7);
@@ -52,8 +59,14 @@ internal sealed class SubidasPorPartes(AlmacenDeRespuestas almacen, FotosRecibid
     private readonly ReglaDelPaqueteCompleto _regla = regla ?? ReglaDelPaqueteCompleto.PorDefecto;
     private readonly ConcurrentDictionary<string, byte> _enCurso = new(StringComparer.Ordinal);
 
-    /// <summary>El tamaño máximo de una parte (max-size de Upload-Limit); más grande da 413.</summary>
+    /// <summary>El tamaño máximo de una parte (max-append-size de Upload-Limit, como en el borrador del IETF); más grande da 413.</summary>
     public long MaximoDeLaParte { get; } = maximoDeLaParte ?? MaximoDeLaPartePorDefecto;
+
+    /// <summary>El tope del adjunto entero (Upload-Length, el largo del manifiesto); más grande da 413 en el HEAD y en cada parte.</summary>
+    public long MaximoDelAdjunto { get; } = maximoDelAdjunto ?? MaximoDelAdjuntoPorDefecto;
+
+    private RespuestaDeSubida Grande(long largo) =>
+        new(413, $"el adjunto pasa de {MaximoDelAdjunto / (1024 * 1024)} MiB (el tope de la subida por partes)", 0, largo);
 
     public string Carpeta { get; } = Path.Combine(carpetaDeDatos, "parciales");
 
@@ -70,6 +83,7 @@ internal sealed class SubidasPorPartes(AlmacenDeRespuestas almacen, FotosRecibid
         if (Buscar(clave, id, dueno) is not { } o) return NoEsta;
         BarrerClave(clave);
         var largo = o.Declarado.Bytes;
+        if (o.Recibido is null && largo > MaximoDelAdjunto) return Grande(largo);
         if (o.Recibido is not null)
         {
             ConCandado(clave, id, () => Borrar(clave, id));
@@ -100,9 +114,9 @@ internal sealed class SubidasPorPartes(AlmacenDeRespuestas almacen, FotosRecibid
         var (a, b, total) = leido;
         if (total != largo) return new(400, $"el largo de Content-Range ({total}) no es el del manifiesto ({largo})");
         if (largoDelCuerpo != b - a + 1) return new(400, $"Content-Length tiene que ser b-a+1 = {b - a + 1}");
-        if (largoDelCuerpo > MaximoDeLaParte) return new(413, $"la parte pasa de {MaximoDeLaParte} bytes (Upload-Limit max-size)");
-        // La misma regla que el PUT entero: el adjunto entero no pasa de FotosRecibidas.LimiteDeBytes.
-        if (largo > FotosRecibidas.LimiteDeBytes) return new(413, $"el adjunto pasa de {FotosRecibidas.LimiteDeBytes / (1024 * 1024)} MB");
+        if (largoDelCuerpo > MaximoDeLaParte) return new(413, $"la parte pasa de {MaximoDeLaParte} bytes (Upload-Limit max-append-size)");
+        // K3 8 (el video) — El adjunto entero tiene el tope propio de la subida por partes, no los 10 MB del PUT entero.
+        if (largo > MaximoDelAdjunto) return Grande(largo);
 
         var llave = Llave(clave, id);
         if (!_enCurso.TryAdd(llave, 0))
@@ -190,16 +204,19 @@ internal sealed class SubidasPorPartes(AlmacenDeRespuestas almacen, FotosRecibid
     private RespuestaDeSubida Terminar(string clave, string id, string? dueno, Objetivo o)
     {
         var largo = o.Declarado.Bytes;
+        // K2-12 — La huella se mide leyendo el archivo como flujo: un video no se junta en memoria.
+        var archivo = new FileInfo(Base(clave, id) + ".part");
         string huella;
-        using (var parte = File.OpenRead(Base(clave, id) + ".part"))
-            huella = Convert.ToHexString(SHA256.HashData(parte)).ToLowerInvariant();
+        using (var parte = archivo.OpenRead())
+            huella = ReglaDelPaqueteCompleto.Huella(parte);
         if (huella != o.Declarado.Sha256)
         {
             Borrar(clave, id);
             return new(422, "huella no coincide", 0, largo);
         }
         // El tipo es el del manifiesto: las partes viajan como application/octet-stream.
-        var recibido = fotos.RecibirAdjunto(clave, id, dueno, o.Declarado.Tipo, File.ReadAllBytes(Base(clave, id) + ".part"));
+        // Si se acepta, el .part se mueve al lugar del adjunto (no se copia); si no, Borrar lo quita.
+        var recibido = fotos.RecibirAdjunto(clave, id, dueno, o.Declarado.Tipo, archivo, huella);
         Borrar(clave, id);
         return recibido.Status is 200 or 201
             ? new(recibido.Status, recibido.Detalle, largo, largo, true, recibido.Paquete)

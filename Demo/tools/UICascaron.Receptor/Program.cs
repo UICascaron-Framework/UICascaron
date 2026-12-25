@@ -59,7 +59,7 @@ var reglaDelPaquete = new ReglaDelPaqueteCompleto(
     builder.Configuration["trabado-horas"] is { } horas
         ? TimeSpan.FromHours(double.Parse(horas, CultureInfo.InvariantCulture))
         : ReglaDelPaqueteCompleto.PlazoDeTrabadoPorDefecto);
-// ADR-0004, K2-12 — El tamaño máximo de una parte de la subida reanudable (max-size de Upload-Limit), en KiB: por defecto
+// ADR-0004, K2-12 — El tamaño máximo de una parte de la subida reanudable (max-append-size de Upload-Limit), en KiB: por defecto
 // los 4 MiB de la parte de la app más 1 MiB de margen (SubidasPorPartes.MaximoDeLaPartePorDefecto).
 var maximoDeLaParte = builder.Configuration["parte-max-kib"] is { } kib
     ? long.Parse(kib, CultureInfo.InvariantCulture) * 1024
@@ -76,7 +76,12 @@ var almacenDeRespuestas = new AlmacenDeRespuestas(carpetaDeDatos);
 // camera.capture — Las fotos de cada respuesta, junto a ella (FotosRecibidas.cs).
 var fotosRecibidas = new FotosRecibidas(almacenDeRespuestas, carpetaDeDatos, reloj, reglaDelPaquete);
 // ADR-0004, K2-12 — La subida reanudable, debajo del PUT de cada adjunto (SubidasPorPartes.cs). Lo vencido se barre al arrancar.
-var subidas = new SubidasPorPartes(almacenDeRespuestas, fotosRecibidas, carpetaDeDatos, reloj, reglaDelPaquete, maximoDeLaParte);
+// ADR-0004, K3 8 (el video) — El tope de un adjunto entero por partes, en MiB: por defecto 2048, un valor inicial sin
+// medir (SubidasPorPartes.MaximoDelAdjuntoPorDefecto). El PUT entero sigue con 10 MB.
+var maximoDelAdjunto = builder.Configuration["reanudable-max-mib"] is { } mib
+    ? long.Parse(mib, CultureInfo.InvariantCulture) * 1024 * 1024
+    : SubidasPorPartes.MaximoDelAdjuntoPorDefecto;
+var subidas = new SubidasPorPartes(almacenDeRespuestas, fotosRecibidas, carpetaDeDatos, reloj, reglaDelPaquete, maximoDeLaParte, maximoDelAdjunto);
 var vencidas = subidas.BarrerVencidas();
 RecepcionDeRespuestas.Mapear(app, almacenDeRespuestas, new RegistroDeDefiniciones(raizDelCanal, reloj), reloj, conAutenticacion, reglaDelPaquete, subidas);
 RecepcionDeFotos.Mapear(app, fotosRecibidas, conAutenticacion);
@@ -108,6 +113,7 @@ internal static class Ayuda
           uicascaron-receptor [--urls http://0.0.0.0:8099] [--canal salida/canal] [--datos salida/receptor]
                               [--referencias referencias] [--ahora 2026-12-01T00:00:00Z]
                               [--paquete-completo true|false] [--trabado-horas 48] [--parte-max-kib 5120]
+                              [--reanudable-max-mib 2048]
                               [--ingreso-api <cuentas.json> | --oidc-emisor <url> [--oidc-audiencia fc-receptor] [--oidc-ca <ca.crt>]]
           uicascaron-receptor cuenta-nueva --cuentas <cuentas.json> --usuario <usuario> [--nombre <nombre visible>]
                                            [--clave <clave>]
@@ -129,6 +135,9 @@ internal static class Ayuda
                           5120 (la parte de 4 MiB de la app más un margen). Una parte más grande da 413. La subida
                           por partes (HEAD/PUT/DELETE /respuestas/{clave}/adjuntos/{id}/subida) pide la pieza del
                           paquete completo encendida; lo parcial queda en {datos}/parciales y vence a los 7 días sin avance
+          --reanudable-max-mib tope de un adjunto entero por la subida reanudable (ADR-0004, K3 8: el video), en
+                          MiB: por defecto 2048, un valor inicial sin medir. Un Upload-Length más grande da 413 en el
+                          HEAD y en cada parte. El PUT entero sigue con 10 MB: un adjunto más grande sólo entra por partes
           --ingreso-api   ingreso con usuario y clave de la ADR-0002 (el cascarón compilado con -p:FcIngreso=Api):
                           atiende POST /sesion/ingreso, /sesion/renovacion y /sesion/cierre con las cuentas del archivo,
                           emite tokens opacos en memoria (acceso 5 min, renovación 8 h con rotación; se pierden al
