@@ -38,6 +38,13 @@ public interface IDb
     /// </summary>
     Task<(int Pendientes, int Rechazadas)> ContarOutboxDeAsync(string? dueno, CancellationToken ct = default);
 
+    /// <summary>
+    /// Propuesta del expediente 0003, §3.2 — Lo que cuenta el comprobante: pendientes y «en revisión» (K3 3) de
+    /// <paramref name="dueno"/>, y los pendientes de las otras cuentas del teléfono (respuesta 4 del PO). Con
+    /// <paramref name="dueno"/> null (sin cuenta), todas las filas y ningún otro dueño.
+    /// </summary>
+    Task<(int Pendientes, int EnRevision, int OtrosDuenos)> ContarParaComprobanteAsync(string? dueno, CancellationToken ct = default);
+
     // --- Definiciones (P13.3) ---
     Task GuardarDefinicionAsync(DefinicionEncuesta definicion, string json, CancellationToken ct = default);
     Task<FilaDeDefinicion?> ObtenerDefinicionAsync(string encuestaId, int version, CancellationToken ct = default);

@@ -136,6 +136,23 @@ public static class TablaDeMetodos
             [],
             [C("enviadas", "int"), C("pendientes", "int"), C("rechazadas", "int")]),
 
+        // --- Sincronización con comprobante (ADR-0004, Propuesta del expediente 0003 §3.2; puente 2.5). Sin capacidad. ---
+        new("sync.run",
+            "«Sincronizar»: sube lo pendiente (la pasada de outbox.sendNow, esperando que termine) y baja de nuevo los conjuntos de referencia del teléfono (el camino de referencias.actualizar). Acción sync.sincronizar (SoloEnLinea). Devuelve el comprobante, con «fin» en la hora del servidor.",
+            [C("subir", "bool", opcional: true), C("bajar", "bool", opcional: true)],
+            [C("comprobante", "Comprobante")]),
+
+        new("sync.status",
+            "El último comprobante del dueño visible, la red de la automática (apagada, wifi o wifiYDatos) y el desfase con el servidor en segundos. «avisoDeHora» trae «Revisá la hora del teléfono» si el desfase pasa -p:FcUmbralDeDesfaseSeg; «novedades», los conjuntos que el servidor tiene más nuevos con -p:FcBajada=manual.",
+            [],
+            [C("ultimo", "Comprobante", opcional: true), C("automatica", "string"), C("desfaseSeg", "int", opcional: true),
+             C("avisoDeHora", "string", opcional: true), C("novedades", "string[]", opcional: true)]),
+
+        new("sync.setAutomatic",
+            "La red con que la bandeja envía sola: apagada, wifi o wifiYDatos. Se guarda y manda sobre -p:FcSincronizacionAutomatica. Otro valor es un error.",
+            [C("red", "string")],
+            [C("automatica", "string")]),
+
         // --- Acciones de la app y datos de referencia (T1-6, §6.6 del plan; puente 1.4) ---
         new("acciones.ejecutar",
             "Ejecuta una acción que declaró la app («actas.alta»…). El cascarón la evalúa: si no está permitida, AccionBloqueada. Encolable (y EncolableConDatosVigentes) guarda el documento y su fila del outbox en la misma transacción; SoloEnLinea y SoloWiFi la envían ya y guardan el documento si el servidor la acepta. Lo que se envía lleva las versiones de los datos de referencia que la acción declara. «claveIdempotencia»: si falta, la genera el cascarón y la devuelve; para reintentar una SoloEnLinea que no se pudo confirmar, el contenido la vuelve a mandar y el servidor no duplica.",
@@ -204,6 +221,8 @@ public static class TablaDeMetodos
         new("network.changed", "Cambió la conectividad. Desde 1.1 lleva el estado combinado y su motivo (opcionales).",
             [C("conectado", "bool"), C("estado", "EstadoDeRed", opcional: true), C("motivo", "string", opcional: true)]),
         new("outbox.changed", "Cambió la cantidad de filas del outbox.", [C("pendientes", "int"), C("rechazadas", "int")]),
+        new("sync.changed", "Empezó (enCurso, con el comprobante anterior) o terminó una sincronización, o cambiaron las novedades del servidor.",
+            [C("enCurso", "bool"), C("comprobante", "Comprobante", opcional: true), C("novedades", "string[]", opcional: true)]),
         new("actions.changed", "Cambió la evaluación de alguna acción (por la red o por la sesión). Puente 1.1.",
             [C("acciones", "EvaluacionDeAccion[]")]),
         new("auth.changed", "Cambió la sesión. Puente 1.1.", [C("sesion", "SesionInformada")])

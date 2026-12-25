@@ -28,6 +28,7 @@ public static class AutopruebaDeDatos
         nameof(IDb.ListarOutboxSinEnviarAsync),
         nameof(IDb.ContarOutboxAsync),
         nameof(IDb.ContarOutboxDeAsync),
+        nameof(IDb.ContarParaComprobanteAsync),
         nameof(IDb.ObtenerDefinicionAsync),
         nameof(IDb.ListarDefinicionesAsync),
         nameof(IDb.UltimosEventosDeContenidoAsync),
@@ -62,6 +63,13 @@ public static class AutopruebaDeDatos
         await Probar(nameof(IDb.ListarDocumentosAsync), async () => (await db.ListarDocumentosAsync(Coleccion, ct)).Count);
         await Probar(nameof(IDb.ListarOutboxSinEnviarAsync), async () => (await db.ListarOutboxSinEnviarAsync(ct)).Count);
         await Probar(nameof(IDb.ContarOutboxAsync), async () => (await db.ContarOutboxAsync(ct)).Pendientes);
+        // ADR-0004 — El conteo del comprobante: con un dueño corren las tres consultas (pendientes, en revisión, otros).
+        await Probar(nameof(IDb.ContarParaComprobanteAsync), async () =>
+        {
+            var fila = (await db.ListarOutboxSinEnviarAsync(ct)).FirstOrDefault();
+            var (pendientes, enRevision, otros) = await db.ContarParaComprobanteAsync(fila?.Dueno ?? "", ct);
+            return pendientes + enRevision + otros;
+        });
         await Probar(nameof(IDb.ContarOutboxDeAsync), async () =>
         {
             // El dueño de la fila pendiente (en el modo sin cuenta, el id de la instalación). Con null, ContarOutboxDeAsync

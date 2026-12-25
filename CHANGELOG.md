@@ -13,6 +13,13 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Sincronización con comprobante y hora del servidor (ADR-0004, regla 5 y K3 2, 3 y 10)
+
+- Puente 2.5.0, un cambio menor: `sync.run`, `sync.status`, `sync.setAutomatic`, el evento `sync.changed` y el tipo `Comprobante`, con `fin` en la hora del servidor. La acción nueva es `sync.sincronizar` (`SoloEnLinea`). El Kit suma `Red/Sincronizar.razor`, que reemplaza a «Enviar ahora» en la demo.
+- El desfase con el servidor se lee del encabezado `Date` de cada respuesta del receptor y del canal, y se guarda entre arranques. El vencimiento de la sesión (Oidc y Api) se calcula y se compara en la hora del servidor. El aviso «Revisá la hora del teléfono» sale desde `-p:FcUmbralDeDesfaseSeg`, que vale 300 por defecto (un valor inicial sin medir), y nunca bloquea.
+- `-p:FcSincronizacionAutomatica` (`apagada`, `wifi` o `wifiYDatos`; por defecto `wifiYDatos`) decide si la bandeja envía sola, y lo que la persona elige con `sync.setAutomatic` manda sobre ese valor. `-p:FcBajada` (`automatica` o `manual`; por defecto `manual`) decide si las referencias bajan solas o con aviso.
+- Una fila de una versión retirada que el receptor acepta con un 202 pasa al estado final `EnRevision`: no se reintenta y no es carta muerta. Antes iba a rechazada.
+
 ### Topes del adjunto (ADR-0004, K2-4)
 
 - El PUT de cada foto tiene su propio tope, que crece con el tamaño: `min(300 s, 20 s + bytes / 15 000 B/s)`, con la velocidad mínima de unos 120 kbit/s medida en la prueba de la bandeja (E5 y E6). La fila (JSON) sigue con su tope fijo de 20 s, y la conexión tiene un tope corto propio de 10 s (en Android). Antes, un solo tope de 20 s por pedido no dejaba llegar nunca una foto de 1 MB en red lenta.

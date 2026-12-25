@@ -80,8 +80,9 @@
     <section id="fc-detalle-envios" class="fc-envios" data-testid="detalle-envios" hidden="@(!DetalleAbierto)">
         @if (envios.Pendientes > 0)
         {
-            @* Folio 038 — «Enviar ahora» (SoloEnLinea): deshabilitado con motivo sin servidor (Red/EnviarAhora). *@
-            <EnviarAhora />
+            @* ADR-0004 — «Sincronizar» (sync.run, SoloEnLinea) reemplaza a «Enviar ahora»: sube, baja y deja el comprobante
+               (Red/Sincronizar). outbox.sendNow sigue en el puente y EnviarAhora en el Kit. *@
+            <Sincronizar />
         }
         else if (envios.Rechazadas == 0)
         {

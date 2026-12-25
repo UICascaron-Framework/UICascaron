@@ -310,4 +310,19 @@ public sealed class DbSqlite : IDb
     {
         public void Dispose() => cerrojo.Release();
     }
+
+    // ADR-0004 — Al final del archivo: las consultas precompiladas (Data/Compilado) se ubican por línea y columna.
+    /// <inheritdoc/>
+    public async Task<(int Pendientes, int EnRevision, int OtrosDuenos)> ContarParaComprobanteAsync(string? dueno, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (delDueno, corte) = (dueno, ct);
+        if (delDueno is null)
+            return (await db.Outbox.CountAsync(f => f.Estado == EstadoDeFila.Pendiente, corte),
+                    await db.Outbox.CountAsync(f => f.Estado == EstadoDeFila.EnRevision, corte), 0);
+        return (await db.Outbox.CountAsync(f => f.Dueno == delDueno && f.Estado == EstadoDeFila.Pendiente, corte),
+                await db.Outbox.CountAsync(f => f.Dueno == delDueno && f.Estado == EstadoDeFila.EnRevision, corte),
+                await db.Outbox.CountAsync(f => f.Dueno != delDueno && f.Estado == EstadoDeFila.Pendiente, corte));
+    }
 }

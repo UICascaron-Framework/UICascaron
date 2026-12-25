@@ -1,0 +1,67 @@
+@using UICascaron.Core.Contracts.Puente
+@using UICascaron.Core.Sync
+@inject BridgeClient Puente
+@inject BridgeSession Sesion
+@*
+    ADR-0004 — «Sincronizar» (sync.run, SoloEnLinea), modelado sobre «Enviar ahora»: sube lo pendiente, baja las
+    referencias y muestra el último comprobante con su hora (la del servidor, en la zona del teléfono). Sin servidor, el
+    botón queda deshabilitado con su motivo. El aviso de hora (regla 5) nunca bloquea la captura: sólo se muestra.
+*@
+<BotonDeAccion Accion="sync.sincronizar" Texto="@(_ocupado ? "Sincronizando…" : "Sincronizar")" Clase="fc-boton fc-boton--fila"
+               TestId="boton-sincronizar" Deshabilitado="_ocupado" OnClick="SincronizarAsync" />
+@if (_comprobante is not null)
+{
+    <span class="fc-nota" data-testid="comprobante-sincronizar">@_comprobante.Texto · @Hora(_comprobante.Fin)</span>
+}
+else if (_error is not null)
+{
+    <span class="fc-nota" data-testid="comprobante-sincronizar">@_error</span>
+}
+@if (_estado?.Novedades is { Count: > 0 } novedades)
+{
+    <span class="fc-nota" data-testid="novedades-sincronizar">Hay datos nuevos de @string.Join(", ", novedades): tocá «Sincronizar».</span>
+}
+@if (_estado?.AvisoDeHora is { } aviso)
+{
+    <span class="fc-nota" data-testid="aviso-de-hora">@aviso</span>
+}
+
+@code {
+    private bool _ocupado;
+    private Comprobante? _comprobante;
+    private EstadoDeSincronizacion? _estado;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _estado = await Puente.SyncStatusAsync();
+            _comprobante = _estado.Ultimo;
+        }
+        catch (BridgeException) { /* cascarón anterior al puente 2.5: el botón igual se ve, deshabilitado por la guardia */ }
+    }
+
+    private async Task SincronizarAsync()
+    {
+        if (_ocupado) return;
+        _ocupado = true;
+        try
+        {
+            _comprobante = await Puente.SyncRunAsync();
+            _error = null;
+            _estado = await Puente.SyncStatusAsync();
+            await Sesion.RefrescarAsync();
+        }
+        catch (BridgeException excepcion)
+        {
+            _error = excepcion.Code == CodigosDeError.AccionBloqueada ? "No se sincronizó: " + excepcion.Message : excepcion.Message;
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+    }
+
+    private static string Hora(long fin) => DateTimeOffset.FromUnixTimeMilliseconds(fin).ToLocalTime().ToString("dd/MM HH:mm");
+}

@@ -4,6 +4,7 @@ using UICascaron.Core.Outbox;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Bridge;
 using UICascaron.Shell.Data;
+using UICascaron.Core.Sync;
 
 namespace UICascaron.Shell.Sync;
 
@@ -27,7 +28,7 @@ namespace UICascaron.Shell.Sync;
 ///     Completo y después FcDiasDeLoEnviado días (respuesta 9 del PO). Sin «paquete», lo de antes.
 /// </summary>
 public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, EmisorDeEventos emisor, IMonitorDeRed red, ISesionDelUsuario sesion,
-    AlmacenDeFotos fotos, ConfiguracionDelCascaron configuracion)
+    AlmacenDeFotos fotos, ConfiguracionDelCascaron configuracion, AjustesDeSincronizacion ajustes)
 {
     private static readonly TimeSpan EsperaEntrePasadas = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BackoffInicial = TimeSpan.FromSeconds(5);
@@ -44,6 +45,12 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
 
     /// <summary>Cambió el conteo (pendientes, en carta muerta). La pantalla de contenido muestra la carta muerta (P5).</summary>
     public event Action<int, int>? ConteoCambiado;
+
+    /// <summary>
+    /// K3 10 — Terminó una pasada automática que envió (la red de la automática lo permitía y había servidor). La
+    /// sincronización la usa para bajar las referencias con -p:FcBajada=automatica o para mirar si hay algo nuevo.
+    /// </summary>
+    public event Action? PasadaAutomaticaHecha;
 
     /// <summary>
     /// Arranca el bucle (una sola vez) y se suscribe a la red y a la sesión. El evento network.changed ya no lo emite
@@ -112,7 +119,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         {
             try
             {
-                await PasadaAsync(CancellationToken.None);
+                await PasadaAsync(CancellationToken.None, automatica: true);
             }
             catch (Exception ex)
             {
@@ -127,14 +134,21 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     /// salieron y el conteo visible después (lo usa outbox.sendNow, «Enviar ahora»).
     /// </summary>
     /// <param name="ignorarBackoff">«Enviar ahora» o reconexión: sale también lo que esperaba su próximo intento.</param>
-    public async Task<ResultadoDePasada> PasadaAsync(CancellationToken ct, bool ignorarBackoff = false)
+    /// <param name="automatica">
+    /// La del bucle o la reconexión: envía sólo si la red de la automática lo permite (K3 2, -p:FcSincronizacionAutomatica
+    /// o lo que eligió la persona con sync.setAutomatic). El botón (outbox.sendNow, sync.run) no la pasa: siempre anda.
+    /// </param>
+    public async Task<ResultadoDePasada> PasadaAsync(CancellationToken ct, bool ignorarBackoff = false, bool automatica = false)
     {
         await _unaPasada.WaitAsync(ct);
+        var envioSola = false;
         try
         {
             var enviadas = 0;
-            if (red.Actual.ConServidor)
+            var estado = red.Actual;
+            if (estado.ConServidor && (!automatica || PoliticaDeSincronizacion.EnviaSola(ajustes.Red, estado.Estado)))
             {
+                envioSola = automatica;
                 if (_reconexion) { _reconexion = false; ignorarBackoff = true; }
                 foreach (var fila in await ElegirParaEnviarAsync(ct, ignorarBackoff))
                     if (await EnviarAsync(fila, ct) == ResultadoDeEnvio.Aceptada) enviadas++;
@@ -145,6 +159,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         finally
         {
             _unaPasada.Release();
+            if (envioSola) PasadaAutomaticaHecha?.Invoke();
         }
     }
 
@@ -199,6 +214,12 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
             case ResultadoDeEnvio.Rechazada:
                 fila.Estado = EstadoDeFila.Rechazada;
                 break;
+            case ResultadoDeEnvio.EnRevision:
+                // K3 3 — Final: el servidor la tiene y decide el administrador. No se reintenta ni va a carta muerta.
+                fila.Estado = EstadoDeFila.EnRevision;
+                fila.EnviadaEn = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                fila.UltimoError = null;
+                break;
             case ResultadoDeEnvio.Incompleto:
                 // K2-8 — Sigue pendiente: la próxima pasada pregunta de nuevo y sube lo que el servidor diga que falta.
                 fila.ProximoIntentoEn = DateTimeOffset.UtcNow.Add(BackoffInicial).ToUnixTimeMilliseconds();
@@ -215,7 +236,8 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         // antes, el próximo intento ve las fotos como enviadas y no la manda a carta muerta.
         // K2-1, respuesta 9 del PO — Con paquete (Completo o CerradoSinAdjunto), la carpeta se guarda los días de lo enviado
         // y después se borra; sin paquete (receptor con la pieza apagada), se borra ya, como antes.
-        if (fila.Estado == EstadoDeFila.Enviada && tramo.Paquete is not null)
+        // K3 3 — Los de una fila en revisión se guardan como los de una enviada con paquete, con o sin paquete.
+        if (fila.Estado == EstadoDeFila.EnRevision || fila.Estado == EstadoDeFila.Enviada && tramo.Paquete is not null)
         {
             try
             {

@@ -310,6 +310,25 @@ siempre se distingue de una muerte por memoria: la clase se toma de lo que infor
 
 **El simulador del navegador** informa 2.4.0 y acepta `?cierre=` para probar la banda del cierre anterior.
 
+### 2.11 El puente 2.5.0: la sincronización con comprobante
+
+**Clase del cambio: menor** (métodos y un evento nuevos; nada cambia de significado). Sale de la Propuesta del expediente 0003, §3.2, y del ADR-0004 (regla 5 y K3 2, 3 y 10). Los métodos no dependen de una capacidad: los tiene todo cascarón desde 2.5.0.
+
+| Fila | Parámetros | Respuesta | Clase |
+|---|---|---|---|
+| `sync.run` | `subir?: bool`, `bajar?: bool` (los dos `true` por defecto) | `{comprobante: Comprobante}` | `SoloEnLinea` (acción `sync.sincronizar`) |
+| `sync.status` | — | `{ultimo?: Comprobante, automatica, desfaseSeg?, avisoDeHora?, novedades?}` | sin acción |
+| `sync.setAutomatic` | `red: "apagada" \| "wifi" \| "wifiYDatos"` | `{automatica}` | sin acción; otro valor, error de parámetros |
+| evento `sync.changed` | `enCurso: bool`, `comprobante?`, `novedades?` | — | — |
+
+`sync.run` sube con la misma pasada de `outbox.sendNow` (espera que termine) y baja de nuevo, con el camino de `referencias.actualizar`, los conjuntos que el teléfono ya tiene. Los dos métodos viejos no cambian. `sync.changed` sale al empezar (`enCurso: true`, con el comprobante anterior), al terminar (`enCurso: false`, con el nuevo) y cuando cambian las novedades de la bajada manual.
+
+`Comprobante`: `resultado` (`completa` o `incompleta`), `motivo?`, `fin` (ms Unix, en la hora del servidor), `subidas`, `bajadas: {conjunto, version}[]`, `pendientes`, `otrosDuenos` y `enRevision`. Es `completa` si no quedó nada pendiente y la bajada no falló, y se lee «Datos sincronizados». Si no, es `incompleta` y se lee «Sincronización incompleta: …», con el motivo en palabras de la persona: «sin conexión», «quedan N por enviar» o «no se pudo bajar X», separados por «;» si hay más de uno. El cascarón guarda el último comprobante de cada dueño. `pendientes` y `enRevision` son del dueño visible; `otrosDuenos` cuenta los pendientes de las otras cuentas del teléfono (respuesta 4 del PO).
+
+Hay dos campos opcionales que no estaban en la Propuesta. `avisoDeHora` trae «Revisá la hora del teléfono» cuando el desfase pasa `-p:FcUmbralDeDesfaseSeg`. `novedades` lista los conjuntos que el servidor tiene en una versión más nueva, con la bajada manual. Un contenido que no los lee sigue andando.
+
+Una fila tomada con una versión retirada (K3 3) termina en el estado `EnRevision` del outbox: «recibida, en revisión». No suma a `pendientes` ni a las rechazadas de `outbox.changed`, y la pantalla del contenido no la muestra como error. En el Kit, `Red/Sincronizar.razor` reemplaza a «Enviar ahora» en la demo: tiene el botón, el último comprobante con su hora, el aviso de hora y las novedades.
+
 ## 3. Aplicación por escenario
 
 | Escenario | Qué aporta este tema | Según el contexto |
