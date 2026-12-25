@@ -178,7 +178,20 @@ public sealed class DbSqlite : IDb
         using var turno = await TomarTurnoAsync(ct);
         await using var db = NuevoContexto();
         var corte = ct;
-        return await db.Outbox.AsNoTracking().Where(f => f.Estado != EstadoDeFila.Enviada).OrderBy(f => f.Id).ToListAsync(corte);
+        // K3 3 — Las filas en revisión no son pendientes: son finales, como las enviadas.
+        return await db.Outbox.AsNoTracking().Where(f => f.Estado != EstadoDeFila.Enviada && f.Estado != EstadoDeFila.EnRevision)
+            .OrderBy(f => f.Id).ToListAsync(corte);
+    }
+
+    public async Task<IReadOnlyList<FilaDeOutbox>> ListarOutboxParaEstadosAsync(long enviadasDesde, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (desde, corte) = (enviadasDesde, ct);
+        // 02 §2.8 — Lo que no terminó, siempre; lo enviado y lo que quedó en revisión, mientras dura su recibo (24 h).
+        return await db.Outbox.AsNoTracking()
+            .Where(f => (f.Estado != EstadoDeFila.Enviada && f.Estado != EstadoDeFila.EnRevision) || f.EnviadaEn >= desde)
+            .OrderBy(f => f.Id).ToListAsync(corte);
     }
 
     public async Task ActualizarFilaAsync(FilaDeOutbox fila, CancellationToken ct = default)
@@ -309,5 +322,20 @@ public sealed class DbSqlite : IDb
     private readonly struct Turno(SemaphoreSlim cerrojo) : IDisposable
     {
         public void Dispose() => cerrojo.Release();
+    }
+
+    // ADR-0004 — Al final del archivo: las consultas precompiladas (Data/Compilado) se ubican por línea y columna.
+    /// <inheritdoc/>
+    public async Task<(int Pendientes, int EnRevision, int OtrosDuenos)> ContarParaComprobanteAsync(string? dueno, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (delDueno, corte) = (dueno, ct);
+        if (delDueno is null)
+            return (await db.Outbox.CountAsync(f => f.Estado == EstadoDeFila.Pendiente, corte),
+                    await db.Outbox.CountAsync(f => f.Estado == EstadoDeFila.EnRevision, corte), 0);
+        return (await db.Outbox.CountAsync(f => f.Dueno == delDueno && f.Estado == EstadoDeFila.Pendiente, corte),
+                await db.Outbox.CountAsync(f => f.Dueno == delDueno && f.Estado == EstadoDeFila.EnRevision, corte),
+                await db.Outbox.CountAsync(f => f.Dueno != delDueno && f.Estado == EstadoDeFila.Pendiente, corte));
     }
 }

@@ -18,7 +18,13 @@ public enum ResultadoDeEnvio
     /// K2-8, K2-7 — El receptor tiene la respuesta y le faltan adjuntos que ya se subieron o que espera (paquete
     /// «incompleto»). No es una falla: la fila sigue pendiente, no cuenta un intento y nunca va a carta muerta.
     /// </summary>
-    Incompleto
+    Incompleto,
+    /// <summary>
+    /// K3 3, «recibida, en revisión» — El receptor la tiene, tomada con una versión retirada de la definición, y decide
+    /// el administrador (HTTP 202 con el paquete en «versionRetirada» y nada en «faltan», o un 202 sin paquete). Es un
+    /// estado final: no se reintenta, no es carta muerta y no suma a pendientes.
+    /// </summary>
+    EnRevision
 }
 
 /// <summary>Lo que devolvió un pedido al receptor (la respuesta o una foto) y el detalle para la bitácora y la fila.</summary>
@@ -103,6 +109,18 @@ public static class EnvioConFotos
     /// <summary>K2-1, K2-8 — Los estados con los que la fila pasa a Enviada: Completo, o cerrado a mano sin el adjunto.</summary>
     public static bool Termina(EstadoDelPaquete estado) => estado is EstadoDelPaquete.Completo or EstadoDelPaquete.CerradoSinAdjunto;
 
+    /// <summary>
+    /// K3 3 — Cómo termina un pedido que el receptor aceptó (2xx): un 202 sin paquete, o un paquete en «versionRetirada»
+    /// sin nada en «faltan», es <see cref="ResultadoDeEnvio.EnRevision"/>; si faltan adjuntos, se aceptó la respuesta y
+    /// se suben como siempre (<see cref="CompletarPaqueteAsync"/>); lo demás, Aceptada.
+    /// </summary>
+    public static ResultadoDeEnvio ResultadoDeAceptada(int codigo, RespuestaDelPaquete? paquete) => paquete switch
+    {
+        null when codigo == 202 => ResultadoDeEnvio.EnRevision,
+        { Estado: EstadoDelPaquete.VersionRetirada, Faltan.Count: 0 } => ResultadoDeEnvio.EnRevision,
+        _ => ResultadoDeEnvio.Aceptada
+    };
+
     /// <summary>K2-7 — Si un resultado cuenta como intento de la fila: todos menos el paquete incompleto, que no es una falla.</summary>
     public static bool CuentaIntento(ResultadoDeEnvio resultado) => resultado != ResultadoDeEnvio.Incompleto;
 
@@ -172,7 +190,8 @@ public static class EnvioConFotos
     ///   2. Lo aceptado deja su marca y el archivo se guarda hasta el Completo (K2-1): el servidor puede volver a pedirlo.
     ///   3. La última palabra es el paquete de la última respuesta: Completo o CerradoSinAdjunto, Aceptada (la fila pasa a
     ///      Enviada); Incompleto, <see cref="ResultadoDeEnvio.Incompleto"/> (sigue pendiente sin contar intento, K2-7);
-    ///      CartaMuerta o VersionRetirada, Rechazada.
+    ///      CartaMuerta, Rechazada. K3 3: VersionRetirada sube lo que nombra «faltan», como Incompleto, y con «faltan»
+    ///      vacío termina en <see cref="ResultadoDeEnvio.EnRevision"/> (antes iba a Rechazada).
     ///   4. Un adjunto que el receptor no acepta porque no coincide con el manifiesto (422 con el paquete aún incompleto)
     ///      se reintenta con el backoff de siempre: el rechazo es del adjunto, no de la fila.
     ///   5. Un adjunto que el servidor pide y ya no está en el teléfono rechaza la fila con su motivo, como la regla 1 de
@@ -190,13 +209,14 @@ public static class EnvioConFotos
         var subidas = 0;
         foreach (var id in unicas)
         {
-            if (paquete.Estado != EstadoDelPaquete.Incompleto) break;   // Completo, cerrado o rechazado: no se sube más
+            // Completo, cerrado o rechazado: no se sube más. K3 3: la versión retirada sube lo que falta, como siempre.
+            if (paquete.Estado is not (EstadoDelPaquete.Incompleto or EstadoDelPaquete.VersionRetirada)) break;
             if (!paquete.Faltan.Contains(id, StringComparer.Ordinal)) continue;
             var bytes = await almacen.LeerAsync(clave, id, ct);
             if (bytes is null) return new(ResultadoDeEnvio.Rechazada, MotivoPorFaltantes([id])) { Paquete = paquete };
             var foto = await enviarFoto(id, bytes, ct);
             if (foto.Paquete is { } nuevo) paquete = nuevo;
-            if (foto.Resultado != ResultadoDeEnvio.Aceptada)
+            if (foto.Resultado is not (ResultadoDeEnvio.Aceptada or ResultadoDeEnvio.EnRevision))
             {
                 var resultado = foto.Resultado == ResultadoDeEnvio.Rechazada && foto.Paquete?.Estado == EstadoDelPaquete.Incompleto
                     ? ResultadoDeEnvio.Reintentar
@@ -216,6 +236,8 @@ public static class EnvioConFotos
                       + (paquete.Faltan.Count > 0 ? $", faltan {string.Join(", ", paquete.Faltan)}" : "");
         var final = Termina(paquete.Estado) ? ResultadoDeEnvio.Aceptada
             : paquete.Estado == EstadoDelPaquete.Incompleto ? ResultadoDeEnvio.Incompleto
+            : paquete.Estado == EstadoDelPaquete.VersionRetirada
+                ? (paquete.Faltan.Count == 0 ? ResultadoDeEnvio.EnRevision : ResultadoDeEnvio.Incompleto)
             : ResultadoDeEnvio.Rechazada;
         return new(final, detalle) { Paquete = paquete };
     }

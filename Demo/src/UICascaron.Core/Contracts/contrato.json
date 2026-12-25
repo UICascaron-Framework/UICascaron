@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
+  "version": "2.5.0",
   "transporte": {
     "script": "_framework/hybridwebview.js",
     "rutaDeInvocacion": "POST /__hwvInvokeDotNet",
@@ -487,6 +487,23 @@
       "capacidad": "network.status"
     },
     {
+      "nombre": "outbox.items",
+      "parametros": [
+        {
+          "nombre": "claves",
+          "tipo": "string[]",
+          "opcional": true
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "envios",
+          "tipo": "EstadoDeEnvio[]",
+          "opcional": false
+        }
+      ]
+    },
+    {
       "nombre": "outbox.sendNow",
       "parametros": [],
       "respuesta": [
@@ -520,6 +537,11 @@
           "nombre": "rechazadas",
           "tipo": "int",
           "opcional": false
+        },
+        {
+          "nombre": "enviando",
+          "tipo": "int",
+          "opcional": true
         }
       ]
     },
@@ -558,6 +580,76 @@
         {
           "nombre": "conjunto",
           "tipo": "ConjuntoDeReferencia",
+          "opcional": true
+        }
+      ]
+    },
+    {
+      "nombre": "sync.run",
+      "parametros": [
+        {
+          "nombre": "subir",
+          "tipo": "bool",
+          "opcional": true
+        },
+        {
+          "nombre": "bajar",
+          "tipo": "bool",
+          "opcional": true
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "comprobante",
+          "tipo": "Comprobante",
+          "opcional": false
+        }
+      ]
+    },
+    {
+      "nombre": "sync.setAutomatic",
+      "parametros": [
+        {
+          "nombre": "red",
+          "tipo": "string",
+          "opcional": false
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "automatica",
+          "tipo": "string",
+          "opcional": false
+        }
+      ]
+    },
+    {
+      "nombre": "sync.status",
+      "parametros": [],
+      "respuesta": [
+        {
+          "nombre": "ultimo",
+          "tipo": "Comprobante",
+          "opcional": true
+        },
+        {
+          "nombre": "automatica",
+          "tipo": "string",
+          "opcional": false
+        },
+        {
+          "nombre": "desfaseSeg",
+          "tipo": "int",
+          "opcional": true
+        },
+        {
+          "nombre": "avisoDeHora",
+          "tipo": "string",
+          "opcional": true
+        },
+        {
+          "nombre": "novedades",
+          "tipo": "string[]",
           "opcional": true
         }
       ]
@@ -616,6 +708,36 @@
           "nombre": "rechazadas",
           "tipo": "int",
           "opcional": false
+        },
+        {
+          "nombre": "enviando",
+          "tipo": "int",
+          "opcional": true
+        },
+        {
+          "nombre": "claves",
+          "tipo": "string[]",
+          "opcional": true
+        }
+      ]
+    },
+    {
+      "nombre": "sync.changed",
+      "parametros": [
+        {
+          "nombre": "enCurso",
+          "tipo": "bool",
+          "opcional": false
+        },
+        {
+          "nombre": "comprobante",
+          "tipo": "Comprobante",
+          "opcional": true
+        },
+        {
+          "nombre": "novedades",
+          "tipo": "string[]",
+          "opcional": true
         }
       ]
     }

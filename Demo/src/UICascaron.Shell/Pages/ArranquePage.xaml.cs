@@ -24,6 +24,7 @@ public partial class ArranquePage : ContentPage
     private readonly IDb _db;
     private readonly ProveedorDelActualizador _proveedor;
     private readonly ContenidoActivo _contenido;
+    private readonly ServicioDeSincronizacion _sincronizacion;
     private readonly SincronizadorDelOutbox _sincronizador;
     private readonly ConsultasDelCanal _consultas;
     private readonly IMonitorDeRed _red;
@@ -31,7 +32,8 @@ public partial class ArranquePage : ContentPage
     private bool _iniciado;
 
     public ArranquePage(IDb db, ProveedorDelActualizador proveedor, ContenidoActivo contenido,
-        SincronizadorDelOutbox sincronizador, ConsultasDelCanal consultas, IMonitorDeRed red, ISesionDelUsuario sesion)
+        SincronizadorDelOutbox sincronizador, ConsultasDelCanal consultas, IMonitorDeRed red, ISesionDelUsuario sesion,
+        ServicioDeSincronizacion sincronizacion)
     {
         _red = red;
         _sesion = sesion;
@@ -42,6 +44,7 @@ public partial class ArranquePage : ContentPage
         _proveedor = proveedor;
         _contenido = contenido;
         _sincronizador = sincronizador;
+        _sincronizacion = sincronizacion;
         _consultas = consultas;
     }
 
@@ -80,6 +83,7 @@ public partial class ArranquePage : ContentPage
         await _db.AbrirAsync();
         _red.Iniciar();                 // borrador §6 — antes que el sincronizador, que lee su estado
         await _sesion.IniciarAsync();   // P4 — SinCuenta, Bloqueada o Vencida; no toca la red. Con Sistema, puede no abrir
+        await _sincronizacion.IniciarAsync();   // ADR-0004 — red de la automática y desfase guardado, antes del sincronizador
         _sincronizador.Iniciar();
 
         foreach (var diferencia in ImplementacionesDelCatalogo.Diferencias())

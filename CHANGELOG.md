@@ -19,11 +19,31 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 - Bitácora: `red: clientes recreados (<de> → <a>)` y `red: foto {id} cancelada por cambio de red ({enviados} de {total} bytes)`.
 - El reintento corto de DNS (B4) queda pendiente de una medida en un teléfono real (`07-Red-Y-Autenticacion.md`).
 
+### El estado de cada envío y el aviso de espacio (puente 2.5.0, cambio menor)
+
+- `outbox.items {claves?}` → `{envios: EstadoDeEnvio[]}` (`clave`, `estado` pendiente/enviando/enviado/rechazado/enRevision, `intentos`, `enviadoEn?`, `motivo?`, `adjuntos? {subidos, faltan}`), sólo del dueño visible; recibo de 24 h. `outbox.status` suma `enviando`; `outbox.changed`, `enviando` y `claves`. En el Kit, `OutboxItemsAsync`. 02 §2.8 pasa a contrato vigente.
+- Diagnóstico: espacio libre, lo que ocupan las fotos pendientes y las enviadas guardadas, desfase y última respuesta del servidor. Aviso fijo de poco espacio con `-p:FcUmbralDeEspacioMb` (500, valor inicial sin medir); nunca borra lo pendiente.
+- Las filas `EnRevision` ya no se listan como sin enviar (`ListarOutboxSinEnviarAsync`).
+
+### Sincronización con comprobante y hora del servidor (ADR-0004, regla 5 y K3 2, 3 y 10)
+
+- Puente 2.5.0, un cambio menor: `sync.run`, `sync.status`, `sync.setAutomatic`, el evento `sync.changed` y el tipo `Comprobante`, con `fin` en la hora del servidor. La acción nueva es `sync.sincronizar` (`SoloEnLinea`). El Kit suma `Red/Sincronizar.razor`, que reemplaza a «Enviar ahora» en la demo.
+- El desfase con el servidor se lee del encabezado `Date` de cada respuesta del receptor y del canal, y se guarda entre arranques. El vencimiento de la sesión (Oidc y Api) se calcula y se compara en la hora del servidor. El aviso «Revisá la hora del teléfono» sale desde `-p:FcUmbralDeDesfaseSeg`, que vale 300 por defecto (un valor inicial sin medir), y nunca bloquea.
+- `-p:FcSincronizacionAutomatica` (`apagada`, `wifi` o `wifiYDatos`; por defecto `wifiYDatos`) decide si la bandeja envía sola, y lo que la persona elige con `sync.setAutomatic` manda sobre ese valor. `-p:FcBajada` (`automatica` o `manual`; por defecto `manual`) decide si las referencias bajan solas o con aviso.
+- Una fila de una versión retirada que el receptor acepta con un 202 pasa al estado final `EnRevision`: no se reintenta y no es carta muerta. Antes iba a rechazada.
+
 ### Topes del adjunto (ADR-0004, K2-4)
 
 - El PUT de cada foto tiene su propio tope, que crece con el tamaño: `min(300 s, 20 s + bytes / 15 000 B/s)`, con la velocidad mínima de unos 120 kbit/s medida en la prueba de la bandeja (E5 y E6). La fila (JSON) sigue con su tope fijo de 20 s, y la conexión tiene un tope corto propio de 10 s (en Android). Antes, un solo tope de 20 s por pedido no dejaba llegar nunca una foto de 1 MB en red lenta.
 - Vigía de «sin avance»: si el cuerpo del PUT no avanza un byte en 30 s, el pedido se corta y la fila se reintenta (K2-7), sin carta muerta.
 - Contador de intentos por foto (`{id}.intentos`, junto a la foto), visible en Diagnóstico con el último motivo y los bytes; desde el tercer intento, el aviso «la foto X no termina de subir: probá con wifi».
+
+### Versión retirada en revisión en el receptor (ADR-0004, K3 3, K2-3 y K2-4)
+
+- El receptor guarda como `versionRetirada` y contesta 202 la respuesta de una versión retirada cuyos valores la cumplen
+  (antes, carta muerta con 422); queda fuera de `completas` y de `aceptadas`, `GET /respuestas` la lista aparte y el
+  administrador la decide con `POST /respuestas/{clave}/decision` (`aceptar` o `rechazar`, motivo y firma; 409 si ya se decidió).
+- Los PUT de adjuntos del receptor van sin mínimo de tasa del cuerpo: con la red lenta ya no cortan con 408.
 
 ### Paquete completo (ADR-0004, K2-1, K2-7 y K2-8)
 

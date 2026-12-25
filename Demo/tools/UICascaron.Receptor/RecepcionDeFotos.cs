@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Contracts.Encuestas;
 
@@ -17,6 +18,12 @@ internal static class RecepcionDeFotos
     {
         async Task<IResult> Subir(string clave, string id, HttpContext http, ILogger<Program> log)
         {
+            // K2-4 — Sin mínimo de tasa en la subida de adjuntos. Kestrel corta con 408 un cuerpo que baja de 240 B/s
+            // (MinRequestBodyDataRate, su valor por defecto), y eso no deja subir con la red lenta ni probar los topes del
+            // teléfono. El corte por falta de avance lo hace el vigía del teléfono (30 s sin avance). Sólo en estos dos PUT:
+            // el resto de las rutas, con cuerpos chicos, queda con el valor por defecto. null también vale en HTTP/2.
+            if (http.Features.Get<IHttpMinRequestBodyDataRateFeature>() is { } tasa) tasa.MinDataRate = null;
+
             var dueno = http.User.FindFirst("sub")?.Value;
             if (fotos.Revisar(clave, id, dueno) is { } antes)
                 return Resultado(antes.Status, antes.Detalle, clave, id);

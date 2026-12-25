@@ -1,3 +1,4 @@
+using UICascaron.Core.Sync;
 using UICascaron.Core.Auth;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Red;
@@ -13,7 +14,7 @@ namespace UICascaron.Shell.Auth;
 /// queda en el registro de Diagnóstico. HttpClientHandler usa el manejador nativo de Android, que confía en la CA de
 /// demostración por network_security_config (sólo Debug).
 /// </summary>
-public sealed class ClienteDelEmisor(ConfiguracionOidc configuracion, IMonitorDeRed red)
+public sealed class ClienteDelEmisor(ConfiguracionOidc configuracion, IMonitorDeRed red, RelojDelServidor reloj)
 {
     private readonly HttpClient _http = new(new ManejadorDeRed(red, "emisor") { InnerHandler = new HttpClientHandler() })
     {
@@ -64,7 +65,7 @@ public sealed class ClienteDelEmisor(ConfiguracionOidc configuracion, IMonitorDe
         using var cuerpo = new FormUrlEncodedContent(campos);
         using var respuesta = await _http.PostAsync(endpoint, cuerpo, ct);
         var json = await respuesta.Content.ReadAsStringAsync(ct);
-        if (respuesta.IsSuccessStatusCode) return FlujoOidc.LeerRespuestaDeTokens(json, DateTimeOffset.UtcNow);
+        if (respuesta.IsSuccessStatusCode) return FlujoOidc.LeerRespuestaDeTokens(json, reloj.Ahora);   // regla 5: en la hora del servidor
         // RFC 6749 §5.2: 400/401 con {"error": …}. Otra cosa (5xx, HTML de un proxy) es una falla de red.
         throw (Exception?)FlujoOidc.LeerError(json) ?? new HttpRequestException($"El emisor contestó HTTP {(int)respuesta.StatusCode}.");
     }

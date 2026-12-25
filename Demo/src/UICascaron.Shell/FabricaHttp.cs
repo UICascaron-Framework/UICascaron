@@ -1,3 +1,4 @@
+using UICascaron.Core.Sync;
 using UICascaron.Core.Auth;
 using UICascaron.Core.Outbox;
 using UICascaron.Core.Red;
@@ -22,12 +23,15 @@ namespace UICascaron.Shell;
 /// K2-4 — El tope de la conexión (DNS, TCP y TLS) va aparte del tope del pedido y es corto (TopesDelEnvio.Conexion):
 /// en Android, AndroidMessageHandler.ConnectTimeout; fuera de los teléfonos, SocketsHttpHandler.ConnectTimeout. En iOS
 /// el manejador nativo no tiene un tope de conexión propio: ahí manda sólo el tope del pedido.
-/// </summary>
+///
+/// Regla 5 (ADR-0004) — ManejadorDeHoraDelServidor va primero en las dos cadenas: lee el Date de toda respuesta del
+/// receptor y del canal (también la de un 401) y guarda el desfase en el RelojDelServidor.
 ///
 /// K2-5 (B2) — Al cambiar de red se recrean los clientes del receptor y del canal: quien los usa guarda un
 /// <see cref="ClienteRenovable"/> (Renovable…) y pide el HttpClient en cada uso; el próximo pedido después del cambio sale
 /// por uno nuevo, con el mismo manejador nativo (conexión nueva y el nombre resuelto otra vez).
-public sealed class FabricaHttp(ISesionDelUsuario sesion, IMonitorDeRed red, RenovadorDeClientes renovador)
+/// </summary>
+public sealed class FabricaHttp(ISesionDelUsuario sesion, IMonitorDeRed red, RelojDelServidor reloj, RenovadorDeClientes renovador)
 {
     public ClienteRenovable RenovableParaReceptor(Uri baseAddress, TimeSpan timeout) =>
         new(renovador, () => CrearParaReceptor(baseAddress, timeout));
@@ -39,14 +43,14 @@ public sealed class FabricaHttp(ISesionDelUsuario sesion, IMonitorDeRed red, Ren
     public CancellationToken CorteDeRed => renovador.Corte;
 
     public HttpClient CrearParaReceptor(Uri baseAddress, TimeSpan timeout) =>
-        new(new ManejadorDeSesion(sesion) { InnerHandler = new ManejadorDeRed(red, "receptor") { InnerHandler = ManejadorNativo() } })
+        new(new ManejadorDeHoraDelServidor(reloj) { InnerHandler = new ManejadorDeSesion(sesion) { InnerHandler = new ManejadorDeRed(red, "receptor") { InnerHandler = ManejadorNativo() } } })
         {
             BaseAddress = baseAddress,
             Timeout = timeout
         };
 
     public HttpClient CrearParaCanal(Uri baseAddress, TimeSpan timeout) =>
-        new(new ManejadorDeRed(red, "canal") { InnerHandler = ManejadorNativo() })
+        new(new ManejadorDeHoraDelServidor(reloj) { InnerHandler = new ManejadorDeRed(red, "canal") { InnerHandler = ManejadorNativo() } })
         {
             BaseAddress = baseAddress,
             Timeout = timeout

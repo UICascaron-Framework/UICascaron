@@ -120,7 +120,8 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             // adjunto que no coincide con el manifiesto. Sin él, el receptor tiene la pieza apagada: lo de siempre.
             var paquete = EnvioConFotos.PaqueteDe(cuerpo);
 
-            if (respuesta.IsSuccessStatusCode) return new(ResultadoDeEnvio.Aceptada, detalle) { Paquete = paquete };
+            // K3 3 — Un 202 sin paquete, o la versión retirada sin nada que falte: «recibida, en revisión».
+            if (respuesta.IsSuccessStatusCode) return new(EnvioConFotos.ResultadoDeAceptada(codigo, paquete), detalle) { Paquete = paquete };
             // Folio 038, P4 — 401: la sesión dejó de valer, la fila no tiene la culpa. Se reintenta (ManejadorDeSesion
             // ya le avisó a la sesión, que renueva una vez o pasa a Revocada y deja de enviar).
             if (respuesta.StatusCode == HttpStatusCode.Unauthorized) return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };

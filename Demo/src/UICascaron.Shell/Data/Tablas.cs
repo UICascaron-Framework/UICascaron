@@ -63,7 +63,13 @@ public enum EstadoDeFila
     Rechazada = 2,
 
     /// <summary>Carta muerta: falló algo que reintentar no arregla (por ejemplo, un payload ilegible).</summary>
-    Error = 3
+    Error = 3,
+
+    /// <summary>
+    /// K3 3 — «Recibida, en revisión»: el receptor la tiene, tomada con una versión retirada, y decide el administrador.
+    /// Final: no se reintenta, no es carta muerta ni suma a pendientes; sus archivos se guardan como los de una enviada.
+    /// </summary>
+    EnRevision = 4
 }
 
 /// <summary>P5 — Un documento JSON del contenido: colección, id, versión de forma y el JSON tal cual.</summary>

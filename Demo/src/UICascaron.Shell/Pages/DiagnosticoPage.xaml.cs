@@ -2,6 +2,7 @@ using System.Globalization;
 using UICascaron.Core.Contracts.Puente;
 using UICascaron.Core.Fallas;
 using UICascaron.Core.Fotos;
+using UICascaron.Shell.Sync;
 using UICascaron.Core.Outbox;
 using UICascaron.Core.Red;
 using UICascaron.Shell.Actualizacion;
@@ -26,10 +27,13 @@ public partial class DiagnosticoPage : ContentPage
     private readonly IMonitorDeRed _red;
     private readonly IGuardiaDeAcciones _guardia;
     private readonly AlmacenDeFotos _fotos;
+    private readonly ServicioDeSincronizacion _sincronizacion;
+    private readonly IMedidorDeEspacio _espacio;
 
     public DiagnosticoPage(IDb db, ProveedorDelActualizador proveedor, ConsultasDelCanal consultas,
         ContenidoActivo contenido, ConfiguracionDelCascaron configuracion, MotorWeb motor,
-        IMonitorDeRed red, IGuardiaDeAcciones guardia, AlmacenDeFotos fotos)
+        IMonitorDeRed red, IGuardiaDeAcciones guardia, AlmacenDeFotos fotos, ServicioDeSincronizacion sincronizacion,
+        IMedidorDeEspacio espacio)
     {
         InitializeComponent();
         _db = db;
@@ -41,6 +45,8 @@ public partial class DiagnosticoPage : ContentPage
         _red = red;
         _guardia = guardia;
         _fotos = fotos;
+        _sincronizacion = sincronizacion;
+        _espacio = espacio;
     }
 
     protected override async void OnAppearing()
@@ -141,6 +147,20 @@ public partial class DiagnosticoPage : ContentPage
         foreach (var adjunto in _fotos.IntentosPendientes())
             Fila($"Foto {adjunto.Id}", $"{adjunto.Intentos} intento(s), {adjunto.Bytes} bytes — {adjunto.Motivo ?? "sin motivo"}"
                                        + (TopesDelEnvio.AvisoDe(adjunto.Id, adjunto.Intentos) is { } aviso ? $" — {aviso}" : ""));
+        // ADR-0004, regla 5 — El desfase con el servidor y su última respuesta (hasta ahora, sólo bitácora y sync.status).
+        var (desfase, ultimaRespuesta, fueraDeUmbral) = _sincronizacion.Reloj;
+        Fila("Desfase con el servidor", desfase is { } d
+            ? $"{d.ToString(CultureInfo.InvariantCulture)} s{(fueraDeUmbral ? $" — sobre el umbral de {_configuracion.UmbralDeDesfaseSeg} s: «Revisá la hora del teléfono»" : "")}"
+            : "sin medir");
+        Fila("Última respuesta del servidor", ultimaRespuesta?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "ninguna");
+        // K2-1, respuesta 7 del PO — El espacio: libre, lo que ocupan las fotos pendientes y las enviadas que se guardan.
+        var (bytesPendientes, bytesEnviadas) = _fotos.Ocupado();
+        Fila("Espacio libre", _espacio.LibreBytes() is { } libre
+            ? $"{AvisoDeEspacio.EnMb(libre)} (aviso debajo de {_configuracion.UmbralDeEspacioMb} MB, valor inicial sin medir)"
+              + (AvisoDeEspacio.Evaluar(_espacio, _configuracion.UmbralDeEspacioMb) is { } avisoDeEspacio ? $" — {avisoDeEspacio}" : "")
+            : "no se pudo medir");
+        Fila("Ocupan las fotos pendientes", AvisoDeEspacio.EnMb(bytesPendientes));
+        Fila("Ocupan las enviadas guardadas", $"{AvisoDeEspacio.EnMb(bytesEnviadas)} (hasta {_configuracion.DiasDeLoEnviado} días después del Completo)");
         foreach (var evento in await _db.UltimosEventosDeContenidoAsync(5))
             Fila("Historial", $"{DateTimeOffset.FromUnixTimeMilliseconds(evento.En).ToLocalTime():MM-dd HH:mm:ss} {evento.Evento} {evento.Version}");
 

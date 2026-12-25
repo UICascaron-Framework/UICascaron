@@ -1,3 +1,4 @@
+using UICascaron.Core.Sync;
 using System.Reflection;
 using UICascaron.Core.Auth;
 
@@ -19,6 +20,14 @@ public sealed class ConfiguracionDelCascaron
         KeyId = Leer("FcKeyId", "demo-2026");
         DiasDeLoEnviado = int.TryParse(Leer("FcDiasDeLoEnviado", "7"), System.Globalization.NumberStyles.Integer,
             System.Globalization.CultureInfo.InvariantCulture, out var dias) && dias >= 0 ? dias : 7;
+        // Regla 5 y K3 2 y 10 (ADR-0004) — La sincronización: umbral del aviso de hora, red de la automática y bajada.
+        UmbralDeDesfaseSeg = int.TryParse(Leer("FcUmbralDeDesfaseSeg", "300"), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var umbral) && umbral > 0 ? umbral : 300;
+        // K2-1, respuesta 7 del PO — El aviso de espacio: MB libres del teléfono por debajo de los cuales se avisa.
+        UmbralDeEspacioMb = int.TryParse(Leer("FcUmbralDeEspacioMb", "500"), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var espacio) && espacio >= 0 ? espacio : 500;
+        SincronizacionAutomatica = PoliticaDeSincronizacion.LeerRed(Leer("FcSincronizacionAutomatica", "wifiYDatos")) ?? RedDeLaAutomatica.WifiYDatos;
+        Bajada = PoliticaDeSincronizacion.LeerBajada(Leer("FcBajada", "manual")) ?? ModoDeBajada.Manual;
         PantallasDeSesionEnElCascaron = string.Equals(Leer("FcPantallasDeSesion", "Contenido"), "Cascaron", StringComparison.OrdinalIgnoreCase);
 
         // ADR-0002, piezas B y A — El ingreso con cuenta y el desbloqueo. El .csproj ya rechazó un valor desconocido, Oidc
@@ -78,6 +87,24 @@ public sealed class ConfiguracionDelCascaron
     /// </summary>
     public int DiasDeLoEnviado { get; }
 
+    /// <summary>
+    /// Regla 5 — Desde cuántos segundos de desfase con el servidor la persona ve «Revisá la hora del teléfono»
+    /// (-p:FcUmbralDeDesfaseSeg). 300 es un valor inicial sin medir. Nunca bloquea la captura.
+    /// </summary>
+    public int UmbralDeDesfaseSeg { get; }
+
+    /// <summary>
+    /// K2-1, respuesta 7 del PO — Con menos MB libres que esto, la persona ve «Queda poco espacio en el teléfono: enviá lo
+    /// pendiente» (-p:FcUmbralDeEspacioMb). 500 es un valor inicial sin medir. Nunca se borra lo pendiente.
+    /// </summary>
+    public int UmbralDeEspacioMb { get; }
+    /// <summary>
+    /// K3 2 — Con qué red envía sola la bandeja (-p:FcSincronizacionAutomatica=apagada|wifi|wifiYDatos). Por defecto
+    /// wifiYDatos, lo que hacía la bandeja antes. Lo que elija la persona con sync.setAutomatic manda sobre esto.
+    /// </summary>
+    public RedDeLaAutomatica SincronizacionAutomatica { get; }
+    /// <summary>K3 10 — Cómo bajan los cambios del servidor (-p:FcBajada=automatica|manual). Por defecto manual.</summary>
+    public ModoDeBajada Bajada { get; }
     /// <summary>keyId de la clave pública embebida (claves/publica-demo.pem).</summary>
     public string KeyId { get; }
 
