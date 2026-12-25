@@ -26,6 +26,13 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 - Vigía de «sin avance»: si el cuerpo del PUT no avanza un byte en 30 s, el pedido se corta y la fila se reintenta (K2-7), sin carta muerta.
 - Contador de intentos por foto (`{id}.intentos`, junto a la foto), visible en Diagnóstico con el último motivo y los bytes; desde el tercer intento, el aviso «la foto X no termina de subir: probá con wifi».
 
+### Versión retirada en revisión en el receptor (ADR-0004, K3 3, K2-3 y K2-4)
+
+- El receptor guarda como `versionRetirada` y contesta 202 la respuesta de una versión retirada cuyos valores la cumplen
+  (antes, carta muerta con 422); queda fuera de `completas` y de `aceptadas`, `GET /respuestas` la lista aparte y el
+  administrador la decide con `POST /respuestas/{clave}/decision` (`aceptar` o `rechazar`, motivo y firma; 409 si ya se decidió).
+- Los PUT de adjuntos del receptor van sin mínimo de tasa del cuerpo: con la red lenta ya no cortan con 408.
+
 ### Paquete completo (ADR-0004, K2-1, K2-7 y K2-8)
 
 - El cascarón arma el `manifiesto` de cada respuesta con adjuntos al guardar la fila: por adjunto, `id`, `tipo`, `bytes` y `sha256`. `fotos` sigue como forma vieja.

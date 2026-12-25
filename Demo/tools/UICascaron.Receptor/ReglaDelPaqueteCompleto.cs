@@ -38,12 +38,6 @@ internal sealed record ReglaDelPaqueteCompleto(bool Encendida, TimeSpan PlazoDeT
 
     public static ReglaDelPaqueteCompleto PorDefecto { get; } = new(true, PlazoDeTrabadoPorDefecto);
 
-    /// <summary>
-    /// Cómo distingue el motivo de una carta muerta una definición retirada (RecepcionDeRespuestas.Clasificar lo escribe):
-    /// el registro guarda sólo Aceptada o CartaMuerta, y VersionRetirada se deduce de acá sin cambiar ese campo.
-    /// </summary>
-    public const string MarcaDeRetiro = "se retiró el";
-
     /// <summary>Los ids que la respuesta declara: el manifiesto si vino; si no, la forma vieja <c>fotos</c>.</summary>
     public static IReadOnlyList<string> Declarados(EnvioDeRespuesta envio) =>
         envio.Manifiesto is { } manifiesto
@@ -62,20 +56,24 @@ internal sealed record ReglaDelPaqueteCompleto(bool Encendida, TimeSpan PlazoDeT
         [.. Declarados(r.Envio).Where(id => r.FotosRecibidas?.Any(f => f.Id == id) != true)];
 
     /// <summary>
-    /// K2-8 — El estado del paquete. La carta muerta manda (con la definición retirada, VersionRetirada); después el
-    /// cierre a mano (respuesta 14 del PO); después, Completo si no falta nada (una respuesta sin adjuntos pasa directo).
+    /// K2-8 — El estado del paquete. La carta muerta manda; después la versión retirada en revisión (K3 3: el registro la
+    /// guarda como estado propio); después el cierre a mano (respuesta 14 del PO); después, Completo si no falta nada
+    /// (una respuesta sin adjuntos pasa directo).
     /// </summary>
     public static EstadoDelPaquete Estado(RespuestaRecibida r) =>
-        r.Estado == EstadoDeRecepcion.CartaMuerta
-            ? (r.Motivo?.Contains(MarcaDeRetiro, StringComparison.Ordinal) == true ? EstadoDelPaquete.VersionRetirada : EstadoDelPaquete.CartaMuerta)
+        r.Estado == EstadoDeRecepcion.CartaMuerta ? EstadoDelPaquete.CartaMuerta
+            : r.Estado == EstadoDeRecepcion.VersionRetirada ? EstadoDelPaquete.VersionRetirada
             : r.Cierre is not null ? EstadoDelPaquete.CerradoSinAdjunto
             : Faltan(r).Count == 0 ? EstadoDelPaquete.Completo
             : EstadoDelPaquete.Incompleto;
 
-    /// <summary>Lo que se contesta en <c>paquete</c>; null con la pieza apagada (el teléfono hace lo de siempre).</summary>
+    /// <summary>
+    /// Lo que se contesta en <c>paquete</c>; null con la pieza apagada (el teléfono hace lo de siempre). K3 3 — Una
+    /// VersionRetirada también lleva <c>faltan</c>: sus adjuntos se reciben igual mientras el administrador decide.
+    /// </summary>
     public RespuestaDelPaquete? Contestar(RespuestaRecibida? r) =>
         !Encendida || r is null ? null
-            : new(Estado(r), Estado(r) is EstadoDelPaquete.Incompleto ? Faltan(r) : []);
+            : new(Estado(r), Estado(r) is EstadoDelPaquete.Incompleto or EstadoDelPaquete.VersionRetirada ? Faltan(r) : []);
 
     /// <summary>Respuesta 12 del PO — Sólo Completo y CerradoSinAdjunto cuentan en totales y exportes.</summary>
     public static bool Cuenta(RespuestaRecibida r) => Estado(r) is EstadoDelPaquete.Completo or EstadoDelPaquete.CerradoSinAdjunto;
@@ -113,6 +111,33 @@ internal sealed record ReglaDelPaqueteCompleto(bool Encendida, TimeSpan PlazoDeT
         if (estado != EstadoDelPaquete.Incompleto)
             return (409, $"sólo se cierra a mano un registro incompleto; este está {estado}", null);
         return (200, "cerrado sin adjunto", r with { Cierre = new CierreSinAdjunto(motivo.Trim(), firma.Trim(), ahora) });
+    }
+
+    /// <summary>
+    /// ADR-0004, K3 3 — La decisión del administrador sobre una VersionRetirada, con motivo y firma obligatorios (400, como
+    /// el cierre de la respuesta 14 del PO). «aceptar» la devuelve a la regla de siempre (Completo o Incompleto según sus
+    /// adjuntos); «rechazar» la pasa a carta muerta con el motivo. Ya decidida, o en otro estado: 409.
+    /// </summary>
+    public static (int Status, string Detalle, RespuestaRecibida? Decidida) Decidir(RespuestaRecibida r, string? decision, string? motivo, string? firma,
+        DateTimeOffset ahora)
+    {
+        if (decision is not ("aceptar" or "rechazar"))
+            return (400, "la decisión es «aceptar» o «rechazar»", null);
+        if (string.IsNullOrWhiteSpace(motivo) || string.IsNullOrWhiteSpace(firma))
+            return (400, "la decisión pide motivo y firma", null);
+        if (r.Decision is { } previa)
+            return (409, $"ya se decidió «{previa.Decision}» el {previa.En:yyyy-MM-dd HH:mm}Z", null);
+        if (r.Estado != EstadoDeRecepcion.VersionRetirada)
+            return (409, $"sólo se decide una respuesta de una versión retirada; esta está {Estado(r)}", null);
+        var tomada = new DecisionDelAdministrador(decision, motivo.Trim(), firma.Trim(), ahora);
+        return decision == "aceptar"
+            ? (200, "aceptada por el administrador", r with { Estado = EstadoDeRecepcion.Aceptada, Decision = tomada })
+            : (200, "rechazada por el administrador", r with
+            {
+                Estado = EstadoDeRecepcion.CartaMuerta,
+                Motivo = $"rechazada por el administrador: {tomada.Motivo} ({r.Motivo})",
+                Decision = tomada
+            });
     }
 
     public static string Huella(byte[] cuerpo) => Convert.ToHexString(SHA256.HashData(cuerpo)).ToLowerInvariant();
