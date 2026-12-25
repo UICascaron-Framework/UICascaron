@@ -317,6 +317,24 @@ public sealed class AlmacenDeFotos
                     : 0);
     }
 
+    /// <summary>
+    /// K2-1, respuesta 7 del PO — Para Diagnóstico: los bytes de las fotos que esperan envío (las sueltas y las de un
+    /// envío sin marca) y los de las enviadas que todavía se guardan (con marca, hasta el Completo y sus días).
+    /// </summary>
+    public (long Pendientes, long Enviadas) Ocupado()
+    {
+        long pendientes = 0, enviadas = 0;
+        var sueltas = Path.Combine(Raiz, Sueltas);
+        if (Directory.Exists(sueltas))
+            pendientes += Directory.EnumerateFiles(sueltas, "*" + Extension).Sum(f => new FileInfo(f).Length);
+        var envios = Path.Combine(Raiz, Envios);
+        if (Directory.Exists(envios))
+            foreach (var f in Directory.EnumerateFiles(envios, "*" + Extension, SearchOption.AllDirectories))
+                if (File.Exists(Path.ChangeExtension(f, MarcaDeEnviada))) enviadas += new FileInfo(f).Length;
+                else pendientes += new FileInfo(f).Length;
+        return (pendientes, enviadas);
+    }
+
     private string RutaSuelta(string id) => Path.Combine(Raiz, Sueltas, id + Extension);
 
     private string CarpetaDe(string clave)

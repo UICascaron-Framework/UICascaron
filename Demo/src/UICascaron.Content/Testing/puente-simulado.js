@@ -166,7 +166,17 @@
             if (!repetida && envio && !evaluar(envio).quedaPendiente) setTimeout(vaciarOutbox, 300);
             return { claveIdempotencia: e.claveIdempotencia, encolada: !repetida };
         },
-        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas() }),
+        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas(), enviando: 0 }),
+        // Puente 2.5, 02 §2.8: el estado de cada envío. Lo encolado es «pendiente»; lo que vació «Enviar ahora» queda
+        // «enviado» 24 h (el recibo). Sin cascarón no hay «enviando», «rechazado» ni «enRevision» reales.
+        'outbox.items': (p) => {
+            const desde = Date.now() - 24 * 3600 * 1000;
+            const envios = datos.outbox.map(f => ({ clave: f.claveIdempotencia, estado: 'pendiente', intentos: 0 }))
+                .concat((datos.enviados || []).filter(f => f.enviadoEn >= desde)
+                    .map(f => ({ clave: f.clave, estado: 'enviado', intentos: 1, enviadoEn: f.enviadoEn })));
+            const claves = p && Array.isArray(p.claves) ? p.claves : null;
+            return { envios: claves ? envios.filter(e => claves.includes(e.clave)) : envios };
+        },
 
         // --- Puente 2.2: la cámara («camera.capture» 1.0.0) ----------------------------------------------------
         'camera.capture': p => {
@@ -240,6 +250,22 @@
         },
         // «Enviar ahora»: la guardia (más abajo) ya la dejó pasar; «envía» todo lo pendiente.
         'outbox.sendNow': () => ({ enviadas: vaciarOutbox(), pendientes: datos.outbox.length, rechazadas: rechazadas() }),
+        // ADR-0004 (puente 2.5): sync.run sube con la misma pasada y «baja» sin conjuntos; fin en la hora del navegador.
+        'sync.run': () => {
+            const subidas = vaciarOutbox();
+            const pendientes = datos.outbox.length;
+            datos.comprobante = { resultado: pendientes === 0 ? 'completa' : 'incompleta',
+                motivo: pendientes === 0 ? undefined : 'quedan ' + pendientes + ' por enviar', fin: Date.now(), subidas,
+                bajadas: [], pendientes, otrosDuenos: 0, enRevision: 0 };
+            emitir('sync.changed', { enCurso: false, comprobante: datos.comprobante });
+            return { comprobante: datos.comprobante };
+        },
+        'sync.status': () => ({ ultimo: datos.comprobante, automatica: datos.automatica || 'wifiYDatos', desfaseSeg: 0 }),
+        'sync.setAutomatic': (p) => {
+            if (!['apagada', 'wifi', 'wifiYDatos'].includes(p && p.red)) throw new ErrorDelPuente(-32602, 'Red de la automática desconocida: ' + (p && p.red));
+            datos.automatica = p.red;
+            return { automatica: p.red };
+        },
 
         // --- T1-6 (puente 1.4): acciones de la app y datos de referencia ------------------------------------
         // referencias.actualizar: el simulador inventa el conjunto (versión 1, bajado ahora). Con ?plan=vencido arranca
@@ -343,7 +369,7 @@
     // Folio 038 (red) — Doble cerrojo, como DespachadorDelPuente: un método que ejecuta una acción no permitida se
     // rechaza con AccionBloqueada (-32005) aunque el contenido no haya deshabilitado el botón.
     const metodosDeAccion = { 'documents.put': 'documentos.guardar', 'documents.delete': 'documentos.guardar',
-        'encuestas.enqueueRespuesta': 'formulario.enviar', 'outbox.sendNow': 'outbox.enviarAhora', 'auth.signIn': 'sesion.ingresar',
+        'encuestas.enqueueRespuesta': 'formulario.enviar', 'outbox.sendNow': 'outbox.enviarAhora', 'sync.run': 'sync.sincronizar', 'auth.signIn': 'sesion.ingresar',
         'auth.signInWithPassword': 'sesion.ingresar', 'referencias.actualizar': 'referencias.actualizar' };
     // T1-6 — Las colecciones que empiezan con «_» son del cascarón (como DespachadorDelPuente).
     for (const metodo of ['documents.put', 'documents.delete']) {
@@ -380,6 +406,7 @@
             { accion: 'documentos.guardar', clase: 'soloLocal' },
             { accion: 'formulario.enviar', clase: 'encolable' },
             { accion: 'outbox.enviarAhora', clase: 'soloEnLinea' },
+            { accion: 'sync.sincronizar', clase: 'soloEnLinea' },
             { accion: 'sesion.ingresar', clase: 'soloEnLinea' },
             { accion: 'referencias.actualizar', clase: 'soloEnLinea' },
             { accion: 'actas.alta', clase: 'soloEnLinea', deLaApp: true },
@@ -439,9 +466,11 @@
     // Lo que hace el sincronizador del cascarón al enviar: la fila sale y el conteo baja. Devuelve cuántas salieron.
     function vaciarOutbox() {
         const salieron = datos.outbox.length;
+        const claves = datos.outbox.map(f => f.claveIdempotencia);
+        datos.enviados = (datos.enviados || []).concat(claves.map(clave => ({ clave, enviadoEn: Date.now() })));
         datos.outbox.length = 0;
         guardar();
-        if (salieron > 0) { emitir('outbox.changed', { pendientes: 0, rechazadas: rechazadas() }); emitirAcciones(); }
+        if (salieron > 0) { emitir('outbox.changed', { pendientes: 0, rechazadas: rechazadas(), enviando: 0, claves }); emitirAcciones(); }
         return salieron;
     }
 

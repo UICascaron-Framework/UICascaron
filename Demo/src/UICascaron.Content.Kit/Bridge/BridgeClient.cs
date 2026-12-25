@@ -116,6 +116,13 @@ public sealed partial class BridgeClient(IJSRuntime js)
 
     public Task<EstadoDelOutbox> OutboxStatusAsync() => CallAsync<EstadoDelOutbox>("outbox.status");
 
+    /// <summary>
+    /// Puente 2.5.0, 02 §2.8 — El estado de cada envío del dueño visible. Sin <paramref name="claves"/>, lo que no
+    /// terminó y el recibo de lo enviado de las últimas 24 h. Texto y color de cada estado: Knowledge-Blazor §6.5.
+    /// </summary>
+    public async Task<IReadOnlyList<Core.Outbox.EstadoDeEnvio>> OutboxItemsAsync(IReadOnlyList<string>? claves = null) =>
+        (await CallAsync<EstadosDeEnvios>("outbox.items", claves is null ? null : new { claves })).Envios;
+
     public Task<InformacionDelDispositivo> DeviceInfoAsync() => CallAsync<InformacionDelDispositivo>("device.info");
 
     /// <summary>
@@ -143,7 +150,10 @@ public sealed partial class BridgeClient(IJSRuntime js)
 public sealed record RespuestaDeEncolado(string ClaveIdempotencia, bool Encolada);
 
 /// <summary>Respuesta de <c>outbox.status</c> y parámetros del evento <c>outbox.changed</c>.</summary>
-public sealed record EstadoDelOutbox(int Pendientes, int Rechazadas);
+public sealed record EstadoDelOutbox(int Pendientes, int Rechazadas, int Enviando = 0);
+
+/// <summary>Puente 2.5.0 — La respuesta de outbox.items.</summary>
+public sealed record EstadosDeEnvios(IReadOnlyList<Core.Outbox.EstadoDeEnvio> Envios);
 
 /// <summary>Respuesta de <c>device.info</c>.</summary>
 public sealed record InformacionDelDispositivo(string Fabricante, string Modelo, string Plataforma, string VersionSistema);

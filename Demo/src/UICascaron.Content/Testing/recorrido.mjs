@@ -397,10 +397,10 @@ try {
             'Estado: «Por enviar» va en el chip neutro (el rojo queda para lo rechazado)');
         await chip.click();
         await p.waitForSelector('[data-testid=todo-enviado]');
-        comprobar(await chip.getAttribute('aria-expanded') === 'true' && !(await hay(p, 'boton-enviar-ahora')),
-            'Estado: tocando el chip se abre el detalle: «Todo enviado» (0 y 0) y sin «Enviar ahora»');
+        comprobar(await chip.getAttribute('aria-expanded') === 'true' && !(await hay(p, 'boton-sincronizar')),
+            'Estado: tocando el chip se abre el detalle: «Todo enviado» (0 y 0) y sin «Sincronizar»');
         await capturar(p, '40-estado-detalle-abierto', 'Formulario con el detalle de envíos abierto desde el chip de la barra: «Todo enviado», sin pendientes ni rechazadas.',
-            'Comprobado: estado-detalle aria-expanded=true, todo-enviado visible, sin boton-enviar-ahora.');
+            'Comprobado: estado-detalle aria-expanded=true, todo-enviado visible, sin boton-sincronizar.');
         await chip.click();
         comprobar(await chip.getAttribute('aria-expanded') === 'false' && !(await p.locator('[data-testid=detalle-envios]').isVisible()),
             'Estado: tocando otra vez el chip se cierra el detalle');
@@ -678,7 +678,7 @@ try {
 }
 
 // --- Folio 038: red combinada y política de acciones (constructor de red) -----------------------------------
-// Aviso permanente con cada estado, «Enviar ahora» deshabilitado con motivo, encuesta pendiente sin red,
+// Aviso permanente con cada estado, «Sincronizar» deshabilitado con motivo, encuesta pendiente sin red,
 // reconexión automática (el outbox se vacía solo al volver «enLinea») y el doble cerrojo (AccionBloqueada).
 // Abre su propio navegador y servidor: el de arriba ya se cerró en el finally.
 {
@@ -722,11 +722,11 @@ try {
         await p.waitForSelector('[data-testid=resumen]');
         comprobar((await texto(p, 'encuesta-pendiente')).includes('Sin conexión'), 'Red: la encuesta (Encolable) se registra sin red y dice que quedó pendiente');
         await p.waitForSelector('[data-testid=estado-outbox]:has-text("1")');
-        const boton = p.locator('[data-testid=boton-enviar-ahora]');
-        comprobar(await boton.isDisabled(), 'Red: «Enviar ahora» (SoloEnLinea) deshabilitado sin red');
-        comprobar((await texto(p, 'motivo-outbox.enviarAhora')).includes('Sin conexión'), 'Red: «Enviar ahora» dice por qué está deshabilitado');
-        await capturar(p, '11-red-sin-conexion', 'Sin conexión (estado sinRed): aviso permanente arriba, encuesta registrada «pendiente», «Enviar ahora» deshabilitado con motivo.',
-            'Comprobado: aviso-red data-estado=sinRed con motivo, encuesta-pendiente, boton-enviar-ahora disabled y motivo-outbox.enviarAhora «Sin conexión».');
+        const boton = p.locator('[data-testid=boton-sincronizar]');
+        comprobar(await boton.isDisabled(), 'Red: «Sincronizar» (SoloEnLinea) deshabilitado sin red');
+        comprobar((await texto(p, 'motivo-sync.sincronizar')).includes('Sin conexión'), 'Red: «Sincronizar» dice por qué está deshabilitado');
+        await capturar(p, '11-red-sin-conexion', 'Sin conexión (estado sinRed): aviso permanente arriba, encuesta registrada «pendiente», «Sincronizar» deshabilitado con motivo.',
+            'Comprobado: aviso-red data-estado=sinRed con motivo, encuesta-pendiente, boton-sincronizar disabled y motivo-sync.sincronizar «Sin conexión».');
 
         // Doble cerrojo: aunque el contenido llamara igual, el puente rechaza con AccionBloqueada (-32005).
         const rechazo = await p.evaluate(async () => JSON.parse(await window.HybridWebView.InvokeDotNet('Call',
@@ -737,14 +737,14 @@ try {
         await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('redSinServidor'));
         await p.waitForSelector('[data-testid=aviso-red][data-estado=redSinServidor]');
         comprobar((await texto(p, 'aviso-red')).includes('Sin acceso al servidor'), 'Red: sin servidor el aviso dice «Sin acceso al servidor»');
-        comprobar((await texto(p, 'motivo-outbox.enviarAhora')).includes('El servidor no responde'), 'Red: sin servidor «Enviar ahora» dice «El servidor no responde»');
+        comprobar((await texto(p, 'motivo-sync.sincronizar')).includes('El servidor no responde'), 'Red: sin servidor «Sincronizar» dice «El servidor no responde»');
         if (await hay(p, 'encuesta-pendiente')) {
             const tarjeta = await texto(p, 'encuesta-pendiente');
             comprobar(!tarjeta.includes('Sin conexión') && tarjeta.includes('El servidor no responde'),
                 'Red: sin servidor la tarjeta de la encuesta nombra el estado real (no dice «Sin conexión»)');
         }
         await capturar(p, '12-red-sin-servidor', 'Hay red pero el servidor no responde (redSinServidor): aviso «Sin acceso al servidor»; lo pendiente espera.',
-            'Comprobado: aviso-red data-estado=redSinServidor, «Enviar ahora» deshabilitado con motivo «El servidor no responde».');
+            'Comprobado: aviso-red data-estado=redSinServidor, «Sincronizar» deshabilitado con motivo «El servidor no responde».');
 
         // R4. Reconexión automática: vuelve «enLinea» y lo pendiente sale solo, sin tocar nada.
         await sim(p, () => window.puenteSimulado.cambiarEstadoDeRed('enLinea'));
@@ -752,7 +752,7 @@ try {
         await p.waitForSelector('[data-testid=estado-outbox]:has-text("Por enviar: 0")');
         comprobar(!(await hay(p, 'aviso-red')) && await hay(p, 'aviso-red-region'),
             'Red: al volver en línea el outbox se vacía solo («Por enviar: 0»), el chip dice «En línea» y el aviso se va');
-        comprobar(!(await hay(p, 'boton-enviar-ahora')), 'Red: sin pendientes no se ofrece «Enviar ahora»');
+        comprobar(!(await hay(p, 'boton-sincronizar')), 'Red: sin pendientes no se ofrece «Sincronizar»');
         await capturar(p, '13-red-reconexion', 'Volvió la conexión (enLinea): el cascarón simulado vació el outbox solo y el contenido lo muestra.',
             'Comprobado: estado-red data-estado=enLinea, sin aviso-red, y «Por enviar: 0» sin ninguna acción de la persona.');
 
@@ -765,7 +765,7 @@ try {
         await p.context().close();
 
         // R6. En línea con un pendiente (encolado ya en línea: el simulador no tiene pasada propia):
-        // «Enviar ahora» habilitado, sin motivo, y envía.
+        // «Sincronizar» habilitado, sin motivo, y envía.
         p = await abrirRed('?reiniciar=1&definicion=1&estado=enLinea');
         await p.click('a[href=formulario]');
         await p.waitForSelector('[data-testid=paso-1]');
@@ -774,12 +774,12 @@ try {
         await p.click('[data-testid=boton-siguiente]');
         await p.waitForSelector('[data-testid=resumen]');
         comprobar(!(await hay(p, 'encuesta-pendiente')), 'Red: en línea la encuesta no dice «quedó pendiente»');
-        await p.waitForSelector('[data-testid=boton-enviar-ahora]:not([disabled])');
-        comprobar(!(await hay(p, 'motivo-outbox.enviarAhora')), 'Red: en línea «Enviar ahora» habilitado y sin motivo');
-        await p.click('[data-testid=boton-enviar-ahora]');
+        await p.waitForSelector('[data-testid=boton-sincronizar]:not([disabled])');
+        comprobar(!(await hay(p, 'motivo-sync.sincronizar')), 'Red: en línea «Sincronizar» habilitado y sin motivo');
+        await p.click('[data-testid=boton-sincronizar]');
         await p.waitForSelector('[data-testid=estado-outbox]:has-text("Por enviar: 0")');
-        const envios = await sim(p, () => window.puenteSimulado.llamadas.filter(s => s.method === 'outbox.sendNow').length);
-        comprobar(envios === 1, `Red: «Enviar ahora» llamó outbox.sendNow (${envios}) y lo pendiente salió («Por enviar: 0»)`);
+        const envios = await sim(p, () => window.puenteSimulado.llamadas.filter(s => s.method === 'sync.run').length);
+        comprobar(envios === 1, `Red: «Sincronizar» llamó sync.run (${envios}) y lo pendiente salió («Por enviar: 0»)`);
         await p.context().close();
     } catch (e) {
         fallas.push('excepción (red): ' + e.message);

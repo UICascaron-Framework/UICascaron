@@ -220,7 +220,7 @@ La regla 1 se materializa en el dominio portado del caso base, que suma dos camp
 ([`MAPA-CASO-BASE.md`](Demo/MAPA-CASO-BASE.md),
 fila `Domain/Entities/RespuestaDeEncuesta.cs`, «Adaptado»).
 
-### 2.8 El estado de cada envío (propuesta)
+### 2.8 El estado de cada envío (contrato vigente desde el puente 2.5.0)
 
 **Qué falta.** Hoy el puente informa sólo cuentas: `outbox.status` y `outbox.changed` dicen cuántas filas esperan y
 cuántas quedaron en carta muerta
@@ -230,12 +230,12 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
 ([`Tablas.cs`](Demo/src/UICascaron.Shell/Data/Tablas.cs) L57–L66;
 [`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L186–L188).
 
-**Propuesta de contrato**, por clave de envío (la clave de idempotencia de la fila):
+**Contrato**, vigente desde el puente 2.5.0, por clave de envío (la clave de idempotencia de la fila):
 
 | Pieza | Cambio | Forma |
 | --- | --- | --- |
 | `outbox.items` | Método nuevo | Entrada: `claves: string[]` (opcional; sin ella, las filas del dueño visible de las últimas 24 h). Salida: `envios: EstadoDeEnvio[]` |
-| `EstadoDeEnvio` | Tipo nuevo | `clave: string`, `estado: "pendiente" \| "enviando" \| "enviado" \| "rechazado"`, `intentos: int`, `enviadoEn: long` (opcional, ms Unix), `motivo: string` (opcional, con palabras de la persona) |
+| `EstadoDeEnvio` | Tipo nuevo | `clave: string`, `estado: "pendiente" \| "enviando" \| "enviado" \| "rechazado" \| "enRevision"` (`enRevision`: «recibida, en revisión», K3 3), `intentos: int`, `enviadoEn: long` (opcional, ms Unix), `motivo: string` (opcional, con palabras de la persona) |
 | `outbox.status` | Campo opcional nuevo en la respuesta | `enviando: int` |
 | `outbox.changed` | Campos opcionales nuevos | `enviando: int`, `claves: string[]` (las que cambiaron de estado) |
 
@@ -245,7 +245,7 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
   `completo` o `cerradoSinAdjunto`; con `incompleto` sigue `pendiente`, sin sumar intentos
   ([FC-TEM-07 §2.7](07-Red-Y-Autenticacion.md#27-fotos-en-el-envío)). Sin `paquete`, como antes: cuando llegaron la
   respuesta y todas sus fotos.
-- **`enviando`** es el estado de una fila mientras dura su envío. `Rechazada` y `Error` se informan los dos como
+- **`enviando`** es el estado de una fila mientras dura su envío; en `outbox.status` y `outbox.changed` cuenta las pendientes que están saliendo (siguen sumando en `pendientes`). `Rechazada` y `Error` se informan los dos como
   `rechazado`, y `motivo` dice cuál fue.
 - **Sólo el dueño visible.** Como `outbox.status`, cuenta y lista sólo las filas de la sesión que ve la pantalla
   ([DISENO §3.5](Demo/DISENO-RED-Y-AUTENTICACION.md), «Qué se ve»).
@@ -309,6 +309,25 @@ Android 11; antes, el método responde sin cierre. Un cierre forzado desde afuer
 siempre se distingue de una muerte por memoria: la clase se toma de lo que informa el sistema, no se supone.
 
 **El simulador del navegador** informa 2.4.0 y acepta `?cierre=` para probar la banda del cierre anterior.
+
+### 2.11 El puente 2.5.0: la sincronización con comprobante
+
+**Clase del cambio: menor** (métodos y un evento nuevos; nada cambia de significado). Sale de la Propuesta del expediente 0003, §3.2, y del ADR-0004 (regla 5 y K3 2, 3 y 10). Los métodos no dependen de una capacidad: los tiene todo cascarón desde 2.5.0.
+
+| Fila | Parámetros | Respuesta | Clase |
+|---|---|---|---|
+| `sync.run` | `subir?: bool`, `bajar?: bool` (los dos `true` por defecto) | `{comprobante: Comprobante}` | `SoloEnLinea` (acción `sync.sincronizar`) |
+| `sync.status` | — | `{ultimo?: Comprobante, automatica, desfaseSeg?, avisoDeHora?, novedades?}` | sin acción |
+| `sync.setAutomatic` | `red: "apagada" \| "wifi" \| "wifiYDatos"` | `{automatica}` | sin acción; otro valor, error de parámetros |
+| evento `sync.changed` | `enCurso: bool`, `comprobante?`, `novedades?` | — | — |
+
+`sync.run` sube con la misma pasada de `outbox.sendNow` (espera que termine) y baja de nuevo, con el camino de `referencias.actualizar`, los conjuntos que el teléfono ya tiene. Los dos métodos viejos no cambian. `sync.changed` sale al empezar (`enCurso: true`, con el comprobante anterior), al terminar (`enCurso: false`, con el nuevo) y cuando cambian las novedades de la bajada manual.
+
+`Comprobante`: `resultado` (`completa` o `incompleta`), `motivo?`, `fin` (ms Unix, en la hora del servidor), `subidas`, `bajadas: {conjunto, version}[]`, `pendientes`, `otrosDuenos` y `enRevision`. Es `completa` si no quedó nada pendiente y la bajada no falló, y se lee «Datos sincronizados». Si no, es `incompleta` y se lee «Sincronización incompleta: …», con el motivo en palabras de la persona: «sin conexión», «quedan N por enviar» o «no se pudo bajar X», separados por «;» si hay más de uno. El cascarón guarda el último comprobante de cada dueño. `pendientes` y `enRevision` son del dueño visible; `otrosDuenos` cuenta los pendientes de las otras cuentas del teléfono (respuesta 4 del PO).
+
+Hay dos campos opcionales que no estaban en la Propuesta. `avisoDeHora` trae «Revisá la hora del teléfono» cuando el desfase pasa `-p:FcUmbralDeDesfaseSeg`. `novedades` lista los conjuntos que el servidor tiene en una versión más nueva, con la bajada manual. Un contenido que no los lee sigue andando.
+
+Una fila tomada con una versión retirada (K3 3) termina en el estado `EnRevision` del outbox: «recibida, en revisión». No suma a `pendientes` ni a las rechazadas de `outbox.changed`, y la pantalla del contenido no la muestra como error. En el Kit, `Red/Sincronizar.razor` reemplaza a «Enviar ahora» en la demo: tiene el botón, el último comprobante con su hora, el aviso de hora y las novedades.
 
 ## 3. Aplicación por escenario
 

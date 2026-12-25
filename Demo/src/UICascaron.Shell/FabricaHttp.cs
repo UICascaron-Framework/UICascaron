@@ -1,3 +1,4 @@
+using UICascaron.Core.Sync;
 using UICascaron.Core.Auth;
 using UICascaron.Core.Outbox;
 using UICascaron.Core.Red;
@@ -23,17 +24,19 @@ namespace UICascaron.Shell;
 /// en Android, AndroidMessageHandler.ConnectTimeout; fuera de los teléfonos, SocketsHttpHandler.ConnectTimeout. En iOS
 /// el manejador nativo no tiene un tope de conexión propio: ahí manda sólo el tope del pedido.
 /// </summary>
-public sealed class FabricaHttp(ISesionDelUsuario sesion, IMonitorDeRed red)
+/// Regla 5 (ADR-0004) — ManejadorDeHoraDelServidor va primero en las dos cadenas: lee el Date de toda respuesta del
+/// receptor y del canal (también la de un 401) y guarda el desfase en el RelojDelServidor.
+public sealed class FabricaHttp(ISesionDelUsuario sesion, IMonitorDeRed red, RelojDelServidor reloj)
 {
     public HttpClient CrearParaReceptor(Uri baseAddress, TimeSpan timeout) =>
-        new(new ManejadorDeSesion(sesion) { InnerHandler = new ManejadorDeRed(red, "receptor") { InnerHandler = ManejadorNativo() } })
+        new(new ManejadorDeHoraDelServidor(reloj) { InnerHandler = new ManejadorDeSesion(sesion) { InnerHandler = new ManejadorDeRed(red, "receptor") { InnerHandler = ManejadorNativo() } } })
         {
             BaseAddress = baseAddress,
             Timeout = timeout
         };
 
     public HttpClient CrearParaCanal(Uri baseAddress, TimeSpan timeout) =>
-        new(new ManejadorDeRed(red, "canal") { InnerHandler = ManejadorNativo() })
+        new(new ManejadorDeHoraDelServidor(reloj) { InnerHandler = new ManejadorDeRed(red, "canal") { InnerHandler = ManejadorNativo() } })
         {
             BaseAddress = baseAddress,
             Timeout = timeout

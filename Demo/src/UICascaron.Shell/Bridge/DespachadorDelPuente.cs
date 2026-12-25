@@ -253,8 +253,11 @@ public sealed class DespachadorDelPuente(
             case "outbox.status":
             {
                 var (pendientes, rechazadas) = await db.ContarOutboxDeAsync(sesion.DuenoVisible);   // P4 — sólo lo del dueño visible
-                return new { pendientes, rechazadas };
+                return new { pendientes, rechazadas, enviando = sincronizador.EnviandoDe(sesion.DuenoVisible) };   // 2.5.0
             }
+
+            case "outbox.items":   // Puente 2.5.0, 02 §2.8 — el estado de cada envío, sólo del dueño visible
+                return new { envios = await sincronizador.EstadosAsync(ListaOpcional(p, "claves"), CancellationToken.None) };
 
             // --- Capacidades del dispositivo: sólo por el puente (P12) ---
             default:
@@ -382,6 +385,12 @@ public sealed class DespachadorDelPuente(
 
     private static string? TextoOpcional(JsonElement p, string nombre) =>
         p.TryGetProperty(nombre, out var valor) && valor.ValueKind == JsonValueKind.String ? valor.GetString() : null;
+
+    /// <summary>Una lista de textos opcional («claves» de outbox.items): null si no vino o no es una lista.</summary>
+    private static IReadOnlyCollection<string>? ListaOpcional(JsonElement p, string nombre) =>
+        p.ValueKind == JsonValueKind.Object && p.TryGetProperty(nombre, out var valor) && valor.ValueKind == JsonValueKind.Array
+            ? valor.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!).ToArray()
+            : null;
 
     /// <summary>Borrador §7 — AccionBloqueada: «message» es el motivo para mostrar y «data» la evaluación completa.</summary>
     private static SobreRespuesta Bloqueada(string id, EvaluacionDeAccion evaluacion) =>

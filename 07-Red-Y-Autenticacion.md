@@ -395,6 +395,45 @@ El contrato de la foto y su almacenamiento están en
 - **El aviso** aparece desde el tercer intento fallido de una misma foto: «la foto X no termina de subir: probá con wifi», en el detalle de la fila y en Diagnóstico. Uno puede ser un corte de paso y dos, mala suerte; tres seguidos, cada uno con un tope ya calculado para 120 kbit/s, dicen que la red está por debajo de la mínima medida.
 - **En la bitácora:** un corte se ve como `red: foto {id} cortada, vigía: sin avance en 30 s ({enviados} de {total} bytes)` (o `tope del adjunto: {s} s (…)`), y después `outbox: {clave} intento {n} → Pendiente (foto {id}: vigía: … (intento {k} de la foto))`, con `; la foto {id} no termina de subir: probá con wifi` desde el tercero.
 - **Lo que falta medir:** el vigía de 30 s, el umbral de 3 intentos y el tope de conexión salen de E3, E5 y E6 y de un criterio; el tamaño real del búfer del socket en el teléfono no se midió. Se confirman con la prueba en el emulador.
+- **Lo que se vio en el emulador:** con la subida frenada a ~117 kbit/s del lado del receptor, una foto de 1 MB llegó en 71,7 s, dentro de su tope de 90 s, y el receptor la tiene completa. El vigía no se pudo provocar: la red del emulador acepta el cuerpo entero enseguida, así que el teléfono nunca ve «sin avance», y un corte sólo del lado del receptor termina en el tope del adjunto, sin carta muerta. El vigía y el aviso «probá con wifi» se prueban con un freno del lado del teléfono o en un teléfono real.
+
+**La versión retirada, en revisión** (ADR-0004, K3 3). Una respuesta tomada con una versión de la definición que ya se
+retiró ya no va a carta muerta si sus valores cumplen esa versión: el receptor la guarda con el estado `versionRetirada`
+y contesta **202, «recibida, en revisión»**. Con la pieza del paquete encendida, el cuerpo trae
+`paquete: {estado: "versionRetirada", faltan: [...]}`; sus adjuntos se reciben y verifican como los de cualquier respuesta, y
+cada PUT contesta `paquete` con `versionRetirada` y el `faltan` al día. Con la pieza apagada, el mismo 202 va sin `paquete`.
+Si los valores no cumplen la versión, o la versión nunca se publicó, sigue siendo carta muerta con 422. No cuenta en
+`completas`, ni en totales ni en exportes, y no está en `aceptadas` (K2-9): `GET /respuestas` la lista aparte en
+`versionRetirada`. La decide el administrador con `POST /respuestas/{clave}/decision {decision: "aceptar" | "rechazar",
+motivo, firma}`, con el patrón del cierre: `aceptar` la devuelve a la regla del paquete completo (`completo` o
+`incompleto`), `rechazar` la pasa a carta muerta con el motivo; la decisión queda guardada con motivo, firma y hora, sin
+motivo o firma es 400 y una segunda decisión es 409.
+
+**La subida de adjuntos sin mínimo de tasa** (ADR-0004, K2-4). Kestrel corta con 408 un cuerpo que baja de 240 B/s
+(`MinRequestBodyDataRate`). En los PUT de adjuntos (`/respuestas/{clave}/fotos/{id}` y `/adjuntos/{id}`) el receptor
+apaga ese mínimo por pedido (`IHttpMinRequestBodyDataRateFeature` en `null`): con la red lenta, el corte por falta de
+avance lo hace el vigía del teléfono (30 s). El resto de las rutas queda con el valor por defecto. Toda respuesta del
+receptor lleva el encabezado `Date` de Kestrel, también los errores (K2-3).
+
+### 2.8 La hora del servidor, la automática y la bajada (ADR-0004)
+
+**La hora del servidor (regla 5, K2-3).** En las dos cadenas de `FabricaHttp`, la del receptor y la del canal, el primer eslabón es `ManejadorDeHoraDelServidor`. Lee el encabezado `Date` de cada respuesta y guarda el desfase, que es la hora del servidor menos la del teléfono al recibirla, junto con la hora de la última respuesta. Los dos datos se conservan entre arranques. `RelojDelServidor` (Core) da la hora del teléfono más ese desfase; si todavía no hay desfase, da la del teléfono. Con esa hora se calculan el `fin` del comprobante y el vencimiento de la sesión, que antes se calculaba y se comparaba con la hora del teléfono, tanto con Oidc como con Api. Así, si la persona corrige el reloj entre el ingreso y la renovación, la sesión ya no vence antes ni después de lo que dijo el servidor. Cuando el desfase pasa `-p:FcUmbralDeDesfaseSeg`, la persona ve «Revisá la hora del teléfono» y la bitácora lo anota. El umbral es de 300 s, un valor inicial sin medir. La captura nunca se bloquea por el reloj. `Date` tiene resolución de un segundo y llega con la demora de la red, así que el desfase arrastra ese error, muy por debajo del umbral.
+
+**La automática (K3 2).** `-p:FcSincronizacionAutomatica` admite `apagada`, `wifi` o `wifiYDatos`, y por defecto vale `wifiYDatos`, que es lo que la bandeja hacía antes. La red decide si la bandeja envía sola. Con `wifi` envía sólo en línea por Wi-Fi o Ethernet (el estado `EnLinea` del monitor, que sale de `ConnectionProfiles`), nunca por datos móviles. Con `apagada` no envía sola. Lo que la persona elige con `sync.setAutomatic` se guarda y manda sobre el valor de la app. El botón, `sync.run` u `outbox.sendNow`, siempre funciona.
+
+**La bajada (K3 10).** `-p:FcBajada` admite `automatica` o `manual`, y por defecto vale `manual`. Con `automatica`, cada sincronización automática que envió baja también las referencias, como mucho una vez cada 15 minutos (un valor inicial sin medir), y deja su comprobante: el plan se iguala solo. Con `manual`, sólo baja con `sync.run`. En ese caso, con la misma frecuencia, el cascarón pregunta qué versión tiene el servidor y, si es más nueva, lo avisa en `sync.status.novedades` y en `sync.changed`. Esa pregunta usa `GET referencias/{conjunto}`, la única consulta que hay: el receptor no tiene una consulta sólo por versión ni ETag en referencias, así que cuesta lo que pesa el conjunto.
+
+**Los valores de cada app de ejemplo.** RelevamientoVial: `-p:FcSincronizacionAutomatica=wifiYDatos -p:FcBajada=automatica`. Trayecto: `-p:FcSincronizacionAutomatica=wifi -p:FcBajada=manual`. Hoy se fijan al compilar; cuando entre la configuración remota, serán ajustes del administrador por app.
+
+**Qué pasa si se descartan (regla 10).** La sincronización no se descarta, porque es el camino por el que el contenido sube lo pendiente (K2-11). Si se apaga la automática, sólo se sincroniza con el botón. Con la bajada manual, la app sigue con lo que tiene hasta que la persona toque «Sincronizar». Sin el comprobante, la persona no sabe qué subió ni qué quedó. Sin la hora del servidor, la sesión y el comprobante vuelven a depender del reloj del teléfono.
+
+**Recibida, en revisión (K3 3).** Si el receptor contesta HTTP 202 a una fila tomada con una versión retirada, con la pieza del paquete encendida (`paquete: {estado: "versionRetirada", faltan: [...]}`), el teléfono sube los adjuntos de `faltan`, como siempre. Cuando `faltan` queda vacío, o si el 202 llega sin `paquete`, la fila pasa al estado final `EnRevision`. No se reintenta, no es carta muerta y no suma a pendientes. Sus archivos se guardan como los de una enviada, durante `FcDiasDeLoEnviado` días (K2-1), y la fila cuenta en `enRevision` del comprobante. Antes, una fila así iba a rechazada.
+
+**El aviso de espacio (K2-1, respuesta 7 del PO).** Diagnóstico muestra el espacio libre del teléfono, lo que ocupan las
+fotos pendientes y las enviadas que todavía se guardan, el desfase con el servidor y la hora de su última respuesta.
+Con menos MB libres que `-p:FcUmbralDeEspacioMb` (500, valor inicial sin medir), la pantalla del contenido muestra un
+aviso fijo: «Queda poco espacio en el teléfono: enviá lo pendiente». Sólo avisa: **nunca se borra lo pendiente**.
+Pendiente: frenar las capturas periódicas con el teléfono lleno no entra en esta versión.
 
 ## 3. Aplicación por escenario
 
