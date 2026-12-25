@@ -23,6 +23,9 @@ public sealed class ConfiguracionDelCascaron
         // Regla 5 y K3 2 y 10 (ADR-0004) — La sincronización: umbral del aviso de hora, red de la automática y bajada.
         UmbralDeDesfaseSeg = int.TryParse(Leer("FcUmbralDeDesfaseSeg", "300"), System.Globalization.NumberStyles.Integer,
             System.Globalization.CultureInfo.InvariantCulture, out var umbral) && umbral > 0 ? umbral : 300;
+        // K2-1, respuesta 7 del PO — El aviso de espacio: MB libres del teléfono por debajo de los cuales se avisa.
+        UmbralDeEspacioMb = int.TryParse(Leer("FcUmbralDeEspacioMb", "500"), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var espacio) && espacio >= 0 ? espacio : 500;
         SincronizacionAutomatica = PoliticaDeSincronizacion.LeerRed(Leer("FcSincronizacionAutomatica", "wifiYDatos")) ?? RedDeLaAutomatica.WifiYDatos;
         Bajada = PoliticaDeSincronizacion.LeerBajada(Leer("FcBajada", "manual")) ?? ModoDeBajada.Manual;
         PantallasDeSesionEnElCascaron = string.Equals(Leer("FcPantallasDeSesion", "Contenido"), "Cascaron", StringComparison.OrdinalIgnoreCase);
@@ -89,6 +92,12 @@ public sealed class ConfiguracionDelCascaron
     /// (-p:FcUmbralDeDesfaseSeg). 300 es un valor inicial sin medir. Nunca bloquea la captura.
     /// </summary>
     public int UmbralDeDesfaseSeg { get; }
+
+    /// <summary>
+    /// K2-1, respuesta 7 del PO — Con menos MB libres que esto, la persona ve «Queda poco espacio en el teléfono: enviá lo
+    /// pendiente» (-p:FcUmbralDeEspacioMb). 500 es un valor inicial sin medir. Nunca se borra lo pendiente.
+    /// </summary>
+    public int UmbralDeEspacioMb { get; }
     /// <summary>
     /// K3 2 — Con qué red envía sola la bandeja (-p:FcSincronizacionAutomatica=apagada|wifi|wifiYDatos). Por defecto
     /// wifiYDatos, lo que hacía la bandeja antes. Lo que elija la persona con sync.setAutomatic manda sobre esto.

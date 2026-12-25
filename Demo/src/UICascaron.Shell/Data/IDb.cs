@@ -29,6 +29,8 @@ public interface IDb
 
     // --- Outbox ---
     Task<IReadOnlyList<FilaDeOutbox>> ListarOutboxSinEnviarAsync(CancellationToken ct = default);
+    /// <summary>02 §2.8, outbox.items — Las filas sin terminar y las enviadas o en revisión desde <paramref name="enviadasDesde"/> (ms Unix).</summary>
+    Task<IReadOnlyList<FilaDeOutbox>> ListarOutboxParaEstadosAsync(long enviadasDesde, CancellationToken ct = default);
     Task ActualizarFilaAsync(FilaDeOutbox fila, CancellationToken ct = default);
     Task<(int Pendientes, int Rechazadas)> ContarOutboxAsync(CancellationToken ct = default);
 

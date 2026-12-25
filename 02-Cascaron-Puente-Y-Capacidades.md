@@ -220,7 +220,7 @@ La regla 1 se materializa en el dominio portado del caso base, que suma dos camp
 ([`MAPA-CASO-BASE.md`](Demo/MAPA-CASO-BASE.md),
 fila `Domain/Entities/RespuestaDeEncuesta.cs`, «Adaptado»).
 
-### 2.8 El estado de cada envío (propuesta)
+### 2.8 El estado de cada envío (contrato vigente desde el puente 2.5.0)
 
 **Qué falta.** Hoy el puente informa sólo cuentas: `outbox.status` y `outbox.changed` dicen cuántas filas esperan y
 cuántas quedaron en carta muerta
@@ -230,12 +230,12 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
 ([`Tablas.cs`](Demo/src/UICascaron.Shell/Data/Tablas.cs) L57–L66;
 [`SincronizadorDelOutbox.cs`](Demo/src/UICascaron.Shell/Sync/SincronizadorDelOutbox.cs) L186–L188).
 
-**Propuesta de contrato**, por clave de envío (la clave de idempotencia de la fila):
+**Contrato**, vigente desde el puente 2.5.0, por clave de envío (la clave de idempotencia de la fila):
 
 | Pieza | Cambio | Forma |
 | --- | --- | --- |
 | `outbox.items` | Método nuevo | Entrada: `claves: string[]` (opcional; sin ella, las filas del dueño visible de las últimas 24 h). Salida: `envios: EstadoDeEnvio[]` |
-| `EstadoDeEnvio` | Tipo nuevo | `clave: string`, `estado: "pendiente" \| "enviando" \| "enviado" \| "rechazado"`, `intentos: int`, `enviadoEn: long` (opcional, ms Unix), `motivo: string` (opcional, con palabras de la persona) |
+| `EstadoDeEnvio` | Tipo nuevo | `clave: string`, `estado: "pendiente" \| "enviando" \| "enviado" \| "rechazado" \| "enRevision"` (`enRevision`: «recibida, en revisión», K3 3), `intentos: int`, `enviadoEn: long` (opcional, ms Unix), `motivo: string` (opcional, con palabras de la persona) |
 | `outbox.status` | Campo opcional nuevo en la respuesta | `enviando: int` |
 | `outbox.changed` | Campos opcionales nuevos | `enviando: int`, `claves: string[]` (las que cambiaron de estado) |
 
@@ -245,7 +245,7 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
   `completo` o `cerradoSinAdjunto`; con `incompleto` sigue `pendiente`, sin sumar intentos
   ([FC-TEM-07 §2.7](07-Red-Y-Autenticacion.md#27-fotos-en-el-envío)). Sin `paquete`, como antes: cuando llegaron la
   respuesta y todas sus fotos.
-- **`enviando`** es el estado de una fila mientras dura su envío. `Rechazada` y `Error` se informan los dos como
+- **`enviando`** es el estado de una fila mientras dura su envío; en `outbox.status` y `outbox.changed` cuenta las pendientes que están saliendo (siguen sumando en `pendientes`). `Rechazada` y `Error` se informan los dos como
   `rechazado`, y `motivo` dice cuál fue.
 - **Sólo el dueño visible.** Como `outbox.status`, cuenta y lista sólo las filas de la sesión que ve la pantalla
   ([DISENO §3.5](Demo/DISENO-RED-Y-AUTENTICACION.md), «Qué se ve»).

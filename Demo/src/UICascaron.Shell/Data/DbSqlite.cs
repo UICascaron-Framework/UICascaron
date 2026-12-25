@@ -178,7 +178,20 @@ public sealed class DbSqlite : IDb
         using var turno = await TomarTurnoAsync(ct);
         await using var db = NuevoContexto();
         var corte = ct;
-        return await db.Outbox.AsNoTracking().Where(f => f.Estado != EstadoDeFila.Enviada).OrderBy(f => f.Id).ToListAsync(corte);
+        // K3 3 — Las filas en revisión no son pendientes: son finales, como las enviadas.
+        return await db.Outbox.AsNoTracking().Where(f => f.Estado != EstadoDeFila.Enviada && f.Estado != EstadoDeFila.EnRevision)
+            .OrderBy(f => f.Id).ToListAsync(corte);
+    }
+
+    public async Task<IReadOnlyList<FilaDeOutbox>> ListarOutboxParaEstadosAsync(long enviadasDesde, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (desde, corte) = (enviadasDesde, ct);
+        // 02 §2.8 — Lo que no terminó, siempre; lo enviado y lo que quedó en revisión, mientras dura su recibo (24 h).
+        return await db.Outbox.AsNoTracking()
+            .Where(f => (f.Estado != EstadoDeFila.Enviada && f.Estado != EstadoDeFila.EnRevision) || f.EnviadaEn >= desde)
+            .OrderBy(f => f.Id).ToListAsync(corte);
     }
 
     public async Task ActualizarFilaAsync(FilaDeOutbox fila, CancellationToken ct = default)

@@ -487,6 +487,23 @@
       "capacidad": "network.status"
     },
     {
+      "nombre": "outbox.items",
+      "parametros": [
+        {
+          "nombre": "claves",
+          "tipo": "string[]",
+          "opcional": true
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "envios",
+          "tipo": "EstadoDeEnvio[]",
+          "opcional": false
+        }
+      ]
+    },
+    {
       "nombre": "outbox.sendNow",
       "parametros": [],
       "respuesta": [
@@ -520,6 +537,11 @@
           "nombre": "rechazadas",
           "tipo": "int",
           "opcional": false
+        },
+        {
+          "nombre": "enviando",
+          "tipo": "int",
+          "opcional": true
         }
       ]
     },
@@ -686,6 +708,16 @@
           "nombre": "rechazadas",
           "tipo": "int",
           "opcional": false
+        },
+        {
+          "nombre": "enviando",
+          "tipo": "int",
+          "opcional": true
+        },
+        {
+          "nombre": "claves",
+          "tipo": "string[]",
+          "opcional": true
         }
       ]
     },

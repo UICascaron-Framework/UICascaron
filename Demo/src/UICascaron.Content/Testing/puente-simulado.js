@@ -166,7 +166,17 @@
             if (!repetida && envio && !evaluar(envio).quedaPendiente) setTimeout(vaciarOutbox, 300);
             return { claveIdempotencia: e.claveIdempotencia, encolada: !repetida };
         },
-        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas() }),
+        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas(), enviando: 0 }),
+        // Puente 2.5, 02 §2.8: el estado de cada envío. Lo encolado es «pendiente»; lo que vació «Enviar ahora» queda
+        // «enviado» 24 h (el recibo). Sin cascarón no hay «enviando», «rechazado» ni «enRevision» reales.
+        'outbox.items': (p) => {
+            const desde = Date.now() - 24 * 3600 * 1000;
+            const envios = datos.outbox.map(f => ({ clave: f.claveIdempotencia, estado: 'pendiente', intentos: 0 }))
+                .concat((datos.enviados || []).filter(f => f.enviadoEn >= desde)
+                    .map(f => ({ clave: f.clave, estado: 'enviado', intentos: 1, enviadoEn: f.enviadoEn })));
+            const claves = p && Array.isArray(p.claves) ? p.claves : null;
+            return { envios: claves ? envios.filter(e => claves.includes(e.clave)) : envios };
+        },
 
         // --- Puente 2.2: la cámara («camera.capture» 1.0.0) ----------------------------------------------------
         'camera.capture': p => {
@@ -456,9 +466,11 @@
     // Lo que hace el sincronizador del cascarón al enviar: la fila sale y el conteo baja. Devuelve cuántas salieron.
     function vaciarOutbox() {
         const salieron = datos.outbox.length;
+        const claves = datos.outbox.map(f => f.claveIdempotencia);
+        datos.enviados = (datos.enviados || []).concat(claves.map(clave => ({ clave, enviadoEn: Date.now() })));
         datos.outbox.length = 0;
         guardar();
-        if (salieron > 0) { emitir('outbox.changed', { pendientes: 0, rechazadas: rechazadas() }); emitirAcciones(); }
+        if (salieron > 0) { emitir('outbox.changed', { pendientes: 0, rechazadas: rechazadas(), enviando: 0, claves }); emitirAcciones(); }
         return salieron;
     }
 

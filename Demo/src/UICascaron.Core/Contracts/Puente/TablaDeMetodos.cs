@@ -66,9 +66,14 @@ public static class TablaDeMetodos
             [C("claveIdempotencia", "string"), C("encolada", "bool")]),
 
         new("outbox.status",
-            "Cuántas filas esperan envío y cuántas quedaron en carta muerta.",
+            "Cuántas filas esperan envío y cuántas quedaron en carta muerta. Desde 2.5, «enviando»: cuántas de las pendientes están saliendo ahora.",
             [],
-            [C("pendientes", "int"), C("rechazadas", "int")]),
+            [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true)]),
+
+        new("outbox.items",
+            "Puente 2.5: el estado de cada envío del dueño visible, por su clave de idempotencia. Sin «claves», las filas sin terminar y las enviadas o en revisión de las últimas 24 h (el recibo). Estado: pendiente, enviando, enviado, rechazado (con motivo) o enRevision («recibida, en revisión»); enviado sólo con el paquete completo o cerradoSinAdjunto. «adjuntos» {subidos, faltan}, sólo en filas con adjuntos.",
+            [C("claves", "string[]", opcional: true)],
+            [C("envios", "EstadoDeEnvio[]")]),
 
         // --- Capacidades del dispositivo: sólo por el puente (P12) ---
         new("device.info",
@@ -220,7 +225,8 @@ public static class TablaDeMetodos
     [
         new("network.changed", "Cambió la conectividad. Desde 1.1 lleva el estado combinado y su motivo (opcionales).",
             [C("conectado", "bool"), C("estado", "EstadoDeRed", opcional: true), C("motivo", "string", opcional: true)]),
-        new("outbox.changed", "Cambió la cantidad de filas del outbox.", [C("pendientes", "int"), C("rechazadas", "int")]),
+        new("outbox.changed", "Cambió la cantidad de filas del outbox. Desde 2.5, también cuando una fila cambia de estado: «enviando» y «claves», las que cambiaron.",
+            [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true), C("claves", "string[]", opcional: true)]),
         new("sync.changed", "Empezó (enCurso, con el comprobante anterior) o terminó una sincronización, o cambiaron las novedades del servidor.",
             [C("enCurso", "bool"), C("comprobante", "Comprobante", opcional: true), C("novedades", "string[]", opcional: true)]),
         new("actions.changed", "Cambió la evaluación de alguna acción (por la red o por la sesión). Puente 1.1.",

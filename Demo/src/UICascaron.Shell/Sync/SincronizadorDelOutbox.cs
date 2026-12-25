@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using UICascaron.Core.Auth;
 using UICascaron.Core.Fotos;
 using UICascaron.Core.Outbox;
@@ -41,7 +42,9 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     // Folio 038 — Volvió el servidor: la próxima pasada no respeta el backoff de las filas (ver Iniciar).
     private volatile bool _reconexion;
     private bool _conServidor;
-    private (int, int) _ultimoConteo = (-1, -1);
+    private (int, int, int) _ultimoConteo = (-1, -1, -1);
+    // 02 §2.8 — Las filas que están saliendo ahora (clave → dueño): «enviando» en outbox.items, .status y .changed.
+    private readonly ConcurrentDictionary<string, string?> _enviando = new(StringComparer.Ordinal);
 
     /// <summary>Cambió el conteo (pendientes, en carta muerta). La pantalla de contenido muestra la carta muerta (P5).</summary>
     public event Action<int, int>? ConteoCambiado;
@@ -199,7 +202,11 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
             }
         }
 
-        var tramo = await EnviarConSusFotosAsync(fila, token, ct);
+        _enviando[fila.ClaveIdempotencia] = fila.Dueno;
+        await AvisarSiCambioAsync(ct, ClaveVisible(fila));
+        TramoDeEnvio tramo;
+        try { tramo = await EnviarConSusFotosAsync(fila, token, ct); }
+        catch { _enviando.TryRemove(fila.ClaveIdempotencia, out _); throw; }
         var (resultado, detalle) = tramo;
         // K2-7 — Un paquete incompleto no es una falla: no cuenta un intento. El detalle queda a la vista (Diagnóstico).
         if (EnvioConFotos.CuentaIntento(resultado)) fila.Intentos++;
@@ -230,7 +237,9 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
                 break;
         }
 
-        await db.ActualizarFilaAsync(fila, ct);
+        try { await db.ActualizarFilaAsync(fila, ct); }
+        finally { _enviando.TryRemove(fila.ClaveIdempotencia, out _); }
+        await AvisarSiCambioAsync(ct, ClaveVisible(fila));
         Bitacora.Log($"outbox: {fila.ClaveIdempotencia} intento {fila.Intentos} → {fila.Estado} ({detalle})");
         // camera.capture — Las fotos de una fila enviada (sus marcas) se borran DESPUÉS de guardarla: si la app se corta
         // antes, el próximo intento ve las fotos como enviadas y no la manda a carta muerta.
@@ -277,15 +286,52 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
             ct);
     }
 
-    private async Task<(int Pendientes, int Rechazadas)> AvisarSiCambioAsync(CancellationToken ct)
+    /// <summary>
+    /// Avisa si cambió el conteo o, con <paramref name="claves"/>, siempre: esas filas cambiaron de estado (02 §2.8).
+    /// </summary>
+    private async Task<(int Pendientes, int Rechazadas)> AvisarSiCambioAsync(CancellationToken ct, IReadOnlyList<string>? claves = null)
     {
         // P4 — Sólo las filas del dueño visible: las de otra identidad no se muestran.
         var conteo = await db.ContarOutboxDeAsync(sesion.DuenoVisible, ct);
-        if (conteo == _ultimoConteo) return conteo;
-        _ultimoConteo = conteo;
-        ConteoCambiado?.Invoke(conteo.Pendientes, conteo.Rechazadas);
-        emisor.Emitir("outbox.changed", new { pendientes = conteo.Pendientes, rechazadas = conteo.Rechazadas });
+        var enviando = EnviandoDe(sesion.DuenoVisible);
+        if ((conteo.Pendientes, conteo.Rechazadas, enviando) == _ultimoConteo && claves is null) return conteo;
+        if ((conteo.Pendientes, conteo.Rechazadas) != (_ultimoConteo.Item1, _ultimoConteo.Item2))
+            ConteoCambiado?.Invoke(conteo.Pendientes, conteo.Rechazadas);
+        _ultimoConteo = (conteo.Pendientes, conteo.Rechazadas, enviando);
+        // Puente 2.5.0 — «enviando» y «claves» son campos opcionales nuevos (cambio menor).
+        emisor.Emitir("outbox.changed", new { pendientes = conteo.Pendientes, rechazadas = conteo.Rechazadas, enviando, claves = claves ?? [] });
         return conteo;
+    }
+
+    /// <summary>P4 — La clave de la fila va en outbox.changed sólo si la fila es del dueño visible.</summary>
+    private string[]? ClaveVisible(FilaDeOutbox fila) =>
+        sesion.DuenoVisible is not { } dueno || fila.Dueno == dueno ? [fila.ClaveIdempotencia] : null;
+
+    /// <summary>02 §2.8 — Cuántas filas del dueño visible están saliendo ahora (todas, sin dueño visible).</summary>
+    public int EnviandoDe(string? dueno) => _enviando.Count(e => dueno is null || e.Value == dueno);
+
+    /// <summary>
+    /// outbox.items (puente 2.5.0, 02 §2.8) — Sin <paramref name="claves"/>, las filas del dueño visible que no
+    /// terminaron y las enviadas o en revisión de las últimas 24 h; con ellas, sólo esas (las que no son del dueño
+    /// visible, o ya no tienen recibo, no aparecen).
+    /// </summary>
+    public async Task<IReadOnlyList<EstadoDeEnvio>> EstadosAsync(IReadOnlyCollection<string>? claves, CancellationToken ct)
+    {
+        var ahora = DateTimeOffset.UtcNow;
+        var desde = ahora.Subtract(EstadosDeEnvio.DuracionDelRecibo).ToUnixTimeMilliseconds();
+        var dueno = sesion.DuenoVisible;
+        var pedidas = claves is null ? null : new HashSet<string>(claves, StringComparer.Ordinal);
+        return (await db.ListarOutboxParaEstadosAsync(desde, ct))
+            .Where(f => EstadosDeEnvio.Corresponde(f.Dueno, dueno, f.ClaveIdempotencia, pedidas))
+            .Select(f =>
+            {
+                var estado = f.Estado.ToString();
+                var terminada = f.Estado is EstadoDeFila.Enviada or EstadoDeFila.EnRevision;
+                return EstadosDeEnvio.Desde(f.ClaveIdempotencia, estado, f.Intentos, f.EnviadaEn, f.UltimoError,
+                    _enviando.ContainsKey(f.ClaveIdempotencia),
+                    EstadosDeEnvio.AdjuntosDe(f.ClaveIdempotencia, EnvioConFotos.FotosDe(f.Payload), fotos, terminada));
+            })
+            .ToArray();
     }
 }
 

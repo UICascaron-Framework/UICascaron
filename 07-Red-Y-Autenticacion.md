@@ -428,6 +428,12 @@ receptor lleva el encabezado `Date` de Kestrel, también los errores (K2-3).
 
 **Recibida, en revisión (K3 3).** Si el receptor contesta HTTP 202 a una fila tomada con una versión retirada, con la pieza del paquete encendida (`paquete: {estado: "versionRetirada", faltan: [...]}`), el teléfono sube los adjuntos de `faltan`, como siempre. Cuando `faltan` queda vacío, o si el 202 llega sin `paquete`, la fila pasa al estado final `EnRevision`. No se reintenta, no es carta muerta y no suma a pendientes. Sus archivos se guardan como los de una enviada, durante `FcDiasDeLoEnviado` días (K2-1), y la fila cuenta en `enRevision` del comprobante. Antes, una fila así iba a rechazada.
 
+**El aviso de espacio (K2-1, respuesta 7 del PO).** Diagnóstico muestra el espacio libre del teléfono, lo que ocupan las
+fotos pendientes y las enviadas que todavía se guardan, el desfase con el servidor y la hora de su última respuesta.
+Con menos MB libres que `-p:FcUmbralDeEspacioMb` (500, valor inicial sin medir), la pantalla del contenido muestra un
+aviso fijo: «Queda poco espacio en el teléfono: enviá lo pendiente». Sólo avisa: **nunca se borra lo pendiente**.
+Pendiente: frenar las capturas periódicas con el teléfono lleno no entra en esta versión.
+
 ## 3. Aplicación por escenario
 
 | Escenario | Qué aporta | Según el contexto |

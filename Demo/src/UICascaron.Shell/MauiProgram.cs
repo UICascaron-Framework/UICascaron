@@ -90,6 +90,8 @@ public static class MauiProgram
         // camera.capture — Las fotos, en el almacenamiento propio del cascarón (con -p:FcDesbloqueo=Sistema, fuera de
         // la copia de seguridad: Platforms/Android/Copia/extraccion_sin_base.xml).
         s.AddSingleton(_ => new AlmacenDeFotos(Path.Combine(FileSystem.AppDataDirectory, "fotos")));
+        // K2-1, respuesta 7 del PO — El espacio libre del teléfono, para Diagnóstico y el aviso de espacio.
+        s.AddSingleton<IMedidorDeEspacio>(_ => new MedidorDelDisco(FileSystem.AppDataDirectory));
         s.AddSingleton<CamaraDelCascaron>();
 
         // Pantallas XAML propias del cascarón (P1).

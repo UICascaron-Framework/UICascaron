@@ -136,6 +136,10 @@ public sealed class ServicioDeSincronizacion(
     }
 
     /// <summary>sync.status — Último comprobante del dueño visible, red de la automática y desfase.</summary>
+    /// <summary>Para Diagnóstico — El desfase con el servidor en segundos (null sin medir) y la hora de su última respuesta.</summary>
+    public (int? DesfaseSeg, DateTimeOffset? UltimaRespuesta, bool FueraDeUmbral) Reloj =>
+        (reloj.DesfaseSeg, reloj.UltimaRespuesta, reloj.FueraDeUmbral(configuracion.UmbralDeDesfaseSeg));
+
     public async Task<object> EstadoAsync(CancellationToken ct) => new
     {
         ultimo = await UltimoAsync(sesion.DuenoVisible, ct),

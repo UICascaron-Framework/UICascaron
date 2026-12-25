@@ -105,6 +105,7 @@
                                                         sesión del contenido, por defecto) o Cascaron (pantallas XAML)
          -p:FcDiasDeLoEnviado=7                         días que se guardan los adjuntos después del Completo del receptor
          -p:FcUmbralDeDesfaseSeg=300                    segundos de desfase con el servidor desde los que se avisa la hora
+         -p:FcUmbralDeEspacioMb=500                     MB libres del teléfono por debajo de los cuales se avisa el espacio
          -p:FcSincronizacionAutomatica=wifiYDatos       red con que la bandeja envía sola: apagada, wifi o wifiYDatos
          -p:FcBajada=manual                             cómo bajan los cambios del servidor: manual (con aviso) o automatica
        FcIngreso, FcApiUrl, FcDesbloqueo y la migración de FcModoDeIngreso y FcOidcAutoridad están en
@@ -122,6 +123,8 @@
     <FcDiasDeLoEnviado Condition="'$(FcDiasDeLoEnviado)' == ''">7</FcDiasDeLoEnviado>
     <!-- ADR-0004, regla 5 — Umbral del aviso de hora; 300, valor inicial sin medir. K3 2 y 10 — Automática y bajada. -->
     <FcUmbralDeDesfaseSeg Condition="'$(FcUmbralDeDesfaseSeg)' == ''">300</FcUmbralDeDesfaseSeg>
+    <!-- K2-1, respuesta 7 del PO — Umbral del aviso de espacio; 500, valor inicial sin medir. -->
+    <FcUmbralDeEspacioMb Condition="'$(FcUmbralDeEspacioMb)' == ''">500</FcUmbralDeEspacioMb>
     <FcSincronizacionAutomatica Condition="'$(FcSincronizacionAutomatica)' == ''">wifiYDatos</FcSincronizacionAutomatica>
     <FcBajada Condition="'$(FcBajada)' == ''">manual</FcBajada>
   </PropertyGroup>
@@ -172,6 +175,10 @@
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>FcUmbralDeDesfaseSeg</_Parameter1>
       <_Parameter2>$(FcUmbralDeDesfaseSeg)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FcUmbralDeEspacioMb</_Parameter1>
+      <_Parameter2>$(FcUmbralDeEspacioMb)</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>FcSincronizacionAutomatica</_Parameter1>

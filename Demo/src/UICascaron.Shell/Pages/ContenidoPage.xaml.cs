@@ -1,3 +1,4 @@
+using UICascaron.Core.Fotos;
 using UICascaron.Core.Auth;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Update;
@@ -26,9 +27,11 @@ public partial class ContenidoPage : ContentPage
 
     public ContenidoPage(ContenidoActivo contenido, ServidorDeContenido servidor, PuenteDelCascaron puente,
         EmisorDeEventos emisor, DespachadorDelPuente despachador, ConsultasDelCanal consultas, SincronizadorDelOutbox sincronizador,
-        ProveedorDelActualizador proveedor)
+        ProveedorDelActualizador proveedor, IMedidorDeEspacio espacio, ConfiguracionDelCascaron configuracion)
     {
         InitializeComponent();
+        _espacio = espacio;
+        _umbralDeEspacioMb = configuracion.UmbralDeEspacioMb;
         _consultas = consultas;
         _despachador = despachador;
         _sincronizador = sincronizador;
@@ -168,9 +171,16 @@ public partial class ContenidoPage : ContentPage
         _consultas.ConsultarEnSegundoPlano(DisparadorDeConsulta.ArranqueEnFrio);
     }
 
-    // P5 — La carta muerta se muestra al usuario.
+    private readonly IMedidorDeEspacio _espacio;
+    private readonly int _umbralDeEspacioMb;
+
+    // P5 — La carta muerta se muestra al usuario. K2-1, respuesta 7 del PO — Con cada cambio del outbox (y al abrir) se
+    // mira el espacio libre: debajo del umbral, el aviso fijo. No se borra nada.
     private void AlCambiarElOutbox(int pendientes, int rechazadas) => MainThread.BeginInvokeOnMainThread(() =>
     {
+        var aviso = AvisoDeEspacio.Evaluar(_espacio, _umbralDeEspacioMb);
+        AvisoEspacio.IsVisible = aviso is not null;
+        TextoEspacio.Text = aviso ?? "";
         AvisoCartaMuerta.IsVisible = rechazadas > 0;
         TextoCartaMuerta.Text = $"{rechazadas} respuesta(s) no se pudieron enviar y quedaron guardadas. Tocá para ver el detalle.";
     });

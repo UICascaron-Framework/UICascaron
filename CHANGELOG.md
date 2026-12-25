@@ -13,6 +13,12 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### El estado de cada envío y el aviso de espacio (puente 2.5.0, cambio menor)
+
+- `outbox.items {claves?}` → `{envios: EstadoDeEnvio[]}` (`clave`, `estado` pendiente/enviando/enviado/rechazado/enRevision, `intentos`, `enviadoEn?`, `motivo?`, `adjuntos? {subidos, faltan}`), sólo del dueño visible; recibo de 24 h. `outbox.status` suma `enviando`; `outbox.changed`, `enviando` y `claves`. En el Kit, `OutboxItemsAsync`. 02 §2.8 pasa a contrato vigente.
+- Diagnóstico: espacio libre, lo que ocupan las fotos pendientes y las enviadas guardadas, desfase y última respuesta del servidor. Aviso fijo de poco espacio con `-p:FcUmbralDeEspacioMb` (500, valor inicial sin medir); nunca borra lo pendiente.
+- Las filas `EnRevision` ya no se listan como sin enviar (`ListarOutboxSinEnviarAsync`).
+
 ### Sincronización con comprobante y hora del servidor (ADR-0004, regla 5 y K3 2, 3 y 10)
 
 - Puente 2.5.0, un cambio menor: `sync.run`, `sync.status`, `sync.setAutomatic`, el evento `sync.changed` y el tipo `Comprobante`, con `fin` en la hora del servidor. La acción nueva es `sync.sincronizar` (`SoloEnLinea`). El Kit suma `Red/Sincronizar.razor`, que reemplaza a «Enviar ahora» en la demo.
