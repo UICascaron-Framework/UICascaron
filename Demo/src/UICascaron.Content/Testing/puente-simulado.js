@@ -168,7 +168,8 @@
         },
         'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas(), enviando: 0 }),
         // Puente 2.5, 02 §2.8: el estado de cada envío. Lo encolado es «pendiente»; lo que vació «Enviar ahora» queda
-        // «enviado» 24 h (el recibo). Sin cascarón no hay «enviando», «rechazado» ni «enRevision» reales.
+        // «enviado» 24 h (el recibo). Sin cascarón no hay «enviando», «rechazado» ni «enRevision» reales, ni
+        // «adjuntos» con su «avance» de la subida reanudable (K2-12): sin receptor, nada sube por partes.
         'outbox.items': (p) => {
             const desde = Date.now() - 24 * 3600 * 1000;
             const envios = datos.outbox.map(f => ({ clave: f.claveIdempotencia, estado: 'pendiente', intentos: 0 }))

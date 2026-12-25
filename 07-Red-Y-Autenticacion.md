@@ -415,6 +415,56 @@ apaga ese mínimo por pedido (`IHttpMinRequestBodyDataRateFeature` en `null`): c
 avance lo hace el vigía del teléfono (30 s). El resto de las rutas queda con el valor por defecto. Toda respuesta del
 receptor lleva el encabezado `Date` de Kestrel, también los errores (K2-3).
 
+**La subida reanudable, del lado del teléfono** (ADR-0004, K2-12; Propuesta §3.4). Un adjunto grande que se corta a
+mitad no vuelve a empezar desde 0: va por partes, debajo de su PUT e invisible para el contenido.
+
+- **Qué protocolo y por qué.** Un PUT por partes propio sobre un recurso aparte,
+  `/respuestas/{clave}/adjuntos/{id}/subida`, con los nombres de encabezados del borrador del IETF
+  (`Upload-Offset`, `Upload-Length`, `Upload-Complete: ?1`, `Upload-Limit`). No se usa el borrador entero porque
+  todavía no es RFC y cambió varias veces en 2026, y porque su respuesta 104 rompe el cliente HTTP de Android (OkHttp
+  no espera respuestas 1xx que no pidió). Tampoco tus, porque exige sumar paquetes y la regla es no sumar dependencias.
+  Las partes no van sobre el PUT de siempre: un receptor viejo no mira `Content-Range` y guardaría la primera parte
+  como el archivo entero (RFC 9110 §14.5); en el recurso aparte, el receptor viejo contesta 404.
+- **El contrato.** `HEAD` dice cuánto tiene el receptor (`Upload-Offset`). Cada parte va por `PUT` con
+  `Content-Range: bytes a-b/L` y vuelve con 204; la última contesta lo mismo que el PUT entero (el 201 con el
+  `paquete` de K2-8, y sigue la regla del paquete completo). Un 404 en el HEAD quiere decir «usar el PUT entero»: el
+  adjunto queda en modo `entero` y no se insiste. Un 409 se corrige con un HEAD (hasta tres veces por intento). Un 422
+  (la huella del archivo no coincide con el manifiesto) vuelve a 0 y cuenta un intento. **La verdad es el HEAD:** al
+  arrancar, después de un error o de un cambio de red (K2-5 recrea el cliente y cancela la parte en vuelo), el
+  teléfono hace un HEAD y sigue desde su `Upload-Offset`, aunque lo guardado diga otra cosa. Si el HEAD dice que el
+  adjunto ya está entero (se perdió la contestación de la última parte), se reenvía la última parte para recibir el
+  paquete; si el receptor contesta 409, va el PUT entero, que la idempotencia iguala.
+- **Qué guarda el teléfono.** Por adjunto, junto a sus marcas (`.ok`, `.completo` y `.intentos`), el archivo
+  `{id}.subida` con `modo`, `confirmados`, `intentos` (los del contador de K2-4), `L` y `sha256`. Se actualiza
+  después de cada 204 y se borra con la marca `.ok`.
+- **Topes (K2-4).** Cada parte lleva el tope del adjunto calculado con los bytes de esa parte y el vigía de 30 s; el
+  HEAD, el tope corto del JSON. Un intento es un ciclo de HEAD y partes hasta que algo corta: el aviso «probá con
+  wifi» sigue contando intentos así. Un corte por cambio de red no suma.
+- **El DELETE.** Cuando la fila pasa a carta muerta o a «recibida, en revisión» (versión retirada sin nada que
+  falte) con lo parcial sin completar, el teléfono manda un DELETE, una vez; si falla, no se reintenta (lo limpia el
+  vencimiento del receptor).
+- **Cómo se activa.** `-p:FcReanudableTipos=video` (por defecto): lista separada por comas, compara por el prefijo
+  del tipo MIME. Para apagarla, `-p:FcReanudableTipos=ninguno`: MSBuild no distingue una propiedad vacía de una sin
+  dar. `-p:FcReanudableParteKiB=4096` (por defecto, 4 MiB): un adjunto va por partes si su tipo está en la lista y
+  sus bytes superan una parte. La parte es un valor inicial sin medir: se fija con la regla
+  parte ≤ (velocidad de subida p10 medida × tope del adjunto) / 2; con 256 kbit/s daría 1 MiB. Hoy el teléfono sólo
+  adjunta fotos (`image/jpeg`, ≤10 MB), así que con el valor por defecto todo sigue por el PUT entero hasta que haya
+  adjuntos de video.
+- **Qué cuesta.** Un HEAD por intento y un pedido por parte (con 4 MiB, 25 pedidos para 100 MB); el SHA-256 del
+  adjunto en el teléfono en cada intento; un archivo chico por adjunto. Una parte cortada se pierde entera.
+- **Bitácora** (`adb logcat -s FC`): `red: adjunto {id} reanuda desde el HEAD: {N}/{L} confirmados`,
+  `red: adjunto {id} parte {a}-{b}/{L} confirmada` (la última suma `; adjunto completo (HTTP {código})`),
+  `red: adjunto {id} sin subida reanudable en el receptor (HEAD 404): va por el PUT entero`,
+  `red: adjunto {id} parte {a}-{b}/{L}: 409, el receptor tiene {N}; se corrige con un HEAD`,
+  `red: adjunto {id} huella no coincide (422): vuelve a 0`,
+  `red: adjunto {id} parte {a}-{b}/{L} cancelada por cambio de red ({x} de {n} bytes)` y
+  `red: adjunto {id} subida parcial descartada (DELETE {código})`.
+- **Si se descarta** (regla 10): se apaga con `ninguno` y todo vuelve al PUT entero de siempre, sin cambiar el
+  contenido ni el puente (el campo `avance` deja de aparecer). Los `.subida` que queden en el teléfono no estorban y
+  se borran con la carpeta del envío. **Reabrir si** sale el RFC del IETF y hay que hablar con un servidor ajeno.
+- **Falta medir:** cortar la red a mitad de una parte en un teléfono real y ver que el HEAD devuelve el borde anterior
+  y que el archivo final coincide con su SHA-256.
+
 ### 2.8 La hora del servidor, la automática y la bajada (ADR-0004)
 
 **La hora del servidor (regla 5, K2-3).** En las dos cadenas de `FabricaHttp`, la del receptor y la del canal, el primer eslabón es `ManejadorDeHoraDelServidor`. Lee el encabezado `Date` de cada respuesta y guarda el desfase, que es la hora del servidor menos la del teléfono al recibirla, junto con la hora de la última respuesta. Los dos datos se conservan entre arranques. `RelojDelServidor` (Core) da la hora del teléfono más ese desfase; si todavía no hay desfase, da la del teléfono. Con esa hora se calculan el `fin` del comprobante y el vencimiento de la sesión, que antes se calculaba y se comparaba con la hora del teléfono, tanto con Oidc como con Api. Así, si la persona corrige el reloj entre el ingreso y la renovación, la sesión ya no vence antes ni después de lo que dijo el servidor. Cuando el desfase pasa `-p:FcUmbralDeDesfaseSeg`, la persona ve «Revisá la hora del teléfono» y la bitácora lo anota. El umbral es de 300 s, un valor inicial sin medir. La captura nunca se bloquea por el reloj. `Date` tiene resolución de un segundo y llega con la demora de la red, así que el desfase arrastra ese error, muy por debajo del umbral.

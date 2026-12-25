@@ -71,7 +71,7 @@ public static class TablaDeMetodos
             [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true)]),
 
         new("outbox.items",
-            "Puente 2.5: el estado de cada envío del dueño visible, por su clave de idempotencia. Sin «claves», las filas sin terminar y las enviadas o en revisión de las últimas 24 h (el recibo). Estado: pendiente, enviando, enviado, rechazado (con motivo) o enRevision («recibida, en revisión»); enviado sólo con el paquete completo o cerradoSinAdjunto. «adjuntos» {subidos, faltan}, sólo en filas con adjuntos.",
+            "Puente 2.5: el estado de cada envío del dueño visible, por su clave de idempotencia. Sin «claves», las filas sin terminar y las enviadas o en revisión de las últimas 24 h (el recibo). Estado: pendiente, enviando, enviado, rechazado (con motivo) o enRevision («recibida, en revisión»); enviado sólo con el paquete completo o cerradoSinAdjunto. «adjuntos» {subidos, faltan, avance?}, sólo en filas con adjuntos; «avance» [{id, bytes, confirmados}], los que suben por partes (subida reanudable).",
             [C("claves", "string[]", opcional: true)],
             [C("envios", "EstadoDeEnvio[]")]),
 

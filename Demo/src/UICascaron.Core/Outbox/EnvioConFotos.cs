@@ -106,6 +106,22 @@ public static class EnvioConFotos
         }
     }
 
+    /// <summary>
+    /// Cómo se lee la contestación del receptor a un pedido (la respuesta, un adjunto entero o la última parte de uno):
+    /// 2xx = aceptada (también la repetida); 401, 408, 429 y 5xx = reintentar; otro 4xx = rechazo. Con el «paquete» de K2-8
+    /// si lo trae, también en un 422 de un adjunto que no coincide con el manifiesto. Folio 038, P4 — El 401 no es culpa
+    /// de la fila: la sesión dejó de valer y ManejadorDeSesion ya le avisó (renueva una vez o pasa a Revocada).
+    /// </summary>
+    public static TramoDeEnvio TramoDeRespuesta(int codigo, string cuerpo)
+    {
+        var detalle = $"HTTP {codigo} {(cuerpo.Length <= 200 ? cuerpo : cuerpo[..200] + "…")}";
+        var paquete = PaqueteDe(cuerpo);
+        // K3 3 — Un 202 sin paquete, o la versión retirada sin nada que falte: «recibida, en revisión».
+        if (codigo is >= 200 and < 300) return new(ResultadoDeAceptada(codigo, paquete), detalle) { Paquete = paquete };
+        if (codigo is 401 or 408 or 429 || codigo >= 500) return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
+        return new(ResultadoDeEnvio.Rechazada, detalle) { Paquete = paquete };
+    }
+
     /// <summary>K2-1, K2-8 — Los estados con los que la fila pasa a Enviada: Completo, o cerrado a mano sin el adjunto.</summary>
     public static bool Termina(EstadoDelPaquete estado) => estado is EstadoDelPaquete.Completo or EstadoDelPaquete.CerradoSinAdjunto;
 
@@ -149,7 +165,38 @@ public static class EnvioConFotos
     /// <param name="fotos">Los ids que nombra la respuesta (<see cref="FotosDe"/>).</param>
     /// <param name="enviarRespuesta">POST de la respuesta, tal como lo hace el cliente del receptor.</param>
     /// <param name="enviarFoto">PUT de una foto: id y bytes.</param>
+    /// <param name="subirReanudable">
+    /// ADR-0004, K2-12 — La subida reanudable, debajo del PUT de cada adjunto (<see cref="SubidaReanudable"/>): null si el
+    /// adjunto no va por partes (tipo no activado, adjunto chico o 404 en el HEAD) y entonces va el PUT entero.
+    /// </param>
+    /// <param name="descartarParcial">K2-12 — DELETE de lo parcial en el receptor, cuando la fila termina sin completarlo.</param>
     public static async Task<TramoDeEnvio> EnviarAsync(
+        string clave,
+        IReadOnlyList<string> fotos,
+        AlmacenDeFotos almacen,
+        Func<CancellationToken, Task<TramoDeEnvio>> enviarRespuesta,
+        Func<string, byte[], CancellationToken, Task<TramoDeEnvio>> enviarFoto,
+        CancellationToken ct,
+        Func<string, byte[], CancellationToken, Task<TramoDeEnvio?>>? subirReanudable = null,
+        Func<string, CancellationToken, Task>? descartarParcial = null)
+    {
+        Func<string, byte[], CancellationToken, Task<TramoDeEnvio>> subir = subirReanudable is null
+            ? enviarFoto
+            : async (id, bytes, c) => await subirReanudable(id, bytes, c) ?? await enviarFoto(id, bytes, c);
+        var tramo = await EnviarConSubidaAsync(clave, fotos, almacen, enviarRespuesta, subir, ct);
+
+        // K2-12 — La fila pasa a carta muerta (Rechazada) o a «recibida, en revisión» (VersionRetirada sin nada que
+        // falte, K3 3): lo parcial que quedó en el receptor se descarta con un DELETE, una vez; si falla, no se reintenta
+        // (lo limpia el vencimiento del receptor).
+        if (descartarParcial is not null && tramo.Resultado is ResultadoDeEnvio.Rechazada or ResultadoDeEnvio.EnRevision)
+            foreach (var id in fotos.Where(IdDeFoto.EsValido).Distinct(StringComparer.Ordinal))
+                if (almacen.Estado(clave, id) == EstadoDeLaFoto.Pendiente
+                    && almacen.SubidaDe(clave, id) is { Modo: EstadoDeSubida.Reanudable } subida && subida.Confirmados < subida.L)
+                    await descartarParcial(id, ct);
+        return tramo;
+    }
+
+    private static async Task<TramoDeEnvio> EnviarConSubidaAsync(
         string clave,
         IReadOnlyList<string> fotos,
         AlmacenDeFotos almacen,
