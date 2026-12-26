@@ -309,8 +309,13 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         {
             Bitacora.Log(_api is not null ? "sesión: la API rechazó la renovación (401)" : "sesión: el emisor rechazó la renovación (invalid_grant)");
             var vencida = _refreshVence is { } v && v <= _reloj.Ahora;
+            // El PO, 20/12/2026 — Con Api, un 401 antes del vencimiento es un reseteo o una revocación del equipo. Lo
+            // pendiente no se borra: su dueño es «api:{id}» y el id no cambia; sale al volver a entrar con el código.
+            if (!vencida && _api is not null)
+                Bitacora.Log("sesión: cuenta reseteada o equipo revocado; lo pendiente se conserva hasta volver a entrar");
             await PerderSesionAsync(vencida ? EventoDeSesion.SesionVencida : EventoDeSesion.RenovacionRechazada,
                 vencida ? "Tu sesión venció: ingresá para enviar lo pendiente."
+                        : _api is not null ? ParametrosDeSesion.MotivoReseteoORevocacion
                         : "El servidor cerró tu sesión: ingresá de nuevo para enviar lo pendiente.");
             return null;
         }
@@ -424,7 +429,8 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         {
             Bitacora.Log("sesión: ingreso con usuario y clave contra la API del producto");
             var reloj = Stopwatch.StartNew();
-            var respuesta = await _api.IngresarAsync(usuario.Trim(), clave, ct).ConfigureAwait(false);
+            // El equipo es el id estable de la instalación: el administrador ve desde dónde entró y puede revocarlo.
+            var respuesta = await _api.IngresarAsync(usuario.Trim(), clave, ct, await _identidad.ObtenerAsync().ConfigureAwait(false)).ConfigureAwait(false);
             var canje = reloj.ElapsedMilliseconds;
             await AdoptarIdentidadAsync(respuesta.UsuarioId, PropiedadDelOutbox.DuenoApi(respuesta.UsuarioId), respuesta.UsuarioNombre,
                 respuesta.ComoTokens(), reloj, canje, ct).ConfigureAwait(false);
@@ -453,6 +459,67 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         catch (Exception ex) when (FallasDelEmisor.EsFalla(ex, ct))
         {
             Bitacora.Error("sesión: ingreso con clave", ex);
+            Transicionar(EventoDeSesion.IngresoFallido, MotivoDe(antes), antes);
+            throw ExcepcionDeAutenticacion.Fallida("No se pudo completar el ingreso: " + ex.Message, ex);
+        }
+    }
+
+    // --- La primera entrada con código de alta (el PO, 20/12/2026) -------------------------------------------------
+
+    /// <summary>GET {api}/sesion/formas al mostrar la pantalla de ingreso. Sin Api, ninguna forma; sin red, el código.</summary>
+    public Task<FormasDeAlta> ConsultarFormasAsync(CancellationToken ct) =>
+        _api is null ? Task.FromResult(new FormasDeAlta(false, false)) : _api.ConsultarFormasAsync(ct);
+
+    /// <summary>
+    /// Canjea el código de alta (POST {api}/sesion/alta) con la clave que eligió la persona. La clave cruza una sola vez,
+    /// como en <see cref="IngresarConClaveAsync"/>, y no se registra ni se guarda. Después, lo mismo que el ingreso:
+    /// dueño «api:{usuario.id}» (el mismo de antes de un reseteo: lo pendiente sale) e IngresoExitoso.
+    /// </summary>
+    public async Task<SesionInformada> IngresarConCodigoAsync(string codigo, string clave, CancellationToken ct)
+    {
+        if (_api is null) throw ExcepcionDeAutenticacion.SinIngresoConClave();
+        if (_estado is not (EstadoDeSesion.SinCuenta or EstadoDeSesion.Vencida or EstadoDeSesion.Revocada)) return Actual;
+        if (CodigoDeAlta.Normalizar(codigo) is not { } normalizado)
+            throw ExcepcionDeAutenticacion.Fallida("Revisá el código: son 12 letras y números, como ABCD-EFGH-JKMN.");
+        if (string.IsNullOrEmpty(clave) || clave.Length < CodigoDeAlta.LargoMinimoDeLaClave)
+            throw ExcepcionDeAutenticacion.Fallida(ParametrosDeSesion.MotivoClaveCorta);
+        if (_proximoIntentoConClave is { } proximo && proximo > DateTimeOffset.UtcNow)
+            throw ExcepcionDeAutenticacion.Fallida("Esperá unos segundos antes de volver a intentar.");
+
+        var antes = _estado;
+        Transicionar(EventoDeSesion.IngresoIniciado, "Ingresando…");
+        try
+        {
+            Bitacora.Log("sesión: alta con código contra la API del producto");
+            var reloj = Stopwatch.StartNew();
+            var respuesta = await _api.CanjearCodigoAsync(normalizado, clave, await _identidad.ObtenerAsync().ConfigureAwait(false), ct).ConfigureAwait(false);
+            var canje = reloj.ElapsedMilliseconds;
+            Bitacora.Log("sesión: código de alta canjeado; la clave nueva quedó en el servidor");
+            await AdoptarIdentidadAsync(respuesta.UsuarioId, PropiedadDelOutbox.DuenoApi(respuesta.UsuarioId), respuesta.UsuarioNombre,
+                respuesta.ComoTokens(), reloj, canje, ct).ConfigureAwait(false);
+            _intentosFallidosConClave = 0;
+            _proximoIntentoConClave = null;
+            return Actual;
+        }
+        catch (RechazoDeLaApiException ex)
+        {
+            Bitacora.Log($"sesión: la API rechazó el código de alta ({ex.Motivo})");
+            var espera = ex.Motivo == RechazoDeLaApi.DemasiadosIntentos
+                ? ex.ReintentarEn ?? TimeSpan.FromSeconds(30)
+                : TimeSpan.FromSeconds(Math.Min(2 * ++_intentosFallidosConClave, 30));
+            _proximoIntentoConClave = DateTimeOffset.UtcNow + espera;
+            Transicionar(EventoDeSesion.IngresoFallido, MotivoDe(antes), antes);
+            throw ExcepcionDeAutenticacion.Fallida(ex.Motivo switch
+            {
+                RechazoDeLaApi.DemasiadosIntentos => $"Demasiados intentos: esperá {Math.Max(1, (int)Math.Ceiling(espera.TotalSeconds))} s antes de volver a intentar.",
+                RechazoDeLaApi.ClaveCorta => ParametrosDeSesion.MotivoClaveCorta,
+                RechazoDeLaApi.FormaNoHabilitada => ParametrosDeSesion.MotivoSinCodigoDeAlta,
+                _ => ParametrosDeSesion.MotivoCodigoInvalido
+            });
+        }
+        catch (Exception ex) when (FallasDelEmisor.EsFalla(ex, ct))
+        {
+            Bitacora.Error("sesión: alta con código", ex);
             Transicionar(EventoDeSesion.IngresoFallido, MotivoDe(antes), antes);
             throw ExcepcionDeAutenticacion.Fallida("No se pudo completar el ingreso: " + ex.Message, ex);
         }

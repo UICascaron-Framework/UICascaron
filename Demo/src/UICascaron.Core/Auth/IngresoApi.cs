@@ -53,7 +53,16 @@ public enum RechazoDeLaApi
     DemasiadosIntentos,
 
     /// <summary>401 a la renovación: la API la revocó o venció. La sesión pasa a Revocada o Vencida.</summary>
-    RenovacionRechazada
+    RenovacionRechazada,
+
+    /// <summary>400 al canje del código de alta: venció, se usó, fue reemplazado o no existe (la API no dice cuál).</summary>
+    CodigoDeAlta,
+
+    /// <summary>400 {"error":"clave-corta"} al canje: la clave nueva no llega a <see cref="UICascaron.Core.Auth.CodigoDeAlta.LargoMinimoDeLaClave"/>.</summary>
+    ClaveCorta,
+
+    /// <summary>403 al canje: el servidor no habilitó el ingreso con código de alta.</summary>
+    FormaNoHabilitada
 }
 
 /// <summary>La API contestó un rechazo del contrato. El mensaje no lleva nada que haya mandado la API ni la clave.</summary>
@@ -72,6 +81,9 @@ public static class ContratoDeLaApi
     public const string RutaDelIngreso = "sesion/ingreso";
     public const string RutaDeLaRenovacion = "sesion/renovacion";
     public const string RutaDelCierre = "sesion/cierre";
+    /// <summary>La primera entrada con código de alta (el PO, 20/12/2026; PrimeraEntrada.cs).</summary>
+    public const string RutaDelAlta = "sesion/alta";
+    public const string RutaDeLasFormas = "sesion/formas";
 
     /// <summary>Prefijo del dueño de lo pendiente con el ingreso Api: «api:{usuario.id}».</summary>
     public const string PrefijoDelDueno = "api:";
@@ -81,8 +93,19 @@ public static class ContratoDeLaApi
         new(new Uri(configuracion.Base.OriginalString.TrimEnd('/') + "/"), ruta);
 
     /// <summary>{"usuario","clave"}. La clave vive lo que dura el POST: no se registra ni se guarda.</summary>
-    public static string CuerpoDelIngreso(string usuario, string clave) =>
-        JsonSerializer.Serialize(new Dictionary<string, string>(StringComparer.Ordinal) { ["usuario"] = usuario, ["clave"] = clave });
+    /// El equipo (el id estable de la instalación) va para la traza de ingresos y la revocación por equipo.
+    public static string CuerpoDelIngreso(string usuario, string clave, string? equipo = null) =>
+        JsonSerializer.Serialize(ConEquipo(new Dictionary<string, string>(StringComparer.Ordinal) { ["usuario"] = usuario, ["clave"] = clave }, equipo));
+
+    /// <summary>{"codigo","clave","equipo"}: el canje del código de alta. La clave, como en el ingreso, vive lo que dura el POST.</summary>
+    public static string CuerpoDelAlta(string codigo, string clave, string? equipo) =>
+        JsonSerializer.Serialize(ConEquipo(new Dictionary<string, string>(StringComparer.Ordinal) { ["codigo"] = codigo, ["clave"] = clave }, equipo));
+
+    private static Dictionary<string, string> ConEquipo(Dictionary<string, string> cuerpo, string? equipo)
+    {
+        if (!string.IsNullOrEmpty(equipo)) cuerpo["equipo"] = equipo;
+        return cuerpo;
+    }
 
     /// <summary>{"renovacion"}: el mismo cuerpo para la renovación y para el cierre.</summary>
     public static string CuerpoConRenovacion(string renovacion) =>
@@ -136,8 +159,32 @@ public sealed class ClienteDeLaApi(HttpClient http, ConfiguracionApi configuraci
     public ConfiguracionApi Configuracion { get; } = configuracion;
 
     /// <summary>POST {api}/sesion/ingreso. 401 → <see cref="RechazoDeLaApi.Credenciales"/>; 429 → <see cref="RechazoDeLaApi.DemasiadosIntentos"/>.</summary>
-    public Task<SesionDeLaApi> IngresarAsync(string usuario, string clave, CancellationToken ct) =>
-        PostearSesionAsync(ContratoDeLaApi.RutaDelIngreso, ContratoDeLaApi.CuerpoDelIngreso(usuario, clave), RechazoDeLaApi.Credenciales, ct);
+    public Task<SesionDeLaApi> IngresarAsync(string usuario, string clave, CancellationToken ct, string? equipo = null) =>
+        PostearSesionAsync(ContratoDeLaApi.RutaDelIngreso, ContratoDeLaApi.CuerpoDelIngreso(usuario, clave, equipo), RechazoDeLaApi.Credenciales, ct);
+
+    /// <summary>
+    /// POST {api}/sesion/alta: canjea el código de alta y fija la clave que eligió la persona. 400 → <see cref="RechazoDeLaApi.CodigoDeAlta"/>
+    /// o <see cref="RechazoDeLaApi.ClaveCorta"/>; 403 → <see cref="RechazoDeLaApi.FormaNoHabilitada"/>; 429 → <see cref="RechazoDeLaApi.DemasiadosIntentos"/>.
+    /// </summary>
+    public Task<SesionDeLaApi> CanjearCodigoAsync(string codigo, string clave, string? equipo, CancellationToken ct) =>
+        PostearSesionAsync(ContratoDeLaApi.RutaDelAlta, ContratoDeLaApi.CuerpoDelAlta(codigo, clave, equipo), RechazoDeLaApi.CodigoDeAlta, ct);
+
+    /// <summary>GET {api}/sesion/formas. Sin red o con una respuesta que no se entiende, <see cref="FormasDeAlta.SinRed"/>: el servidor decide al canjear.</summary>
+    public async Task<FormasDeAlta> ConsultarFormasAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var respuesta = await http.GetAsync(ContratoDeLaApi.Url(Configuracion, ContratoDeLaApi.RutaDeLasFormas), ct).ConfigureAwait(false);
+            return respuesta.StatusCode == HttpStatusCode.OK
+                ? FormasDeAlta.Leer(await respuesta.Content.ReadAsStringAsync(ct).ConfigureAwait(false))
+                : FormasDeAlta.SinRed;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException
+                                       || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return FormasDeAlta.SinRed;
+        }
+    }
 
     /// <summary>POST {api}/sesion/renovacion. La renovación vieja deja de valer. 401 → <see cref="RechazoDeLaApi.RenovacionRechazada"/>.</summary>
     public Task<SesionDeLaApi> RenovarAsync(string renovacion, CancellationToken ct) =>
@@ -162,6 +209,13 @@ public sealed class ClienteDeLaApi(HttpClient http, ConfiguracionApi configuraci
                 return ContratoDeLaApi.LeerSesion(await respuesta.Content.ReadAsStringAsync(ct).ConfigureAwait(false), ahora);
             case HttpStatusCode.Unauthorized:
                 throw new RechazoDeLaApiException(siEs401);
+            case HttpStatusCode.BadRequest when ruta == ContratoDeLaApi.RutaDelAlta:
+                // El mismo 400 para vencido, usado, reemplazado o inexistente; sólo la clave corta se distingue.
+                throw new RechazoDeLaApiException(
+                    (await respuesta.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Contains("clave-corta", StringComparison.Ordinal)
+                        ? RechazoDeLaApi.ClaveCorta : RechazoDeLaApi.CodigoDeAlta);
+            case HttpStatusCode.Forbidden when ruta == ContratoDeLaApi.RutaDelAlta:
+                throw new RechazoDeLaApiException(RechazoDeLaApi.FormaNoHabilitada);
             case HttpStatusCode.TooManyRequests:
                 throw new RechazoDeLaApiException(RechazoDeLaApi.DemasiadosIntentos, ContratoDeLaApi.LeerRetryAfter(respuesta.Headers.RetryAfter, ahora));
             default:

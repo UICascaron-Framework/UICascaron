@@ -52,6 +52,7 @@
          levantar el servidor (Receptor/IngresoApiDelReceptorTests.cs). -->
     <Compile Include="../../tools/UICascaron.Receptor/IngresoApi/CuentasDelReceptor.cs" Link="Receptor/CuentasDelReceptor.cs" />
     <Compile Include="../../tools/UICascaron.Receptor/IngresoApi/SesionesDelReceptor.cs" Link="Receptor/SesionesDelReceptor.cs" />
+    <Compile Include="../../tools/UICascaron.Receptor/IngresoApi/ComandosDeCuentas.cs" Link="Receptor/ComandosDeCuentas.cs" />
     <!-- camera.capture — Las fotos del receptor, sin levantar el servidor (Receptor/FotosDelReceptorTests.cs). -->
     <Compile Include="../../tools/UICascaron.Receptor/AlmacenDeRespuestas.cs" Link="Receptor/AlmacenDeRespuestas.cs" />
     <Compile Include="../../tools/UICascaron.Receptor/FotosRecibidas.cs" Link="Receptor/FotosRecibidas.cs" />

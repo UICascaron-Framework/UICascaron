@@ -1,3 +1,4 @@
+using UICascaron.Core.Auth;
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
@@ -15,6 +16,8 @@ namespace UICascaron.Receptor.IngresoApi;
 ///   POST /sesion/ingreso     {"usuario","clave"} → 200 sesión · 401 {"error":"credenciales"} · 429 + Retry-After
 ///   POST /sesion/renovacion  {"renovacion"}      → 200 sesión (rota) · 401 {"error":"renovacion"}
 ///   POST /sesion/cierre      {"renovacion"}      → 204
+///   GET  /sesion/formas                          → 200 {"codigo","cuentaDelTelefono":false} (--formas-de-alta)
+///   POST /sesion/alta        {"codigo","clave","equipo"} → 200 sesión · 400 {"error":"codigo"|"clave-corta"} · 403 · 429
 ///
 /// y valida «Authorization: Bearer» de los pedidos de datos con un esquema propio: el «sub» es el id de la cuenta, así
 /// POST /respuestas y los GET de respuestas guardan y filtran por dueño igual que con --oidc-emisor.
@@ -31,7 +34,12 @@ internal static class IngresoApiDelReceptor
         if (cuentas.Cantidad == 0)
             throw new InvalidOperationException(
                 $"--ingreso-api: {archivoDeCuentas} no tiene cuentas. Creá una con: uicascaron-receptor cuenta-nueva --cuentas {archivoDeCuentas} --usuario <usuario>");
-        builder.Services.AddSingleton(new SesionesDelReceptor(cuentas, reloj));
+        // El PO, 20/12/2026 — Las formas de la primera entrada las habilita el administrador; hoy sólo «codigo» (la
+        // cuenta del teléfono, pieza C, no va en esta versión).
+        var formas = (builder.Configuration["formas-de-alta"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (formas.FirstOrDefault(f => f != "codigo") is { } otra)
+            throw new InvalidOperationException($"--formas-de-alta: «{otra}» no es una forma disponible. Hoy sólo «codigo» (la cuenta del teléfono todavía no existe).");
+        builder.Services.AddSingleton(new SesionesDelReceptor(cuentas, reloj, formas.Contains("codigo")));
         builder.Services.AddAuthentication(Esquema).AddScheme<AuthenticationSchemeOptions, ValidacionDelToken>(Esquema, null);
     }
 
@@ -46,7 +54,7 @@ internal static class IngresoApiDelReceptor
         app.MapPost("/sesion/ingreso", async (HttpContext http) =>
         {
             var cuerpo = await LeerAsync(http);
-            var (resultado, sesion, esperar) = sesiones.Ingresar(Texto(cuerpo, "usuario"), Texto(cuerpo, "clave"));
+            var (resultado, sesion, esperar) = sesiones.Ingresar(Texto(cuerpo, "usuario"), Texto(cuerpo, "clave"), Texto(cuerpo, "equipo"));
             switch (resultado)
             {
                 case ResultadoDelIngreso.Aceptado:
@@ -64,6 +72,33 @@ internal static class IngresoApiDelReceptor
             }
         });
 
+        // Público: el teléfono lo consulta al mostrar la pantalla de ingreso.
+        app.MapGet("/sesion/formas", () => Results.Json(new { codigo = sesiones.Formas.Codigo, cuentaDelTelefono = false }));
+
+        app.MapPost("/sesion/alta", async (HttpContext http) =>
+        {
+            var cuerpo = await LeerAsync(http);
+            var (resultado, sesion, esperar) = sesiones.Canjear(Texto(cuerpo, "codigo"), Texto(cuerpo, "clave"), Texto(cuerpo, "equipo"));
+            switch (resultado)
+            {
+                case ResultadoDelAlta.Aceptado:
+                    app.Logger.LogInformation("ingreso api: alta con código de {Usuario}", sesion!.UsuarioId);
+                    return Sesion(http, sesion);
+                case ResultadoDelAlta.Frenado:
+                    http.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(esperar.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                    app.Logger.LogWarning("ingreso api: demasiados códigos fallidos; frenado {Segundos} s", (int)esperar.TotalSeconds);
+                    return Results.Json(new { error = "demasiados-intentos" }, statusCode: StatusCodes.Status429TooManyRequests);
+                case ResultadoDelAlta.NoHabilitada:
+                    return Results.Json(new { error = "forma-no-habilitada" }, statusCode: StatusCodes.Status403Forbidden);
+                case ResultadoDelAlta.ClaveCorta:
+                    return Results.Json(new { error = "clave-corta", minimo = CodigoDeAlta.LargoMinimoDeLaClave }, statusCode: StatusCodes.Status400BadRequest);
+                default:
+                    // El mismo 400 para vencido, usado, reemplazado o inexistente. El código no va al registro.
+                    app.Logger.LogInformation("ingreso api: código de alta rechazado");
+                    return Results.Json(new { error = "codigo" }, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
+
         app.MapPost("/sesion/renovacion", async (HttpContext http) =>
             sesiones.Renovar(Texto(await LeerAsync(http), "renovacion")) is { } sesion
                 ? Sesion(http, sesion)
@@ -75,7 +110,7 @@ internal static class IngresoApiDelReceptor
             return Results.NoContent();
         });
 
-        app.Logger.LogInformation("receptor: ingreso Api activo (/sesion/ingreso, /sesion/renovacion, /sesion/cierre); POST /respuestas exige su token");
+        app.Logger.LogInformation("receptor: ingreso Api activo (/sesion/ingreso, /sesion/renovacion, /sesion/cierre, /sesion/formas, /sesion/alta; código de alta {Codigo}); POST /respuestas exige su token", sesiones.Formas.Codigo ? "habilitado" : "no habilitado");
     }
 
     /// <summary>200 con la forma del contrato. RFC 6749 §5.1: una respuesta con tokens lleva Cache-Control: no-store.</summary>

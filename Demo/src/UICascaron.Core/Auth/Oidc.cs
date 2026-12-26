@@ -241,6 +241,21 @@ public static class ParametrosDeSesion
     public const string MotivoClaveIncorrecta = "Usuario o clave incorrectos.";
 
     /// <summary>
+    /// El PO, 20/12/2026 — 401 a la renovación con el ingreso Api: el administrador reseteó la cuenta o revocó este
+    /// equipo. La sesión se cierra y lo pendiente queda (el dueño «api:{id}» no cambia con el reseteo).
+    /// </summary>
+    public const string MotivoReseteoORevocacion = "Tu cuenta fue reseteada o este equipo fue revocado. Pedile un código al administrador.";
+
+    /// <summary>400 al canje: el mismo texto para un código vencido, usado, reemplazado o que no existe.</summary>
+    public const string MotivoCodigoInvalido = "El código no sirve: puede haber vencido o ya se usó. Pedile uno nuevo al administrador.";
+
+    /// <summary>403 al canje: el servidor no habilitó la entrada con código de alta.</summary>
+    public const string MotivoSinCodigoDeAlta = "Esta organización no habilitó la entrada con código de alta.";
+
+    /// <summary>La clave nueva es más corta que CodigoDeAlta.LargoMinimoDeLaClave.</summary>
+    public static readonly string MotivoClaveCorta = $"La clave tiene que tener al menos {CodigoDeAlta.LargoMinimoDeLaClave} caracteres.";
+
+    /// <summary>
     /// ADR-0002 — auth.signInWithPassword sólo vale con -p:FcIngreso=Api. En otro modo el puente contesta
     /// CapacidadNoDisponible (-32002) con este texto: no hay canje de clave contra un emisor OIDC (RFC 9700 §2.4).
     /// </summary>

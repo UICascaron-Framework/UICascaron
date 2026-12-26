@@ -42,6 +42,10 @@ if (args.Length > 0 && args[0] == "cuenta-nueva")
     return 0;
 }
 
+// El PO, 20/12/2026 — El panel de la demo: alta-nueva, cuenta-reseteo, cuenta-equipos y cuenta-revocar
+// (IngresoApi/ComandosDeCuentas.cs).
+if (ComandosDeCuentas.Ejecutar(args, Console.Out, Console.Error) is { } salidaDelComando) return salidaDelComando;
+
 var builder = WebApplication.CreateBuilder(args);
 var raizDelCanal = builder.Configuration["canal"] ?? "salida/canal";
 var carpetaDeDatos = builder.Configuration["datos"] ?? "salida/receptor";
@@ -99,9 +103,15 @@ internal static class Ayuda
           uicascaron-receptor [--urls http://0.0.0.0:8099] [--canal salida/canal] [--datos salida/receptor]
                               [--referencias referencias] [--configuracion configuracion] [--ahora 2026-12-01T00:00:00Z]
                               [--paquete-completo true|false] [--trabado-horas 48]
-                              [--ingreso-api <cuentas.json> | --oidc-emisor <url> [--oidc-audiencia fc-receptor] [--oidc-ca <ca.crt>]]
+                              [--ingreso-api <cuentas.json> [--formas-de-alta codigo]
+                               | --oidc-emisor <url> [--oidc-audiencia fc-receptor] [--oidc-ca <ca.crt>]]
           uicascaron-receptor cuenta-nueva --cuentas <cuentas.json> --usuario <usuario> [--nombre <nombre visible>]
                                            [--clave <clave>]
+          uicascaron-receptor alta-nueva --cuentas <cuentas.json> --usuario <usuario> [--nombre <nombre visible>]
+                                         [--vence-horas 72] [--esquema com.uicascaron.demo]
+          uicascaron-receptor cuenta-reseteo --cuentas <cuentas.json> --usuario <usuario> [--vence-horas 72] [--esquema …]
+          uicascaron-receptor cuenta-equipos --cuentas <cuentas.json> --usuario <usuario>
+          uicascaron-receptor cuenta-revocar --cuentas <cuentas.json> --usuario <usuario> --equipo <id>
           uicascaron-receptor --help
 
         Opciones:
@@ -123,6 +133,9 @@ internal static class Ayuda
                           emite tokens opacos en memoria (acceso 5 min, renovación 8 h con rotación; se pierden al
                           reiniciar), frena 30 s después de 5 claves mal seguidas (429 con Retry-After) y exige
                           «Authorization: Bearer» en POST /respuestas, en las fotos y en los GET de respuestas («sub» = id de la cuenta)
+          --formas-de-alta  con --ingreso-api, las formas de la primera entrada que habilita el administrador. Hoy
+                          sólo «codigo» (POST /sesion/alta); sin la opción, ninguna. GET /sesion/formas las informa
+                          ({codigo, cuentaDelTelefono: false}: la cuenta del teléfono todavía no existe)
           --oidc-emisor   valida el JWT de un emisor OIDC (-p:FcIngreso=Oidc; sin verificar en la demo). Excluyente
                           con --ingreso-api
 
@@ -133,6 +146,15 @@ internal static class Ayuda
           Con «--clave <clave>» usa esa clave en vez de generar una y no la muestra: es para cuentas de prueba en
           desarrollo (por ejemplo «--clave 1234»); una clave corta no sirve fuera de ahí.
 
+        Primera entrada con código de alta (--ingreso-api con --formas-de-alta codigo):
+          «alta-nueva» crea la cuenta sin clave si no existe y genera un código de alta de un solo uso (12 caracteres
+          en base 32 de Crockford, XXXX-XXXX-XXXX) que vence en --vence-horas (72 por defecto: entregarlo un viernes
+          y canjearlo el lunes). Imprime UNA vez el código y el enlace del QR, {esquema}://alta?codigo=XXXX-XXXX-XXXX;
+          el archivo guarda sólo su hash. Un código nuevo anula el anterior. Al canjearlo, la persona elige su clave.
+          «cuenta-reseteo» borra la clave, sube la generación (las sesiones abiertas dejan de servir) e imprime un
+          código nuevo; el id no cambia, así que lo pendiente en el teléfono sale al volver a entrar.
+          «cuenta-equipos» lista los ingresos (forma clave o codigo, fecha y equipo). «cuenta-revocar» hace que los
+          tokens de ese equipo dejen de servir. El receptor en marcha relee el archivo cuando cambia.
         Para producción, la API del producto tiene que emitir, vencer, revocar y limitar sus tokens por su cuenta
         (ADR-0002 §5); este receptor sólo muestra el contrato del lado del teléfono.
         """;

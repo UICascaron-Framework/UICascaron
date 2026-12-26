@@ -13,6 +13,14 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### La primera entrada con código de alta, el reseteo y la revocación (el PO, 20/12/2026)
+- Core: `CodigoDeAlta` (12 caracteres de Crockford, `XXXX-XXXX-XXXX`, normalización, enlace `<esquema>://alta?codigo=…`,
+  hash), `FormasDeAlta`, `POST /sesion/alta` y `GET /sesion/formas` en `ClienteDeLaApi`; el ingreso manda el `equipo`.
+- Receptor: `--formas-de-alta codigo`, `/sesion/formas`, `/sesion/alta`, y los comandos `alta-nueva`, `cuenta-reseteo`,
+  `cuenta-equipos` y `cuenta-revocar`; relee el archivo de cuentas cuando cambia (generación y revocación por equipo).
+- Cascarón: el 401 en la renovación con Api avisa «Tu cuenta fue reseteada o este equipo fue revocado. Pedile un
+  código al administrador.» y conserva lo pendiente; `IngresarConCodigoAsync`.
+
 ### Clientes al cambiar de red (ADR-0004, K2-5, B2)
 - Al cambiar de red se recrean los clientes HTTP del receptor y del canal (`ClienteRenovable`, `RenovadorDeClientes`) y se cancela el PUT en vuelo: falla de red que se reintenta, nunca va a carta muerta y no suma al contador de la foto.
 - `network.changed` y `network.status` llevan el motivo «Reconectando…» con el estado `RedSinServidor` hasta el próximo chequeo bueno; el puente no suma valores.

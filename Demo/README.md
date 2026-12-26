@@ -467,6 +467,23 @@ FC_INGRESO=Api scripts/guion.sh servir                    # el receptor con --in
 FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<receptor>:8099 scripts/guion.sh apk   # -p:FcIngreso=Api
 ```
 
+La primera entrada sin clave provisoria (el PO, 20/12/2026): el receptor con `--formas-de-alta codigo` atiende
+`GET /sesion/formas` y `POST /sesion/alta`. El panel son comandos del receptor (corren en otro proceso; el receptor en
+marcha relee el archivo de cuentas):
+
+```bash
+R="dotnet run --project tools/UICascaron.Receptor --"
+$R alta-nueva --cuentas salida/cuentas.json --usuario encuestadora [--nombre "Encuestadora"] [--vence-horas 72] [--esquema com.uicascaron.demo]
+$R cuenta-reseteo --cuentas salida/cuentas.json --usuario encuestadora [--vence-horas 72]   # borra la clave, corta las sesiones, código nuevo
+$R cuenta-equipos --cuentas salida/cuentas.json --usuario encuestadora                     # forma (clave o codigo), fecha y equipo
+$R cuenta-revocar --cuentas salida/cuentas.json --usuario encuestadora --equipo <id>       # los tokens de ese equipo dejan de servir
+adb shell am start -a android.intent.action.VIEW -d 'com.uicascaron.demo://alta?codigo=XXXX-XXXX-XXXX'   # el QR, sin cámara
+```
+
+`alta-nueva` y `cuenta-reseteo` imprimen el código y el enlace una sola vez; el archivo guarda sólo su hash. 72 h por
+defecto: alcanza para entregarlo un viernes y canjearlo el lunes.
+
+
 | Variable | Qué hace |
 | --- | --- |
 | `FC_INGRESO` | `Ninguno` (por defecto, sesión por dispositivo como en A3), `Api` u `Oidc` |

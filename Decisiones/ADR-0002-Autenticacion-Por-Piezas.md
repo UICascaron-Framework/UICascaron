@@ -14,7 +14,7 @@ traces: [FC-DECISIONES, FC-GUIA-LIBRO, FC-ADR-0001, FC-TEM-07]
 
 # ADR-0002 — Autenticación por piezas opcionales
 
-**Estado:** aceptado · **Fecha:** 2026-12-15
+**Estado:** aceptado · **Fecha:** 2026-12-15 · 2026-12-26: la primera entrada de la pieza B es con código de alta de un solo uso, con reseteo y revocación por equipo (el PO, 20/12/2026; 07-Red-Y-Autenticacion.md §2.4.1.1); la pieza C sigue pendiente
 
 ## Índice
 

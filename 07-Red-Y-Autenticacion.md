@@ -168,6 +168,38 @@ clave. Las razones del RFC 9700 §2.4 también valen para este formulario: la cl
 factor. Para producción conviene el borrador *OAuth 2.0 for First-Party Applications* o `Oidc` con doble factor.
 Referencia para el servidor: OWASP ASVS 5.0.0, el capítulo de gestión de sesión.
 
+### 2.4.1.1 La primera entrada, el reseteo y la revocación
+
+El PO, 20/12/2026: «No hay clave provisoria». El administrador habilita una o las dos formas de entrar la primera vez,
+y el servidor las decide y las hace cumplir (`GET /sesion/formas` → `{codigo, cuentaDelTelefono}`, público; el
+receptor de la demo, con `--formas-de-alta codigo`).
+
+- **A. Código de alta de un solo uso.** 12 caracteres en base 32 de Crockford (sin I, L, O ni U), de a 4:
+  `XXXX-XXXX-XXXX`, de un generador criptográfico (60 bits). Al leerlo se ignoran mayúsculas, guiones y espacios; O es
+  0, e I y L son 1. El servidor guarda sólo su hash, el vencimiento (configurable; 72 h por defecto en la demo) y si se
+  usó; un código nuevo anula el anterior. `POST /sesion/alta {codigo, clave, equipo}` fija la clave que elige la
+  persona (mínimo 8 caracteres, `CodigoDeAlta.LargoMinimoDeLaClave`; el administrador nunca la conoce) y devuelve lo
+  mismo que `/sesion/ingreso`. Vencido, usado, reemplazado o inexistente: el mismo `400 {"error":"codigo"}`. El freno
+  es el de la clave (5 fallas seguidas, 30 s, 429 con Retry-After), contado por equipo y por código.
+- **El QR** lleva el enlace `<esquema>://alta?codigo=XXXX-XXXX-XXXX`; lo arma el panel del producto, no el framework.
+  El esquema saldrá de `-p:FcEsquemaDeAlta` (pendiente: hoy el receptor usa `--esquema`, por defecto el `ApplicationId`, el mismo esquema privado del retorno de
+  OIDC con otra ruta). Siempre se puede escribir el código a mano. Riesgo: con un esquema propio, otra app puede
+  registrar el mismo esquema y recibir el enlace (RFC 8252 §8.8); lo acota que el código sirve una vez y vence. En
+  producción conviene un App Link verificado (https con `assetlinks.json`).
+- **B. La cuenta del teléfono (pieza C de la ADR-0002): pendiente.** `/sesion/formas` la anuncia siempre como no
+  disponible. Falta: la dependencia de Credential Manager / Sign in with Google, un cliente de Google por organización
+  y la validación del token de identidad en la API del producto. Lo decide el PO.
+- **Reseteo.** El administrador genera un código nuevo: la clave se borra y la generación de la cuenta sube, así que
+  la clave y todas las sesiones anteriores dejan de servir. El 401 en la renovación cierra la sesión del teléfono con
+  el aviso «Tu cuenta fue reseteada o este equipo fue revocado. Pedile un código al administrador.» Lo pendiente no se
+  borra: su dueño es `api:{id}` y el id no cambia; sale al volver a entrar con el código en el mismo teléfono.
+- **Traza y revocación.** El teléfono manda el id estable de su instalación como `equipo` en `/sesion/ingreso` y en
+  `/sesion/alta`; el servidor anota la forma (clave o código), la fecha y el equipo, y puede revocar un equipo: sus
+  tokens dan 401 en la renovación y en los pedidos de datos.
+
+En la demo, el panel son comandos del receptor (`alta-nueva`, `cuenta-reseteo`, `cuenta-equipos`, `cuenta-revocar`,
+ver `Demo/README.md`); el receptor en marcha relee el archivo de cuentas cuando cambia.
+
 ### 2.4.2 Ensayo y producción
 
 | Tema | Ensayo (receptor didáctico) | Producción |
