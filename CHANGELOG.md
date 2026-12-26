@@ -13,6 +13,11 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Anulación de una encuesta guardada (puente 2.5.0, cambio menor; el PO, 20/12/2026)
+- `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}`: la original no se toca ni se borra; la anulación es una fila más del outbox que sale después de ella (también si la original está rechazada o en carta muerta). Repetida no cambia nada; con el mismo motivo y `reemplazadaPor` nuevo, la completa; otro motivo, error.
+- `outbox.items` suma `anulada: {codigo, texto?, el, reemplazadaPor?, enviada}`, opcional. `outbox.datos {claveDeEnvio}` devuelve la carga de la fila, o `null`.
+- Receptor: `POST /respuestas/{clave}/anulacion {codigo, texto?, el, reemplazadaPor?, firma}` (200 anulada, completada o repetida; 404 sin respuesta, y el teléfono reintenta; 409 otro motivo).
+
 ### Clientes al cambiar de red (ADR-0004, K2-5, B2)
 - Al cambiar de red se recrean los clientes HTTP del receptor y del canal (`ClienteRenovable`, `RenovadorDeClientes`) y se cancela el PUT en vuelo: falla de red que se reintenta, nunca va a carta muerta y no suma al contador de la foto.
 - `network.changed` y `network.status` llevan el motivo «Reconectando…» con el estado `RedSinServidor` hasta el próximo chequeo bueno; el puente no suma valores.

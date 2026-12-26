@@ -124,6 +124,22 @@ public sealed partial class BridgeClient(IJSRuntime js)
     public async Task<IReadOnlyList<Core.Outbox.EstadoDeEnvio>> OutboxItemsAsync(IReadOnlyList<string>? claves = null) =>
         (await CallAsync<EstadosDeEnvios>("outbox.items", claves is null ? null : new { claves })).Envios;
 
+    /// <summary>
+    /// Puente 2.5.0, 02 §2.9 — Anula un envío ya guardado: suma al outbox una fila que sale después de la original,
+    /// que no se toca. Otra vez sobre una ya anulada, con el mismo motivo, sólo completa <paramref name="reemplazadaPor"/>.
+    /// </summary>
+    public Task OutboxAnularAsync(string claveDeEnvio, Core.Outbox.MotivoDeAnulacion motivo, string? reemplazadaPor = null) =>
+        CallAsync<JsonElement>("outbox.anular", new { claveDeEnvio, motivo, reemplazadaPor });
+
+    /// <summary>
+    /// Puente 2.5.0, 02 §2.9 — La carga de la fila para armar la nueva, o <c>null</c> si el teléfono ya no la guarda.
+    /// </summary>
+    public async Task<JsonElement?> OutboxDatosAsync(string claveDeEnvio)
+    {
+        var datos = await CallAsync<JsonElement>("outbox.datos", new { claveDeEnvio });
+        return datos.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? null : datos;
+    }
+
     public Task<InformacionDelDispositivo> DeviceInfoAsync() => CallAsync<InformacionDelDispositivo>("device.info");
 
     /// <summary>

@@ -49,7 +49,14 @@ public sealed record RespuestaRecibida(
     IReadOnlyList<FotoRecibida>? FotosRecibidas = null,
     DateTimeOffset? UltimoContacto = null,
     CierreSinAdjunto? Cierre = null,
-    DecisionDelAdministrador? Decision = null);
+    DecisionDelAdministrador? Decision = null,
+    AnulacionRecibida? Anulacion = null);
+
+/// <summary>
+/// El PO, 20/12/2026 — «La anulada no se borra»: queda con su motivo y no cuenta. Quién anuló (firma), cuándo (el, ms
+/// Unix, del teléfono), con qué motivo y qué la reemplazó; RecibidaEn, la hora del receptor.
+/// </summary>
+public sealed record AnulacionRecibida(string Codigo, string? Texto, long El, string? ReemplazadaPor, string Firma, DateTimeOffset RecibidaEn);
 
 /// <summary>Respuesta 14 del PO — Quién cerró a mano un registro incompleto, por qué y cuándo.</summary>
 public sealed record CierreSinAdjunto(string Motivo, string Firma, DateTimeOffset En);

@@ -222,6 +222,41 @@ internal static class RecepcionDeRespuestas
                     JsonDelContrato.Opciones);
         });
 
+        // 07 §2.6, el PO 20/12/2026 — La anulación de una respuesta, con el patrón del cierre (misma autenticación; ajena
+        // o todavía sin llegar = 404, y el teléfono reintenta). Se guarda junto a la respuesta, sin borrar nada. La misma
+        // otra vez: 200 «repetida»; la misma con reemplazadaPor nuevo: 200 «completada»; otro motivo: 409.
+        var anulacion = app.MapPost("/respuestas/{clave}/anulacion", async (string clave, HttpContext http, ILogger<Program> log) =>
+        {
+            UICascaron.Core.Outbox.CuerpoDeAnulacion? pedido;
+            try
+            {
+                pedido = await JsonSerializer.DeserializeAsync<UICascaron.Core.Outbox.CuerpoDeAnulacion>(http.Request.Body, JsonDelContrato.Opciones);
+            }
+            catch (JsonException e)
+            {
+                return Problema(400, $"el cuerpo no es una anulación {{codigo, texto?, el, reemplazadaPor?, firma}}: {e.Message}");
+            }
+            if (UICascaron.Core.Outbox.AnulacionDeEnvio.ErrorDelCodigo(pedido?.Codigo) is { } error) return Problema(400, error);
+            if (string.IsNullOrWhiteSpace(pedido!.Firma) || pedido.El <= 0) return Problema(400, "la anulación no trae firma o momento (el)");
+            var dueno = http.User.FindFirst("sub")?.Value;
+            var (status, detalle) = almacen.Con<(int, string)>(respuestas =>
+            {
+                if (!respuestas.TryGetValue(clave, out var r) || conAutenticacion && r.Dueno != dueno) return ((404, "no hay una respuesta con esa clave"), false);
+                if (r.Anulacion is { } previa)
+                {
+                    if (previa.Codigo != pedido.Codigo || previa.Texto != pedido.Texto) return ((409, "ya está anulada con otro motivo"), false);
+                    if (pedido.ReemplazadaPor is null || pedido.ReemplazadaPor == previa.ReemplazadaPor) return ((200, "repetida"), false);
+                    if (previa.ReemplazadaPor is not null) return ((409, "ya informa otra que la reemplaza"), false);
+                    respuestas[clave] = r with { Anulacion = previa with { ReemplazadaPor = pedido.ReemplazadaPor } };
+                    return ((200, "completada"), true);
+                }
+                respuestas[clave] = r with { Anulacion = new(pedido.Codigo, pedido.Texto, pedido.El, pedido.ReemplazadaPor, pedido.Firma, reloj.Ahora) };
+                return ((200, "anulada"), true);
+            });
+            log.LogInformation("anulación: {Clave} ({Codigo}) → {Status} {Detalle}", clave, pedido.Codigo, status, detalle);
+            return status == 200 ? Results.Json(new { clave, detalle }, JsonDelContrato.Opciones) : Problema(status, detalle);
+        });
+
         var una = app.MapGet("/respuestas/{clave}", (string clave, HttpContext http) =>
         {
             var encontrada = almacen.Todas().FirstOrDefault(r => r.Clave == clave);
@@ -236,6 +271,7 @@ internal static class RecepcionDeRespuestas
             listado.RequireAuthorization(AutenticacionDelReceptor.Politica);
             incompletas.RequireAuthorization(AutenticacionDelReceptor.Politica);
             cierre.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            anulacion.RequireAuthorization(AutenticacionDelReceptor.Politica);
             decision.RequireAuthorization(AutenticacionDelReceptor.Politica);
             una.RequireAuthorization(AutenticacionDelReceptor.Politica);
         }

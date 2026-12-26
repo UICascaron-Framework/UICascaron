@@ -10,10 +10,11 @@ public sealed record AdjuntosDelEnvio(IReadOnlyList<string> Subidos, IReadOnlyLi
 
 /// <summary>
 /// Puente 2.5.0, outbox.items (02 §2.8) — El estado de un envío, por su clave de idempotencia. <c>enviadoEn</c> en ms
-/// Unix; <c>motivo</c>, con palabras de la persona, sólo en <c>rechazado</c>.
+/// Unix; <c>motivo</c>, con palabras de la persona, sólo en <c>rechazado</c>. <c>anulada</c> (02 §2.9, el PO 20/12/2026),
+/// opcional: la anulación de este envío, si el encuestador la anuló; la original sigue con su estado propio.
 /// </summary>
 public sealed record EstadoDeEnvio(string Clave, string Estado, int Intentos, long? EnviadoEn = null, string? Motivo = null,
-    AdjuntosDelEnvio? Adjuntos = null);
+    AdjuntosDelEnvio? Adjuntos = null, AnulacionDelEnvio? Anulada = null);
 
 /// <summary>
 /// 02 §2.8 — Cómo se informa una fila del outbox. Recibe el nombre del estado de la fila del cascarón (Pendiente,

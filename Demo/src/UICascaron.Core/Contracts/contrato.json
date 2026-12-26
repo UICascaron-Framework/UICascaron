@@ -543,6 +543,50 @@
       "capacidad": "network.status"
     },
     {
+      "nombre": "outbox.anular",
+      "parametros": [
+        {
+          "nombre": "claveDeEnvio",
+          "tipo": "string",
+          "opcional": false
+        },
+        {
+          "nombre": "motivo",
+          "tipo": "MotivoDeAnulacion",
+          "opcional": false
+        },
+        {
+          "nombre": "reemplazadaPor",
+          "tipo": "string",
+          "opcional": true
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "anulada",
+          "tipo": "AnulacionDelEnvio",
+          "opcional": false
+        }
+      ]
+    },
+    {
+      "nombre": "outbox.datos",
+      "parametros": [
+        {
+          "nombre": "claveDeEnvio",
+          "tipo": "string",
+          "opcional": false
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "datos",
+          "tipo": "json",
+          "opcional": true
+        }
+      ]
+    },
+    {
       "nombre": "outbox.items",
       "parametros": [
         {

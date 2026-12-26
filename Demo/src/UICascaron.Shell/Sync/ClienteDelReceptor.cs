@@ -48,7 +48,10 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     /// <param name="token">Corrector E03 — El access token del dueño de la fila (null en modo Dispositivo).</param>
     public async Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
     {
-        if (RutaDe(fila.Accion) is not { } ruta)
+        // 02 §2.9 — La anulación va a la ruta de su original: POST respuestas/{clave}/anulacion.
+        var anulacion = fila.Accion == UICascaron.Core.Outbox.AnulacionDeEnvio.Accion;
+        if ((anulacion ? UICascaron.Core.Outbox.AnulacionDeEnvio.RutaDe(
+                UICascaron.Core.Outbox.AnulacionDeEnvio.OriginalDe(fila.ClaveIdempotencia)) : RutaDe(fila.Accion)) is not { } ruta)
             return new(ResultadoDeEnvio.Rechazada, $"acción desconocida «{fila.Accion}»");
 
         using var pedido = new HttpRequestMessage(HttpMethod.Post, ruta)
@@ -61,7 +64,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         if (fila.VersionEsperada is int esperada)
             pedido.Headers.TryAddWithoutValidation("If-Match", $"\"{esperada}\"");
 
-        return await MandarAsync(_http.Actual, pedido, ct, ct);
+        return await MandarAsync(_http.Actual, pedido, ct, ct, noEncontradaSeReintenta: anulacion);
     }
 
     /// <summary>
@@ -108,7 +111,8 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
 
     /// <param name="envio">El token del pedido: el de quien llama, o ese más el tope del adjunto y el vigía (K2-4).</param>
     /// <param name="ct">El de quien llama: si ése se cancela, no es una falla de la fila.</param>
-    private static async Task<TramoDeEnvio> MandarAsync(HttpClient http, HttpRequestMessage pedido, CancellationToken envio, CancellationToken ct)
+    private static async Task<TramoDeEnvio> MandarAsync(HttpClient http, HttpRequestMessage pedido, CancellationToken envio, CancellationToken ct,
+        bool noEncontradaSeReintenta = false)
     {
         try
         {
@@ -125,6 +129,9 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             // Folio 038, P4 — 401: la sesión dejó de valer, la fila no tiene la culpa. Se reintenta (ManejadorDeSesion
             // ya le avisó a la sesión, que renueva una vez o pasa a Revocada y deja de enviar).
             if (respuesta.StatusCode == HttpStatusCode.Unauthorized) return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
+            // Decisión 5 (anulación) — 404: la respuesta todavía no llegó al receptor; se reintenta como cualquier fila.
+            if (noEncontradaSeReintenta && UICascaron.Core.Outbox.AnulacionDeEnvio.SeReintenta(codigo))
+                return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
             if (respuesta.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || codigo >= 500)
                 return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
             return new(ResultadoDeEnvio.Rechazada, detalle) { Paquete = paquete };
