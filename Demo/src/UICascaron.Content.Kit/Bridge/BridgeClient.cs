@@ -125,7 +125,7 @@ public sealed partial class BridgeClient(IJSRuntime js)
         (await CallAsync<EstadosDeEnvios>("outbox.items", claves is null ? null : new { claves })).Envios;
 
     /// <summary>
-    /// Puente 2.5.0, 02 §2.9 — Anula un envío ya guardado: suma al outbox una fila que sale después de la original,
+    /// Puente 2.7.0, 02 §2.9 — Anula un envío ya guardado: suma al outbox una fila que sale después de la original,
     /// que no se toca. Otra vez sobre una ya anulada, con el mismo motivo, sólo completa <paramref name="reemplazadaPor"/>.
     /// </summary>
     public Task OutboxAnularAsync(string claveDeEnvio, Core.Outbox.MotivoDeAnulacion motivo, string? reemplazadaPor = null) =>

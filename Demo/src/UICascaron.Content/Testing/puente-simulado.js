@@ -10,7 +10,7 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.6.0          versión del puente que informa el handshake (por defecto 2.6.0). Como un cascarón
+//   ?puente=2.7.0          versión del puente que informa el handshake (por defecto 2.7.0). Como un cascarón
 //                          anterior: con 2.2.0 o menos, diagnostics.open contesta Método inexistente; con 2.3.0 o
 //                          menos, también diagnostics.lastExit, diagnostics.reportFault y camera.pending; con 2.4.0
 //                          o menos, también config.get, config.set, outbox.items, sync.run, sync.status y
@@ -79,7 +79,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.6.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
+        { definicion: '1', puente: '2.7.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -185,7 +185,7 @@
             return { envios: claves ? envios.filter(e => claves.includes(e.clave)) : envios };
         },
 
-        // Puente 2.5.0, 02 §2.9: anular un envío guardado y leer su carga para la nueva. El parámetro es «claveDeEnvio».
+        // Puente 2.7.0, 02 §2.9: anular un envío guardado y leer su carga para la nueva. El parámetro es «claveDeEnvio».
         'outbox.anular': p => {
             exigirPuente25('outbox.anular');
             const clave = p && p.claveDeEnvio, m = p && p.motivo;

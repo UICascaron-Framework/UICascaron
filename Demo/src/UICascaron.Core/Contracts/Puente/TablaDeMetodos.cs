@@ -75,7 +75,7 @@ public static class TablaDeMetodos
             [C("claves", "string[]", opcional: true)],
             [C("envios", "EstadoDeEnvio[]")]),
 
-        // --- Anulación de una encuesta guardada (puente 2.5.0, 02 §2.9; el PO, 20/12/2026: «se anula y, si hace falta,
+        // --- Anulación de una encuesta guardada (puente 2.7.0, 02 §2.9; el PO, 20/12/2026: «se anula y, si hace falta,
         // se hace una nueva») ---
         new("outbox.anular",
             "Puente 2.5: anula un envío guardado, sin tocarlo ni borrarlo. Encola la anulación, que sale después de la original. Repetida, no cambia nada; con el mismo motivo y «reemplazadaPor» nuevo, la completa; con otro motivo, error.",

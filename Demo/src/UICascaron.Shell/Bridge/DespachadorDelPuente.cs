@@ -268,7 +268,7 @@ public sealed class DespachadorDelPuente(
             case "outbox.items":   // Puente 2.5.0, 02 §2.8 — el estado de cada envío, sólo del dueño visible
                 return new { envios = await sincronizador.EstadosAsync(ListaOpcional(p, "claves"), CancellationToken.None) };
 
-            // --- Anulación de una encuesta guardada (puente 2.5.0, 02 §2.9; el PO, 20/12/2026) ---
+            // --- Anulación de una encuesta guardada (puente 2.7.0, 02 §2.9; el PO, 20/12/2026) ---
             case "outbox.anular":
             {
                 var motivo = p.GetProperty("motivo");

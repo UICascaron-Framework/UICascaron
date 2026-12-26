@@ -256,7 +256,7 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
 
 Qué muestra cada estado, con su texto y su color: `Conocimientos/Knowledge-Blazor-WebAssembly.md` §6.5.
 
-#### 2.8.1 Anulación de un envío (puente 2.5.0; el PO, 20/12/2026: «se anula y, si hace falta, se hace una nueva»)
+#### 2.8.1 Anulación de un envío (puente 2.7.0; el PO, 20/12/2026: «se anula y, si hace falta, se hace una nueva»)
 - `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}` → `{anulada}`. `codigo` lo define cada app (`ya_respondio`, `error_de_carga`); el framework lo valida (no vacío, hasta 64 caracteres, sin espacios) y no lo interpreta. Escritura: dueño visible, sesión y desbloqueo. La misma otra vez no cambia nada; con el mismo motivo y sólo `reemplazadaPor` nuevo, la completa; otro motivo, error.
 - La anulación es una fila más del outbox (clave `{clave}#anulacion`) y sale **después** de la original: espera mientras la original esté pendiente; si está rechazada o en carta muerta, sale igual y el receptor decide. La original no se toca ni se borra.
 - `outbox.items` suma, en la original, `anulada: {codigo, texto?, el (ms Unix), reemplazadaPor?, enviada}`, opcional.
@@ -372,7 +372,7 @@ pedir con `config.changed`. La página «Ajustes» del menú muestra cada ajuste
 administrador: <motivo>», o «Sugerido (lo podés cambiar)»; con el acceso cerrado deshabilita todo salvo las claves libres.
 La página guarda y muestra: el comportamiento de cada ajuste (tema, red, envío) no está conectado.
 
-**El simulador del navegador** informa 2.6.0, con `config.get` y `config.set` contra el esquema de la demo en memoria;
+**El simulador del navegador** informa 2.7.0, con `config.get` y `config.set` contra el esquema de la demo en memoria;
 `?acceso=cerrada` cierra la configuración.
 
 ## 3. Aplicación por escenario

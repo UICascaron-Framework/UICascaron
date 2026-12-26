@@ -354,7 +354,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     }
 
     /// <summary>
-    /// outbox.anular (puente 2.5.0, 02 §2.9; el PO, 20/12/2026) — Anula el envío <paramref name="clave"/> del dueño
+    /// outbox.anular (puente 2.7.0, 02 §2.9; el PO, 20/12/2026) — Anula el envío <paramref name="clave"/> del dueño
     /// visible: la original no se toca ni se borra; la anulación entra como una fila más, con el dueño de la original
     /// (sale con su token), y el sincronizador la manda después de ella. Repetida no cambia nada; con el mismo motivo y
     /// <paramref name="reemplazadaPor"/> nuevo se completa y vuelve a salir. El sistema no controla si la persona sigue

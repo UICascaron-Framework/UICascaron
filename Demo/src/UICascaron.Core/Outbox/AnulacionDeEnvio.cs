@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace UICascaron.Core.Outbox;
 
 /// <summary>
-/// El PO, 20/12/2026 — «Una vez guardada, la encuesta no se edita: se anula». El motivo de outbox.anular (puente 2.5.0,
+/// El PO, 20/12/2026 — «Una vez guardada, la encuesta no se edita: se anula». El motivo de outbox.anular (puente 2.7.0,
 /// 02 §2.9): <c>codigo</c> es un texto estable que define cada app (por ejemplo <c>ya_respondio</c>); el framework no
 /// lo interpreta, sólo lo valida y lo lleva. <c>texto</c>, opcional, con palabras del encuestador.
 /// </summary>
