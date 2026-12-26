@@ -13,6 +13,12 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Tema oscuro del framework (el PO, 20/12/2026)
+- «El tema es del usuario, por accesibilidad»: el valor resuelto de `ui.tema` (sugerencia del administrador más la elección del usuario; el administrador no lo puede fijar) rige el contenido y las pantallas nativas.
+- Tokens: `estilo/tokens.json` suma el grupo `oscuro` (todos los colores, cada opción de marca y las sombras). `scripts/tokens.py` lo emite en `tokens.css` (`html[data-theme="dark"]`), en `marcas.css` y en `Tokens.xaml` (pares `…Oscuro`), y mide los 29 pares de contraste también en el oscuro; `--verificar` falla si un color no tiene oscuro o si el oscuro no llega a su piso.
+- Contenido: `js/tema.js` del Kit (en el `<head>`, sin dependencias) pone el atributo antes del primer pintado desde lo guardado y sigue a `prefers-color-scheme` en vivo; `TemaDelContenido` lo actualiza con cada cambio de configuración, sin reiniciar.
+- Cascarón: `TemaDelCascaron` fija `Application.UserAppTheme`, las pantallas propias usan `AppThemeBinding` y las barras del sistema (Android) siguen el tema. iOS deja de forzar el claro en `Info.plist`.
+
 ### Clientes al cambiar de red (ADR-0004, K2-5, B2)
 - Al cambiar de red se recrean los clientes HTTP del receptor y del canal (`ClienteRenovable`, `RenovadorDeClientes`) y se cancela el PUT en vuelo: falla de red que se reintenta, nunca va a carta muerta y no suma al contador de la foto.
 - `network.changed` y `network.status` llevan el motivo «Reconectando…» con el estado `RedSinServidor` hasta el próximo chequeo bueno; el puente no suma valores.

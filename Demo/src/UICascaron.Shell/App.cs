@@ -18,12 +18,12 @@ public sealed class App(IServiceProvider servicios) : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         // T1-12 — Los tokens (Estilo/Tokens.xaml) antes de la primera pantalla: las páginas los usan con StaticResource.
-        // Los tokens son sólo de tema claro: con el sistema en oscuro, el fondo de las páginas sería oscuro y los textos no
-        // llegarían a su contraste. Se fija el claro hasta que exista el oscuro (iOS: UIUserInterfaceStyle en Info.plist).
+        // El PO, 20/12/2026 (pregunta 5) — El tema es del usuario: el del arranque anterior antes de la primera pantalla
+        // (sin destello); ConfiguracionDelEquipo lo vuelve a aplicar con el valor resuelto de ui.tema cuando carga y cambia.
         if (!Resources.MergedDictionaries.OfType<Estilo.Tokens>().Any()) Resources.MergedDictionaries.Add(new Estilo.Tokens());
         // ADR-0003 — Los estilos de las pantallas propias, después de los tokens: sus StaticResource los buscan acá.
         if (!Resources.MergedDictionaries.OfType<Estilo.Componentes>().Any()) Resources.MergedDictionaries.Add(new Estilo.Componentes());
-        UserAppTheme = AppTheme.Light;
+        UserAppTheme = Estilo.TemaDelCascaron.ComoAppTheme(Estilo.TemaDelCascaron.Leer());
         var ventana = new Window(Navegacion(servicios.GetRequiredService<ArranquePage>()));
 
         // Captura de fallas — Si la app registró un IPuertoDeReporte, una pasada de la cola al abrir. Sin puerto (el
@@ -65,9 +65,15 @@ public sealed class App(IServiceProvider servicios) : Application
     }
 
     // Texto blanco en la barra: el color de fondo por defecto de MAUI es oscuro y el título no se leía. En iOS la barra es clara (la del sistema): se deja el color del sistema.
-    internal static NavigationPage Navegacion(Page raiz) => OperatingSystem.IsIOS()
-        ? new(raiz)
-        : new(raiz) { BarBackgroundColor = Estilo.Tokens.Color("Primario"), BarTextColor = Estilo.Tokens.Color("OnColor") };
+    // El PO, 20/12/2026 (pregunta 5) — En el oscuro, la barra es superficie con texto de tinta (par ink sobre surface medido).
+    internal static NavigationPage Navegacion(Page raiz)
+    {
+        var navegacion = new NavigationPage(raiz);
+        if (OperatingSystem.IsIOS()) return navegacion;
+        navegacion.SetAppThemeColor(NavigationPage.BarBackgroundColorProperty, Estilo.Tokens.ColorPorClave("Primario"), Estilo.Tokens.ColorPorClave("SurfaceOscuro"));
+        navegacion.SetAppThemeColor(NavigationPage.BarTextColorProperty, Estilo.Tokens.ColorPorClave("OnColor"), Estilo.Tokens.ColorPorClave("InkOscuro"));
+        return navegacion;
+    }
 
     /// <summary>Una pantalla nueva, creada por el contenedor de servicios.</summary>
     public static T Pantalla<T>() where T : Page =>

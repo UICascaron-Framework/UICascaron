@@ -30,6 +30,8 @@ builder.Services.AddScoped<BridgeSession>();
 builder.Services.AddScoped<EstadoDeRedDelContenido>();
 // ADR-0005 — La configuración en dos capas que informa el cascarón (página «Ajustes»).
 builder.Services.AddScoped<UICascaron.Content.Configuracion.ConfiguracionDelContenido>();
+// El PO, 20/12/2026 (pregunta 5) — El tema del usuario (ui.tema) en html[data-theme] (js/tema.js del Kit).
+builder.Services.AddScoped<UICascaron.Content.Configuracion.TemaDelContenido>();
 builder.Services.AddScoped<SesionDelContenido>();
 builder.Services.AddScoped<Foco>();
 

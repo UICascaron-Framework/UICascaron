@@ -661,6 +661,26 @@ try {
             await p.context().close();
         }
     }
+
+    // El PO, 20/12/2026 (pregunta 5) — El tema es del usuario: «oscuro» en Ajustes pone html[data-theme="dark"] sin
+    // recargar y el fondo pasa al --bg del oscuro; al recargar, js/tema.js lo pinta antes que Blazor (sin destello).
+    {
+        const p = await abrir(BASE, 'ajustes');
+        const tema = '[id="ajuste-ui.tema"]';
+        await p.waitForSelector(tema);
+        await p.selectOption(tema, 'oscuro');
+        await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 10000 }).catch(() => {});
+        const fondo = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        comprobar(await p.evaluate(() => document.documentElement.dataset.theme === 'dark') && fondo === 'rgb(14, 25, 23)',
+            `Tema oscuro desde Ajustes: html[data-theme="dark"] y fondo ${fondo} (se esperaba rgb(14, 25, 23), --bg del oscuro)`);
+        await p.reload({ waitUntil: 'domcontentloaded' });
+        comprobar(await p.evaluate(() => document.documentElement.dataset.theme === 'dark'),
+            'Tema oscuro al recargar: el atributo ya está con el DOM recién cargado, antes del primer render de Blazor (sin destello claro)');
+        await p.selectOption(tema, 'claro').catch(async () => { await p.waitForSelector(tema); await p.selectOption(tema, 'claro'); });
+        await p.waitForFunction(() => !document.documentElement.dataset.theme, null, { timeout: 10000 }).catch(() => {});
+        comprobar(await p.evaluate(() => !document.documentElement.dataset.theme), 'Tema claro desde Ajustes: sin atributo data-theme');
+        await p.context().close();
+    }
 } catch (e) {
     fallas.push('excepción: ' + e.message);
     console.log('FALLA excepción: ' + e.stack);

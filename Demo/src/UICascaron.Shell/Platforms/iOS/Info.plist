@@ -46,7 +46,5 @@
 	<string>Usamos Face ID para abrir tu sesión guardada en este teléfono, en lugar de pedirte la clave cada vez.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Usamos la cámara sólo para sacar la foto que adjuntás a la respuesta. La foto queda en la app hasta que se envía.</string>
-	<key>UIUserInterfaceStyle</key>
-	<string>Light</string>
 </dict>
 </plist>
