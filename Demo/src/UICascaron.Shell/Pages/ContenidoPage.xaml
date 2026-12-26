@@ -8,13 +8,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UICascaron.Shell.Pages.ContenidoPage"
              NavigationPage.HasNavigationBar="False">
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,Auto,*">
         <Border x:Name="AvisoCartaMuerta" Grid.Row="0" IsVisible="False" Padding="12,8" BackgroundColor="{StaticResource WarningTint}" StrokeThickness="0">
             <Border.GestureRecognizers>
                 <TapGestureRecognizer Tapped="AlAbrirDiagnostico" />
             </Border.GestureRecognizers>
             <Label x:Name="TextoCartaMuerta" TextColor="{StaticResource Warning}" FontSize="13" />
         </Border>
-        <Grid x:Name="Contenedor" Grid.Row="1" />
+        <!-- K2-1, respuesta 7 del PO — Aviso fijo de poco espacio; sólo avisa, nunca borra lo pendiente. -->
+        <Border x:Name="AvisoEspacio" Grid.Row="1" IsVisible="False" Padding="12,8" BackgroundColor="{StaticResource WarningTint}" StrokeThickness="0">
+            <Border.GestureRecognizers>
+                <TapGestureRecognizer Tapped="AlAbrirDiagnostico" />
+            </Border.GestureRecognizers>
+            <Label x:Name="TextoEspacio" TextColor="{StaticResource Warning}" FontSize="13" />
+        </Border>
+        <Grid x:Name="Contenedor" Grid.Row="2" />
     </Grid>
 </ContentPage>

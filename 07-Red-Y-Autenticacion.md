@@ -345,9 +345,105 @@ Una respuesta con fotos es una sola fila del outbox. Las fotos no tienen fila pr
 - **Copia de seguridad.** Con `Sistema`, las reglas de extracción dejan fuera la carpeta `fotos`, igual que la base: son
   datos de la persona y no viajan a la nube ni a otro teléfono (§2.1, «Clave invalidada y copia»).
 
+**La regla del paquete completo** (ADR-0004, K2-1, K2-7 y K2-8). Un registro cuenta sólo cuando el servidor tiene sus
+datos y todos sus adjuntos, cada uno con los bytes y la huella que declaró el teléfono. Lo completo lo deduce el
+servidor, no una marca del teléfono.
+
+- **Teléfono.** Al guardar la fila, el cascarón arma el `manifiesto`: por adjunto, `id`, `tipo` (MIME), `bytes` y
+  `sha256` en hex minúsculas, calculados de los archivos ya adjuntados (`AlmacenDeFotos.ManifiestoAsync`). Lo arma el
+  contenedor, no el contenido; `fotos` sigue como forma vieja. Si la respuesta trae `paquete`:
+  - la fila pasa a `Enviada` sólo con `completo` o `cerradoSinAdjunto`;
+  - con `faltan`, vuelve a subir sólo esos adjuntos, aunque tengan su marca `.ok`: el servidor manda;
+  - `incompleto` no es una falla: la fila sigue pendiente, no cuenta un intento y nunca va a carta muerta (K2-7);
+  - un adjunto que no coincide con el manifiesto (422, sigue en `faltan`) se reintenta con el backoff de siempre;
+    `cartaMuerta` o `versionRetirada` rechazan la fila, como hoy;
+  - lo aceptado deja su `.ok`, pero el archivo se guarda hasta el `completo` (K2-1). Después, la carpeta se guarda los
+    días de `-p:FcDiasDeLoEnviado` (por defecto 7, valor inicial sin medir) y se borra (respuesta 9 del PO).
+- **Receptor.** Contesta `"paquete":{"estado","faltan"}` al `POST /respuestas` y al PUT de cada adjunto
+  (`/respuestas/{clave}/fotos/{id}` o `/respuestas/{clave}/adjuntos/{id}`). Verifica cada adjunto contra el manifiesto
+  y da 422 con su motivo al que no coincide. El `estado` de siempre (`aceptada`, `cartaMuerta`) no cambia.
+
+Las cuatro preguntas de la regla 10 del ADR-0004:
+
+| Pregunta | Respuesta |
+| --- | --- |
+| Qué problema resuelve | Hoy el servidor da por recibida una respuesta antes que sus fotos y el teléfono borra cada foto al aceptarla: un adjunto que el servidor perdió no se repone |
+| Cómo se activa | La enciende o la apaga el receptor (`--paquete-completo`). El teléfono no tiene interruptor propio: hace la regla nueva si la respuesta trae `paquete` |
+| Qué cuesta | Espacio en el teléfono: los adjuntos se guardan hasta el `completo` y después sus días. Un hash SHA-256 por adjunto al guardar la fila. El aviso de espacio libre bajo un umbral (K2-1) todavía no está |
+| Qué pasa apagada | Si la respuesta no trae `paquete`, el teléfono hace lo de antes: la fila pasa a `Enviada` cuando llegaron la respuesta y sus fotos, y cada foto se borra al aceptarla. El manifiesto viaja igual y el receptor apagado lo ignora |
+
+Cómo se ve en la app: mientras el paquete está incompleto, la fila sigue contando en `outbox.status` y en «Pendientes de
+envío» de Diagnóstico, y la bitácora repite `outbox: {clave} intento N → Pendiente (… paquete Incompleto, faltan …)`
+con el mismo N, porque no suma intentos. Con el `completo`, la fila pasa a `Enviada`, la cuenta de pendientes baja y la
+bitácora dice `→ Enviada (… paquete Completo)`.
+
 El contrato de la foto y su almacenamiento están en
 [FC-TEM-02 §2.9](02-Cascaron-Puente-Y-Capacidades.md#29-fotos); el PUT del receptor, en
 [DISENO §3.5](Demo/DISENO-RED-Y-AUTENTICACION.md#35-outbox-con-dueño-p4-p5).
+
+**Topes del adjunto, vigía y contador (K2-4, ADR-0004).** Cifras de la prueba medida de la bandeja (escenarios E5 y E6): con la subida de `edge` o `umts`, de unos 120 kbit/s, 20 s alcanzan para una foto de unos 300 KB; con un solo tope por pedido, una foto de 1 MB en red lenta no llega nunca. Por eso cada tramo tiene su tope (`Core/Outbox/TopesDelEnvio.cs`):
+
+| Tope | Valor | Por qué |
+|---|---|---|
+| Conexión (DNS, TCP y TLS) | 10 s, aparte del pedido | En E3 un DNS de 5 s dejó la bandeja sin enviar con un tope de 3 s; 10 s lo pasan con margen. En Android, `AndroidMessageHandler.ConnectTimeout`; en iOS el manejador nativo no lo tiene y manda el tope del pedido |
+| Fila (JSON) | 20 s fijo | La fila sin fotos es chica; en E1 y E5 todas llegaron con 20 s |
+| Adjunto (PUT) | `min(300 s, 20 s + bytes / 15 000 B/s)` | Piso de 20 s (la foto de 300 KB de E5) más el tiempo a 120 kbit/s; techo de 300 s, donde entra la foto de 3 MB de E5 (unos 230 s). Más de unos 4,2 MB necesita la subida reanudable |
+| Vigía de «sin avance» | 30 s sin un byte del cuerpo | Deja pasar los cortes de 5 s de E6 y el vaciado del búfer del socket (unos 450 KB a 120 kbit/s); corta una subida colgada mucho antes del techo |
+
+- **El vigía** mira el cuerpo del PUT, en tramos de 16 KB: si en 30 s no pasa ninguno, corta el pedido aunque no se haya llegado al tope. Terminado el cuerpo, la respuesta la espera el tope del adjunto. Un corte del vigía o del tope es una falla de red: la fila se reintenta con el backoff de siempre (K2-7), nunca va a carta muerta.
+- **El contador** suma un intento a la foto que no llegó, no a la fila ni a las otras fotos, y lo guarda junto a ella (`envios/{carpeta}/{id}.intentos`, con el último motivo y los bytes); se borra cuando el receptor la acepta. El paquete incompleto no suma. Diagnóstico muestra, en «Outbox», las fotos por subir y, por cada pendiente que ya falló, sus intentos, sus bytes y el último motivo.
+- **El aviso** aparece desde el tercer intento fallido de una misma foto: «la foto X no termina de subir: probá con wifi», en el detalle de la fila y en Diagnóstico. Uno puede ser un corte de paso y dos, mala suerte; tres seguidos, cada uno con un tope ya calculado para 120 kbit/s, dicen que la red está por debajo de la mínima medida.
+- **En la bitácora:** un corte se ve como `red: foto {id} cortada, vigía: sin avance en 30 s ({enviados} de {total} bytes)` (o `tope del adjunto: {s} s (…)`), y después `outbox: {clave} intento {n} → Pendiente (foto {id}: vigía: … (intento {k} de la foto))`, con `; la foto {id} no termina de subir: probá con wifi` desde el tercero.
+- **Lo que falta medir:** el vigía de 30 s, el umbral de 3 intentos y el tope de conexión salen de E3, E5 y E6 y de un criterio; el tamaño real del búfer del socket en el teléfono no se midió. Se confirman con la prueba en el emulador.
+- **Lo que se vio en el emulador:** con la subida frenada a ~117 kbit/s del lado del receptor, una foto de 1 MB llegó en 71,7 s, dentro de su tope de 90 s, y el receptor la tiene completa. El vigía no se pudo provocar: la red del emulador acepta el cuerpo entero enseguida, así que el teléfono nunca ve «sin avance», y un corte sólo del lado del receptor termina en el tope del adjunto, sin carta muerta. El vigía y el aviso «probá con wifi» se prueban con un freno del lado del teléfono o en un teléfono real.
+
+**La versión retirada, en revisión** (ADR-0004, K3 3). Una respuesta tomada con una versión de la definición que ya se
+retiró ya no va a carta muerta si sus valores cumplen esa versión: el receptor la guarda con el estado `versionRetirada`
+y contesta **202, «recibida, en revisión»**. Con la pieza del paquete encendida, el cuerpo trae
+`paquete: {estado: "versionRetirada", faltan: [...]}`; sus adjuntos se reciben y verifican como los de cualquier respuesta, y
+cada PUT contesta `paquete` con `versionRetirada` y el `faltan` al día. Con la pieza apagada, el mismo 202 va sin `paquete`.
+Si los valores no cumplen la versión, o la versión nunca se publicó, sigue siendo carta muerta con 422. No cuenta en
+`completas`, ni en totales ni en exportes, y no está en `aceptadas` (K2-9): `GET /respuestas` la lista aparte en
+`versionRetirada`. La decide el administrador con `POST /respuestas/{clave}/decision {decision: "aceptar" | "rechazar",
+motivo, firma}`, con el patrón del cierre: `aceptar` la devuelve a la regla del paquete completo (`completo` o
+`incompleto`), `rechazar` la pasa a carta muerta con el motivo; la decisión queda guardada con motivo, firma y hora, sin
+motivo o firma es 400 y una segunda decisión es 409.
+
+**La subida de adjuntos sin mínimo de tasa** (ADR-0004, K2-4). Kestrel corta con 408 un cuerpo que baja de 240 B/s
+(`MinRequestBodyDataRate`). En los PUT de adjuntos (`/respuestas/{clave}/fotos/{id}` y `/adjuntos/{id}`) el receptor
+apaga ese mínimo por pedido (`IHttpMinRequestBodyDataRateFeature` en `null`): con la red lenta, el corte por falta de
+avance lo hace el vigía del teléfono (30 s). El resto de las rutas queda con el valor por defecto. Toda respuesta del
+receptor lleva el encabezado `Date` de Kestrel, también los errores (K2-3).
+
+### 2.8 La hora del servidor, la automática y la bajada (ADR-0004)
+
+**La hora del servidor (regla 5, K2-3).** En las dos cadenas de `FabricaHttp`, la del receptor y la del canal, el primer eslabón es `ManejadorDeHoraDelServidor`. Lee el encabezado `Date` de cada respuesta y guarda el desfase, que es la hora del servidor menos la del teléfono al recibirla, junto con la hora de la última respuesta. Los dos datos se conservan entre arranques. `RelojDelServidor` (Core) da la hora del teléfono más ese desfase; si todavía no hay desfase, da la del teléfono. Con esa hora se calculan el `fin` del comprobante y el vencimiento de la sesión, que antes se calculaba y se comparaba con la hora del teléfono, tanto con Oidc como con Api. Así, si la persona corrige el reloj entre el ingreso y la renovación, la sesión ya no vence antes ni después de lo que dijo el servidor. Cuando el desfase pasa `-p:FcUmbralDeDesfaseSeg`, la persona ve «Revisá la hora del teléfono» y la bitácora lo anota. El umbral es de 300 s, un valor inicial sin medir. La captura nunca se bloquea por el reloj. `Date` tiene resolución de un segundo y llega con la demora de la red, así que el desfase arrastra ese error, muy por debajo del umbral.
+
+**La automática (K3 2).** `-p:FcSincronizacionAutomatica` admite `apagada`, `wifi` o `wifiYDatos`, y por defecto vale `wifiYDatos`, que es lo que la bandeja hacía antes. La red decide si la bandeja envía sola. Con `wifi` envía sólo en línea por Wi-Fi o Ethernet (el estado `EnLinea` del monitor, que sale de `ConnectionProfiles`), nunca por datos móviles. Con `apagada` no envía sola. Lo que la persona elige con `sync.setAutomatic` se guarda y manda sobre el valor de la app. El botón, `sync.run` u `outbox.sendNow`, siempre funciona.
+
+**La bajada (K3 10).** `-p:FcBajada` admite `automatica` o `manual`, y por defecto vale `manual`. Con `automatica`, cada sincronización automática que envió baja también las referencias, como mucho una vez cada 15 minutos (un valor inicial sin medir), y deja su comprobante: el plan se iguala solo. Con `manual`, sólo baja con `sync.run`. En ese caso, con la misma frecuencia, el cascarón pregunta qué versión tiene el servidor y, si es más nueva, lo avisa en `sync.status.novedades` y en `sync.changed`. Esa pregunta usa `GET referencias/{conjunto}`, la única consulta que hay: el receptor no tiene una consulta sólo por versión ni ETag en referencias, así que cuesta lo que pesa el conjunto.
+
+**Los valores de cada app de ejemplo.** RelevamientoVial: `-p:FcSincronizacionAutomatica=wifiYDatos -p:FcBajada=automatica`. Trayecto: `-p:FcSincronizacionAutomatica=wifi -p:FcBajada=manual`. Hoy se fijan al compilar; cuando entre la configuración remota, serán ajustes del administrador por app.
+
+**Qué pasa si se descartan (regla 10).** La sincronización no se descarta, porque es el camino por el que el contenido sube lo pendiente (K2-11). Si se apaga la automática, sólo se sincroniza con el botón. Con la bajada manual, la app sigue con lo que tiene hasta que la persona toque «Sincronizar». Sin el comprobante, la persona no sabe qué subió ni qué quedó. Sin la hora del servidor, la sesión y el comprobante vuelven a depender del reloj del teléfono.
+
+**Recibida, en revisión (K3 3).** Si el receptor contesta HTTP 202 a una fila tomada con una versión retirada, con la pieza del paquete encendida (`paquete: {estado: "versionRetirada", faltan: [...]}`), el teléfono sube los adjuntos de `faltan`, como siempre. Cuando `faltan` queda vacío, o si el 202 llega sin `paquete`, la fila pasa al estado final `EnRevision`. No se reintenta, no es carta muerta y no suma a pendientes. Sus archivos se guardan como los de una enviada, durante `FcDiasDeLoEnviado` días (K2-1), y la fila cuenta en `enRevision` del comprobante. Antes, una fila así iba a rechazada.
+
+**El aviso de espacio (K2-1, respuesta 7 del PO).** Diagnóstico muestra el espacio libre del teléfono, lo que ocupan las
+fotos pendientes y las enviadas que todavía se guardan, el desfase con el servidor y la hora de su última respuesta.
+Con menos MB libres que `-p:FcUmbralDeEspacioMb` (500, valor inicial sin medir), la pantalla del contenido muestra un
+aviso fijo: «Queda poco espacio en el teléfono: enviá lo pendiente». Sólo avisa: **nunca se borra lo pendiente**.
+Pendiente: frenar las capturas periódicas con el teléfono lleno no entra en esta versión.
+
+**Clientes al cambiar de red (K2-5, B2; ADR-0004).** Regla: cuando el monitor de red ve un cambio de red (otro perfil, como de WiFi a datos, o la vuelta de «sin red» a «con red»; un evento repetido con la misma huella no cuenta), se recrean los `HttpClient` del receptor y del canal y se cancela el PUT en vuelo (`Core/Red/RenovadorDeClientes.cs`).
+
+- Quien usa un cliente guarda un `ClienteRenovable` y pide `.Actual` en cada uso: el próximo pedido abre una conexión nueva y resuelve el nombre otra vez, con el mismo manejador de la plataforma (en Android, `AndroidMessageHandler`).
+- El PUT cortado es falla de red: la fila se reintenta y nunca va a carta muerta (K2-7), y no suma al contador de la foto (K2-4), porque el corte no es culpa del adjunto. El doble envío lo absorbe la idempotencia por clave y por `{clave, id}`.
+- La persona ve «Reconectando…» en `motivo`, con el estado `RedSinServidor` de siempre, hasta el próximo chequeo de salud bueno. El puente no suma valores.
+- En la bitácora (logcat): `red: clientes recreados (WiFi → Cellular)` por cada recreación y `red: foto {id} cancelada por cambio de red ({enviados} de {total} bytes)` por cada PUT cortado.
+- Lo que se vio en el emulador: la recreación al volver el Wi-Fi (`red: clientes recreados (sin red → WiFi)`) y la fila siguiente aceptada. La cancelación del PUT no se pudo provocar: apagar el Wi-Fi del emulador aborta el socket antes de que la app cancele, y la fila se reintenta igual, sin carta muerta y sin duplicarse en el receptor. La cancelación sirve para el caso en que el socket viejo queda colgado, como al pasar de Wi-Fi a datos en un teléfono; se mide en un teléfono real, junto con la B4.
+
+**Pendiente: el reintento corto de DNS (K2-5, B4).** No se hace todavía. La K2-5 lo condiciona a que la prueba E3, con un DNS de hasta 30 s, muestre en un **teléfono real** que el chequeo de salud corta a tiempo, y la E3 se midió en el emulador (`Expedientes/0003-Sincronizacion-Resiliente/Prueba-F2.md` §4 y §6). Además, con un DNS de 5 s o más, lo que deja la bandeja sin enviar con la red sana es el tope de 3 s del chequeo de salud, y un reintento corto no cambia eso; la prueba propone separar el tope de la resolución del tope del pedido. Queda pendiente de esa medida en un teléfono real; el chequeo de salud no cambia.
 
 ## 3. Aplicación por escenario
 

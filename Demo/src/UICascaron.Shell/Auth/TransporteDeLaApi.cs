@@ -14,9 +14,9 @@ namespace UICascaron.Shell.Auth;
 /// </summary>
 public static class TransporteDeLaApi
 {
-    public static ClienteDeLaApi Crear(ConfiguracionApi configuracion, IMonitorDeRed red) =>
+    public static ClienteDeLaApi Crear(ConfiguracionApi configuracion, IMonitorDeRed red, UICascaron.Core.Sync.RelojDelServidor reloj) =>
         new(new HttpClient(new ManejadorDeRed(red, "api") { InnerHandler = new HttpClientHandler() })
         {
             Timeout = TimeSpan.FromSeconds(20)
-        }, configuracion);
+        }, configuracion, () => reloj.Ahora);   // regla 5: vencimientos en la hora del servidor
 }

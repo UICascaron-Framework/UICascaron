@@ -178,7 +178,20 @@ public sealed class DbSqlite : IDb
         using var turno = await TomarTurnoAsync(ct);
         await using var db = NuevoContexto();
         var corte = ct;
-        return await db.Outbox.AsNoTracking().Where(f => f.Estado != EstadoDeFila.Enviada).OrderBy(f => f.Id).ToListAsync(corte);
+        // K3 3 — Las filas en revisión no son pendientes: son finales, como las enviadas.
+        return await db.Outbox.AsNoTracking().Where(f => f.Estado != EstadoDeFila.Enviada && f.Estado != EstadoDeFila.EnRevision)
+            .OrderBy(f => f.Id).ToListAsync(corte);
+    }
+
+    public async Task<IReadOnlyList<FilaDeOutbox>> ListarOutboxParaEstadosAsync(long enviadasDesde, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (desde, corte) = (enviadasDesde, ct);
+        // 02 §2.8 — Lo que no terminó, siempre; lo enviado y lo que quedó en revisión, mientras dura su recibo (24 h).
+        return await db.Outbox.AsNoTracking()
+            .Where(f => (f.Estado != EstadoDeFila.Enviada && f.Estado != EstadoDeFila.EnRevision) || f.EnviadaEn >= desde)
+            .OrderBy(f => f.Id).ToListAsync(corte);
     }
 
     public async Task ActualizarFilaAsync(FilaDeOutbox fila, CancellationToken ct = default)
@@ -297,43 +310,43 @@ public sealed class DbSqlite : IDb
         await db.SaveChangesAsync(ct);
     }
 
-    // --- Ajustes (ADR-0005 en borrador): SQL propio, fuera del modelo compilado ---
+    // --- Ajustes (ADR-0005): en el modelo compilado ---
 
     public async Task<IReadOnlyList<FilaDeAjuste>> ListarAjustesAsync(CancellationToken ct = default)
     {
         using var turno = await TomarTurnoAsync(ct);
         await using var db = NuevoContexto();
-        await db.Database.OpenConnectionAsync(ct);
-        await using var comando = db.Database.GetDbConnection().CreateCommand();
-        comando.CommandText = "SELECT \"Dueno\", \"Clave\", \"Valor\" FROM \"ajustes\"";
-        var filas = new List<FilaDeAjuste>();
-        await using var lector = await comando.ExecuteReaderAsync(ct);
-        while (await lector.ReadAsync(ct))
-            filas.Add(new FilaDeAjuste { Dueno = lector.GetString(0), Clave = lector.GetString(1), Valor = lector.GetString(2) });
-        return filas;
+        var corte = ct;
+        return await db.Ajustes.AsNoTracking().ToListAsync(corte);
     }
 
     public async Task GuardarAjusteAsync(string dueno, string clave, string? valor, CancellationToken ct = default)
     {
         using var turno = await TomarTurnoAsync(ct);
         await using var db = NuevoContexto();
+        var (deDueno, conClave, corte) = (dueno, clave, ct);
+        var fila = await db.Ajustes.FirstOrDefaultAsync(a => a.Dueno == deDueno && a.Clave == conClave, corte);
         if (valor is null)
-            await db.Database.ExecuteSqlRawAsync("DELETE FROM \"ajustes\" WHERE \"Dueno\" = {0} AND \"Clave\" = {1}", [dueno, clave], ct);
-        else
-            await db.Database.ExecuteSqlRawAsync(
-                "INSERT INTO \"ajustes\" (\"Dueno\", \"Clave\", \"Valor\") VALUES ({0}, {1}, {2}) " +
-                "ON CONFLICT(\"Dueno\", \"Clave\") DO UPDATE SET \"Valor\" = excluded.\"Valor\"", [dueno, clave, valor], ct);
+        {
+            if (fila is null) return;
+            db.Ajustes.Remove(fila);
+        }
+        else if (fila is null) db.Ajustes.Add(new FilaDeAjuste { Dueno = dueno, Clave = clave, Valor = valor });
+        else fila.Valor = valor;
+        await db.SaveChangesAsync(corte);
     }
 
     public async Task BorrarEleccionesDeClaveAsync(string clave, CancellationToken ct = default)
     {
         using var turno = await TomarTurnoAsync(ct);
         await using var db = NuevoContexto();
-        await db.Database.ExecuteSqlRawAsync(
-            "DELETE FROM \"ajustes\" WHERE \"Clave\" = {0} AND (\"Dueno\" LIKE 'cuenta:%' OR \"Dueno\" LIKE 'instalacion:%')", [clave], ct);
+        var (conClave, corte) = (clave, ct);
+        await db.Ajustes
+            .Where(a => a.Clave == conClave && (a.Dueno.StartsWith("cuenta:") || a.Dueno.StartsWith("instalacion:")))
+            .ExecuteDeleteAsync(corte);
     }
 
-    /// <summary>Esquema 2 (ADR-0005 en borrador): el único paso de subida es sumar la tabla «ajustes», en una transacción.</summary>
+    /// <summary>Esquema 2 (ADR-0005): el único paso de subida es sumar la tabla «ajustes», en una transacción.</summary>
     private static async Task SubirDelEsquema1Async(ContextoDelCascaron db, CancellationToken ct)
     {
         await using var transaccion = await db.Database.BeginTransactionAsync(ct);
@@ -363,5 +376,20 @@ public sealed class DbSqlite : IDb
     private readonly struct Turno(SemaphoreSlim cerrojo) : IDisposable
     {
         public void Dispose() => cerrojo.Release();
+    }
+
+    // ADR-0004 — Al final del archivo: las consultas precompiladas (Data/Compilado) se ubican por línea y columna.
+    /// <inheritdoc/>
+    public async Task<(int Pendientes, int EnRevision, int OtrosDuenos)> ContarParaComprobanteAsync(string? dueno, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (delDueno, corte) = (dueno, ct);
+        if (delDueno is null)
+            return (await db.Outbox.CountAsync(f => f.Estado == EstadoDeFila.Pendiente, corte),
+                    await db.Outbox.CountAsync(f => f.Estado == EstadoDeFila.EnRevision, corte), 0);
+        return (await db.Outbox.CountAsync(f => f.Dueno == delDueno && f.Estado == EstadoDeFila.Pendiente, corte),
+                await db.Outbox.CountAsync(f => f.Dueno == delDueno && f.Estado == EstadoDeFila.EnRevision, corte),
+                await db.Outbox.CountAsync(f => f.Dueno != delDueno && f.Estado == EstadoDeFila.Pendiente, corte));
     }
 }

@@ -29,6 +29,8 @@ public interface IDb
 
     // --- Outbox ---
     Task<IReadOnlyList<FilaDeOutbox>> ListarOutboxSinEnviarAsync(CancellationToken ct = default);
+    /// <summary>02 §2.8, outbox.items — Las filas sin terminar y las enviadas o en revisión desde <paramref name="enviadasDesde"/> (ms Unix).</summary>
+    Task<IReadOnlyList<FilaDeOutbox>> ListarOutboxParaEstadosAsync(long enviadasDesde, CancellationToken ct = default);
     Task ActualizarFilaAsync(FilaDeOutbox fila, CancellationToken ct = default);
     Task<(int Pendientes, int Rechazadas)> ContarOutboxAsync(CancellationToken ct = default);
 
@@ -37,6 +39,13 @@ public interface IDb
     /// son invisibles). Con null cuenta todas, como en A3.
     /// </summary>
     Task<(int Pendientes, int Rechazadas)> ContarOutboxDeAsync(string? dueno, CancellationToken ct = default);
+
+    /// <summary>
+    /// Propuesta del expediente 0003, §3.2 — Lo que cuenta el comprobante: pendientes y «en revisión» (K3 3) de
+    /// <paramref name="dueno"/>, y los pendientes de las otras cuentas del teléfono (respuesta 4 del PO). Con
+    /// <paramref name="dueno"/> null (sin cuenta), todas las filas y ningún otro dueño.
+    /// </summary>
+    Task<(int Pendientes, int EnRevision, int OtrosDuenos)> ContarParaComprobanteAsync(string? dueno, CancellationToken ct = default);
 
     // --- Definiciones (P13.3) ---
     Task GuardarDefinicionAsync(DefinicionEncuesta definicion, string json, CancellationToken ct = default);
@@ -49,7 +58,7 @@ public interface IDb
     Task<string?> LeerConfiguracionAsync(string clave, CancellationToken ct = default);
     Task EscribirConfiguracionAsync(string clave, string valor, CancellationToken ct = default);
 
-    /// <summary>ADR-0005 en borrador — Todas las filas de la tabla «ajustes».</summary>
+    /// <summary>ADR-0005 — Todas las filas de la tabla «ajustes».</summary>
     Task<IReadOnlyList<FilaDeAjuste>> ListarAjustesAsync(CancellationToken ct = default);
     /// <summary>Guarda una fila de «ajustes»; con valor null la borra.</summary>
     Task GuardarAjusteAsync(string dueno, string clave, string? valor, CancellationToken ct = default);

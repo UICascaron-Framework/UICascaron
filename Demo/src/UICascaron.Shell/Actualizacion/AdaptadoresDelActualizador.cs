@@ -1,4 +1,5 @@
 using UICascaron.Core.Update;
+using UICascaron.Core.Red;
 
 namespace UICascaron.Shell.Actualizacion;
 
@@ -24,14 +25,15 @@ public sealed class EstadoDeRedMaui : IEstadoDeRed
 /// </summary>
 public sealed class ClienteDeCanalHttp : IClienteDeCanal, IDisposable
 {
-    private readonly HttpClient _http;
+    // K2-5 (B2) — Se pide en cada uso: después de un cambio de red sale por un cliente nuevo.
+    private readonly ClienteRenovable _http;
     private readonly bool _esHttps;
 
     public ClienteDeCanalHttp(ConfiguracionDelCascaron configuracion, FabricaHttp fabrica)
     {
         _esHttps = configuracion.CanalUrl.Scheme == Uri.UriSchemeHttps;
         // Folio 038 — Por ManejadorDeRed (borrador §6 «Actividad»): sin token, el canal es público y firmado (P2).
-        _http = fabrica.CrearParaCanal(configuracion.CanalUrl, TimeSpan.FromSeconds(30));
+        _http = fabrica.RenovableParaCanal(configuracion.CanalUrl, TimeSpan.FromSeconds(30));
     }
 
     public async Task<byte[]> ObtenerBytesAsync(string ruta, CancellationToken cancellationToken = default)
@@ -49,12 +51,12 @@ public sealed class ClienteDeCanalHttp : IClienteDeCanal, IDisposable
     private async Task<HttpResponseMessage> EnviarAsync(string ruta, CancellationToken ct)
     {
         if (!_esHttps)
-            throw new CanalNoDisponibleException($"el canal {_http.BaseAddress} no es HTTPS (P2); no se consulta");
+            throw new CanalNoDisponibleException($"el canal {_http.Actual.BaseAddress} no es HTTPS (P2); no se consulta");
 
         Bitacora.Log($"canal: GET {ruta}");
         try
         {
-            var respuesta = await _http.GetAsync(ruta, HttpCompletionOption.ResponseHeadersRead, ct);
+            var respuesta = await _http.Actual.GetAsync(ruta, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!respuesta.IsSuccessStatusCode)
             {
                 respuesta.Dispose();

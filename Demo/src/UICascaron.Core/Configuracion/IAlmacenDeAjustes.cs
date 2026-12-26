@@ -4,7 +4,7 @@ namespace UICascaron.Core.Configuracion;
 public enum EstadoDeAcuse { Aplicada, Rechazada }
 
 /// <summary>
-/// ADR-0005 en borrador, K2-4 y K2-5 — El acuse que sube al servidor después de aplicar o de rechazar una
+/// ADR-0005, K2-4 y K2-5 — El acuse que sube al servidor después de aplicar o de rechazar una
 /// configuración. <paramref name="VolverASugeridoIgnorados"/> lleva los id que no se aplicaron porque la pieza 2.2
 /// está apagada. <paramref name="Elecciones"/> sólo va con la pieza «eleccionesEnElServidor» encendida y una cuenta
 /// en la sesión (respuesta 8 del PO, K2-22); si no, falta.
@@ -26,7 +26,7 @@ public sealed record RegistroDeAcuse(AcuseDeConfiguracion Acuse, bool Enviado);
 public sealed record AvisoDeConfiguracion(string Id, string Clave, string Texto, DateTimeOffset Fecha);
 
 /// <summary>
-/// ADR-0005 en borrador, K2-3, K2-4 y respuesta 8 del PO — Lo que la configuración en dos capas guarda en el
+/// ADR-0005, K2-3, K2-4 y respuesta 8 del PO — Lo que la configuración en dos capas guarda en el
 /// teléfono. La implementación del cascarón es SQLite (tabla «ajustes» aparte de «configuracion»); la de las pruebas,
 /// <see cref="AlmacenDeAjustesEnMemoria"/>. Cada método es una escritura completa: el servicio no deja estados a medias.
 /// </summary>

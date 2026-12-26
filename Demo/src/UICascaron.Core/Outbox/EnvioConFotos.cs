@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UICascaron.Core.Contracts.Encuestas;
 using UICascaron.Core.Fotos;
 
 namespace UICascaron.Core.Outbox;
@@ -12,11 +13,35 @@ public enum ResultadoDeEnvio
     Reintentar,
 
     /// <summary>El servidor dijo que no (412 u otro 4xx), o falta algo en el teléfono: carta muerta, visible, nunca borrada.</summary>
-    Rechazada
+    Rechazada,
+    /// <summary>
+    /// K2-8, K2-7 — El receptor tiene la respuesta y le faltan adjuntos que ya se subieron o que espera (paquete
+    /// «incompleto»). No es una falla: la fila sigue pendiente, no cuenta un intento y nunca va a carta muerta.
+    /// </summary>
+    Incompleto,
+    /// <summary>
+    /// K3 3, «recibida, en revisión» — El receptor la tiene, tomada con una versión retirada de la definición, y decide
+    /// el administrador (HTTP 202 con el paquete en «versionRetirada» y nada en «faltan», o un 202 sin paquete). Es un
+    /// estado final: no se reintenta, no es carta muerta y no suma a pendientes.
+    /// </summary>
+    EnRevision
 }
 
 /// <summary>Lo que devolvió un pedido al receptor (la respuesta o una foto) y el detalle para la bitácora y la fila.</summary>
-public sealed record TramoDeEnvio(ResultadoDeEnvio Resultado, string Detalle);
+public sealed record TramoDeEnvio(ResultadoDeEnvio Resultado, string Detalle)
+{
+    /// <summary>
+    /// K2-8 — El «paquete» de la respuesta del receptor (estado y faltan), si lo trajo. Null cuando el receptor tiene la
+    /// pieza apagada o es anterior a ella: entonces el teléfono hace lo de siempre.
+    /// </summary>
+    public RespuestaDelPaquete? Paquete { get; init; }
+
+    /// <summary>
+    /// K2-5 (B2) — El pedido lo cortó un cambio de red (<see cref="Red.RenovadorDeClientes"/>): es falla de red
+    /// (Reintentar, nunca carta muerta) y no suma al contador de la foto (K2-4), porque el corte no es culpa del adjunto.
+    /// </summary>
+    public bool CortePorCambioDeRed { get; init; }
+}
 
 /// <summary>
 /// camera.capture — La regla de una fila del outbox con fotos. Función sin teléfono (los pedidos HTTP entran como
@@ -52,6 +77,71 @@ public static class EnvioConFotos
         }
     }
 
+    /// <summary>
+    /// K2-8 — Lee el «paquete» del cuerpo de una respuesta del receptor: {"paquete":{"estado":"…","faltan":[…]}}. Null si
+    /// no lo trae (pieza apagada en el receptor) o si el cuerpo no es JSON. Un estado que este teléfono no conoce se lee
+    /// como Incompleto: lo prudente es guardar los archivos y esperar, nunca borrarlos.
+    /// </summary>
+    public static RespuestaDelPaquete? PaqueteDe(string cuerpo)
+    {
+        if (string.IsNullOrWhiteSpace(cuerpo)) return null;
+        try
+        {
+            using var json = JsonDocument.Parse(cuerpo);
+            if (json.RootElement.ValueKind != JsonValueKind.Object
+                || !json.RootElement.TryGetProperty("paquete", out var paquete)
+                || paquete.ValueKind != JsonValueKind.Object)
+                return null;
+            var texto = paquete.TryGetProperty("estado", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+            var estado = Enum.TryParse<EstadoDelPaquete>(texto, ignoreCase: true, out var leido) && Enum.IsDefined(leido)
+                ? leido : EstadoDelPaquete.Incompleto;
+            IReadOnlyList<string> faltan = paquete.TryGetProperty("faltan", out var f) && f.ValueKind == JsonValueKind.Array
+                ? [.. f.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!)]
+                : [];
+            return new RespuestaDelPaquete(estado, faltan);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>K2-1, K2-8 — Los estados con los que la fila pasa a Enviada: Completo, o cerrado a mano sin el adjunto.</summary>
+    public static bool Termina(EstadoDelPaquete estado) => estado is EstadoDelPaquete.Completo or EstadoDelPaquete.CerradoSinAdjunto;
+
+    /// <summary>
+    /// K3 3 — Cómo termina un pedido que el receptor aceptó (2xx): un 202 sin paquete, o un paquete en «versionRetirada»
+    /// sin nada en «faltan», es <see cref="ResultadoDeEnvio.EnRevision"/>; si faltan adjuntos, se aceptó la respuesta y
+    /// se suben como siempre (<see cref="CompletarPaqueteAsync"/>); lo demás, Aceptada.
+    /// </summary>
+    public static ResultadoDeEnvio ResultadoDeAceptada(int codigo, RespuestaDelPaquete? paquete) => paquete switch
+    {
+        null when codigo == 202 => ResultadoDeEnvio.EnRevision,
+        { Estado: EstadoDelPaquete.VersionRetirada, Faltan.Count: 0 } => ResultadoDeEnvio.EnRevision,
+        _ => ResultadoDeEnvio.Aceptada
+    };
+
+    /// <summary>K2-7 — Si un resultado cuenta como intento de la fila: todos menos el paquete incompleto, que no es una falla.</summary>
+    public static bool CuentaIntento(ResultadoDeEnvio resultado) => resultado != ResultadoDeEnvio.Incompleto;
+
+    /// <summary>
+    /// K2-4 — Una foto que no llegó: suma un intento a ESA foto (no a la fila ni a las otras fotos), guardado con ella, y
+    /// desde <see cref="TopesDelEnvio.IntentosParaAvisar"/> agrega el aviso al encuestador al detalle de la fila. El
+    /// paquete incompleto no es una falla y no suma (K2-7).
+    /// </summary>
+    private static TramoDeEnvio FallaDeFoto(AlmacenDeFotos almacen, string clave, string id, long bytes, TramoDeEnvio foto, ResultadoDeEnvio resultado)
+    {
+        var detalle = $"foto {id}: {foto.Detalle}";
+        // K2-5 (B2) — El corte por cambio de red no suma: el motivo queda en el detalle (y en la bitácora).
+        if (CuentaIntento(resultado) && !foto.CortePorCambioDeRed)
+        {
+            var intentos = almacen.SumarIntento(clave, id, foto.Detalle, bytes);
+            detalle += $" (intento {intentos} de la foto)";
+            if (TopesDelEnvio.AvisoDe(id, intentos) is { } aviso) detalle += $"; {aviso}";
+        }
+        return foto with { Resultado = resultado, Detalle = detalle };
+    }
+
     public static string MotivoPorFaltantes(IEnumerable<string> ids) =>
         $"Falta en el teléfono la foto {string.Join(", ", ids)}: la respuesta no se puede completar. Hay que cargarla de nuevo.";
 
@@ -77,18 +167,78 @@ public static class EnvioConFotos
 
         var respuesta = await enviarRespuesta(ct);
         if (respuesta.Resultado != ResultadoDeEnvio.Aceptada || unicas.Count == 0) return respuesta;
+        // K2-8 — Con «paquete» en la respuesta, el receptor tiene la pieza encendida y manda él. Sin «paquete», lo de antes.
+        if (respuesta.Paquete is { } paquete) return await CompletarPaqueteAsync(clave, unicas, almacen, respuesta, paquete, enviarFoto, ct);
 
         foreach (var id in unicas.Where(id => almacen.Estado(clave, id) == EstadoDeLaFoto.Pendiente))
         {
             var bytes = await almacen.LeerAsync(clave, id, ct);
             if (bytes is null) return new(ResultadoDeEnvio.Rechazada, MotivoPorFaltantes([id]));
             var foto = await enviarFoto(id, bytes, ct);
-            if (foto.Resultado != ResultadoDeEnvio.Aceptada) return foto with { Detalle = $"foto {id}: {foto.Detalle}" };
+            if (foto.Resultado != ResultadoDeEnvio.Aceptada) return FallaDeFoto(almacen, clave, id, bytes.Length, foto, foto.Resultado);
             almacen.MarcarEnviada(clave, id);
         }
 
         // La carpeta (con las marcas) NO se borra acá: la borra el sincronizador después de guardar la fila como enviada.
         // Si la app se corta antes, el próximo intento ve todas las fotos como enviadas y la fila sale aceptada.
         return respuesta with { Detalle = $"{respuesta.Detalle} + {unicas.Count} foto(s)" };
+    }
+
+    /// <summary>
+    /// K2-1, K2-8 — La regla del paquete completo, del lado del teléfono:
+    ///   1. Se sube sólo lo que el servidor nombra en «faltan», aunque tenga su marca .ok (el servidor manda).
+    ///   2. Lo aceptado deja su marca y el archivo se guarda hasta el Completo (K2-1): el servidor puede volver a pedirlo.
+    ///   3. La última palabra es el paquete de la última respuesta: Completo o CerradoSinAdjunto, Aceptada (la fila pasa a
+    ///      Enviada); Incompleto, <see cref="ResultadoDeEnvio.Incompleto"/> (sigue pendiente sin contar intento, K2-7);
+    ///      CartaMuerta, Rechazada. K3 3: VersionRetirada sube lo que nombra «faltan», como Incompleto, y con «faltan»
+    ///      vacío termina en <see cref="ResultadoDeEnvio.EnRevision"/> (antes iba a Rechazada).
+    ///   4. Un adjunto que el receptor no acepta porque no coincide con el manifiesto (422 con el paquete aún incompleto)
+    ///      se reintenta con el backoff de siempre: el rechazo es del adjunto, no de la fila.
+    ///   5. Un adjunto que el servidor pide y ya no está en el teléfono rechaza la fila con su motivo, como la regla 1 de
+    ///      <see cref="EnviarAsync"/>: reintentar no lo trae, y el administrador puede cerrarla sin él.
+    /// </summary>
+    private static async Task<TramoDeEnvio> CompletarPaqueteAsync(
+        string clave,
+        IReadOnlyList<string> unicas,
+        AlmacenDeFotos almacen,
+        TramoDeEnvio respuesta,
+        RespuestaDelPaquete paquete,
+        Func<string, byte[], CancellationToken, Task<TramoDeEnvio>> enviarFoto,
+        CancellationToken ct)
+    {
+        var subidas = 0;
+        foreach (var id in unicas)
+        {
+            // Completo, cerrado o rechazado: no se sube más. K3 3: la versión retirada sube lo que falta, como siempre.
+            if (paquete.Estado is not (EstadoDelPaquete.Incompleto or EstadoDelPaquete.VersionRetirada)) break;
+            if (!paquete.Faltan.Contains(id, StringComparer.Ordinal)) continue;
+            var bytes = await almacen.LeerAsync(clave, id, ct);
+            if (bytes is null) return new(ResultadoDeEnvio.Rechazada, MotivoPorFaltantes([id])) { Paquete = paquete };
+            var foto = await enviarFoto(id, bytes, ct);
+            if (foto.Paquete is { } nuevo) paquete = nuevo;
+            if (foto.Resultado is not (ResultadoDeEnvio.Aceptada or ResultadoDeEnvio.EnRevision))
+            {
+                var resultado = foto.Resultado == ResultadoDeEnvio.Rechazada && foto.Paquete?.Estado == EstadoDelPaquete.Incompleto
+                    ? ResultadoDeEnvio.Reintentar
+                    : foto.Resultado;
+                return FallaDeFoto(almacen, clave, id, bytes.Length, foto, resultado);
+            }
+            almacen.MarcarEnviada(clave, id, conservar: true);
+            subidas++;
+        }
+
+        // Las que el servidor ya tiene (no están en «faltan») quedan marcadas, con su archivo guardado.
+        foreach (var id in unicas.Where(id => !paquete.Faltan.Contains(id, StringComparer.Ordinal)
+                                              && almacen.Estado(clave, id) == EstadoDeLaFoto.Pendiente))
+            almacen.MarcarEnviada(clave, id, conservar: true);
+
+        var detalle = $"{respuesta.Detalle} + {subidas} foto(s); paquete {paquete.Estado}"
+                      + (paquete.Faltan.Count > 0 ? $", faltan {string.Join(", ", paquete.Faltan)}" : "");
+        var final = Termina(paquete.Estado) ? ResultadoDeEnvio.Aceptada
+            : paquete.Estado == EstadoDelPaquete.Incompleto ? ResultadoDeEnvio.Incompleto
+            : paquete.Estado == EstadoDelPaquete.VersionRetirada
+                ? (paquete.Faltan.Count == 0 ? ResultadoDeEnvio.EnRevision : ResultadoDeEnvio.Incompleto)
+            : ResultadoDeEnvio.Rechazada;
+        return new(final, detalle) { Paquete = paquete };
     }
 }

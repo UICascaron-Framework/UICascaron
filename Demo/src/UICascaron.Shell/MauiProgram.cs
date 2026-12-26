@@ -61,10 +61,13 @@ public static class MauiProgram
         s.AddSingleton<PuenteDelCascaron>();
 
         // Folio 038, borrador §6–§7 — Red combinada y política de acciones (Shell/Red/, DISENO §2 y §4).
+        // K2-5 (B2) — Al cambiar de red, recrea los clientes del receptor y del canal y corta el PUT en vuelo.
+        s.AddSingleton(_ => new UICascaron.Core.Red.RenovadorDeClientes(Bitacora.Log));
         s.AddSingleton<IMonitorDeRed, MonitorDeRed>();
         // T1-6 — Las acciones del negocio las declara la app (acá, las de la PoC) y los datos de referencia los guarda
         // el cascarón. Una app hecha con la plantilla cambia AccionesDeLaPoc.Declarar() por las suyas.
         s.AddSingleton(TimeProvider.System);
+        s.AddSingleton<UICascaron.Core.Sync.RelojDelServidor>();
         s.AddSingleton(AccionesDeLaPoc.Declarar());
         s.AddSingleton<AlmacenDeReferencias>();
         s.AddSingleton<IGuardiaDeAcciones, GuardiaDeAcciones>();
@@ -75,7 +78,7 @@ public static class MauiProgram
         s.AddSingleton<CofreDeSesion>();
         s.AddSingleton<ISesionDelUsuario, SesionDelUsuario>();
         s.AddSingleton<AtencionDeSesion>();
-        s.AddSingleton<UICascaron.Shell.Configuracion.ConfiguracionDelEquipo>();      // ADR-0005 en borrador
+        s.AddSingleton<UICascaron.Shell.Configuracion.ConfiguracionDelEquipo>();      // ADR-0005
         s.AddSingleton<UICascaron.Shell.Configuracion.AtencionDeConfiguracion>();
 
         // Borrador §6 «Actividad» — Todo HttpClient del framework sale de la fábrica, con sus DelegatingHandler.
@@ -85,9 +88,14 @@ public static class MauiProgram
         s.AddSingleton<IdentidadDelDispositivo>();
         s.AddSingleton<ClienteDelReceptor>();
         s.AddSingleton<SincronizadorDelOutbox>();
+        // ADR-0004, regla 5 y K3 2 y 10 — La hora del servidor y la sincronización con comprobante (sync.*).
+        s.AddSingleton<AjustesDeSincronizacion>();
+        s.AddSingleton<ServicioDeSincronizacion>();
         // camera.capture — Las fotos, en el almacenamiento propio del cascarón (con -p:FcDesbloqueo=Sistema, fuera de
         // la copia de seguridad: Platforms/Android/Copia/extraccion_sin_base.xml).
         s.AddSingleton(_ => new AlmacenDeFotos(Path.Combine(FileSystem.AppDataDirectory, "fotos")));
+        // K2-1, respuesta 7 del PO — El espacio libre del teléfono, para Diagnóstico y el aviso de espacio.
+        s.AddSingleton<IMedidorDeEspacio>(_ => new MedidorDelDisco(FileSystem.AppDataDirectory));
         s.AddSingleton<CamaraDelCascaron>();
 
         // Pantallas XAML propias del cascarón (P1).

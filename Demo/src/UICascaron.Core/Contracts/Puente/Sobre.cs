@@ -70,14 +70,14 @@ public static class CodigosDeError
     public const int AutenticacionFallida = -32007;
 
     /// <summary>
-    /// ADR-0005 en borrador, K2-15 y respuesta 9 del PO — config.set sobre un ajuste que la persona no puede cambiar:
+    /// ADR-0005, K2-15 y respuesta 9 del PO — config.set sobre un ajuste que la persona no puede cambiar:
     /// fijo (data.motivo = el del administrador), configuración cerrada (motivo «configuracion_cerrada») o config.acceso. (Puente 2.5.)
     /// </summary>
     public const int AjusteFijo = -32008;
 
-    /// <summary>ADR-0005 en borrador, K2-5 — config.set sobre una clave que el esquema de la app no conoce o ya retiró. (Puente 2.5.)</summary>
+    /// <summary>ADR-0005, K2-5 — config.set sobre una clave que el esquema de la app no conoce o ya retiró. (Puente 2.5.)</summary>
     public const int AjusteDesconocido = -32009;
 
-    /// <summary>ADR-0005 en borrador, K2-5 — config.set con un valor que no es del tipo del ajuste ni una de sus opciones. (Puente 2.5.)</summary>
+    /// <summary>ADR-0005, K2-5 — config.set con un valor que no es del tipo del ajuste ni una de sus opciones. (Puente 2.5.)</summary>
     public const int ValorInvalido = -32010;
 }

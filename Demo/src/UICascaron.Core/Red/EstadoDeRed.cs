@@ -58,5 +58,8 @@ public enum SenalDeRed
     PerfilMedido,
 
     /// <summary>El perfil de conexión volvió a WiFi o Ethernet.</summary>
-    PerfilNoMedido
+    PerfilNoMedido,
+
+    /// <summary>K2-5 (B2) — Cambió la red y se recrearon los clientes: «reconectando» hasta el próximo chequeo bueno.</summary>
+    CambioDeRed
 }

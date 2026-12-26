@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using UICascaron.Core.Contracts.Encuestas;
 
 namespace UICascaron.Core.Fotos;
 
@@ -23,7 +25,12 @@ public enum EstadoDeLaFoto
 ///
 ///   sueltas/{id}.jpg           sacada y todavía no adjuntada a una respuesta (camera.discard la borra)
 ///   envios/{carpeta}/{id}.jpg  adjuntada a la fila del outbox de esa clave, esperando el envío
-///   envios/{carpeta}/{id}.ok   marca: el receptor la aceptó; el .jpg ya se borró
+///   envios/{carpeta}/{id}.ok   marca: el receptor la aceptó. Sin paquete en la respuesta, el .jpg ya se borró; con
+///                              paquete (K2-1), el .jpg se guarda hasta el Completo y la marca evita la resubida
+///   envios/{carpeta}/{id}.intentos  K2-4: intentos fallidos de esa foto, el último motivo y sus bytes (JSON); se borra
+///                              cuando el receptor la acepta
+///   envios/{carpeta}/.completo marca: el receptor dio el paquete por completo (o cerrado sin adjunto) en esa fecha; la
+///                              carpeta se guarda los días de lo enviado (respuesta 9 del PO) y después se borra
 ///
 /// {carpeta} es la clave de idempotencia si es segura como nombre de archivo, o su SHA-256 si no lo es.
 /// Escribir es «temporal + mover», para que un corte no deje una foto a medias con su nombre final.
@@ -34,6 +41,10 @@ public sealed class AlmacenDeFotos
     private const string Envios = "envios";
     private const string Extension = ".jpg";
     private const string MarcaDeEnviada = ".ok";
+    private const string MarcaDeCompleto = ".completo";
+    private const string MarcaDeIntentos = ".intentos";
+    /// <summary>K2-8 — El tipo (MIME) de lo que guarda este almacén: fotos de camera.capture, siempre JPEG.</summary>
+    public const string TipoDeFoto = "image/jpeg";
 
     public AlmacenDeFotos(string raiz)
     {
@@ -101,12 +112,13 @@ public sealed class AlmacenDeFotos
     {
         var carpeta = CarpetaDe(clave);
         IdDeFoto.Validar(id);
-        if (File.Exists(Path.Combine(carpeta, id + Extension))) return EstadoDeLaFoto.Pendiente;
+        // K2-1 — La marca manda: con paquete, el .jpg se guarda junto a su marca y la foto ya no está pendiente.
         if (File.Exists(Path.Combine(carpeta, id + MarcaDeEnviada))) return EstadoDeLaFoto.Enviada;
+        if (File.Exists(Path.Combine(carpeta, id + Extension))) return EstadoDeLaFoto.Pendiente;
         return EstadoDeLaFoto.Falta;
     }
 
-    /// <summary>Los bytes de una foto adjuntada y pendiente; null si no está.</summary>
+    /// <summary>Los bytes de una foto adjuntada (pendiente, o enviada y guardada hasta el Completo); null si no está.</summary>
     public async Task<byte[]?> LeerAsync(string clave, string id, CancellationToken ct = default)
     {
         var ruta = Path.Combine(CarpetaDe(clave), IdDeFoto.Validar(id) + Extension);
@@ -120,13 +132,123 @@ public sealed class AlmacenDeFotos
         }
     }
 
-    /// <summary>El receptor la aceptó: se borra del teléfono y queda la marca, para no volver a mandarla.</summary>
-    public void MarcarEnviada(string clave, string id)
+    /// <summary>
+    /// El receptor la aceptó: queda la marca, para no volver a mandarla. Sin <paramref name="conservar"/> (respuesta sin
+    /// paquete, como antes) se borra del teléfono; con él, el archivo se guarda hasta el Completo del servidor (K2-1),
+    /// porque el servidor puede volver a pedirla en «faltan».
+    /// </summary>
+    public void MarcarEnviada(string clave, string id, bool conservar = false)
     {
         var carpeta = CarpetaDe(clave);
         Directory.CreateDirectory(carpeta);
         File.WriteAllBytes(Path.Combine(carpeta, IdDeFoto.Validar(id) + MarcaDeEnviada), []);
-        File.Delete(Path.Combine(carpeta, id + Extension));
+        if (!conservar) File.Delete(Path.Combine(carpeta, id + Extension));
+        File.Delete(Path.Combine(carpeta, id + MarcaDeIntentos));
+    }
+
+    /// <summary>
+    /// K2-4 — Suma un intento fallido a la foto <paramref name="id"/> de la fila <paramref name="clave"/> (no a la fila) y
+    /// guarda el último motivo y los bytes, junto a la foto, como las marcas .ok y .completo. Devuelve el total.
+    /// </summary>
+    public int SumarIntento(string clave, string id, string motivo, long bytes)
+    {
+        var carpeta = CarpetaDe(clave);
+        Directory.CreateDirectory(carpeta);
+        var ruta = Path.Combine(carpeta, IdDeFoto.Validar(id) + MarcaDeIntentos);
+        var intentos = (LeerIntentos(ruta)?.Intentos ?? 0) + 1;
+        var temporal = ruta + ".tmp";
+        File.WriteAllText(temporal, JsonSerializer.Serialize(new IntentosGuardados(intentos, motivo, bytes)));
+        File.Move(temporal, ruta, overwrite: true);
+        return intentos;
+    }
+
+    /// <summary>K2-4 — Los intentos fallidos de una foto, o null si no tiene ninguno.</summary>
+    public IntentosDelAdjunto? IntentosDe(string clave, string id)
+    {
+        var carpeta = CarpetaDe(clave);
+        return LeerIntentos(Path.Combine(carpeta, IdDeFoto.Validar(id) + MarcaDeIntentos)) is { } g
+            ? new IntentosDelAdjunto(Path.GetFileName(carpeta), id, g.Intentos, g.Motivo, g.Bytes)
+            : null;
+    }
+
+    /// <summary>K2-4 — Para Diagnóstico: las fotos pendientes (sin marca .ok) que ya tuvieron algún intento fallido.</summary>
+    public IReadOnlyList<IntentosDelAdjunto> IntentosPendientes()
+    {
+        var raiz = Path.Combine(Raiz, Envios);
+        if (!Directory.Exists(raiz)) return [];
+        var lista = new List<IntentosDelAdjunto>();
+        foreach (var ruta in Directory.EnumerateFiles(raiz, "*" + MarcaDeIntentos, SearchOption.AllDirectories))
+        {
+            if (File.Exists(Path.ChangeExtension(ruta, MarcaDeEnviada))) continue;
+            if (LeerIntentos(ruta) is { } g)
+                lista.Add(new IntentosDelAdjunto(Path.GetFileName(Path.GetDirectoryName(ruta)!), Path.GetFileNameWithoutExtension(ruta),
+                    g.Intentos, g.Motivo, g.Bytes));
+        }
+        return [.. lista.OrderByDescending(i => i.Intentos)];
+    }
+
+    private static IntentosGuardados? LeerIntentos(string ruta)
+    {
+        try
+        {
+            return File.Exists(ruta) ? JsonSerializer.Deserialize<IntentosGuardados>(File.ReadAllText(ruta)) : null;
+        }
+        catch (JsonException)
+        {
+            return null;   // una marca rota cuenta como sin intentos: el contador vuelve a empezar, la foto no se pierde
+        }
+    }
+
+    private sealed record IntentosGuardados(int Intentos, string? Motivo, long Bytes);
+
+    /// <summary>
+    /// K2-8 — El manifiesto de la fila: por foto, id, tipo, bytes y SHA-256 en hex minúsculas, calculados de los archivos
+    /// de su carpeta al guardar la fila (lo arma el contenedor, no el contenido). Null si alguna no está en la carpeta
+    /// (una respuesta que ya estaba encolada y cuyas fotos ya se enviaron: su fila guardada no cambia).
+    /// </summary>
+    public async Task<IReadOnlyList<AdjuntoDelManifiesto>?> ManifiestoAsync(string clave, IEnumerable<string> ids, CancellationToken ct = default)
+    {
+        var manifiesto = new List<AdjuntoDelManifiesto>();
+        foreach (var id in ids.Select(IdDeFoto.Validar).Distinct(StringComparer.Ordinal))
+        {
+            var bytes = await LeerAsync(clave, id, ct);
+            if (bytes is null) return null;
+            manifiesto.Add(new(id, TipoDeFoto, bytes.LongLength, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()));
+        }
+        return manifiesto;
+    }
+
+    /// <summary>
+    /// K2-1, respuesta 9 del PO — El receptor dio el paquete por completo (o cerrado sin adjunto): la carpeta queda con su
+    /// marca de fecha y se borra pasados los días de lo enviado (<see cref="LimpiarCompletos"/>).
+    /// </summary>
+    public void MarcarCompleto(string clave, DateTimeOffset cuando)
+    {
+        var carpeta = CarpetaDe(clave);
+        if (!Directory.Exists(carpeta)) return;   // una fila sin adjuntos no tiene carpeta que guardar
+        var marca = Path.Combine(carpeta, MarcaDeCompleto);
+        File.WriteAllBytes(marca, []);
+        File.SetLastWriteTimeUtc(marca, cuando.UtcDateTime);
+    }
+
+    /// <summary>
+    /// Respuesta 9 del PO — Borra las carpetas cuyo paquete quedó completo hace más de <paramref name="dias"/> días. Las
+    /// que no tienen la marca de completo no se tocan acá.
+    /// </summary>
+    public int LimpiarCompletos(DateTimeOffset ahora, int dias)
+    {
+        var raiz = Path.Combine(Raiz, Envios);
+        if (!Directory.Exists(raiz)) return 0;
+        var limite = ahora.UtcDateTime.AddDays(-Math.Max(0, dias));
+        var borradas = 0;
+        foreach (var carpeta in Directory.EnumerateDirectories(raiz))
+        {
+            var marca = Path.Combine(carpeta, MarcaDeCompleto);
+            if (!File.Exists(marca) || File.GetLastWriteTimeUtc(marca) > limite) continue;
+            Directory.Delete(carpeta, recursive: true);
+            borradas++;
+        }
+        return borradas;
     }
 
     /// <summary>La fila quedó enviada (respuesta y todas sus fotos): se borra su carpeta.</summary>
@@ -174,6 +296,8 @@ public sealed class AlmacenDeFotos
         foreach (var carpeta in Directory.EnumerateDirectories(raiz))
         {
             if (vivas.Contains(Path.GetFileName(carpeta))) continue;
+            // Respuesta 9 del PO — Lo enviado con paquete completo se guarda sus días: lo borra LimpiarCompletos.
+            if (File.Exists(Path.Combine(carpeta, MarcaDeCompleto))) continue;
             if (Directory.GetLastWriteTimeUtc(carpeta) >= anterioresA.UtcDateTime) continue;
             Directory.Delete(carpeta, recursive: true);
             borradas++;
@@ -181,13 +305,34 @@ public sealed class AlmacenDeFotos
         return borradas;
     }
 
-    /// <summary>Para el diagnóstico: cuántas fotos hay sueltas y cuántas esperan envío.</summary>
+    /// <summary>Para el diagnóstico: cuántas fotos hay sueltas y cuántas esperan envío (las de marca .ok no, aunque se guarden).</summary>
     public (int Sueltas, int Pendientes) Contar()
     {
         int Cuantas(string carpeta, SearchOption opcion) =>
             Directory.Exists(carpeta) ? Directory.EnumerateFiles(carpeta, "*" + Extension, opcion).Count() : 0;
         return (Cuantas(Path.Combine(Raiz, Sueltas), SearchOption.TopDirectoryOnly),
-                Cuantas(Path.Combine(Raiz, Envios), SearchOption.AllDirectories));
+                Directory.Exists(Path.Combine(Raiz, Envios))
+                    ? Directory.EnumerateFiles(Path.Combine(Raiz, Envios), "*" + Extension, SearchOption.AllDirectories)
+                        .Count(f => !File.Exists(Path.ChangeExtension(f, MarcaDeEnviada)))
+                    : 0);
+    }
+
+    /// <summary>
+    /// K2-1, respuesta 7 del PO — Para Diagnóstico: los bytes de las fotos que esperan envío (las sueltas y las de un
+    /// envío sin marca) y los de las enviadas que todavía se guardan (con marca, hasta el Completo y sus días).
+    /// </summary>
+    public (long Pendientes, long Enviadas) Ocupado()
+    {
+        long pendientes = 0, enviadas = 0;
+        var sueltas = Path.Combine(Raiz, Sueltas);
+        if (Directory.Exists(sueltas))
+            pendientes += Directory.EnumerateFiles(sueltas, "*" + Extension).Sum(f => new FileInfo(f).Length);
+        var envios = Path.Combine(Raiz, Envios);
+        if (Directory.Exists(envios))
+            foreach (var f in Directory.EnumerateFiles(envios, "*" + Extension, SearchOption.AllDirectories))
+                if (File.Exists(Path.ChangeExtension(f, MarcaDeEnviada))) enviadas += new FileInfo(f).Length;
+                else pendientes += new FileInfo(f).Length;
+        return (pendientes, enviadas);
     }
 
     private string RutaSuelta(string id) => Path.Combine(Raiz, Sueltas, id + Extension);
@@ -204,3 +349,6 @@ public sealed class AlmacenDeFotos
             ? clave
             : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(clave))).ToLowerInvariant();
 }
+
+/// <summary>K2-4 — Los intentos fallidos de un adjunto pendiente: su carpeta (la clave segura), su id, el último motivo y sus bytes.</summary>
+public sealed record IntentosDelAdjunto(string Carpeta, string Id, int Intentos, string? Motivo, long Bytes);

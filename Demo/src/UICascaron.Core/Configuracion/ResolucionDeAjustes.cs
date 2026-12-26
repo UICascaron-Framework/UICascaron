@@ -29,7 +29,7 @@ public sealed record ResultadoDeResolucion(
 }
 
 /// <summary>
-/// ADR-0005 en borrador, K2-1 en el teléfono y K2-13 — La resolución, función pura: por clave, fijo &gt; usuario &gt;
+/// ADR-0005, K2-1 en el teléfono y K2-13 — La resolución, función pura: por clave, fijo &gt; usuario &gt;
 /// sugerido &gt; defecto. Un fijo sobre una clave no fijable no rige; tampoco una clave que el esquema no conoce o ya
 /// retiró; las dos cosas salen en el resultado para el acuse. Un sugerido nunca pisa la elección del usuario, porque
 /// el usuario está antes en el orden. La clave de acceso no admite elección del usuario (respuesta 9 del PO).

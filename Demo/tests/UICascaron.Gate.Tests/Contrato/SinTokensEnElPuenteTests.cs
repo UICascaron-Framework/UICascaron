@@ -46,7 +46,7 @@ public class SinTokensEnElPuenteTests
         {
             Assert.That(metodo!.Parametros.Select(c => c.Nombre), Is.EqualTo(new[] { "usuario", "clave" }));
             Assert.That(metodo.Respuesta.Select(c => c.Tipo), Is.EqualTo(new[] { "SesionInformada" }));
-            // config.set (puente 2.5, ADR-0005 en borrador) es la única excepción nombrada: su «clave» es el nombre del ajuste,
+            // config.set (puente 2.5, ADR-0005) es la única excepción nombrada: su «clave» es el nombre del ajuste,
             // no una credencial. Cualquier otro método que reciba «clave» hace fallar esta compuerta.
             Assert.That(TablaDeMetodos.Metodos.Where(m => m.Parametros.Any(c => c.Nombre == "clave")).Select(m => m.Nombre).Order(StringComparer.Ordinal),
                 Is.EqualTo(new[] { MetodoDeLaCredencial, "config.set" }.Order(StringComparer.Ordinal)), "otro método recibe «clave»");

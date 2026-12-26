@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace UICascaron.Core.Configuracion;
 
 /// <summary>
-/// ADR-0005 en borrador, K2-4 — La versión de una configuración: mayor época gana, con cualquier número; en la misma
+/// ADR-0005, K2-4 — La versión de una configuración: mayor época gana, con cualquier número; en la misma
 /// época, mayor número. La época sale del canal autenticado, no de la configuración.
 /// </summary>
 public sealed record VersionDeConfiguracion(long Epoca, long Numero) : IComparable<VersionDeConfiguracion>
@@ -40,7 +40,7 @@ public sealed record DuenoDeElecciones(bool EsCuenta, string Id)
 }
 
 /// <summary>
-/// ADR-0005 en borrador, K2-1 en el teléfono y K2-4 — La única capa del administrador que recibe el teléfono, ya
+/// ADR-0005, K2-1 en el teléfono y K2-4 — La única capa del administrador que recibe el teléfono, ya
 /// resuelta en el servidor entre perfiles (el teléfono nunca resuelve un perfil contra otro). Sin ajustes, tiene que
 /// decir <paramref name="Vacia"/> = true; si no, se rechaza. <paramref name="EleccionesDeLaCuenta"/> sólo cuenta con la
 /// pieza «eleccionesEnElServidor» encendida (K2-22).

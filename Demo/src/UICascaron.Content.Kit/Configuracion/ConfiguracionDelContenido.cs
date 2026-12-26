@@ -5,7 +5,7 @@ using UICascaron.Core.Contracts;
 namespace UICascaron.Content.Configuracion;
 
 /// <summary>
-/// ADR-0005 en borrador — Lo que el contenido sabe de la configuración: la última respuesta de config.get, que se vuelve
+/// ADR-0005 — Lo que el contenido sabe de la configuración: la última respuesta de config.get, que se vuelve
 /// a pedir cuando llega config.changed. Las pantallas la leen para mostrar cada ajuste con su candado o su «sugerido».
 /// El contenido NO resuelve: muestra lo que resolvió el cascarón (K2-1).
 /// </summary>

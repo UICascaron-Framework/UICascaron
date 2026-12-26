@@ -66,9 +66,14 @@ public static class TablaDeMetodos
             [C("claveIdempotencia", "string"), C("encolada", "bool")]),
 
         new("outbox.status",
-            "Cuántas filas esperan envío y cuántas quedaron en carta muerta.",
+            "Cuántas filas esperan envío y cuántas quedaron en carta muerta. Desde 2.5, «enviando»: cuántas de las pendientes están saliendo ahora.",
             [],
-            [C("pendientes", "int"), C("rechazadas", "int")]),
+            [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true)]),
+
+        new("outbox.items",
+            "Puente 2.5: el estado de cada envío del dueño visible, por su clave de idempotencia. Sin «claves», las filas sin terminar y las enviadas o en revisión de las últimas 24 h (el recibo). Estado: pendiente, enviando, enviado, rechazado (con motivo) o enRevision («recibida, en revisión»); enviado sólo con el paquete completo o cerradoSinAdjunto. «adjuntos» {subidos, faltan}, sólo en filas con adjuntos.",
+            [C("claves", "string[]", opcional: true)],
+            [C("envios", "EstadoDeEnvio[]")]),
 
         // --- Capacidades del dispositivo: sólo por el puente (P12) ---
         new("device.info",
@@ -103,7 +108,7 @@ public static class TablaDeMetodos
             [C("foto", "FotoCapturada", opcional: true), C("perdida", "bool", opcional: true)],
             Capacidad: "camera.capture"),
 
-        // --- Configuración en dos capas (puente 2.5, ADR-0005 en borrador). Core: Configuracion/ServicioDeConfiguracion. ---
+        // --- Configuración en dos capas (puente 2.5, ADR-0005). Core: Configuracion/ServicioDeConfiguracion. ---
         new("config.get",
             "Los ajustes que rigen, clave por clave (fijo > usuario > sugerido > defecto, K2-1), todos o los de claves: valor, modo (fijo, sugerido, usuario o defecto), motivo del administrador si es fijo, fecha si es del usuario, y libre (nunca se niega). version es la de la última configuración aplicada (falta si nunca llegó una); acceso, abierta o cerrada; avisos, los de «volver a lo sugerido». Leer no es una acción: nunca se bloquea. Puente 2.5: un cascarón anterior contesta MetodoInexistente.",
             [C("claves", "string[]", opcional: true)],
@@ -148,6 +153,23 @@ public static class TablaDeMetodos
             "«Enviar ahora»: una pasada del sincronizador ya. Acción outbox.enviarAhora (SoloEnLinea): sin servidor, AccionBloqueada.",
             [],
             [C("enviadas", "int"), C("pendientes", "int"), C("rechazadas", "int")]),
+
+        // --- Sincronización con comprobante (ADR-0004, Propuesta del expediente 0003 §3.2; puente 2.5). Sin capacidad. ---
+        new("sync.run",
+            "«Sincronizar»: sube lo pendiente (la pasada de outbox.sendNow, esperando que termine) y baja de nuevo los conjuntos de referencia del teléfono (el camino de referencias.actualizar). Acción sync.sincronizar (SoloEnLinea). Devuelve el comprobante, con «fin» en la hora del servidor.",
+            [C("subir", "bool", opcional: true), C("bajar", "bool", opcional: true)],
+            [C("comprobante", "Comprobante")]),
+
+        new("sync.status",
+            "El último comprobante del dueño visible, la red de la automática (apagada, wifi o wifiYDatos) y el desfase con el servidor en segundos. «avisoDeHora» trae «Revisá la hora del teléfono» si el desfase pasa -p:FcUmbralDeDesfaseSeg; «novedades», los conjuntos que el servidor tiene más nuevos con -p:FcBajada=manual.",
+            [],
+            [C("ultimo", "Comprobante", opcional: true), C("automatica", "string"), C("desfaseSeg", "int", opcional: true),
+             C("avisoDeHora", "string", opcional: true), C("novedades", "string[]", opcional: true)]),
+
+        new("sync.setAutomatic",
+            "La red con que la bandeja envía sola: apagada, wifi o wifiYDatos. Se guarda y manda sobre -p:FcSincronizacionAutomatica. Otro valor es un error.",
+            [C("red", "string")],
+            [C("automatica", "string")]),
 
         // --- Acciones de la app y datos de referencia (T1-6, §6.6 del plan; puente 1.4) ---
         new("acciones.ejecutar",
@@ -216,7 +238,10 @@ public static class TablaDeMetodos
     [
         new("network.changed", "Cambió la conectividad. Desde 1.1 lleva el estado combinado y su motivo (opcionales).",
             [C("conectado", "bool"), C("estado", "EstadoDeRed", opcional: true), C("motivo", "string", opcional: true)]),
-        new("outbox.changed", "Cambió la cantidad de filas del outbox.", [C("pendientes", "int"), C("rechazadas", "int")]),
+        new("outbox.changed", "Cambió la cantidad de filas del outbox. Desde 2.5, también cuando una fila cambia de estado: «enviando» y «claves», las que cambiaron.",
+            [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true), C("claves", "string[]", opcional: true)]),
+        new("sync.changed", "Empezó (enCurso, con el comprobante anterior) o terminó una sincronización, o cambiaron las novedades del servidor.",
+            [C("enCurso", "bool"), C("comprobante", "Comprobante", opcional: true), C("novedades", "string[]", opcional: true)]),
         new("actions.changed", "Cambió la evaluación de alguna acción (por la red o por la sesión). Puente 1.1.",
             [C("acciones", "EvaluacionDeAccion[]")]),
         new("auth.changed", "Cambió la sesión. Puente 1.1.", [C("sesion", "SesionInformada")]),

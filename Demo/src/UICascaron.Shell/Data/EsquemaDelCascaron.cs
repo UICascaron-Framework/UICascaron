@@ -12,8 +12,8 @@ public static class EsquemaDelCascaron
     public const int Version = 2;
 
     /// <summary>
-    /// Esquema 2 (ADR-0005 en borrador) — La tabla «ajustes», fuera del modelo de EF: se crea junto con el script de
-    /// creación y, en una base del esquema 1, como único paso de subida.
+    /// Esquema 2 (ADR-0005) — La tabla «ajustes». Está en el modelo de EF y en el script de creación; este SQL, igual al
+    /// del script, es el único paso de subida de una base del esquema 1 (y no hace nada si la tabla ya está).
     /// </summary>
     public const string SqlDeAjustes =
         "CREATE TABLE IF NOT EXISTS \"ajustes\" (\"Dueno\" TEXT NOT NULL, \"Clave\" TEXT NOT NULL, \"Valor\" TEXT NOT NULL, " +

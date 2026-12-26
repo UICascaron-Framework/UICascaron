@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using UICascaron.Core.Outbox;
+using UICascaron.Core.Red;
 using UICascaron.Shell.Data;
 
 namespace UICascaron.Shell.Sync;
@@ -38,13 +39,17 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             : null;
 
     // Folio 038 — Por la cadena de FabricaHttp: Bearer de la sesión (P4) y registro + estado de red (borrador §6).
-    private readonly HttpClient _http = fabrica.CrearParaReceptor(configuracion.ReceptorUrl, TimeSpan.FromSeconds(20));
+    // K2-4 — Dos clientes, los dos con el tope corto de conexión (FabricaHttp): el de las filas, con el tope fijo y chico
+    // del JSON, y el de los adjuntos sin tope propio, porque cada PUT lleva el suyo (crece con el tamaño) y el vigía.
+    // K2-5 (B2) — Renovables: se piden en cada uso (.Actual) y después de un cambio de red salen por un cliente nuevo.
+    private readonly ClienteRenovable _http = fabrica.RenovableParaReceptor(configuracion.ReceptorUrl, TopesDelEnvio.DelJson);
+    private readonly ClienteRenovable _httpDeAdjuntos = fabrica.RenovableParaReceptor(configuracion.ReceptorUrl, Timeout.InfiniteTimeSpan);
 
     /// <param name="token">Corrector E03 — El access token del dueño de la fila (null en modo Dispositivo).</param>
-    public async Task<(ResultadoDeEnvio Resultado, string Detalle)> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
+    public async Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
     {
         if (RutaDe(fila.Accion) is not { } ruta)
-            return (ResultadoDeEnvio.Rechazada, $"acción desconocida «{fila.Accion}»");
+            return new(ResultadoDeEnvio.Rechazada, $"acción desconocida «{fila.Accion}»");
 
         using var pedido = new HttpRequestMessage(HttpMethod.Post, ruta)
         {
@@ -56,46 +61,78 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         if (fila.VersionEsperada is int esperada)
             pedido.Headers.TryAddWithoutValidation("If-Match", $"\"{esperada}\"");
 
-        return await MandarAsync(pedido, ct);
+        return await MandarAsync(_http.Actual, pedido, ct, ct);
     }
 
-    /// <summary>camera.capture — PUT de una foto de la respuesta <paramref name="clave"/>.</summary>
-    public async Task<(ResultadoDeEnvio Resultado, string Detalle)> EnviarFotoAsync(string clave, string id, byte[] jpeg, string? token, CancellationToken ct)
+    /// <summary>
+    /// camera.capture — PUT de una foto de la respuesta <paramref name="clave"/>.
+    /// K2-4 — Con su tope (TopesDelEnvio.TopeDelAdjunto, según los bytes) y el vigía de «sin avance» sobre el cuerpo. Un
+    /// corte de cualquiera de los dos es falla de red: Reintentar (K2-7), y EnvioConFotos le suma un intento a la foto.
+    /// </summary>
+    public async Task<TramoDeEnvio> EnviarFotoAsync(string clave, string id, byte[] jpeg, string? token, CancellationToken ct)
     {
+        using var vigia = new VigiaDeAvance(TopesDelEnvio.SinAvance, TimeProvider.System);
         using var pedido = new HttpRequestMessage(HttpMethod.Put, RutaDeFoto(clave, id))
         {
-            Content = new ByteArrayContent(jpeg)
+            Content = new ContenidoConVigia(jpeg, vigia)
         };
         pedido.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
         if (token is not null)
             pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        return await MandarAsync(pedido, ct);
+
+        var tope = TopesDelEnvio.TopeDelAdjunto(jpeg.Length);
+        // K2-5 (B2) — El corte de la red vigente entra en el mismo token: un cambio de red cancela el PUT en vuelo.
+        var corteDeRed = fabrica.CorteDeRed;
+        using var vence = CancellationTokenSource.CreateLinkedTokenSource(ct, vigia.Token, corteDeRed);
+        vence.CancelAfter(tope);
+        var tramo = await MandarAsync(_httpDeAdjuntos.Actual, pedido, vence.Token, ct);
+        if (ct.IsCancellationRequested || !vence.IsCancellationRequested) return tramo;
+
+        if (corteDeRed.IsCancellationRequested)
+        {
+            // Falla de red que no suma al contador de la foto (K2-4); la idempotencia por {clave, id} absorbe el doble envío.
+            var cancelada = RenovadorDeClientes.FotoCancelada(id, vigia.Bytes, jpeg.Length, out var linea);
+            Bitacora.Log(linea);
+            return cancelada;
+        }
+
+        var motivo = vigia.Corto
+            ? $"vigía: sin avance en {TopesDelEnvio.SinAvance.TotalSeconds:0} s ({vigia.Bytes} de {jpeg.Length} bytes)"
+            : $"tope del adjunto: {tope.TotalSeconds:0} s ({vigia.Bytes} de {jpeg.Length} bytes)";
+        Bitacora.Log($"red: foto {id} cortada, {motivo}");
+        return new(ResultadoDeEnvio.Reintentar, motivo);
     }
 
     public static string RutaDeFoto(string clave, string id) =>
         $"respuestas/{Uri.EscapeDataString(clave)}/fotos/{Uri.EscapeDataString(id)}";
 
-    private async Task<(ResultadoDeEnvio Resultado, string Detalle)> MandarAsync(HttpRequestMessage pedido, CancellationToken ct)
+    /// <param name="envio">El token del pedido: el de quien llama, o ese más el tope del adjunto y el vigía (K2-4).</param>
+    /// <param name="ct">El de quien llama: si ése se cancela, no es una falla de la fila.</param>
+    private static async Task<TramoDeEnvio> MandarAsync(HttpClient http, HttpRequestMessage pedido, CancellationToken envio, CancellationToken ct)
     {
         try
         {
-            using var respuesta = await _http.SendAsync(pedido, ct);
+            using var respuesta = await http.SendAsync(pedido, envio);
             var codigo = (int)respuesta.StatusCode;
-            var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
+            var cuerpo = await respuesta.Content.ReadAsStringAsync(envio);
             var detalle = $"HTTP {codigo} {Recortar(cuerpo)}";
+            // K2-8 — El «paquete» (estado y faltan) viene con la respuesta y con cada adjunto, también en un 422 de un
+            // adjunto que no coincide con el manifiesto. Sin él, el receptor tiene la pieza apagada: lo de siempre.
+            var paquete = EnvioConFotos.PaqueteDe(cuerpo);
 
-            if (respuesta.IsSuccessStatusCode) return (ResultadoDeEnvio.Aceptada, detalle);
+            // K3 3 — Un 202 sin paquete, o la versión retirada sin nada que falte: «recibida, en revisión».
+            if (respuesta.IsSuccessStatusCode) return new(EnvioConFotos.ResultadoDeAceptada(codigo, paquete), detalle) { Paquete = paquete };
             // Folio 038, P4 — 401: la sesión dejó de valer, la fila no tiene la culpa. Se reintenta (ManejadorDeSesion
             // ya le avisó a la sesión, que renueva una vez o pasa a Revocada y deja de enviar).
-            if (respuesta.StatusCode == HttpStatusCode.Unauthorized) return (ResultadoDeEnvio.Reintentar, detalle);
+            if (respuesta.StatusCode == HttpStatusCode.Unauthorized) return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
             if (respuesta.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || codigo >= 500)
-                return (ResultadoDeEnvio.Reintentar, detalle);
-            return (ResultadoDeEnvio.Rechazada, detalle);
+                return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
+            return new(ResultadoDeEnvio.Rechazada, detalle) { Paquete = paquete };
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             // Corrector E03 (H-4) — Toda falla de transporte se reintenta (en Android, también WebException).
-            return (ResultadoDeEnvio.Reintentar, ex.Message);
+            return new(ResultadoDeEnvio.Reintentar, ex.Message);
         }
     }
 
@@ -110,7 +147,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         try
         {
-            using var respuesta = await _http.SendAsync(pedido, ct);
+            using var respuesta = await _http.Actual.SendAsync(pedido, ct);
             var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
             if (!respuesta.IsSuccessStatusCode) return (null, $"HTTP {(int)respuesta.StatusCode} {Recortar(cuerpo)}");
             var leido = UICascaron.Core.Contracts.JsonDelContrato.Leer<UICascaron.Core.Red.ConjuntoDelServidor>(cuerpo);
@@ -123,7 +160,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     }
 
     /// <summary>
-    /// ADR-0005 en borrador, K2-2 y K2-4 — Baja la capa del administrador de este equipo (y de la cuenta, si hay sesión).
+    /// ADR-0005, K2-2 y K2-4 — Baja la capa del administrador de este equipo (y de la cuenta, si hay sesión).
     /// Viaja en cualquier contacto con el receptor, aun con la sincronización automática apagada; no abre contactos
     /// de fondo propios. null con el detalle si no hubo respuesta válida.
     /// </summary>
@@ -137,7 +174,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         try
         {
-            using var respuesta = await _http.SendAsync(pedido, ct);
+            using var respuesta = await _http.Actual.SendAsync(pedido, ct);
             var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
             if (!respuesta.IsSuccessStatusCode) return (null, $"HTTP {(int)respuesta.StatusCode} {Recortar(cuerpo)}");
             using var doc = System.Text.Json.JsonDocument.Parse(cuerpo);
@@ -160,7 +197,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         try
         {
-            using var respuesta = await _http.SendAsync(pedido, ct);
+            using var respuesta = await _http.Actual.SendAsync(pedido, ct);
             return (respuesta.IsSuccessStatusCode, $"HTTP {(int)respuesta.StatusCode}");
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

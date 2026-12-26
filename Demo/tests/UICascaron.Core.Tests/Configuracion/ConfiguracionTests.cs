@@ -5,7 +5,7 @@ using UICascaron.Core.Contracts.Puente;
 
 namespace UICascaron.Core.Tests.Configuracion;
 
-/// <summary>ADR-0005 en borrador — Una prueba por regla de la configuración en dos capas (K2-1 a K2-22).</summary>
+/// <summary>ADR-0005 — Una prueba por regla de la configuración en dos capas (K2-1 a K2-22).</summary>
 [TestFixture]
 public class ConfiguracionTests
 {

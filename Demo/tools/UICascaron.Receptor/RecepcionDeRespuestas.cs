@@ -15,19 +15,36 @@ namespace UICascaron.Receptor;
 ///        — sin If-Match y con otro contenido → 428 (hace falta If-Match);
 ///        — con un If-Match viejo → 412 (alguien la cambió antes: «último gana» no es el default).
 ///   3. Definición (P13.4): se acepta si la definición con que se tomó está publicada y no retirada, aunque ya
-///      haya una más nueva. Si está retirada (P13.5) o nunca se publicó, o los valores no cumplen esa
-///      definición, va a CARTA MUERTA: se guarda, visible, y se contesta 422 para que el teléfono la muestre.
+///      haya una más nueva. Si nunca se publicó, o los valores no cumplen esa definición, va a CARTA MUERTA: se
+///      guarda, visible, y se contesta 422 para que el teléfono la muestre. ADR-0004, K3 3 — Si está retirada (P13.5)
+///      y los valores cumplen la versión con que se tomó, NO es carta muerta: se guarda como VersionRetirada y se
+///      contesta 202 («recibida, en revisión»); la decide el administrador (POST /respuestas/{clave}/decision).
 ///   4. P13.10: la versión de CONTENIDO con que se tomó no se mira. Retirar un contenido no rechaza respuestas.
 ///
-/// Códigos: 201 creada · 200 repetida o modificada · 400 mal formada · 403 de otra identidad (corrector E03) ·
+/// Códigos: 201 creada · 200 repetida o modificada · 202 versión retirada, en revisión · 400 mal formada · 403 de otra identidad (corrector E03) ·
 /// 412 / 428 concurrencia · 422 carta muerta.
+///
+/// ADR-0004, K2-8 y K2-9 — Con la pieza del paquete completo encendida (ReglaDelPaqueteCompleto.cs):
+///   — la contestación suma «paquete» = {estado, faltan}; los códigos no cambian (un Incompleto sigue siendo 201/200);
+///   — cada pedido del dueño deja el último contacto del teléfono (respuesta 13 del PO);
+///   — GET /respuestas suma «completas», «incompletas» y «paquetes» (clave → estado) sin cambiar «aceptadas»;
+///   — GET /respuestas/incompletas: lo que le falta a cada una y la marca «trabado»;
+///   — POST /respuestas/{clave}/cierre {motivo, firma}: el cierre a mano como CerradoSinAdjunto (respuesta 14 del PO).
+/// ADR-0004, K3 3 — POST /respuestas/{clave}/decision {decision: aceptar | rechazar, motivo, firma}: el administrador decide
+/// una VersionRetirada (con la pieza encendida o apagada); GET /respuestas las lista aparte en «versionRetirada».
 /// </summary>
 internal static class RecepcionDeRespuestas
 {
     /// <param name="conAutenticacion">Con --ingreso-api (ADR-0002) o --oidc-emisor, POST /respuestas exige un token válido (401 si no) y
     /// guarda el «sub» como dueño de la respuesta (P4).</param>
-    public static void Mapear(WebApplication app, AlmacenDeRespuestas almacen, RegistroDeDefiniciones registro, IReloj reloj, bool conAutenticacion = false)
+    /// <param name="regla">ADR-0004, K2-8 — La pieza del paquete completo; null = encendida con la cifra por defecto.</param>
+    public static void Mapear(WebApplication app, AlmacenDeRespuestas almacen, RegistroDeDefiniciones registro, IReloj reloj, bool conAutenticacion = false,
+        ReglaDelPaqueteCompleto? regla = null)
     {
+        var paquete = regla ?? ReglaDelPaqueteCompleto.PorDefecto;
+        // Respuesta 13 del PO — Con la pieza encendida, cada pedido del dueño deja el último contacto del teléfono.
+        DateTimeOffset? Contacto(RespuestaRecibida r, DateTimeOffset ahora) => paquete.Encendida ? ahora : r.UltimoContacto;
+
         var recepcion = app.MapPost("/respuestas", async (HttpContext http, ILogger<Program> log) =>
         {
             // P4 — La identidad del dueño: el «sub» del token ya validado (firma, iss, aud, exp).
@@ -71,7 +88,7 @@ internal static class RecepcionDeRespuestas
                             return ((428, existente, false), false);
 
                         // 1. La misma respuesta otra vez: se cuenta y se contesta lo mismo que la primera vez.
-                        var repetida = existente with { Reenvios = existente.Reenvios + 1 };
+                        var repetida = existente with { Reenvios = existente.Reenvios + 1, UltimoContacto = Contacto(existente, ahora) };
                         respuestas[repetida.Clave] = repetida;
                         return ((StatusDe(repetida, 200), repetida, true), true);
                     }
@@ -84,7 +101,11 @@ internal static class RecepcionDeRespuestas
                     {
                         Dueno = existente.Dueno,
                         Usuario = existente.Usuario ?? usuario,
-                        FotosRecibidas = existente.FotosRecibidas
+                        FotosRecibidas = existente.FotosRecibidas,
+                        UltimoContacto = Contacto(existente, ahora),
+                        Cierre = existente.Cierre,
+                        // K3 3 — Si vuelve a caer en una versión retirada, es contenido nuevo: hace falta otra decisión.
+                        Decision = clasificacion.Estado == EstadoDeRecepcion.VersionRetirada ? null : existente.Decision
                     };
                     respuestas[modificada.Clave] = modificada;
                     return ((StatusDe(modificada, 200), modificada, false), true);
@@ -94,12 +115,14 @@ internal static class RecepcionDeRespuestas
                 if (ifMatch.Length > 0) return ((412, null, false), false);
 
                 var creada = Nueva(envio, clasificacion, 1, ahora, null, 0) with { Dueno = dueno, Usuario = usuario };
+                creada = creada with { UltimoContacto = Contacto(creada, ahora) };
                 respuestas[creada.Clave] = creada;
                 return ((StatusDe(creada, 201), creada, false), true);
             });
 
-            log.LogInformation("respuestas: {Clave} {Encuesta} v{Version} → {Status}{Duplicada}{Dueno}",
-                envio.ClaveIdempotencia, envio.EncuestaId, envio.VersionDefinicion, status, duplicada ? " (repetida, no se duplicó)" : "",
+            // K3 3 — La bitácora nombra la clave, la versión de la definición y el estado con que quedó.
+            log.LogInformation("respuestas: {Clave} {Encuesta} v{Version} → {Status} {Estado}{Duplicada}{Dueno}",
+                envio.ClaveIdempotencia, envio.EncuestaId, envio.VersionDefinicion, status, guardada?.Estado.ToString() ?? "sin guardar", duplicada ? " (repetida, no se duplicó)" : "",
                 dueno is null ? "" : $" dueño {usuario ?? "?"} ({dueno})");
 
             return status switch
@@ -109,7 +132,7 @@ internal static class RecepcionDeRespuestas
                 412 => Problema(412, guardada is null
                     ? "If-Match sobre una respuesta que no existe"
                     : $"If-Match no coincide: la versión actual es {guardada.Version}", guardada),
-                _ => Respuesta(http, status, guardada!, duplicada)
+                _ => Respuesta(http, status, guardada!, duplicada, paquete.Contestar(guardada))
             };
         });
 
@@ -121,12 +144,82 @@ internal static class RecepcionDeRespuestas
         var listado = app.MapGet("/respuestas", (HttpContext http) =>
         {
             var todas = almacen.Todas().Where(r => !conAutenticacion || r.Dueno == http.User.FindFirst("sub")?.Value).ToList();
+            var ahora = reloj.Ahora;
+            // K2-9 — «aceptadas» no cambia de sentido; «completas» (Completo y CerradoSinAdjunto) es lo que cuenta en
+            // totales y exportes (respuesta 12 del PO) y un incompleto se ve marcado aparte. Apagada, como antes.
             return Results.Json(new
             {
                 aceptadas = todas.Where(r => r.Estado == EstadoDeRecepcion.Aceptada),
                 cartaMuerta = todas.Where(r => r.Estado == EstadoDeRecepcion.CartaMuerta),
-                reenviosQueNoSeDuplicaron = todas.Sum(r => r.Reenvios)
+                // K3 3 — Las de una versión retirada, aparte: en revisión, fuera de «aceptadas» y de «completas».
+                versionRetirada = todas.Where(r => r.Estado == EstadoDeRecepcion.VersionRetirada),
+                reenviosQueNoSeDuplicaron = todas.Sum(r => r.Reenvios),
+                completas = paquete.Encendida ? todas.Where(ReglaDelPaqueteCompleto.Cuenta) : null,
+                incompletas = paquete.Encendida ? Incompletas(todas, paquete, ahora) : null,
+                paquetes = paquete.Encendida ? todas.ToDictionary(r => r.Clave, ReglaDelPaqueteCompleto.Estado) : null
             }, JsonDelContrato.Opciones);
+        });
+        // K2-8, respuesta 13 del PO — La vista de incompletos: lo que le falta a cada uno y «trabado» desde el último contacto.
+        var incompletas = app.MapGet("/respuestas/incompletas", (HttpContext http) =>
+            paquete.Encendida
+                ? Results.Json(Incompletas(almacen.Todas().Where(r => !conAutenticacion || r.Dueno == http.User.FindFirst("sub")?.Value), paquete, reloj.Ahora),
+                    JsonDelContrato.Opciones)
+                : Results.NotFound());
+        // Respuesta 14 del PO — El cierre a mano de un incompleto, con motivo y firma. El receptor no tiene un rol de
+        // administración: lo protege lo mismo que los listados (con cuentas, sólo el dueño de la respuesta; ajena = 404).
+        var cierre = app.MapPost("/respuestas/{clave}/cierre", async (string clave, HttpContext http, ILogger<Program> log) =>
+        {
+            if (!paquete.Encendida) return Results.NotFound();
+            PedidoDeCierre? pedido;
+            try
+            {
+                pedido = await JsonSerializer.DeserializeAsync<PedidoDeCierre>(http.Request.Body, JsonDelContrato.Opciones);
+            }
+            catch (JsonException e)
+            {
+                return Problema(400, $"el cuerpo no es un cierre {{motivo, firma}}: {e.Message}");
+            }
+            var dueno = http.User.FindFirst("sub")?.Value;
+            var (status, detalle, cerrada) = almacen.Con<(int, string, RespuestaRecibida?)>(respuestas =>
+            {
+                if (!respuestas.TryGetValue(clave, out var r) || conAutenticacion && r.Dueno != dueno) return ((404, "no hay una respuesta con esa clave", null), false);
+                var resultado = paquete.Cerrar(r, pedido?.Motivo, pedido?.Firma, reloj.Ahora);
+                if (resultado.Cerrada is { } c) respuestas[clave] = c;
+                return (resultado, resultado.Cerrada is not null);
+            });
+            log.LogInformation("cierre: {Clave} → {Status} {Detalle}", clave, status, detalle);
+            return cerrada is null
+                ? Problema(status, detalle)
+                : Results.Json(new { clave, detalle, cierre = cerrada.Cierre, paquete = paquete.Contestar(cerrada) }, JsonDelContrato.Opciones);
+        });
+
+        // ADR-0004, K3 3 — La decisión del administrador sobre una VersionRetirada, con el patrón del cierre: motivo y firma
+        // (400), ya decidida u otro estado (409), ajena = 404. No depende de la pieza: con la pieza apagada también hay 202.
+        var decision = app.MapPost("/respuestas/{clave}/decision", async (string clave, HttpContext http, ILogger<Program> log) =>
+        {
+            PedidoDeDecision? pedido;
+            try
+            {
+                pedido = await JsonSerializer.DeserializeAsync<PedidoDeDecision>(http.Request.Body, JsonDelContrato.Opciones);
+            }
+            catch (JsonException e)
+            {
+                return Problema(400, $"el cuerpo no es una decisión {{decision, motivo, firma}}: {e.Message}");
+            }
+            var dueno = http.User.FindFirst("sub")?.Value;
+            var (status, detalle, decidida) = almacen.Con<(int, string, RespuestaRecibida?)>(respuestas =>
+            {
+                if (!respuestas.TryGetValue(clave, out var r) || conAutenticacion && r.Dueno != dueno) return ((404, "no hay una respuesta con esa clave", null), false);
+                var resultado = ReglaDelPaqueteCompleto.Decidir(r, pedido?.Decision, pedido?.Motivo, pedido?.Firma, reloj.Ahora);
+                if (resultado.Decidida is { } d) respuestas[clave] = d;
+                return (resultado, resultado.Decidida is not null);
+            });
+            log.LogInformation("decisión: {Clave} v{Version} → {Status} {Estado} {Detalle}", clave, decidida?.Envio.VersionDefinicion, status,
+                decidida?.Estado.ToString() ?? "sin cambio", detalle);
+            return decidida is null
+                ? Problema(status, detalle)
+                : Results.Json(new { clave, detalle, estado = decidida.Estado, decision = decidida.Decision, paquete = paquete.Contestar(decidida) },
+                    JsonDelContrato.Opciones);
         });
 
         var una = app.MapGet("/respuestas/{clave}", (string clave, HttpContext http) =>
@@ -141,6 +234,9 @@ internal static class RecepcionDeRespuestas
         if (conAutenticacion)
         {
             listado.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            incompletas.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            cierre.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            decision.RequireAuthorization(AutenticacionDelReceptor.Politica);
             una.RequireAuthorization(AutenticacionDelReceptor.Politica);
         }
     }
@@ -154,13 +250,16 @@ internal static class RecepcionDeRespuestas
         {
             case RegistroDeDefiniciones.Situacion.NoPublicada:
                 return new(EstadoDeRecepcion.CartaMuerta, $"la definición {envio.EncuestaId} v{envio.VersionDefinicion} no está publicada", null, null);
-            case RegistroDeDefiniciones.Situacion.Retirada:
-                return new(EstadoDeRecepcion.CartaMuerta, $"la definición {envio.EncuestaId} v{envio.VersionDefinicion} se retiró el {consulta.RetiroEl:yyyy-MM-dd} (P13.5)", null, null);
         }
 
         var errores = ValidacionDeValores.Validar(consulta.Definicion!, envio.Valores);
         if (errores.Count > 0)
             return new(EstadoDeRecepcion.CartaMuerta, $"los valores no cumplen la definición v{envio.VersionDefinicion}", errores, null);
+
+        // ADR-0004, K3 3 — Retirada, pero los valores cumplen la versión con que se tomó: en revisión, no carta muerta.
+        if (consulta.Situacion == RegistroDeDefiniciones.Situacion.Retirada)
+            return new(EstadoDeRecepcion.VersionRetirada,
+                $"la definición {envio.EncuestaId} v{envio.VersionDefinicion} se retiró el {consulta.RetiroEl:yyyy-MM-dd} (P13.5): en revisión del administrador", null, null);
 
         var aviso = consulta.RetiroEl is { } fecha ? $"esta versión de la definición se retira el {fecha:yyyy-MM-dd}" : null;
         return new(EstadoDeRecepcion.Aceptada, null, null, aviso);
@@ -169,10 +268,30 @@ internal static class RecepcionDeRespuestas
     private static RespuestaRecibida Nueva(EnvioDeRespuesta envio, Clasificacion c, int version, DateTimeOffset recibidaEn, DateTimeOffset? modificadaEn, int reenvios) =>
         new(envio.ClaveIdempotencia, version, c.Estado, c.Motivo, c.Errores, c.Aviso, recibidaEn, modificadaEn, reenvios, envio);
 
+    /// <summary>422 carta muerta; K3 3 — 202 «recibida, en revisión» para una VersionRetirada, también al repetirla.</summary>
     private static int StatusDe(RespuestaRecibida r, int siAceptada) =>
-        r.Estado == EstadoDeRecepcion.CartaMuerta ? 422 : siAceptada;
+        r.Estado switch
+        {
+            EstadoDeRecepcion.CartaMuerta => 422,
+            EstadoDeRecepcion.VersionRetirada => 202,
+            _ => siAceptada
+        };
 
-    private static IResult Respuesta(HttpContext http, int status, RespuestaRecibida r, bool duplicada)
+    /// <summary>K2-8, respuesta 13 del PO — Un renglón de la vista de incompletos.</summary>
+    private sealed record Incompleta(string Clave, string EncuestaId, DateTimeOffset RecibidaEn, DateTimeOffset UltimoContacto, IReadOnlyList<string> Faltan, bool Trabado);
+
+    /// <summary>Respuesta 14 del PO — El cuerpo del cierre a mano.</summary>
+    private sealed record PedidoDeCierre(string? Motivo, string? Firma);
+
+    /// <summary>ADR-0004, K3 3 — El cuerpo de la decisión del administrador.</summary>
+    private sealed record PedidoDeDecision(string? Decision, string? Motivo, string? Firma);
+
+    private static List<Incompleta> Incompletas(IEnumerable<RespuestaRecibida> respuestas, ReglaDelPaqueteCompleto regla, DateTimeOffset ahora) =>
+        [.. respuestas.Where(r => ReglaDelPaqueteCompleto.Estado(r) == EstadoDelPaquete.Incompleto)
+            .Select(r => new Incompleta(r.Clave, r.Envio.EncuestaId, r.RecibidaEn, r.UltimoContacto ?? r.RecibidaEn,
+                ReglaDelPaqueteCompleto.Faltan(r), regla.Trabado(r, ahora)))];
+
+    private static IResult Respuesta(HttpContext http, int status, RespuestaRecibida r, bool duplicada, RespuestaDelPaquete? paquete)
     {
         http.Response.Headers.ETag = Etiqueta(r.Version);
         if (status == 201) http.Response.Headers.Location = $"/respuestas/{Uri.EscapeDataString(r.Clave)}";
@@ -185,7 +304,8 @@ internal static class RecepcionDeRespuestas
             duplicada,
             motivo = r.Motivo,
             errores = r.Errores,
-            aviso = r.Aviso
+            aviso = r.Aviso,
+            paquete
         }, JsonDelContrato.Opciones, statusCode: status);
     }
 

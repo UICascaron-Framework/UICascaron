@@ -3,7 +3,7 @@ using UICascaron.Core.Configuracion;
 
 namespace UICascaron.Content.Bridge;
 
-// ADR-0005 en borrador — Filas del puente 2.5 de configuración en dos capas. Una función por fila, como el resto de
+// ADR-0005 — Filas del puente 2.5 de configuración en dos capas. Una función por fila, como el resto de
 // BridgeClient. Un cascarón anterior a 2.5 contesta MetodoInexistente (BridgeException).
 public sealed partial class BridgeClient
 {
@@ -13,7 +13,7 @@ public sealed partial class BridgeClient
 
     /// <summary>
     /// config.set — la persona elige un valor. Negado, sale BridgeException: con <see cref="BridgeException.EsAjusteFijo"/>
-    /// y el motivo del administrador en <see cref="BridgeException.Motivo"/> (ADR-0005 en borrador, §2), o AjusteDesconocido o ValorInvalido.
+    /// y el motivo del administrador en <see cref="BridgeException.Motivo"/> (ADR-0005, §2), o AjusteDesconocido o ValorInvalido.
     /// </summary>
     public async Task<AjusteDelPuente> ConfigSetAsync(string clave, object? valor) =>
         (await CallAsync<UnAjuste>("config.set", new { clave, valor })).Ajuste;

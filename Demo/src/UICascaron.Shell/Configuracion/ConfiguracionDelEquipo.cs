@@ -12,7 +12,7 @@ using UICascaron.Shell.Sync;
 namespace UICascaron.Shell.Configuracion;
 
 /// <summary>
-/// ADR-0005 en borrador — La persistencia del núcleo sobre la tabla «ajustes». Las lecturas salen de una copia en memoria
+/// ADR-0005 — La persistencia del núcleo sobre la tabla «ajustes». Las lecturas salen de una copia en memoria
 /// cargada al arrancar; las escrituras se encolan en orden y se aplican de a una (la interfaz del núcleo es sincrónica y
 /// el puente no espera al disco). Filas: («admin», vigente|pendiente|acuse), («volver», id), («aviso», id) y
 /// (dueño, clave) para las elecciones, con dueño «cuenta:…» o «instalacion:…» (respuesta 8 del PO).
@@ -106,7 +106,7 @@ public sealed class AlmacenDeAjustesSqlite : IAlmacenDeAjustes
 }
 
 /// <summary>
-/// ADR-0005 en borrador — La configuración de este equipo en el cascarón: lee el esquema de la app al arrancar, decide el
+/// ADR-0005 — La configuración de este equipo en el cascarón: lee el esquema de la app al arrancar, decide el
 /// dueño de las elecciones (la cuenta de la sesión vigente o, sin cuenta, la instalación: respuesta 8 del PO) y corre el
 /// punto seguro (K2-2): al arrancar, al volver al frente y al terminar una ronda de sincronización, nunca a mitad de
 /// una subida. La consulta va en esos contactos, aun con la sincronización automática apagada, sin contactos de fondo
@@ -197,7 +197,7 @@ public sealed class ConfiguracionDelEquipo(
     }
 }
 
-/// <summary>Puente 2.5 — config.get y config.set (ADR-0005 en borrador, §2, configuración en dos capas).</summary>
+/// <summary>Puente 2.5 — config.get y config.set (ADR-0005, §2, configuración en dos capas).</summary>
 public sealed class AtencionDeConfiguracion(ConfiguracionDelEquipo equipo)
 {
     public static bool Atiende(string metodo) => metodo is "config.get" or "config.set";

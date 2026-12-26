@@ -29,9 +29,12 @@ public sealed class MonitorDeRed : IMonitorDeRed
     private TimeSpan _proximoReintento = ParametrosDeRed.ReintentoInicial;
     private (DateTimeOffset Cuando, bool Ok, string Detalle)? _ultimoChequeo;
 
-    public MonitorDeRed(EmisorDeEventos emisor, ConfiguracionDelCascaron configuracion)
+    private readonly RenovadorDeClientes _renovador;
+
+    public MonitorDeRed(EmisorDeEventos emisor, ConfiguracionDelCascaron configuracion, RenovadorDeClientes renovador)
     {
         _emisor = emisor;
+        _renovador = renovador;
         _salud = new Uri(configuracion.ReceptorUrl, "salud");
     }
 
@@ -54,6 +57,8 @@ public sealed class MonitorDeRed : IMonitorDeRed
 
         var conectividad = Connectivity.Current;
         _perfilMedido = EsMedido(conectividad.ConnectionProfiles);
+        // K2-5 (B2) — La primera huella es la línea de base: los clientes recién creados ya son de esta red.
+        _renovador.AlCambiarLaRed(HuellaDe(conectividad.NetworkAccess, conectividad.ConnectionProfiles));
         // Primera lectura: Inicial es SinRed, así que «hay red» lleva a RedSinServidor y el bucle chequea enseguida.
         Aplicar(conectividad.NetworkAccess == NetworkAccess.Internet ? SenalDeRed.SistemaConRed : SenalDeRed.SistemaSinRed,
             conectividad.NetworkAccess == NetworkAccess.Internet);
@@ -90,8 +95,14 @@ public sealed class MonitorDeRed : IMonitorDeRed
         Bitacora.Log($"red: sistema {(hayRed ? "con" : "sin")} internet, perfiles [{string.Join(", ", e.ConnectionProfiles)}]");
         Aplicar(hayRed ? SenalDeRed.SistemaConRed : SenalDeRed.SistemaSinRed, hayRed);
         if (hayRed && cambioDePerfil) Aplicar(medido ? SenalDeRed.PerfilMedido : SenalDeRed.PerfilNoMedido, hayRed);
+        // K2-5 (B2) — Otra red (u otra vez con red): se recrean los clientes, se corta el PUT en vuelo y la persona ve
+        // «reconectando» hasta el próximo chequeo bueno. Un evento repetido con la misma huella no hace nada.
+        if (_renovador.AlCambiarLaRed(HuellaDe(e.NetworkAccess, e.ConnectionProfiles))) Aplicar(SenalDeRed.CambioDeRed, hayRed);
         Despertar();
     }
+
+    private static HuellaDeRed HuellaDe(NetworkAccess acceso, IEnumerable<ConnectionProfile> perfiles) =>
+        new(acceso == NetworkAccess.Internet, perfiles.Select(p => p.ToString()).ToArray());
 
     /// <summary>Una señal → la función pura → si cambió algo, se publica.</summary>
     private void Aplicar(SenalDeRed senal, bool conectado)
@@ -100,7 +111,8 @@ public sealed class MonitorDeRed : IMonitorDeRed
         lock (_cerrojo)
         {
             var siguiente = TransicionesDeRed.Siguiente(Actual.Estado, senal, _perfilMedido);
-            nuevo = new EstadoDeRedCombinado(siguiente, conectado, TransicionesDeRed.MotivoDe(siguiente));
+            if (siguiente is EstadoDeRed.EnLinea or EstadoDeRed.EnLineaMedida) _renovador.AlChequeoBueno();
+            nuevo = new EstadoDeRedCombinado(siguiente, conectado, TransicionesDeRed.MotivoDe(siguiente, _renovador.Reconectando));
             if (nuevo == Actual) return;
             if (siguiente == EstadoDeRed.RedSinServidor && Actual.Estado != EstadoDeRed.RedSinServidor)
                 _proximoReintento = ParametrosDeRed.ReintentoInicial;   // empieza el backoff de nuevo

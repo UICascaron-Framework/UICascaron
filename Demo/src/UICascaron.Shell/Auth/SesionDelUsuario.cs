@@ -1,3 +1,4 @@
+using UICascaron.Core.Sync;
 using System.Diagnostics;
 using System.Globalization;
 using UICascaron.Core.Auth;
@@ -55,6 +56,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     private readonly bool _conDesbloqueo;
     private readonly EmisorDeEventos _emisor;
     private readonly IMonitorDeRed _red;
+    private readonly RelojDelServidor _reloj;
     private readonly ClienteDelEmisor? _oidc;
     private readonly ClienteDeLaApi? _api;
     private readonly ModoDeSesion _modo;
@@ -94,8 +96,10 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     private DateTimeOffset? _pasoASegundoPlano;
 
     public SesionDelUsuario(ConfiguracionDelCascaron configuracion, IdentidadDelDispositivo identidad, IDb db, CofreDeSesion cofre,
-        EmisorDeEventos emisor, IMonitorDeRed red)
+        EmisorDeEventos emisor, IMonitorDeRed red, RelojDelServidor reloj)
     {
+        // ADR-0004, regla 5 (K2-3) — El vencimiento de la sesión se calcula y se compara en la hora del servidor.
+        _reloj = reloj;
         _identidad = identidad;
         _db = db;
         _sello = cofre;
@@ -104,8 +108,8 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         _emisor = emisor;
         _red = red;
         _modoDeIngreso = configuracion.ModoDeIngreso;
-        _oidc = configuracion.Oidc is { } oidc ? new ClienteDelEmisor(oidc, red) : null;
-        _api = configuracion.Api is { } api ? TransporteDeLaApi.Crear(api, red) : null;
+        _oidc = configuracion.Oidc is { } oidc ? new ClienteDelEmisor(oidc, red, reloj) : null;
+        _api = configuracion.Api is { } api ? TransporteDeLaApi.Crear(api, red, reloj) : null;
         _modo = _api is not null ? ModoDeSesion.Api : _oidc is not null ? ModoDeSesion.Oidc : ModoDeSesion.Dispositivo;
         // Sin cuenta y con Sistema, cerrada desde el principio (falla cerrado hasta que IniciarAsync decide).
         _estado = ConCuenta ? EstadoDeSesion.SinCuenta : TransicionesDeSesion.AlArrancarSinCuenta(_conDesbloqueo);
@@ -224,7 +228,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     public async Task<string?> ObtenerAccessTokenAsync(CancellationToken ct)
     {
         if (!ConCuenta || _estado != EstadoDeSesion.Activa) return null;
-        if (_access is not null && _accessVence - ParametrosDeSesion.RenovarConAnticipacion > DateTimeOffset.UtcNow) return _access;
+        if (_access is not null && _accessVence - ParametrosDeSesion.RenovarConAnticipacion > _reloj.Ahora) return _access;
         return await RenovarAsync(ct);
     }
 
@@ -236,7 +240,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         {
             // Corrector E03 — Dueño y token se deciden juntos, bajo el cerrojo del cambio de identidad.
             if (!PuedeEnviarFilaDe(dueno)) return null;
-            if (_access is not null && _accessVence - ParametrosDeSesion.RenovarConAnticipacion > DateTimeOffset.UtcNow) return _access;
+            if (_access is not null && _accessVence - ParametrosDeSesion.RenovarConAnticipacion > _reloj.Ahora) return _access;
             return await RenovarConCerrojoAsync(ct);
         }
         finally
@@ -279,9 +283,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     private async Task<string?> RenovarConCerrojoAsync(CancellationToken ct)
     {
         if (_estado != EstadoDeSesion.Activa) return null;
-        if (_access is not null && _accessVence - ParametrosDeSesion.RenovarConAnticipacion > DateTimeOffset.UtcNow) return _access;
+        if (_access is not null && _accessVence - ParametrosDeSesion.RenovarConAnticipacion > _reloj.Ahora) return _access;
 
-        if (_refresh is null || _refreshVence is { } vence && vence <= DateTimeOffset.UtcNow)
+        if (_refresh is null || _refreshVence is { } vence && vence <= _reloj.Ahora)
         {
             await PerderSesionAsync(EventoDeSesion.SesionVencida, "Tu sesión venció: ingresá para enviar lo pendiente.");
             return null;
@@ -304,7 +308,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
                                        or RechazoDeLaApiException { Motivo: RechazoDeLaApi.RenovacionRechazada })
         {
             Bitacora.Log(_api is not null ? "sesión: la API rechazó la renovación (401)" : "sesión: el emisor rechazó la renovación (invalid_grant)");
-            var vencida = _refreshVence is { } v && v <= DateTimeOffset.UtcNow;
+            var vencida = _refreshVence is { } v && v <= _reloj.Ahora;
             await PerderSesionAsync(vencida ? EventoDeSesion.SesionVencida : EventoDeSesion.RenovacionRechazada,
                 vencida ? "Tu sesión venció: ingresá para enviar lo pendiente."
                         : "El servidor cerró tu sesión: ingresá de nuevo para enviar lo pendiente.");
@@ -458,7 +462,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     private async Task AdoptarIdentidadAsync(RespuestaDeTokens tokens, Stopwatch reloj, long canje, CancellationToken ct)
     {
         var idToken = tokens.IdToken ?? throw ExcepcionDeAutenticacion.Fallida("El emisor no devolvió id_token.");
-        FlujoOidc.ValidarIdToken(idToken, (await _oidc!.DescubrirAsync(ct).ConfigureAwait(false)).Issuer, _oidc.Configuracion.ClienteId, DateTimeOffset.UtcNow);
+        FlujoOidc.ValidarIdToken(idToken, (await _oidc!.DescubrirAsync(ct).ConfigureAwait(false)).Issuer, _oidc.Configuracion.ClienteId, _reloj.Ahora);
         var (sub, usuario) = FlujoOidc.LeerIdentidad(idToken);
         await AdoptarIdentidadAsync(sub, PropiedadDelOutbox.DuenoOidc(sub), usuario, tokens, reloj, canje, ct).ConfigureAwait(false);
     }
@@ -631,7 +635,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
 
         // Corrector E03 — La renovación guardada ya venció, o no hay: hubo prueba local (la entrada queda abierta), la
         // sesión con el servidor no.
-        if (_refresh is null || _refreshVence is { } vence && vence <= DateTimeOffset.UtcNow)
+        if (_refresh is null || _refreshVence is { } vence && vence <= _reloj.Ahora)
         {
             await PerderSesionAsync(EventoDeSesion.SesionVencida, "Tu sesión venció: ingresá para enviar lo pendiente.");
             return Actual;

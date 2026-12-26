@@ -109,7 +109,7 @@ public sealed class DespachadorDelPuente(
         }
         catch (UICascaron.Shell.Configuracion.ExcepcionDeAjuste ex)
         {
-            // Puente 2.5 — config.set negado: AjusteFijo con data.motivo (ADR-0005 en borrador, §2, configuración en dos capas; K2-15 para la configuración cerrada).
+            // Puente 2.5 — config.set negado: AjusteFijo con data.motivo (ADR-0005, §2, configuración en dos capas; K2-15 para la configuración cerrada).
             var data = ex.Motivo is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(new { motivo = ex.Motivo }, JsonDelContrato.Opciones);
             return Responder(new SobreRespuesta(SobrePedido.VersionJsonRpc, VersionDelPuente, id, Error: new ErrorDelSobre(ex.Codigo, ex.Message, data)));
         }
@@ -261,8 +261,11 @@ public sealed class DespachadorDelPuente(
             case "outbox.status":
             {
                 var (pendientes, rechazadas) = await db.ContarOutboxDeAsync(sesion.DuenoVisible);   // P4 — sólo lo del dueño visible
-                return new { pendientes, rechazadas };
+                return new { pendientes, rechazadas, enviando = sincronizador.EnviandoDe(sesion.DuenoVisible) };   // 2.5.0
             }
+
+            case "outbox.items":   // Puente 2.5.0, 02 §2.8 — el estado de cada envío, sólo del dueño visible
+                return new { envios = await sincronizador.EstadosAsync(ListaOpcional(p, "claves"), CancellationToken.None) };
 
             // --- Capacidades del dispositivo: sólo por el puente (P12) ---
             default:
@@ -313,6 +316,12 @@ public sealed class DespachadorDelPuente(
 
         // camera.capture — Las fotos se adjuntan a la fila ANTES de guardarla: el sincronizador nunca ve la fila sin ellas.
         await AdjuntarFotosAsync(envio);
+        // K2-8 — El manifiesto (id, tipo, bytes y SHA-256 de cada adjunto) lo arma el contenedor al guardar la fila, de
+        // los archivos ya adjuntados; lo que haya mandado el contenido en «manifiesto» no cuenta. «fotos» sigue igual.
+        if (envio.Fotos is { Count: > 0 } adjuntos)
+            envio = envio with { Manifiesto = await fotos.ManifiestoAsync(envio.ClaveIdempotencia, adjuntos) };
+        else if (envio.Manifiesto is not null)
+            envio = envio with { Manifiesto = null };
 
         var payload = JsonDelContrato.Escribir(envio);
         var documento = new FilaDeDocumento
@@ -384,6 +393,12 @@ public sealed class DespachadorDelPuente(
 
     private static string? TextoOpcional(JsonElement p, string nombre) =>
         p.TryGetProperty(nombre, out var valor) && valor.ValueKind == JsonValueKind.String ? valor.GetString() : null;
+
+    /// <summary>Una lista de textos opcional («claves» de outbox.items): null si no vino o no es una lista.</summary>
+    private static IReadOnlyCollection<string>? ListaOpcional(JsonElement p, string nombre) =>
+        p.ValueKind == JsonValueKind.Object && p.TryGetProperty(nombre, out var valor) && valor.ValueKind == JsonValueKind.Array
+            ? valor.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!).ToArray()
+            : null;
 
     /// <summary>Borrador §7 — AccionBloqueada: «message» es el motivo para mostrar y «data» la evaluación completa.</summary>
     private static SobreRespuesta Bloqueada(string id, EvaluacionDeAccion evaluacion) =>

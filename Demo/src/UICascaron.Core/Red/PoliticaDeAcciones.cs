@@ -75,6 +75,9 @@ public static class AccionesDelFramework
     /// <summary>«Enviar ahora»: fuerza una pasada del sincronizador.</summary>
     public const string EnviarAhora = "outbox.enviarAhora";
 
+    /// <summary>ADR-0004 — «Sincronizar»: sube y baja con comprobante (sync.run).</summary>
+    public const string Sincronizar = "sync.sincronizar";
+
     /// <summary>Guardar o borrar documentos del teléfono.</summary>
     public const string GuardarDocumentos = "documentos.guardar";
 
@@ -84,7 +87,7 @@ public static class AccionesDelFramework
     /// <summary>T1-6 — Bajar un conjunto de datos de referencia del servidor (referencias.actualizar).</summary>
     public const string ActualizarReferencias = "referencias.actualizar";
 
-    /// <summary>ADR-0005 en borrador — Elegir un ajuste (config.set): se guarda en el teléfono, no necesita red.</summary>
+    /// <summary>ADR-0005 — Elegir un ajuste (config.set): se guarda en el teléfono, no necesita red.</summary>
     public const string AjustarConfiguracion = "configuracion.ajustar";
 
     /// <summary>El método del puente con que el contenido ejecuta una acción de la app (T1-6).</summary>
@@ -98,6 +101,8 @@ public static class AccionesDelFramework
             "Registrar un formulario: se guarda con su fila del outbox y sale cuando haya red y sesión (P5)."),
         new(EnviarAhora, ClaseDeAccion.SoloEnLinea, ["outbox.sendNow"],
             "«Enviar ahora»: fuerza una pasada del sincronizador. Sin servidor no tiene sentido: se bloquea con motivo."),
+        new(Sincronizar, ClaseDeAccion.SoloEnLinea, ["sync.run"],
+            "«Sincronizar»: sube lo pendiente y baja las referencias, con comprobante. Sin servidor, se bloquea con motivo."),
         new(Ingresar, ClaseDeAccion.SoloEnLinea, ["auth.signIn", "auth.signInWithPassword"],
             "Ingresar con la cuenta (formulario propio o navegador del sistema): necesita llegar al emisor."),
         new(ActualizarReferencias, ClaseDeAccion.SoloEnLinea, ["referencias.actualizar"],

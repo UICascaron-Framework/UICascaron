@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ADR-0005 en borrador — Prueba de punta a punta de la configuración en el receptor de la demo: lo levanta con
+# ADR-0005 — Prueba de punta a punta de la configuración en el receptor de la demo: lo levanta con
 # una copia de scripts/configuracion-de-prueba, pide la configuración del equipo, manda un acuse, lee la vista por
 # equipo y borra la excepción del equipo para ver que el número de versión sube (K2-4).
 # Corre dentro del contenedor de compilación: scripts/contenedor.sh bash scripts/probar-configuracion.sh

@@ -4,11 +4,11 @@ using UICascaron.Core.Contracts;
 
 namespace UICascaron.Core.Configuracion;
 
-/// <summary>El tipo de un ajuste del esquema (ADR-0005 en borrador, K2-5).</summary>
+/// <summary>El tipo de un ajuste del esquema (ADR-0005, K2-5).</summary>
 public enum TipoDeAjuste { Bool, Opcion, Entero, Texto }
 
 /// <summary>
-/// ADR-0005 en borrador, K2-5 — Un ajuste del esquema de la app. La clave es estable: no se renombra; se retira con
+/// ADR-0005, K2-5 — Un ajuste del esquema de la app. La clave es estable: no se renombra; se retira con
 /// <paramref name="VersionDeRetiro"/> y se da de alta otra. <paramref name="Fijable"/> = el administrador puede
 /// fijarlo; <paramref name="Libre"/> = nunca se niega, ni con la configuración cerrada (respuesta 9 del PO).
 /// Las versiones son de la app: la clave rige desde el alta (inclusive) hasta el retiro (exclusive).
@@ -47,7 +47,7 @@ public sealed class EsquemaDeAjustesInvalidoException(IReadOnlyList<string> prob
 }
 
 /// <summary>
-/// ADR-0005 en borrador, K2-5 — El esquema de ajustes de UNA app, que vive en el contenedor (archivo JSON de la app):
+/// ADR-0005, K2-5 — El esquema de ajustes de UNA app, que vive en el contenedor (archivo JSON de la app):
 /// las claves que la app conoce, más dos piezas por app. <see cref="VolverASugerido"/> enciende la pieza 2.2 de la
 /// segunda parte; <see cref="EleccionesEnElServidor"/>, la subida de las elecciones de la cuenta (respuesta 8 del PO,
 /// K2-22). Sólo cuentan las claves que rigen en la versión de la app con que se leyó: una retirada o todavía no dada

@@ -11,6 +11,7 @@ public sealed class ContextoDelCascaron(DbContextOptions<ContextoDelCascaron> op
     public DbSet<FilaDeDefinicion> Definiciones => Set<FilaDeDefinicion>();
     public DbSet<FilaDeVersionDeContenido> VersionesDeContenido => Set<FilaDeVersionDeContenido>();
     public DbSet<FilaDeConfiguracion> Configuracion => Set<FilaDeConfiguracion>();
+    public DbSet<FilaDeAjuste> Ajustes => Set<FilaDeAjuste>();
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
@@ -49,6 +50,13 @@ public sealed class ContextoDelCascaron(DbContextOptions<ContextoDelCascaron> op
         {
             t.ToTable("configuracion");
             t.HasKey(c => c.Clave);
+        });
+
+        // ADR-0005 — La tabla «ajustes», con la clave (dueño, clave); el esquema 2 la suma a una base del esquema 1.
+        modelo.Entity<FilaDeAjuste>(t =>
+        {
+            t.ToTable("ajustes");
+            t.HasKey(a => new { a.Dueno, a.Clave });
         });
     }
 }

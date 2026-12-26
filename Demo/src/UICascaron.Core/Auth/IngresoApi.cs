@@ -130,7 +130,8 @@ public static class ContratoDeLaApi
 /// registro de Diagnóstico y SIN el manejador de la sesión: estos pedidos no llevan el token de datos). Ni esta clase
 /// ni el HttpClient registran cuerpos: la clave y la renovación sólo viajan en el cuerpo del POST.
 /// </summary>
-public sealed class ClienteDeLaApi(HttpClient http, ConfiguracionApi configuracion)
+/// <param name="hora">ADR-0004, regla 5 — La hora con que se calculan los vencimientos: la del servidor. Sin ella, la del teléfono.</param>
+public sealed class ClienteDeLaApi(HttpClient http, ConfiguracionApi configuracion, Func<DateTimeOffset>? hora = null)
 {
     public ConfiguracionApi Configuracion { get; } = configuracion;
 
@@ -154,7 +155,7 @@ public sealed class ClienteDeLaApi(HttpClient http, ConfiguracionApi configuraci
     {
         using var cuerpo = new StringContent(json, Encoding.UTF8, "application/json");
         using var respuesta = await http.PostAsync(ContratoDeLaApi.Url(Configuracion, ruta), cuerpo, ct).ConfigureAwait(false);
-        var ahora = DateTimeOffset.UtcNow;
+        var ahora = hora?.Invoke() ?? DateTimeOffset.UtcNow;
         switch (respuesta.StatusCode)
         {
             case HttpStatusCode.OK:

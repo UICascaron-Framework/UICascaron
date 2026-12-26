@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace UICascaron.Core.Configuracion;
 
 /// <summary>
-/// ADR-0005 en borrador, K2-4 y K2-12 — La forma en el cable de la bajada de la configuración
+/// ADR-0005, K2-4 y K2-12 — La forma en el cable de la bajada de la configuración
 /// (<c>GET /referencias/configuracion</c>) y del acuse (<c>POST /referencias/configuracion/acuse</c>). Vive en el núcleo
 /// para probarla sin MAUI; el cascarón sólo transporta.
 /// </summary>

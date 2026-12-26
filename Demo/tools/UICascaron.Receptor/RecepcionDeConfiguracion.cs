@@ -5,7 +5,7 @@ using UICascaron.Core.Update;
 namespace UICascaron.Receptor;
 
 /// <summary>
-/// ADR-0005 en borrador — La configuración en dos capas, del lado del receptor de la demo:
+/// ADR-0005 — La configuración en dos capas, del lado del receptor de la demo:
 ///   GET  /referencias/configuracion?instalacion=…[&amp;cuenta=…] → {version, vacia, ajustes, volverASugerido?, eleccionesDeLaCuenta?}
 ///   POST /referencias/configuracion/acuse                       → guarda el acuse del equipo (K2-12)
 ///   GET  /referencias/configuracion/equipos                     → la vista por equipo y por clave (Panel-Y-Eventos §2.4)

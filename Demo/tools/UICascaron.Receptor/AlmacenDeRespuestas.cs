@@ -13,14 +13,26 @@ public enum EstadoDeRecepcion
     /// No se pudo aceptar (definición retirada o nunca publicada, o valores inválidos). NO se borra: queda
     /// visible, para que el usuario la vea en el teléfono y alguien decida qué hacer (P5, P13.5).
     /// </summary>
-    CartaMuerta
+    CartaMuerta,
+
+    /// <summary>
+    /// ADR-0004, K3 3 — Se tomó con una versión de la definición que ya se retiró, pero sus valores cumplen esa versión.
+    /// Queda guardada y visible, en revisión: no cuenta en «completas», ni en totales ni en exportes, y no está en
+    /// «aceptadas» (K2-9). La decide el administrador (POST /respuestas/{clave}/decision).
+    /// </summary>
+    VersionRetirada
 }
 
 /// <param name="Version">Versión del recurso: el ETag. Sube en cada modificación con If-Match (D-04).</param>
 /// <param name="Reenvios">Cuántas veces llegó de nuevo la misma respuesta y no se duplicó.</param>
 /// <param name="Dueno">Folio 038, P4 — «sub» del token con que llegó (null si el receptor corre sin --oidc-emisor).</param>
 /// <param name="Usuario">preferred_username del mismo token, para que el operador lo lea.</param>
-/// <param name="FotosRecibidas">camera.capture — Las fotos que ya llegaron (FotosRecibidas.cs); null si no llegó ninguna.</param>
+/// <param name="FotosRecibidas">camera.capture — Las fotos que ya llegaron (FotosRecibidas.cs); null si no llegó ninguna.
+/// Con el manifiesto (ADR-0004, K2-8) guarda también los adjuntos de otro tipo, ya verificados.</param>
+/// <param name="UltimoContacto">Respuesta 13 del PO — La última vez que el teléfono pidió algo sobre esta respuesta (la
+/// respuesta, un reenvío o un adjunto, aunque se rechace). «Trabado» se cuenta desde acá; null = desde RecibidaEn.</param>
+/// <param name="Cierre">Respuesta 14 del PO — El cierre a mano sin un adjunto (CerradoSinAdjunto); null si no se cerró.</param>
+/// <param name="Decision">ADR-0004, K3 3 — La decisión del administrador sobre una VersionRetirada; null si no se decidió.</param>
 public sealed record RespuestaRecibida(
     string Clave,
     int Version,
@@ -34,7 +46,17 @@ public sealed record RespuestaRecibida(
     EnvioDeRespuesta Envio,
     string? Dueno = null,
     string? Usuario = null,
-    IReadOnlyList<FotoRecibida>? FotosRecibidas = null);
+    IReadOnlyList<FotoRecibida>? FotosRecibidas = null,
+    DateTimeOffset? UltimoContacto = null,
+    CierreSinAdjunto? Cierre = null,
+    DecisionDelAdministrador? Decision = null);
+
+/// <summary>Respuesta 14 del PO — Quién cerró a mano un registro incompleto, por qué y cuándo.</summary>
+public sealed record CierreSinAdjunto(string Motivo, string Firma, DateTimeOffset En);
+
+/// <summary>ADR-0004, K3 3 — Qué decidió el administrador sobre una respuesta de una versión retirada («aceptar» o
+/// «rechazar»), por qué, quién firma y cuándo.</summary>
+public sealed record DecisionDelAdministrador(string Decision, string Motivo, string Firma, DateTimeOffset En);
 
 /// <summary>
 /// Las respuestas recibidas, en memoria y en un archivo JSON (para que sobrevivan a reiniciar el receptor).

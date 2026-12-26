@@ -33,7 +33,7 @@ public sealed record ResultadoDeFijar(AjusteResuelto? Ajuste, int? CodigoDeError
 }
 
 /// <summary>
-/// ADR-0005 en borrador (K2-1, K2-3, K2-4, K2-5, K2-13, K2-15) y respuestas 8 y 9 del PO — La configuración en dos
+/// ADR-0005 (K2-1, K2-3, K2-4, K2-5, K2-13, K2-15) y respuestas 8 y 9 del PO — La configuración en dos
 /// capas, sin MAUI. Es el punto de entrada del cascarón: <see cref="Recibir"/> cuando baja la capa del administrador,
 /// <see cref="AplicarPendiente"/> en un punto seguro (al arrancar, al volver al frente o al terminar una ronda de
 /// sincronización) y, si devuelve un cambio, el evento config.changed; <see cref="Obtener"/> y <see cref="Fijar"/>

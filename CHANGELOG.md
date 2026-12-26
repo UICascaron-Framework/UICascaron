@@ -13,21 +13,61 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Clientes al cambiar de red (ADR-0004, K2-5, B2)
+- Al cambiar de red se recrean los clientes HTTP del receptor y del canal (`ClienteRenovable`, `RenovadorDeClientes`) y se cancela el PUT en vuelo: falla de red que se reintenta, nunca va a carta muerta y no suma al contador de la foto.
+- `network.changed` y `network.status` llevan el motivo «Reconectando…» con el estado `RedSinServidor` hasta el próximo chequeo bueno; el puente no suma valores.
+- Bitácora: `red: clientes recreados (<de> → <a>)` y `red: foto {id} cancelada por cambio de red ({enviados} de {total} bytes)`.
+- El reintento corto de DNS (B4) queda pendiente de una medida en un teléfono real (`07-Red-Y-Autenticacion.md`).
+
+### El estado de cada envío y el aviso de espacio (puente 2.5.0, cambio menor)
+
+- `outbox.items {claves?}` → `{envios: EstadoDeEnvio[]}` (`clave`, `estado` pendiente/enviando/enviado/rechazado/enRevision, `intentos`, `enviadoEn?`, `motivo?`, `adjuntos? {subidos, faltan}`), sólo del dueño visible; recibo de 24 h. `outbox.status` suma `enviando`; `outbox.changed`, `enviando` y `claves`. En el Kit, `OutboxItemsAsync`. 02 §2.8 pasa a contrato vigente.
+- Diagnóstico: espacio libre, lo que ocupan las fotos pendientes y las enviadas guardadas, desfase y última respuesta del servidor. Aviso fijo de poco espacio con `-p:FcUmbralDeEspacioMb` (500, valor inicial sin medir); nunca borra lo pendiente.
+- Las filas `EnRevision` ya no se listan como sin enviar (`ListarOutboxSinEnviarAsync`).
+
+### Sincronización con comprobante y hora del servidor (ADR-0004, regla 5 y K3 2, 3 y 10)
+
+- Puente 2.5.0, un cambio menor: `sync.run`, `sync.status`, `sync.setAutomatic`, el evento `sync.changed` y el tipo `Comprobante`, con `fin` en la hora del servidor. La acción nueva es `sync.sincronizar` (`SoloEnLinea`). El Kit suma `Red/Sincronizar.razor`, que reemplaza a «Enviar ahora» en la demo.
+- El desfase con el servidor se lee del encabezado `Date` de cada respuesta del receptor y del canal, y se guarda entre arranques. El vencimiento de la sesión (Oidc y Api) se calcula y se compara en la hora del servidor. El aviso «Revisá la hora del teléfono» sale desde `-p:FcUmbralDeDesfaseSeg`, que vale 300 por defecto (un valor inicial sin medir), y nunca bloquea.
+- `-p:FcSincronizacionAutomatica` (`apagada`, `wifi` o `wifiYDatos`; por defecto `wifiYDatos`) decide si la bandeja envía sola, y lo que la persona elige con `sync.setAutomatic` manda sobre ese valor. `-p:FcBajada` (`automatica` o `manual`; por defecto `manual`) decide si las referencias bajan solas o con aviso.
+- Una fila de una versión retirada que el receptor acepta con un 202 pasa al estado final `EnRevision`: no se reintenta y no es carta muerta. Antes iba a rechazada.
+
 ### Configuración en dos capas (puente 2.5.0, cambio menor)
 
 - `config.get`, `config.set`, el evento `config.changed` y la entrada del catálogo `config.managed` 1.0.0, con los
   errores `AjusteFijo` (-32008, con `data.motivo`), `AjusteDesconocido` (-32009) y `ValorInvalido` (-32010)
-  ([FC-TEM-02 §2.11](02-Cascaron-Puente-Y-Capacidades.md#211-el-puente-250-la-configuración-en-dos-capas)).
+  ([FC-TEM-02 §2.12](02-Cascaron-Puente-Y-Capacidades.md#212-el-puente-250-la-configuración-en-dos-capas)).
 - Kit: `BridgeClient.ConfigGetAsync` y `ConfigSetAsync`, `ConfiguracionDelContenido` (se actualiza con
   `config.changed`) y `BridgeException.Motivo`.
 - Demo: la página «Ajustes» en el menú y el puente simulado en 2.5.0.
 - Receptor de la demo: la versión se lleva por equipo (huella de la configuración efectiva y número que sube cuando
   cambia) con la época del receptor; antes era la suma de los archivos y bajaba si se borraba la excepción de un equipo.
+- La tabla `ajustes` está en el modelo compilado de EF (esquema 2); el SQL propio queda sólo para subir una base del esquema 1.
 
 Pendientes:
 
-- La tabla `ajustes` se crea con SQL propio, fuera del modelo compilado de EF, hasta que se regenere el modelo.
 - El almacén de ajustes serializa por reflexión; no está probado con recorte en Release.
+
+### Topes del adjunto (ADR-0004, K2-4)
+
+- El PUT de cada foto tiene su propio tope, que crece con el tamaño: `min(300 s, 20 s + bytes / 15 000 B/s)`, con la velocidad mínima de unos 120 kbit/s medida en la prueba de la bandeja (E5 y E6). La fila (JSON) sigue con su tope fijo de 20 s, y la conexión tiene un tope corto propio de 10 s (en Android). Antes, un solo tope de 20 s por pedido no dejaba llegar nunca una foto de 1 MB en red lenta.
+- Vigía de «sin avance»: si el cuerpo del PUT no avanza un byte en 30 s, el pedido se corta y la fila se reintenta (K2-7), sin carta muerta.
+- Contador de intentos por foto (`{id}.intentos`, junto a la foto), visible en Diagnóstico con el último motivo y los bytes; desde el tercer intento, el aviso «la foto X no termina de subir: probá con wifi».
+
+### Versión retirada en revisión en el receptor (ADR-0004, K3 3, K2-3 y K2-4)
+
+- El receptor guarda como `versionRetirada` y contesta 202 la respuesta de una versión retirada cuyos valores la cumplen
+  (antes, carta muerta con 422); queda fuera de `completas` y de `aceptadas`, `GET /respuestas` la lista aparte y el
+  administrador la decide con `POST /respuestas/{clave}/decision` (`aceptar` o `rechazar`, motivo y firma; 409 si ya se decidió).
+- Los PUT de adjuntos del receptor van sin mínimo de tasa del cuerpo: con la red lenta ya no cortan con 408.
+
+### Paquete completo (ADR-0004, K2-1, K2-7 y K2-8)
+
+- El cascarón arma el `manifiesto` de cada respuesta con adjuntos al guardar la fila: por adjunto, `id`, `tipo`, `bytes` y `sha256`. `fotos` sigue como forma vieja.
+- Si el receptor contesta con `paquete`, la fila pasa a `Enviada` sólo con `completo` o `cerradoSinAdjunto`; con `faltan` vuelve a subir sólo esos adjuntos, aunque tengan su marca `.ok`; `incompleto` no cuenta intentos ni va a carta muerta.
+- Los adjuntos aceptados se guardan hasta el `completo` y después los días de `-p:FcDiasDeLoEnviado` (por defecto 7, valor inicial sin medir).
+- Sin `paquete` en la respuesta (receptor con la pieza apagada), el teléfono hace lo de antes.
+- El campo `adjuntos` y el sentido nuevo de `enviado` quedan en la propuesta de `EstadoDeEnvio` (FC-TEM-02 §2.8); el puente no cambia todavía.
 
 ## 0.6.1
 

@@ -63,7 +63,13 @@ public enum EstadoDeFila
     Rechazada = 2,
 
     /// <summary>Carta muerta: falló algo que reintentar no arregla (por ejemplo, un payload ilegible).</summary>
-    Error = 3
+    Error = 3,
+
+    /// <summary>
+    /// K3 3 — «Recibida, en revisión»: el receptor la tiene, tomada con una versión retirada, y decide el administrador.
+    /// Final: no se reintenta, no es carta muerta ni suma a pendientes; sus archivos se guardan como los de una enviada.
+    /// </summary>
+    EnRevision = 4
 }
 
 /// <summary>P5 — Un documento JSON del contenido: colección, id, versión de forma y el JSON tal cual.</summary>
@@ -106,10 +112,10 @@ public sealed class FilaDeConfiguracion
 }
 
 /// <summary>
-/// ADR-0005 en borrador — Una fila de la tabla «ajustes» (aparte de «configuracion»): la capa del administrador vigente y
+/// ADR-0005 — Una fila de la tabla «ajustes» (aparte de «configuracion»): la capa del administrador vigente y
 /// la pendiente, el acuse, los avisos, los «volver a lo sugerido» ya aplicados y las elecciones por dueño
-/// («cuenta:…» o «instalacion:…», respuesta 8 del PO). Se lee y escribe con SQL propio en <see cref="DbSqlite"/>, fuera del
-/// modelo compilado de EF.
+/// («cuenta:…» o «instalacion:…», respuesta 8 del PO). Está en el modelo compilado de EF
+/// (<see cref="ContextoDelCascaron"/>), con la clave (dueño, clave).
 /// </summary>
 public sealed class FilaDeAjuste
 {

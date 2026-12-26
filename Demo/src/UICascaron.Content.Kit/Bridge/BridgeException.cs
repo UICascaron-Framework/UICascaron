@@ -43,7 +43,7 @@ public sealed class BridgeException(string metodo, int code, string mensaje, Exc
     /// <summary>La llamada no llegó a tener respuesta del cascarón (el transporte del puente falló). Código ErrorInterno.</summary>
     public bool EsDelTransporte { get; private init; }
 
-    /// <summary>Puente 2.5 — data.motivo del error, si vino (AjusteFijo: el motivo del administrador, ADR-0005 en borrador, §2).</summary>
+    /// <summary>Puente 2.5 — data.motivo del error, si vino (AjusteFijo: el motivo del administrador, ADR-0005, §2).</summary>
     public string? Motivo { get; init; }
 
     /// <summary>Puente 2.5 — config.set negado porque la clave está fija o la configuración está cerrada.</summary>

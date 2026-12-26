@@ -15,18 +15,20 @@ namespace UICascaron.Shell.Data.Compilado
     public partial class ContextoDelCascaronModel
     {
         private ContextoDelCascaronModel()
-            : base(skipDetectChanges: false, modelId: new Guid("4e579d7f-afd2-4d43-bbd6-bba6fe7073ca"), entityTypeCount: 5)
+            : base(skipDetectChanges: false, modelId: new Guid("6a9f891b-225d-43dc-b5d9-2cf30926a104"), entityTypeCount: 6)
         {
         }
 
         partial void Initialize()
         {
+            var filaDeAjuste = FilaDeAjusteEntityType.Create(this);
             var filaDeConfiguracion = FilaDeConfiguracionEntityType.Create(this);
             var filaDeDefinicion = FilaDeDefinicionEntityType.Create(this);
             var filaDeDocumento = FilaDeDocumentoEntityType.Create(this);
             var filaDeOutbox = FilaDeOutboxEntityType.Create(this);
             var filaDeVersionDeContenido = FilaDeVersionDeContenidoEntityType.Create(this);
 
+            FilaDeAjusteEntityType.CreateAnnotations(filaDeAjuste);
             FilaDeConfiguracionEntityType.CreateAnnotations(filaDeConfiguracion);
             FilaDeDefinicionEntityType.CreateAnnotations(filaDeDefinicion);
             FilaDeDocumentoEntityType.CreateAnnotations(filaDeDocumento);
@@ -41,38 +43,86 @@ namespace UICascaron.Shell.Data.Compilado
         {
             var relationalModel = new RelationalModel(this);
 
-            var filaDeConfiguracion = FindEntityType("UICascaron.Shell.Data.FilaDeConfiguracion")!;
+            var filaDeAjuste = FindEntityType("UICascaron.Shell.Data.FilaDeAjuste")!;
 
             var defaultTableMappings = new List<TableMappingBase<ColumnMappingBase>>();
-            filaDeConfiguracion.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings);
+            filaDeAjuste.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings);
+            var uICascaronShellDataFilaDeAjusteTableBase = new TableBase("UICascaron.Shell.Data.FilaDeAjuste", null, relationalModel);
+            var claveColumnBase = new ColumnBase<ColumnMappingBase>("Clave", "TEXT", uICascaronShellDataFilaDeAjusteTableBase);
+            uICascaronShellDataFilaDeAjusteTableBase.Columns.Add("Clave", claveColumnBase);
+            var duenoColumnBase = new ColumnBase<ColumnMappingBase>("Dueno", "TEXT", uICascaronShellDataFilaDeAjusteTableBase);
+            uICascaronShellDataFilaDeAjusteTableBase.Columns.Add("Dueno", duenoColumnBase);
+            var valorColumnBase = new ColumnBase<ColumnMappingBase>("Valor", "TEXT", uICascaronShellDataFilaDeAjusteTableBase);
+            uICascaronShellDataFilaDeAjusteTableBase.Columns.Add("Valor", valorColumnBase);
+            relationalModel.DefaultTables.Add("UICascaron.Shell.Data.FilaDeAjuste", uICascaronShellDataFilaDeAjusteTableBase);
+            var uICascaronShellDataFilaDeAjusteMappingBase = new TableMappingBase<ColumnMappingBase>(filaDeAjuste, uICascaronShellDataFilaDeAjusteTableBase, null);
+            uICascaronShellDataFilaDeAjusteTableBase.AddTypeMapping(uICascaronShellDataFilaDeAjusteMappingBase, false);
+            defaultTableMappings.Add(uICascaronShellDataFilaDeAjusteMappingBase);
+            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)claveColumnBase, filaDeAjuste.FindProperty("Clave")!, uICascaronShellDataFilaDeAjusteMappingBase);
+            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)duenoColumnBase, filaDeAjuste.FindProperty("Dueno")!, uICascaronShellDataFilaDeAjusteMappingBase);
+            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)valorColumnBase, filaDeAjuste.FindProperty("Valor")!, uICascaronShellDataFilaDeAjusteMappingBase);
+
+            var tableMappings = new List<TableMapping>();
+            filaDeAjuste.SetRuntimeAnnotation("Relational:TableMappings", tableMappings);
+            var ajustesTable = new Table("ajustes", null, relationalModel);
+            var duenoColumn = new Column("Dueno", "TEXT", ajustesTable);
+            ajustesTable.Columns.Add("Dueno", duenoColumn);
+            duenoColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(duenoColumn);
+            var claveColumn = new Column("Clave", "TEXT", ajustesTable);
+            ajustesTable.Columns.Add("Clave", claveColumn);
+            claveColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(claveColumn);
+            var valorColumn = new Column("Valor", "TEXT", ajustesTable);
+            ajustesTable.Columns.Add("Valor", valorColumn);
+            valorColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(valorColumn);
+            relationalModel.Tables.Add(("ajustes", null), ajustesTable);
+            var ajustesTableMapping = new TableMapping(filaDeAjuste, ajustesTable, null);
+            ajustesTable.AddTypeMapping(ajustesTableMapping, false);
+            tableMappings.Add(ajustesTableMapping);
+            RelationalModel.CreateColumnMapping(claveColumn, filaDeAjuste.FindProperty("Clave")!, ajustesTableMapping);
+            RelationalModel.CreateColumnMapping(duenoColumn, filaDeAjuste.FindProperty("Dueno")!, ajustesTableMapping);
+            RelationalModel.CreateColumnMapping(valorColumn, filaDeAjuste.FindProperty("Valor")!, ajustesTableMapping);
+            var pK_ajustes = new UniqueConstraint("PK_ajustes", ajustesTable, new[] { duenoColumn, claveColumn });
+            ajustesTable.PrimaryKey = pK_ajustes;
+            pK_ajustes.SetRowKeyValueFactory(new CompositeRowKeyValueFactory(pK_ajustes));
+            var pK_ajustesKey = RelationalModel.GetKey(this,
+                "UICascaron.Shell.Data.FilaDeAjuste",
+                new[] { "Dueno", "Clave" });
+            pK_ajustes.MappedKeys.Add(pK_ajustesKey);
+            RelationalModel.GetOrCreateUniqueConstraints(pK_ajustesKey).Add(pK_ajustes);
+            ajustesTable.UniqueConstraints.Add("PK_ajustes", pK_ajustes);
+
+            var filaDeConfiguracion = FindEntityType("UICascaron.Shell.Data.FilaDeConfiguracion")!;
+
+            var defaultTableMappings0 = new List<TableMappingBase<ColumnMappingBase>>();
+            filaDeConfiguracion.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings0);
             var uICascaronShellDataFilaDeConfiguracionTableBase = new TableBase("UICascaron.Shell.Data.FilaDeConfiguracion", null, relationalModel);
-            var claveColumnBase = new ColumnBase<ColumnMappingBase>("Clave", "TEXT", uICascaronShellDataFilaDeConfiguracionTableBase);
-            uICascaronShellDataFilaDeConfiguracionTableBase.Columns.Add("Clave", claveColumnBase);
-            var valorColumnBase = new ColumnBase<ColumnMappingBase>("Valor", "TEXT", uICascaronShellDataFilaDeConfiguracionTableBase);
-            uICascaronShellDataFilaDeConfiguracionTableBase.Columns.Add("Valor", valorColumnBase);
+            var claveColumnBase0 = new ColumnBase<ColumnMappingBase>("Clave", "TEXT", uICascaronShellDataFilaDeConfiguracionTableBase);
+            uICascaronShellDataFilaDeConfiguracionTableBase.Columns.Add("Clave", claveColumnBase0);
+            var valorColumnBase0 = new ColumnBase<ColumnMappingBase>("Valor", "TEXT", uICascaronShellDataFilaDeConfiguracionTableBase);
+            uICascaronShellDataFilaDeConfiguracionTableBase.Columns.Add("Valor", valorColumnBase0);
             relationalModel.DefaultTables.Add("UICascaron.Shell.Data.FilaDeConfiguracion", uICascaronShellDataFilaDeConfiguracionTableBase);
             var uICascaronShellDataFilaDeConfiguracionMappingBase = new TableMappingBase<ColumnMappingBase>(filaDeConfiguracion, uICascaronShellDataFilaDeConfiguracionTableBase, null);
             uICascaronShellDataFilaDeConfiguracionTableBase.AddTypeMapping(uICascaronShellDataFilaDeConfiguracionMappingBase, false);
-            defaultTableMappings.Add(uICascaronShellDataFilaDeConfiguracionMappingBase);
-            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)claveColumnBase, filaDeConfiguracion.FindProperty("Clave")!, uICascaronShellDataFilaDeConfiguracionMappingBase);
-            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)valorColumnBase, filaDeConfiguracion.FindProperty("Valor")!, uICascaronShellDataFilaDeConfiguracionMappingBase);
+            defaultTableMappings0.Add(uICascaronShellDataFilaDeConfiguracionMappingBase);
+            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)claveColumnBase0, filaDeConfiguracion.FindProperty("Clave")!, uICascaronShellDataFilaDeConfiguracionMappingBase);
+            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)valorColumnBase0, filaDeConfiguracion.FindProperty("Valor")!, uICascaronShellDataFilaDeConfiguracionMappingBase);
 
-            var tableMappings = new List<TableMapping>();
-            filaDeConfiguracion.SetRuntimeAnnotation("Relational:TableMappings", tableMappings);
+            var tableMappings0 = new List<TableMapping>();
+            filaDeConfiguracion.SetRuntimeAnnotation("Relational:TableMappings", tableMappings0);
             var configuracionTable = new Table("configuracion", null, relationalModel);
-            var claveColumn = new Column("Clave", "TEXT", configuracionTable);
-            configuracionTable.Columns.Add("Clave", claveColumn);
-            claveColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(claveColumn);
-            var valorColumn = new Column("Valor", "TEXT", configuracionTable);
-            configuracionTable.Columns.Add("Valor", valorColumn);
-            valorColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(valorColumn);
+            var claveColumn0 = new Column("Clave", "TEXT", configuracionTable);
+            configuracionTable.Columns.Add("Clave", claveColumn0);
+            claveColumn0.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(claveColumn0);
+            var valorColumn0 = new Column("Valor", "TEXT", configuracionTable);
+            configuracionTable.Columns.Add("Valor", valorColumn0);
+            valorColumn0.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(valorColumn0);
             relationalModel.Tables.Add(("configuracion", null), configuracionTable);
             var configuracionTableMapping = new TableMapping(filaDeConfiguracion, configuracionTable, null);
             configuracionTable.AddTypeMapping(configuracionTableMapping, false);
-            tableMappings.Add(configuracionTableMapping);
-            RelationalModel.CreateColumnMapping(claveColumn, filaDeConfiguracion.FindProperty("Clave")!, configuracionTableMapping);
-            RelationalModel.CreateColumnMapping(valorColumn, filaDeConfiguracion.FindProperty("Valor")!, configuracionTableMapping);
-            var pK_configuracion = new UniqueConstraint("PK_configuracion", configuracionTable, new[] { claveColumn });
+            tableMappings0.Add(configuracionTableMapping);
+            RelationalModel.CreateColumnMapping(claveColumn0, filaDeConfiguracion.FindProperty("Clave")!, configuracionTableMapping);
+            RelationalModel.CreateColumnMapping(valorColumn0, filaDeConfiguracion.FindProperty("Valor")!, configuracionTableMapping);
+            var pK_configuracion = new UniqueConstraint("PK_configuracion", configuracionTable, new[] { claveColumn0 });
             configuracionTable.PrimaryKey = pK_configuracion;
             pK_configuracion.SetRowKeyValueFactory(new SimpleRowKeyValueFactory<string>(pK_configuracion));
             var pK_configuracionKey = RelationalModel.GetKey(this,
@@ -84,8 +134,8 @@ namespace UICascaron.Shell.Data.Compilado
 
             var filaDeDefinicion = FindEntityType("UICascaron.Shell.Data.FilaDeDefinicion")!;
 
-            var defaultTableMappings0 = new List<TableMappingBase<ColumnMappingBase>>();
-            filaDeDefinicion.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings0);
+            var defaultTableMappings1 = new List<TableMappingBase<ColumnMappingBase>>();
+            filaDeDefinicion.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings1);
             var uICascaronShellDataFilaDeDefinicionTableBase = new TableBase("UICascaron.Shell.Data.FilaDeDefinicion", null, relationalModel);
             var encuestaIdColumnBase = new ColumnBase<ColumnMappingBase>("EncuestaId", "TEXT", uICascaronShellDataFilaDeDefinicionTableBase);
             uICascaronShellDataFilaDeDefinicionTableBase.Columns.Add("EncuestaId", encuestaIdColumnBase);
@@ -98,14 +148,14 @@ namespace UICascaron.Shell.Data.Compilado
             relationalModel.DefaultTables.Add("UICascaron.Shell.Data.FilaDeDefinicion", uICascaronShellDataFilaDeDefinicionTableBase);
             var uICascaronShellDataFilaDeDefinicionMappingBase = new TableMappingBase<ColumnMappingBase>(filaDeDefinicion, uICascaronShellDataFilaDeDefinicionTableBase, null);
             uICascaronShellDataFilaDeDefinicionTableBase.AddTypeMapping(uICascaronShellDataFilaDeDefinicionMappingBase, false);
-            defaultTableMappings0.Add(uICascaronShellDataFilaDeDefinicionMappingBase);
+            defaultTableMappings1.Add(uICascaronShellDataFilaDeDefinicionMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)encuestaIdColumnBase, filaDeDefinicion.FindProperty("EncuestaId")!, uICascaronShellDataFilaDeDefinicionMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)versionColumnBase, filaDeDefinicion.FindProperty("Version")!, uICascaronShellDataFilaDeDefinicionMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)guardadaEnColumnBase, filaDeDefinicion.FindProperty("GuardadaEn")!, uICascaronShellDataFilaDeDefinicionMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)jsonColumnBase, filaDeDefinicion.FindProperty("Json")!, uICascaronShellDataFilaDeDefinicionMappingBase);
 
-            var tableMappings0 = new List<TableMapping>();
-            filaDeDefinicion.SetRuntimeAnnotation("Relational:TableMappings", tableMappings0);
+            var tableMappings1 = new List<TableMapping>();
+            filaDeDefinicion.SetRuntimeAnnotation("Relational:TableMappings", tableMappings1);
             var definicionesTable = new Table("definiciones", null, relationalModel);
             var encuestaIdColumn = new Column("EncuestaId", "TEXT", definicionesTable);
             definicionesTable.Columns.Add("EncuestaId", encuestaIdColumn);
@@ -122,7 +172,7 @@ namespace UICascaron.Shell.Data.Compilado
             relationalModel.Tables.Add(("definiciones", null), definicionesTable);
             var definicionesTableMapping = new TableMapping(filaDeDefinicion, definicionesTable, null);
             definicionesTable.AddTypeMapping(definicionesTableMapping, false);
-            tableMappings0.Add(definicionesTableMapping);
+            tableMappings1.Add(definicionesTableMapping);
             RelationalModel.CreateColumnMapping(encuestaIdColumn, filaDeDefinicion.FindProperty("EncuestaId")!, definicionesTableMapping);
             RelationalModel.CreateColumnMapping(versionColumn, filaDeDefinicion.FindProperty("Version")!, definicionesTableMapping);
             RelationalModel.CreateColumnMapping(guardadaEnColumn, filaDeDefinicion.FindProperty("GuardadaEn")!, definicionesTableMapping);
@@ -139,8 +189,8 @@ namespace UICascaron.Shell.Data.Compilado
 
             var filaDeDocumento = FindEntityType("UICascaron.Shell.Data.FilaDeDocumento")!;
 
-            var defaultTableMappings1 = new List<TableMappingBase<ColumnMappingBase>>();
-            filaDeDocumento.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings1);
+            var defaultTableMappings2 = new List<TableMappingBase<ColumnMappingBase>>();
+            filaDeDocumento.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings2);
             var uICascaronShellDataFilaDeDocumentoTableBase = new TableBase("UICascaron.Shell.Data.FilaDeDocumento", null, relationalModel);
             var actualizadoEnColumnBase = new ColumnBase<ColumnMappingBase>("ActualizadoEn", "INTEGER", uICascaronShellDataFilaDeDocumentoTableBase);
             uICascaronShellDataFilaDeDocumentoTableBase.Columns.Add("ActualizadoEn", actualizadoEnColumnBase);
@@ -157,7 +207,7 @@ namespace UICascaron.Shell.Data.Compilado
             relationalModel.DefaultTables.Add("UICascaron.Shell.Data.FilaDeDocumento", uICascaronShellDataFilaDeDocumentoTableBase);
             var uICascaronShellDataFilaDeDocumentoMappingBase = new TableMappingBase<ColumnMappingBase>(filaDeDocumento, uICascaronShellDataFilaDeDocumentoTableBase, null);
             uICascaronShellDataFilaDeDocumentoTableBase.AddTypeMapping(uICascaronShellDataFilaDeDocumentoMappingBase, false);
-            defaultTableMappings1.Add(uICascaronShellDataFilaDeDocumentoMappingBase);
+            defaultTableMappings2.Add(uICascaronShellDataFilaDeDocumentoMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)coleccionColumnBase, filaDeDocumento.FindProperty("Coleccion")!, uICascaronShellDataFilaDeDocumentoMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)idColumnBase, filaDeDocumento.FindProperty("Id")!, uICascaronShellDataFilaDeDocumentoMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)actualizadoEnColumnBase, filaDeDocumento.FindProperty("ActualizadoEn")!, uICascaronShellDataFilaDeDocumentoMappingBase);
@@ -165,8 +215,8 @@ namespace UICascaron.Shell.Data.Compilado
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)versionColumnBase0, filaDeDocumento.FindProperty("Version")!, uICascaronShellDataFilaDeDocumentoMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)versionDeFormaColumnBase, filaDeDocumento.FindProperty("VersionDeForma")!, uICascaronShellDataFilaDeDocumentoMappingBase);
 
-            var tableMappings1 = new List<TableMapping>();
-            filaDeDocumento.SetRuntimeAnnotation("Relational:TableMappings", tableMappings1);
+            var tableMappings2 = new List<TableMapping>();
+            filaDeDocumento.SetRuntimeAnnotation("Relational:TableMappings", tableMappings2);
             var documentosTable = new Table("documentos", null, relationalModel);
             var coleccionColumn = new Column("Coleccion", "TEXT", documentosTable);
             documentosTable.Columns.Add("Coleccion", coleccionColumn);
@@ -189,7 +239,7 @@ namespace UICascaron.Shell.Data.Compilado
             relationalModel.Tables.Add(("documentos", null), documentosTable);
             var documentosTableMapping = new TableMapping(filaDeDocumento, documentosTable, null);
             documentosTable.AddTypeMapping(documentosTableMapping, false);
-            tableMappings1.Add(documentosTableMapping);
+            tableMappings2.Add(documentosTableMapping);
             RelationalModel.CreateColumnMapping(coleccionColumn, filaDeDocumento.FindProperty("Coleccion")!, documentosTableMapping);
             RelationalModel.CreateColumnMapping(idColumn, filaDeDocumento.FindProperty("Id")!, documentosTableMapping);
             RelationalModel.CreateColumnMapping(actualizadoEnColumn, filaDeDocumento.FindProperty("ActualizadoEn")!, documentosTableMapping);
@@ -208,8 +258,8 @@ namespace UICascaron.Shell.Data.Compilado
 
             var filaDeOutbox = FindEntityType("UICascaron.Shell.Data.FilaDeOutbox")!;
 
-            var defaultTableMappings2 = new List<TableMappingBase<ColumnMappingBase>>();
-            filaDeOutbox.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings2);
+            var defaultTableMappings3 = new List<TableMappingBase<ColumnMappingBase>>();
+            filaDeOutbox.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings3);
             var uICascaronShellDataFilaDeOutboxTableBase = new TableBase("UICascaron.Shell.Data.FilaDeOutbox", null, relationalModel);
             var accionColumnBase = new ColumnBase<ColumnMappingBase>("Accion", "TEXT", uICascaronShellDataFilaDeOutboxTableBase);
             uICascaronShellDataFilaDeOutboxTableBase.Columns.Add("Accion", accionColumnBase);
@@ -217,8 +267,8 @@ namespace UICascaron.Shell.Data.Compilado
             uICascaronShellDataFilaDeOutboxTableBase.Columns.Add("ClaveIdempotencia", claveIdempotenciaColumnBase);
             var creadaEnColumnBase = new ColumnBase<ColumnMappingBase>("CreadaEn", "INTEGER", uICascaronShellDataFilaDeOutboxTableBase);
             uICascaronShellDataFilaDeOutboxTableBase.Columns.Add("CreadaEn", creadaEnColumnBase);
-            var duenoColumnBase = new ColumnBase<ColumnMappingBase>("Dueno", "TEXT", uICascaronShellDataFilaDeOutboxTableBase);
-            uICascaronShellDataFilaDeOutboxTableBase.Columns.Add("Dueno", duenoColumnBase);
+            var duenoColumnBase0 = new ColumnBase<ColumnMappingBase>("Dueno", "TEXT", uICascaronShellDataFilaDeOutboxTableBase);
+            uICascaronShellDataFilaDeOutboxTableBase.Columns.Add("Dueno", duenoColumnBase0);
             var encuestaIdColumnBase0 = new ColumnBase<ColumnMappingBase>("EncuestaId", "TEXT", uICascaronShellDataFilaDeOutboxTableBase);
             uICascaronShellDataFilaDeOutboxTableBase.Columns.Add("EncuestaId", encuestaIdColumnBase0);
             var entidadColumnBase = new ColumnBase<ColumnMappingBase>("Entidad", "TEXT", uICascaronShellDataFilaDeOutboxTableBase);
@@ -257,12 +307,12 @@ namespace UICascaron.Shell.Data.Compilado
             relationalModel.DefaultTables.Add("UICascaron.Shell.Data.FilaDeOutbox", uICascaronShellDataFilaDeOutboxTableBase);
             var uICascaronShellDataFilaDeOutboxMappingBase = new TableMappingBase<ColumnMappingBase>(filaDeOutbox, uICascaronShellDataFilaDeOutboxTableBase, null);
             uICascaronShellDataFilaDeOutboxTableBase.AddTypeMapping(uICascaronShellDataFilaDeOutboxMappingBase, false);
-            defaultTableMappings2.Add(uICascaronShellDataFilaDeOutboxMappingBase);
+            defaultTableMappings3.Add(uICascaronShellDataFilaDeOutboxMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)idColumnBase0, filaDeOutbox.FindProperty("Id")!, uICascaronShellDataFilaDeOutboxMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)accionColumnBase, filaDeOutbox.FindProperty("Accion")!, uICascaronShellDataFilaDeOutboxMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)claveIdempotenciaColumnBase, filaDeOutbox.FindProperty("ClaveIdempotencia")!, uICascaronShellDataFilaDeOutboxMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)creadaEnColumnBase, filaDeOutbox.FindProperty("CreadaEn")!, uICascaronShellDataFilaDeOutboxMappingBase);
-            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)duenoColumnBase, filaDeOutbox.FindProperty("Dueno")!, uICascaronShellDataFilaDeOutboxMappingBase);
+            RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)duenoColumnBase0, filaDeOutbox.FindProperty("Dueno")!, uICascaronShellDataFilaDeOutboxMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)encuestaIdColumnBase0, filaDeOutbox.FindProperty("EncuestaId")!, uICascaronShellDataFilaDeOutboxMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)entidadColumnBase, filaDeOutbox.FindProperty("Entidad")!, uICascaronShellDataFilaDeOutboxMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)enviadaEnColumnBase, filaDeOutbox.FindProperty("EnviadaEn")!, uICascaronShellDataFilaDeOutboxMappingBase);
@@ -276,8 +326,8 @@ namespace UICascaron.Shell.Data.Compilado
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)versionEsperadaColumnBase, filaDeOutbox.FindProperty("VersionEsperada")!, uICascaronShellDataFilaDeOutboxMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)versionPayloadColumnBase, filaDeOutbox.FindProperty("VersionPayload")!, uICascaronShellDataFilaDeOutboxMappingBase);
 
-            var tableMappings2 = new List<TableMapping>();
-            filaDeOutbox.SetRuntimeAnnotation("Relational:TableMappings", tableMappings2);
+            var tableMappings3 = new List<TableMapping>();
+            filaDeOutbox.SetRuntimeAnnotation("Relational:TableMappings", tableMappings3);
             var outboxTable = new Table("outbox", null, relationalModel);
             var idColumn0 = new Column("Id", "INTEGER", outboxTable);
             outboxTable.Columns.Add("Id", idColumn0);
@@ -291,9 +341,9 @@ namespace UICascaron.Shell.Data.Compilado
             var creadaEnColumn = new Column("CreadaEn", "INTEGER", outboxTable);
             outboxTable.Columns.Add("CreadaEn", creadaEnColumn);
             creadaEnColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<long>(creadaEnColumn);
-            var duenoColumn = new Column("Dueno", "TEXT", outboxTable);
-            outboxTable.Columns.Add("Dueno", duenoColumn);
-            duenoColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(duenoColumn);
+            var duenoColumn0 = new Column("Dueno", "TEXT", outboxTable);
+            outboxTable.Columns.Add("Dueno", duenoColumn0);
+            duenoColumn0.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(duenoColumn0);
             var encuestaIdColumn0 = new Column("EncuestaId", "TEXT", outboxTable);
             outboxTable.Columns.Add("EncuestaId", encuestaIdColumn0);
             encuestaIdColumn0.Accessors = ColumnAccessorsFactory.CreateGeneric<string>(encuestaIdColumn0);
@@ -342,12 +392,12 @@ namespace UICascaron.Shell.Data.Compilado
             relationalModel.Tables.Add(("outbox", null), outboxTable);
             var outboxTableMapping = new TableMapping(filaDeOutbox, outboxTable, null);
             outboxTable.AddTypeMapping(outboxTableMapping, false);
-            tableMappings2.Add(outboxTableMapping);
+            tableMappings3.Add(outboxTableMapping);
             RelationalModel.CreateColumnMapping(idColumn0, filaDeOutbox.FindProperty("Id")!, outboxTableMapping);
             RelationalModel.CreateColumnMapping(accionColumn, filaDeOutbox.FindProperty("Accion")!, outboxTableMapping);
             RelationalModel.CreateColumnMapping(claveIdempotenciaColumn, filaDeOutbox.FindProperty("ClaveIdempotencia")!, outboxTableMapping);
             RelationalModel.CreateColumnMapping(creadaEnColumn, filaDeOutbox.FindProperty("CreadaEn")!, outboxTableMapping);
-            RelationalModel.CreateColumnMapping(duenoColumn, filaDeOutbox.FindProperty("Dueno")!, outboxTableMapping);
+            RelationalModel.CreateColumnMapping(duenoColumn0, filaDeOutbox.FindProperty("Dueno")!, outboxTableMapping);
             RelationalModel.CreateColumnMapping(encuestaIdColumn0, filaDeOutbox.FindProperty("EncuestaId")!, outboxTableMapping);
             RelationalModel.CreateColumnMapping(entidadColumn, filaDeOutbox.FindProperty("Entidad")!, outboxTableMapping);
             RelationalModel.CreateColumnMapping(enviadaEnColumn, filaDeOutbox.FindProperty("EnviadaEn")!, outboxTableMapping);
@@ -390,8 +440,8 @@ namespace UICascaron.Shell.Data.Compilado
 
             var filaDeVersionDeContenido = FindEntityType("UICascaron.Shell.Data.FilaDeVersionDeContenido")!;
 
-            var defaultTableMappings3 = new List<TableMappingBase<ColumnMappingBase>>();
-            filaDeVersionDeContenido.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings3);
+            var defaultTableMappings4 = new List<TableMappingBase<ColumnMappingBase>>();
+            filaDeVersionDeContenido.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings4);
             var uICascaronShellDataFilaDeVersionDeContenidoTableBase = new TableBase("UICascaron.Shell.Data.FilaDeVersionDeContenido", null, relationalModel);
             var enColumnBase = new ColumnBase<ColumnMappingBase>("En", "INTEGER", uICascaronShellDataFilaDeVersionDeContenidoTableBase);
             uICascaronShellDataFilaDeVersionDeContenidoTableBase.Columns.Add("En", enColumnBase);
@@ -404,14 +454,14 @@ namespace UICascaron.Shell.Data.Compilado
             relationalModel.DefaultTables.Add("UICascaron.Shell.Data.FilaDeVersionDeContenido", uICascaronShellDataFilaDeVersionDeContenidoTableBase);
             var uICascaronShellDataFilaDeVersionDeContenidoMappingBase = new TableMappingBase<ColumnMappingBase>(filaDeVersionDeContenido, uICascaronShellDataFilaDeVersionDeContenidoTableBase, null);
             uICascaronShellDataFilaDeVersionDeContenidoTableBase.AddTypeMapping(uICascaronShellDataFilaDeVersionDeContenidoMappingBase, false);
-            defaultTableMappings3.Add(uICascaronShellDataFilaDeVersionDeContenidoMappingBase);
+            defaultTableMappings4.Add(uICascaronShellDataFilaDeVersionDeContenidoMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)idColumnBase1, filaDeVersionDeContenido.FindProperty("Id")!, uICascaronShellDataFilaDeVersionDeContenidoMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)enColumnBase, filaDeVersionDeContenido.FindProperty("En")!, uICascaronShellDataFilaDeVersionDeContenidoMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)eventoColumnBase, filaDeVersionDeContenido.FindProperty("Evento")!, uICascaronShellDataFilaDeVersionDeContenidoMappingBase);
             RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)versionColumnBase1, filaDeVersionDeContenido.FindProperty("Version")!, uICascaronShellDataFilaDeVersionDeContenidoMappingBase);
 
-            var tableMappings3 = new List<TableMapping>();
-            filaDeVersionDeContenido.SetRuntimeAnnotation("Relational:TableMappings", tableMappings3);
+            var tableMappings4 = new List<TableMapping>();
+            filaDeVersionDeContenido.SetRuntimeAnnotation("Relational:TableMappings", tableMappings4);
             var version_contenidoTable = new Table("version_contenido", null, relationalModel);
             var idColumn1 = new Column("Id", "INTEGER", version_contenidoTable);
             version_contenidoTable.Columns.Add("Id", idColumn1);
@@ -428,7 +478,7 @@ namespace UICascaron.Shell.Data.Compilado
             relationalModel.Tables.Add(("version_contenido", null), version_contenidoTable);
             var version_contenidoTableMapping = new TableMapping(filaDeVersionDeContenido, version_contenidoTable, null);
             version_contenidoTable.AddTypeMapping(version_contenidoTableMapping, false);
-            tableMappings3.Add(version_contenidoTableMapping);
+            tableMappings4.Add(version_contenidoTableMapping);
             RelationalModel.CreateColumnMapping(idColumn1, filaDeVersionDeContenido.FindProperty("Id")!, version_contenidoTableMapping);
             RelationalModel.CreateColumnMapping(enColumn, filaDeVersionDeContenido.FindProperty("En")!, version_contenidoTableMapping);
             RelationalModel.CreateColumnMapping(eventoColumn, filaDeVersionDeContenido.FindProperty("Evento")!, version_contenidoTableMapping);
