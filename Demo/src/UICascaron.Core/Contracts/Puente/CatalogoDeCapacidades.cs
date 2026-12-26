@@ -69,7 +69,7 @@ public static class CatalogoDeCapacidades
             ["android.permission.CAMERA", "android.permission.WRITE_EXTERNAL_STORAGE"], ["NSCameraUsageDescription"],
             ["android.media.action.IMAGE_CAPTURE"]),
 
-        // config.managed 1.0.0 (puente 2.5.0, entrada nueva: menor). ADR-0005, K2-5: la configuración en
+        // config.managed 1.0.0 (puente 2.6.0, entrada nueva: menor). ADR-0005, K2-5: la configuración en
         //   dos capas (fijo > usuario > sugerido > defecto) con el esquema de ajustes de la app en el contenedor. No toca
         //   el dispositivo: sin permisos. Apagada, la app usa sólo valores por defecto y del usuario.
         new("config.managed", VersionSemantica.Parse("1.0.0"), [], [])
