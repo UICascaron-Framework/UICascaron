@@ -114,7 +114,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '2.5.0', 'v1: Inicio muestra puente 2.5.0 (el que informa el simulador)')
+            & comprobar(await texto(p, 'inicio-version-puente') === '2.6.0', 'v1: Inicio muestra puente 2.6.0 (el que informa el simulador)')
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -128,7 +128,7 @@ try {
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 2.5.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / 2.6.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -630,7 +630,7 @@ try {
                     }));
                 const ids = opciones.map(o => o.id);
                 comprobar(ids.includes('menu-diagnostico') && ids.includes('menu-versiones'),
-                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.5.0) y «Versiones» (opciones: ${ids.join(', ')})`);
+                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.6.0) y «Versiones» (opciones: ${ids.join(', ')})`);
                 for (const o of opciones) {
                     comprobar(o.alcanzable,
                         `${vista}: la opción ${o.id} del menú ⋮ se puede tocar (en el centro de su caja está ${o.alcanzable ? 'la opción' : o.tocado})`);
