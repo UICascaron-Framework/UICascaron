@@ -55,8 +55,8 @@ public static class TemaDelCascaron
 #if ANDROID
         if (Application.Current is not { } app || Platform.CurrentActivity?.Window is not { } ventana) return;
         var oscuro = app.RequestedTheme == AppTheme.Dark;
-        var estado = Tokens.Color(oscuro ? "SurfaceOscuro" : "PrimarioDeep");
-        var navegacion = Tokens.Color(oscuro ? "BgOscuro" : "Bg");
+        var estado = Tokens.ColorPorClave(oscuro ? "SurfaceOscuro" : "PrimarioDeep");   // clave exacta: Color() ya suma «Oscuro»
+        var navegacion = Tokens.ColorPorClave(oscuro ? "BgOscuro" : "Bg");
 #pragma warning disable CA1422, CS0618 // En Android 15 de borde a borde los colores no rigen; los íconos sí.
         ventana.SetStatusBarColor(estado.ToPlatform());
         ventana.SetNavigationBarColor(navegacion.ToPlatform());
