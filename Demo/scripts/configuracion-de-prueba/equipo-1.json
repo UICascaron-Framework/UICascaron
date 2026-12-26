@@ -1,0 +1,5 @@
+{ "version": { "epoca": 1, "numero": 1 },
+  "ajustes": [
+    { "clave": "sync.red", "valor": "solo_wifi", "modo": "sugerido", "motivo": "Equipo sin plan de datos" },
+    { "clave": "envio.appCerrada", "valor": false, "modo": "sugerido" },
+    { "clave": "x.nueva", "valor": 1, "modo": "fijo" } ] }

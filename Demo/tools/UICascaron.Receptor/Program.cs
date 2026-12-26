@@ -72,6 +72,8 @@ RecepcionDeRespuestas.Mapear(app, almacenDeRespuestas, new RegistroDeDefinicione
 // camera.capture — Las fotos de cada respuesta, junto a ella (FotosRecibidas.cs).
 RecepcionDeFotos.Mapear(app, new FotosRecibidas(almacenDeRespuestas, carpetaDeDatos, reloj, reglaDelPaquete), conAutenticacion);
 RecepcionDeAcciones.Mapear(app, carpetaDeReferencias, carpetaDeDatos, reloj, conAutenticacion);
+// ADR-0005 — La configuración en dos capas por equipo (RecepcionDeConfiguracion.cs).
+RecepcionDeConfiguracion.Mapear(app, builder.Configuration["configuracion"] ?? "configuracion", carpetaDeDatos, reloj, conAutenticacion);
 
 app.Logger.LogInformation("receptor didáctico: canal en {Canal}, respuestas en {Datos}, reloj {Ahora:yyyy-MM-dd HH:mm}Z",
     Path.GetFullPath(raizDelCanal), Path.GetFullPath(carpetaDeDatos), reloj.Ahora);
@@ -95,7 +97,7 @@ internal static class Ayuda
 
         Uso:
           uicascaron-receptor [--urls http://0.0.0.0:8099] [--canal salida/canal] [--datos salida/receptor]
-                              [--referencias referencias] [--ahora 2026-12-01T00:00:00Z]
+                              [--referencias referencias] [--configuracion configuracion] [--ahora 2026-12-01T00:00:00Z]
                               [--paquete-completo true|false] [--trabado-horas 48]
                               [--ingreso-api <cuentas.json> | --oidc-emisor <url> [--oidc-audiencia fc-receptor] [--oidc-ca <ca.crt>]]
           uicascaron-receptor cuenta-nueva --cuentas <cuentas.json> --usuario <usuario> [--nombre <nombre visible>]
@@ -107,6 +109,8 @@ internal static class Ayuda
           --datos         carpeta donde se guardan las respuestas recibidas (por defecto salida/receptor); sus fotos,
                           en {datos}/fotos/{clave}/{id}.jpg (PUT /respuestas/{clave}/fotos/{id})
           --referencias   conjuntos de datos de referencia para GET /referencias/{conjunto} (por defecto referencias)
+          --configuracion carpeta de la configuración por equipo para GET /referencias/configuracion: todos.json y
+                          {instalacion}.json, la excepción de un equipo (por defecto configuracion)
           --ahora         fija el reloj del receptor (para ver qué pasa después del retiro de una definición)
           --paquete-completo  la regla del paquete completo (ADR-0004, K2-8; encendida por defecto): verifica cada
                           adjunto contra el manifiesto (tipo, bytes y SHA-256), contesta «paquete» = {estado, faltan}

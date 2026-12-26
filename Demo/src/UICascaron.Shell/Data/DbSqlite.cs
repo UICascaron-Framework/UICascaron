@@ -68,12 +68,12 @@ public sealed class DbSqlite : IDb
                 crear.Transaction = transaccion.GetDbTransaction();
                 crear.CommandText = _sqlDeCreacion;
                 await crear.ExecuteNonQueryAsync(ct);
-            }
+            } await EjecutarAsync(db, EsquemaDelCascaron.SqlDeAjustes, ct);   // misma línea: no correr las posiciones del modelo compilado
             await db.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {EsquemaDelCascaron.Version}", ct);
             await transaccion.CommitAsync(ct);
             Bitacora.Log($"db: creada {_ruta} con esquema {EsquemaDelCascaron.Version}");
         }
-        else if (version != EsquemaDelCascaron.Version)
+        else if (version == 1 && EsquemaDelCascaron.Version == 2) await SubirDelEsquema1Async(db, ct); else if (version != EsquemaDelCascaron.Version)
         {
             throw new EsquemaIncompatibleException(version, EsquemaDelCascaron.Version);
         }
@@ -308,6 +308,60 @@ public sealed class DbSqlite : IDb
         if (fila is null) db.Configuracion.Add(new FilaDeConfiguracion { Clave = clave, Valor = valor });
         else fila.Valor = valor;
         await db.SaveChangesAsync(ct);
+    }
+
+    // --- Ajustes (ADR-0005): en el modelo compilado ---
+
+    public async Task<IReadOnlyList<FilaDeAjuste>> ListarAjustesAsync(CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var corte = ct;
+        return await db.Ajustes.AsNoTracking().ToListAsync(corte);
+    }
+
+    public async Task GuardarAjusteAsync(string dueno, string clave, string? valor, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (deDueno, conClave, corte) = (dueno, clave, ct);
+        var fila = await db.Ajustes.FirstOrDefaultAsync(a => a.Dueno == deDueno && a.Clave == conClave, corte);
+        if (valor is null)
+        {
+            if (fila is null) return;
+            db.Ajustes.Remove(fila);
+        }
+        else if (fila is null) db.Ajustes.Add(new FilaDeAjuste { Dueno = dueno, Clave = clave, Valor = valor });
+        else fila.Valor = valor;
+        await db.SaveChangesAsync(corte);
+    }
+
+    public async Task BorrarEleccionesDeClaveAsync(string clave, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (conClave, corte) = (clave, ct);
+        await db.Ajustes
+            .Where(a => a.Clave == conClave && (a.Dueno.StartsWith("cuenta:") || a.Dueno.StartsWith("instalacion:")))
+            .ExecuteDeleteAsync(corte);
+    }
+
+    /// <summary>Esquema 2 (ADR-0005): el único paso de subida es sumar la tabla «ajustes», en una transacción.</summary>
+    private static async Task SubirDelEsquema1Async(ContextoDelCascaron db, CancellationToken ct)
+    {
+        await using var transaccion = await db.Database.BeginTransactionAsync(ct);
+        await EjecutarAsync(db, EsquemaDelCascaron.SqlDeAjustes, ct);
+        await db.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {EsquemaDelCascaron.Version}", ct);
+        await transaccion.CommitAsync(ct);
+        Bitacora.Log($"db: esquema 1 subido a {EsquemaDelCascaron.Version} (tabla ajustes)");
+    }
+
+    private static async Task EjecutarAsync(ContextoDelCascaron db, string sql, CancellationToken ct)
+    {
+        await using var comando = db.Database.GetDbConnection().CreateCommand();
+        comando.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+        comando.CommandText = sql;
+        await comando.ExecuteNonQueryAsync(ct);
     }
 
     private ContextoDelCascaron NuevoContexto() => new(_opciones);

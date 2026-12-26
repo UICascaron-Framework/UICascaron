@@ -51,7 +51,8 @@ public sealed partial class BridgeClient(IJSRuntime js)
         }
 
         var respuesta = JsonDelContrato.Leer<SobreRespuesta>(respuestaJson);
-        if (respuesta.Error is { } error) throw new BridgeException(metodo, error.Code, error.Message);
+        if (respuesta.Error is { } error)
+            throw new BridgeException(metodo, error.Code, error.Message) { Motivo = BridgeException.MotivoDe(error.Data) };
         return respuesta.Result ?? default;
     }
 

@@ -52,6 +52,7 @@ public sealed class App(IServiceProvider servicios) : Application
             if (servicios.GetRequiredService<ContenidoActivo>().Version is not null)
                 servicios.GetRequiredService<ConsultasDelCanal>().ConsultarEnSegundoPlano(DisparadorDeConsulta.Reanudacion);
             servicios.GetRequiredService<SincronizadorDelOutbox>().Despertar();
+            _ = servicios.GetRequiredService<UICascaron.Shell.Configuracion.ConfiguracionDelEquipo>().PuntoSeguroAsync("frente");   // K2-2
         };
         return ventana;
     }
