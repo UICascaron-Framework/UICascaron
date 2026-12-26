@@ -39,7 +39,12 @@ internal static class IngresoApiDelReceptor
         var formas = (builder.Configuration["formas-de-alta"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (formas.FirstOrDefault(f => f != "codigo") is { } otra)
             throw new InvalidOperationException($"--formas-de-alta: «{otra}» no es una forma disponible. Hoy sólo «codigo» (la cuenta del teléfono todavía no existe).");
-        builder.Services.AddSingleton(new SesionesDelReceptor(cuentas, reloj, formas.Contains("codigo")));
+        // NIST SP 800-63B-4 §3.1.1.2: 15 si la clave es el único factor; 8 sólo si va junto con otro factor.
+        var claveMinima = CodigoDeAlta.ClaveMinimaPorDefecto;
+        if (builder.Configuration["clave-minima"] is { } texto
+            && (!int.TryParse(texto, NumberStyles.None, CultureInfo.InvariantCulture, out claveMinima) || claveMinima is < 8 or > 64))
+            throw new InvalidOperationException($"--clave-minima: «{texto}» no sirve. Va de 8 a 64 (15 por defecto; 8 sólo si la clave se usa junto con otro factor).");
+        builder.Services.AddSingleton(new SesionesDelReceptor(cuentas, reloj, formas.Contains("codigo"), claveMinima));
         builder.Services.AddAuthentication(Esquema).AddScheme<AuthenticationSchemeOptions, ValidacionDelToken>(Esquema, null);
     }
 
@@ -91,7 +96,7 @@ internal static class IngresoApiDelReceptor
                 case ResultadoDelAlta.NoHabilitada:
                     return Results.Json(new { error = "forma-no-habilitada" }, statusCode: StatusCodes.Status403Forbidden);
                 case ResultadoDelAlta.ClaveCorta:
-                    return Results.Json(new { error = "clave-corta", minimo = CodigoDeAlta.LargoMinimoDeLaClave }, statusCode: StatusCodes.Status400BadRequest);
+                    return Results.Json(new { error = "clave-corta", minimo = sesiones.ClaveMinima }, statusCode: StatusCodes.Status400BadRequest);
                 default:
                     // El mismo 400 para vencido, usado, reemplazado o inexistente. El código no va al registro.
                     app.Logger.LogInformation("ingreso api: código de alta rechazado");

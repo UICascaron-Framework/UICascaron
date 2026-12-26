@@ -136,6 +136,9 @@ internal static class Ayuda
           --formas-de-alta  con --ingreso-api, las formas de la primera entrada que habilita el administrador. Hoy
                           sólo «codigo» (POST /sesion/alta); sin la opción, ninguna. GET /sesion/formas las informa
                           ({codigo, cuentaDelTelefono: false}: la cuenta del teléfono todavía no existe)
+          --clave-minima    con --ingreso-api, el largo mínimo de la clave nueva al canjear un código (15 por
+                          defecto, NIST SP 800-63B-4 §3.1.1.2; 8 sólo si la clave va junto con otro factor). Vuelve
+                          en el 400 {"error":"clave-corta","minimo":N}
           --oidc-emisor   valida el JWT de un emisor OIDC (-p:FcIngreso=Oidc; sin verificar en la demo). Excluyente
                           con --ingreso-api
 

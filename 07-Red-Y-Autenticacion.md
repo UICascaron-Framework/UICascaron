@@ -178,9 +178,14 @@ receptor de la demo, con `--formas-de-alta codigo`).
   `XXXX-XXXX-XXXX`, de un generador criptográfico (60 bits). Al leerlo se ignoran mayúsculas, guiones y espacios; O es
   0, e I y L son 1. El servidor guarda sólo su hash, el vencimiento (configurable; 72 h por defecto en la demo) y si se
   usó; un código nuevo anula el anterior. `POST /sesion/alta {codigo, clave, equipo}` fija la clave que elige la
-  persona (mínimo 8 caracteres, `CodigoDeAlta.LargoMinimoDeLaClave`; el administrador nunca la conoce) y devuelve lo
-  mismo que `/sesion/ingreso`. Vencido, usado, reemplazado o inexistente: el mismo `400 {"error":"codigo"}`. El freno
+  persona (el administrador nunca la conoce) y devuelve lo mismo que `/sesion/ingreso`. Vencido, usado, reemplazado o
+  inexistente: el mismo `400 {"error":"codigo"}`. El freno
   es el de la clave (5 fallas seguidas, 30 s, 429 con Retry-After), contado por equipo y por código.
+- **El largo mínimo de la clave** lo decide el receptor con `--clave-minima` (15 por defecto,
+  `CodigoDeAlta.ClaveMinimaPorDefecto`, de 8 a 64). Es NIST SP 800-63B-4 §3.1.1.2: una clave que es el único factor
+  tiene al menos 15 caracteres, y 8 si sólo se usa junto con otro factor. El teléfono no lo sabe de antemano: el canje
+  con una clave corta vuelve con `400 {"error":"clave-corta","minimo":N}` y la persona lee «La clave tiene que tener al
+  menos N caracteres.».
 - **El QR** lleva el enlace `<esquema>://alta?codigo=XXXX-XXXX-XXXX`; lo arma el panel del producto, no el framework.
   El esquema saldrá de `-p:FcEsquemaDeAlta` (pendiente: hoy el receptor usa `--esquema`, por defecto el `ApplicationId`, el mismo esquema privado del retorno de
   OIDC con otra ruta). Siempre se puede escribir el código a mano. Riesgo: con un esquema propio, otra app puede

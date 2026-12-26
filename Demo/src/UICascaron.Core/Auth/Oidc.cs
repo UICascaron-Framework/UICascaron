@@ -247,13 +247,19 @@ public static class ParametrosDeSesion
     public const string MotivoReseteoORevocacion = "Tu cuenta fue reseteada o este equipo fue revocado. Pedile un código al administrador.";
 
     /// <summary>400 al canje: el mismo texto para un código vencido, usado, reemplazado o que no existe.</summary>
-    public const string MotivoCodigoInvalido = "El código no sirve: puede haber vencido o ya se usó. Pedile uno nuevo al administrador.";
+    public const string MotivoCodigoInvalido = "El código no sirve: pedile otro al administrador.";
 
     /// <summary>403 al canje: el servidor no habilitó la entrada con código de alta.</summary>
     public const string MotivoSinCodigoDeAlta = "Esta organización no habilitó la entrada con código de alta.";
 
-    /// <summary>La clave nueva es más corta que CodigoDeAlta.LargoMinimoDeLaClave.</summary>
-    public static readonly string MotivoClaveCorta = $"La clave tiene que tener al menos {CodigoDeAlta.LargoMinimoDeLaClave} caracteres.";
+    /// <summary>La clave nueva es más corta que el mínimo del receptor (el número que vino en el 400 «clave-corta»).</summary>
+    public static string MotivoClaveCorta(int? minimo) => minimo is { } n
+        ? $"La clave tiene que tener al menos {n} caracteres."
+        : "La clave es demasiado corta: probá con una más larga.";
+
+    /// <summary>Demasiados intentos: el texto que ve la persona, con la espera redondeada hacia arriba.</summary>
+    public static string MotivoDemasiadosIntentos(TimeSpan espera) =>
+        $"Demasiados intentos: probá en {Math.Max(1, (int)Math.Ceiling(espera.TotalSeconds))} segundos.";
 
     /// <summary>
     /// ADR-0002 — auth.signInWithPassword sólo vale con -p:FcIngreso=Api. En otro modo el puente contesta

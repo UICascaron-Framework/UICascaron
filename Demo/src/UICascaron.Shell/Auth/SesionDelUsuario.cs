@@ -481,8 +481,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         if (_estado is not (EstadoDeSesion.SinCuenta or EstadoDeSesion.Vencida or EstadoDeSesion.Revocada)) return Actual;
         if (CodigoDeAlta.Normalizar(codigo) is not { } normalizado)
             throw ExcepcionDeAutenticacion.Fallida("Revisá el código: son 12 letras y números, como ABCD-EFGH-JKMN.");
-        if (string.IsNullOrEmpty(clave) || clave.Length < CodigoDeAlta.LargoMinimoDeLaClave)
-            throw ExcepcionDeAutenticacion.Fallida(ParametrosDeSesion.MotivoClaveCorta);
+        // El largo mínimo lo decide el receptor (--clave-minima) y vuelve en el 400 «clave-corta»: acá sólo la vacía.
+        if (string.IsNullOrEmpty(clave))
+            throw ExcepcionDeAutenticacion.Fallida("Escribí la clave nueva.");
         if (_proximoIntentoConClave is { } proximo && proximo > DateTimeOffset.UtcNow)
             throw ExcepcionDeAutenticacion.Fallida("Esperá unos segundos antes de volver a intentar.");
 
@@ -511,8 +512,8 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
             Transicionar(EventoDeSesion.IngresoFallido, MotivoDe(antes), antes);
             throw ExcepcionDeAutenticacion.Fallida(ex.Motivo switch
             {
-                RechazoDeLaApi.DemasiadosIntentos => $"Demasiados intentos: esperá {Math.Max(1, (int)Math.Ceiling(espera.TotalSeconds))} s antes de volver a intentar.",
-                RechazoDeLaApi.ClaveCorta => ParametrosDeSesion.MotivoClaveCorta,
+                RechazoDeLaApi.DemasiadosIntentos => ParametrosDeSesion.MotivoDemasiadosIntentos(espera),
+                RechazoDeLaApi.ClaveCorta => ParametrosDeSesion.MotivoClaveCorta(ex.MinimoDeLaClave),
                 RechazoDeLaApi.FormaNoHabilitada => ParametrosDeSesion.MotivoSinCodigoDeAlta,
                 _ => ParametrosDeSesion.MotivoCodigoInvalido
             });

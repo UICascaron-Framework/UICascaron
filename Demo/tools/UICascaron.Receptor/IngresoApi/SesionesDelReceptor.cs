@@ -32,8 +32,12 @@ internal enum ResultadoDelAlta { Aceptado, Codigo, ClaveCorta, NoHabilitada, Fre
 ///   — freno a la prueba de claves: <see cref="IntentosPermitidos"/> fallas seguidas para un usuario → 429 durante
 ///     <see cref="Freno"/> (RFC 6585 §4, con Retry-After).
 /// </summary>
-internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj reloj, bool codigoHabilitado = false)
+// ClaveMinima: --clave-minima, 15 por defecto (NIST SP 800-63B-4 §3.1.1.2); vuelve en el 400 «clave-corta».
+internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj reloj, bool codigoHabilitado = false, int claveMinima = CodigoDeAlta.ClaveMinimaPorDefecto)
 {
+    /// <summary>--clave-minima: el largo mínimo de la clave nueva al canjear; vuelve en el 400 «clave-corta».</summary>
+    public int ClaveMinima => claveMinima;
+
     /// <summary>--formas-de-alta codigo: el servidor decide y hace cumplir las formas de la primera entrada.</summary>
     public FormasDeAlta Formas { get; } = new(codigoHabilitado, false);
 
@@ -127,7 +131,7 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
     public (ResultadoDelAlta Resultado, SesionEmitida? Sesion, TimeSpan Esperar) Canjear(string? codigo, string? clave, string? equipo, int iteraciones = CuentasDelReceptor.IteracionesPorDefecto)
     {
         if (!Formas.Codigo) return (ResultadoDelAlta.NoHabilitada, null, TimeSpan.Zero);
-        if (clave is null || clave.Length < CodigoDeAlta.LargoMinimoDeLaClave) return (ResultadoDelAlta.ClaveCorta, null, TimeSpan.Zero);
+        if (clave is null || clave.Length < claveMinima) return (ResultadoDelAlta.ClaveCorta, null, TimeSpan.Zero);
         cuentas.Refrescar();
         var normalizado = CodigoDeAlta.Normalizar(codigo);
         var claves = new[] { "alta-equipo:" + (equipo ?? ""), "alta-codigo:" + (normalizado ?? codigo ?? "") };

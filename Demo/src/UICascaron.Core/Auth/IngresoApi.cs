@@ -58,7 +58,7 @@ public enum RechazoDeLaApi
     /// <summary>400 al canje del código de alta: venció, se usó, fue reemplazado o no existe (la API no dice cuál).</summary>
     CodigoDeAlta,
 
-    /// <summary>400 {"error":"clave-corta"} al canje: la clave nueva no llega a <see cref="UICascaron.Core.Auth.CodigoDeAlta.LargoMinimoDeLaClave"/>.</summary>
+    /// <summary>400 {"error":"clave-corta"} al canje: la clave nueva no llega al mínimo del receptor, que viene en «minimo».</summary>
     ClaveCorta,
 
     /// <summary>403 al canje: el servidor no habilitó el ingreso con código de alta.</summary>
@@ -66,18 +66,46 @@ public enum RechazoDeLaApi
 }
 
 /// <summary>La API contestó un rechazo del contrato. El mensaje no lleva nada que haya mandado la API ni la clave.</summary>
-public sealed class RechazoDeLaApiException(RechazoDeLaApi motivo, TimeSpan? reintentarEn = null)
+public sealed class RechazoDeLaApiException(RechazoDeLaApi motivo, TimeSpan? reintentarEn = null, int? minimoDeLaClave = null)
     : Exception($"La API rechazó el pedido: {motivo}.")
 {
     public RechazoDeLaApi Motivo { get; } = motivo;
 
     /// <summary>Sólo con <see cref="RechazoDeLaApi.DemasiadosIntentos"/>: cuánto esperar, si la API mandó Retry-After.</summary>
     public TimeSpan? ReintentarEn { get; } = reintentarEn;
+
+    /// <summary>Sólo con <see cref="RechazoDeLaApi.ClaveCorta"/>: el largo mínimo que mandó el receptor en «minimo».</summary>
+    public int? MinimoDeLaClave { get; } = minimoDeLaClave;
 }
 
 /// <summary>Las piezas puras del contrato (rutas, cuerpos, lectura de respuestas), para probarlas en Core.Tests/Auth.</summary>
 public static class ContratoDeLaApi
 {
+    /// <summary>
+    /// El 400 del canje: {"error":"clave-corta","minimo":N} se distingue y trae el mínimo del receptor; cualquier otro
+    /// cuerpo (vencido, usado, reemplazado, inexistente o ilegible) es el mismo código que no sirve.
+    /// </summary>
+    public static RechazoDeLaApiException LeerRechazoDelAlta(string cuerpo)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(cuerpo);
+            var raiz = doc.RootElement;
+            if (raiz.ValueKind == System.Text.Json.JsonValueKind.Object
+                && raiz.TryGetProperty("error", out var error) && error.ValueKind == System.Text.Json.JsonValueKind.String
+                && error.GetString() == "clave-corta")
+            {
+                int? minimo = raiz.TryGetProperty("minimo", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.Number
+                    && m.TryGetInt32(out var n) && n is > 0 and <= 1024 ? n : null;
+                return new RechazoDeLaApiException(RechazoDeLaApi.ClaveCorta, minimoDeLaClave: minimo);
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+        }
+        return new RechazoDeLaApiException(RechazoDeLaApi.CodigoDeAlta);
+    }
+
     public const string RutaDelIngreso = "sesion/ingreso";
     public const string RutaDeLaRenovacion = "sesion/renovacion";
     public const string RutaDelCierre = "sesion/cierre";
@@ -211,9 +239,7 @@ public sealed class ClienteDeLaApi(HttpClient http, ConfiguracionApi configuraci
                 throw new RechazoDeLaApiException(siEs401);
             case HttpStatusCode.BadRequest when ruta == ContratoDeLaApi.RutaDelAlta:
                 // El mismo 400 para vencido, usado, reemplazado o inexistente; sólo la clave corta se distingue.
-                throw new RechazoDeLaApiException(
-                    (await respuesta.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Contains("clave-corta", StringComparison.Ordinal)
-                        ? RechazoDeLaApi.ClaveCorta : RechazoDeLaApi.CodigoDeAlta);
+                throw ContratoDeLaApi.LeerRechazoDelAlta(await respuesta.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
             case HttpStatusCode.Forbidden when ruta == ContratoDeLaApi.RutaDelAlta:
                 throw new RechazoDeLaApiException(RechazoDeLaApi.FormaNoHabilitada);
             case HttpStatusCode.TooManyRequests:

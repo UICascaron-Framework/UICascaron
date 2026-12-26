@@ -81,26 +81,45 @@ public class PrimeraEntradaTests
     public async Task ElCanjeQueValeDevuelveLaSesion()
     {
         var falso = new ReceptorFalso((_, _) => Json(HttpStatusCode.OK, Sesion()));
-        var sesion = await Cliente(falso).CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-1", "equipo-1", CancellationToken.None);
+        var sesion = await Cliente(falso).CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-larga-1", "equipo-1", CancellationToken.None);
         using var cuerpo = JsonDocument.Parse(falso.Pedidos[0].Cuerpo!);
         Assert.Multiple(() =>
         {
             Assert.That(falso.Pedidos[0].Ruta, Is.EqualTo("/sesion/alta"));
             Assert.That(cuerpo.RootElement.GetProperty("codigo").GetString(), Is.EqualTo("ABCD-EFGH-JKMN"));
-            Assert.That(cuerpo.RootElement.GetProperty("clave").GetString(), Is.EqualTo("clave-nueva-1"));
+            Assert.That(cuerpo.RootElement.GetProperty("clave").GetString(), Is.EqualTo("clave-nueva-larga-1"));
             Assert.That(cuerpo.RootElement.GetProperty("equipo").GetString(), Is.EqualTo("equipo-1"));
             Assert.That(sesion.UsuarioId, Is.EqualTo("u-7"));
         });
     }
 
     [TestCase("""{"error":"codigo"}""", RechazoDeLaApi.CodigoDeAlta, Description = "vencido, usado, reemplazado o inexistente: el mismo 400")]
-    [TestCase("""{"error":"clave-corta","minimo":8}""", RechazoDeLaApi.ClaveCorta)]
+    [TestCase("""{"error":"clave-corta","minimo":15}""", RechazoDeLaApi.ClaveCorta)]
     public void ElCanjeRechazadoNoDiceCualFue(string cuerpo, RechazoDeLaApi esperado)
     {
         var falso = new ReceptorFalso((_, _) => Json(HttpStatusCode.BadRequest, cuerpo));
-        var ex = Assert.ThrowsAsync<RechazoDeLaApiException>(() => Cliente(falso).CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-1", "e", CancellationToken.None));
+        var ex = Assert.ThrowsAsync<RechazoDeLaApiException>(() => Cliente(falso).CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-larga-1", "e", CancellationToken.None));
         Assert.That(ex!.Motivo, Is.EqualTo(esperado));
     }
+
+    [TestCase("""{"error":"clave-corta","minimo":15}""", 15)]
+    [TestCase("""{"error":"clave-corta","minimo":"15"}""", null)]
+    [TestCase("""{"error":"clave-corta"}""", null)]
+    public void LaClaveCortaTraeElMinimoDelReceptor(string cuerpo, int? minimo)
+    {
+        var ex = ContratoDeLaApi.LeerRechazoDelAlta(cuerpo);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ex.Motivo, Is.EqualTo(RechazoDeLaApi.ClaveCorta));
+            Assert.That(ex.MinimoDeLaClave, Is.EqualTo(minimo));
+            Assert.That(ParametrosDeSesion.MotivoClaveCorta(ex.MinimoDeLaClave), Does.StartWith("La clave"));
+        });
+    }
+
+    [TestCase("no es json")]
+    [TestCase("""{"error":"otro","minimo":15}""")]
+    public void UnCuerpoQueNoEsClaveCortaEsElMismoCodigoQueNoSirve(string cuerpo) =>
+        Assert.That(ContratoDeLaApi.LeerRechazoDelAlta(cuerpo).Motivo, Is.EqualTo(RechazoDeLaApi.CodigoDeAlta));
 
     [Test]
     [Description("El freno del canje: 429 con Retry-After, como el de la clave; 403 si el servidor no habilitó la forma")]
@@ -112,9 +131,9 @@ public class PrimeraEntradaTests
             r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(30));
             return r;
         });
-        var ex = Assert.ThrowsAsync<RechazoDeLaApiException>(() => Cliente(frenado).CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-1", "e", CancellationToken.None));
+        var ex = Assert.ThrowsAsync<RechazoDeLaApiException>(() => Cliente(frenado).CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-larga-1", "e", CancellationToken.None));
         var prohibido = new ReceptorFalso((_, _) => Json(HttpStatusCode.Forbidden, """{"error":"forma-no-habilitada"}"""));
-        var ex403 = Assert.ThrowsAsync<RechazoDeLaApiException>(() => Cliente(prohibido).CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-1", "e", CancellationToken.None));
+        var ex403 = Assert.ThrowsAsync<RechazoDeLaApiException>(() => Cliente(prohibido).CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-larga-1", "e", CancellationToken.None));
         Assert.Multiple(() =>
         {
             Assert.That(ex!.Motivo, Is.EqualTo(RechazoDeLaApi.DemasiadosIntentos));
@@ -174,7 +193,7 @@ public class PrimeraEntradaTests
         // Revocada: la fila no sale, pero sigue en la base (nadie la borra) y conserva su dueño.
         var revocada = new SesionInformada(ModoDeSesion.Api, EstadoDeSesion.Revocada, null, DesbloqueoLocal.NoDisponible, ParametrosDeSesion.MotivoReseteoORevocacion);
 
-        var despues = await api.CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-1", "equipo-1", CancellationToken.None);
+        var despues = await api.CanjearCodigoAsync("ABCD-EFGH-JKMN", "clave-nueva-larga-1", "equipo-1", CancellationToken.None);
         var activa = revocada with { Estado = EstadoDeSesion.Activa, Motivo = null };
         Assert.Multiple(() =>
         {

@@ -30,10 +30,11 @@ public static class CodigoDeAlta
     public const string HostDelEnlace = "alta";
 
     /// <summary>
-    /// El largo mínimo de la clave que elige la persona al canjear el código: 8, el piso de NIST SP 800-63B para una
-    /// clave elegida por el usuario (§5.1.1.2, rev. 3). El receptor lo hace cumplir; el teléfono avisa antes de mandarla.
+    /// El largo mínimo por defecto de la clave que elige la persona al canjear el código: 15, el de NIST SP 800-63B-4
+    /// §3.1.1.2 para una clave que es el único factor (8 si sólo se usa junto con otro). El receptor lo toma de
+    /// --clave-minima y lo hace cumplir; el teléfono no lo sabe de antemano: lo lee del 400 «clave-corta».
     /// </summary>
-    public const int LargoMinimoDeLaClave = 8;
+    public const int ClaveMinimaPorDefecto = 15;
 
     /// <summary>Un código nuevo, «XXXX-XXXX-XXXX». Se muestra una sola vez: el receptor guarda sólo su hash.</summary>
     public static string Generar() => Agrupar(RandomNumberGenerator.GetString(Alfabeto, Largo));

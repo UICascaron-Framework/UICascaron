@@ -18,6 +18,8 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
   hash), `FormasDeAlta`, `POST /sesion/alta` y `GET /sesion/formas` en `ClienteDeLaApi`; el ingreso manda el `equipo`.
 - Receptor: `--formas-de-alta codigo`, `/sesion/formas`, `/sesion/alta`, y los comandos `alta-nueva`, `cuenta-reseteo`,
   `cuenta-equipos` y `cuenta-revocar`; relee el archivo de cuentas cuando cambia (generación y revocación por equipo).
+- Receptor: `--clave-minima` (15 por defecto, NIST SP 800-63B-4 §3.1.1.2; 8 sólo junto con otro factor); el 400
+  `clave-corta` trae `minimo` y el teléfono muestra ese número.
 - Cascarón: el 401 en la renovación con Api avisa «Tu cuenta fue reseteada o este equipo fue revocado. Pedile un
   código al administrador.» y conserva lo pendiente; `IngresarConCodigoAsync`.
 

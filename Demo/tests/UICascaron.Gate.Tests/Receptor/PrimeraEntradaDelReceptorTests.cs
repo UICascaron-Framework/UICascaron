@@ -52,9 +52,9 @@ public class PrimeraEntradaDelReceptorTests
         var salida = Comando("alta-nueva", "--cuentas", _archivo, "--usuario", "Encuestadora");
         var codigo = CodigoDe(salida);
         var receptor = Receptor();
-        var (resultado, sesion, _) = receptor.Canjear(codigo.ToLowerInvariant().Replace("-", " "), "clave-elegida", "equipo-1", Iteraciones);
-        var (otraVez, _, _) = receptor.Canjear(codigo, "otra-clave-1", "equipo-2", Iteraciones);
-        var (conClave, _, _) = receptor.Ingresar("encuestadora", "clave-elegida", "equipo-1");
+        var (resultado, sesion, _) = receptor.Canjear(codigo.ToLowerInvariant().Replace("-", " "), "clave-elegida-larga", "equipo-1", Iteraciones);
+        var (otraVez, _, _) = receptor.Canjear(codigo, "otra-clave-larga-1", "equipo-2", Iteraciones);
+        var (conClave, _, _) = receptor.Ingresar("encuestadora", "clave-elegida-larga", "equipo-1");
         Assert.Multiple(() =>
         {
             Assert.That(salida, Does.Contain($"enlace (lo que lleva el QR): com.uicascaron.demo://alta?codigo={codigo}"));
@@ -73,12 +73,12 @@ public class PrimeraEntradaDelReceptorTests
         var viejo = CodigoDe(Comando("alta-nueva", "--cuentas", _archivo, "--usuario", "a"));
         var nuevo = CodigoDe(Comando("alta-nueva", "--cuentas", _archivo, "--usuario", "a", "--vence-horas", "1"));
         var receptor = Receptor();
-        var reemplazado = receptor.Canjear(viejo, "clave-larga-1", "e", Iteraciones).Resultado;
-        var inexistente = receptor.Canjear("ZZZZ-ZZZZ-ZZZZ", "clave-larga-1", "e2", Iteraciones).Resultado;
+        var reemplazado = receptor.Canjear(viejo, "clave-bien-larga-1", "e", Iteraciones).Resultado;
+        var inexistente = receptor.Canjear("ZZZZ-ZZZZ-ZZZZ", "clave-bien-larga-1", "e2", Iteraciones).Resultado;
         var corta = receptor.Canjear(nuevo, "corta", "e", Iteraciones).Resultado;
-        var apagado = Receptor(habilitado: false).Canjear(nuevo, "clave-larga-1", "e", Iteraciones).Resultado;
+        var apagado = Receptor(habilitado: false).Canjear(nuevo, "clave-bien-larga-1", "e", Iteraciones).Resultado;
         _reloj.Ahora += TimeSpan.FromHours(2);
-        var vencido = receptor.Canjear(nuevo, "clave-larga-1", "e3", Iteraciones).Resultado;
+        var vencido = receptor.Canjear(nuevo, "clave-bien-larga-1", "e3", Iteraciones).Resultado;
         Assert.Multiple(() =>
         {
             Assert.That(new[] { reemplazado, inexistente, vencido }, Has.All.EqualTo(ResultadoDelAlta.Codigo));
@@ -93,8 +93,8 @@ public class PrimeraEntradaDelReceptorTests
     {
         Comando("alta-nueva", "--cuentas", _archivo, "--usuario", "a");
         var receptor = Receptor();
-        for (var i = 0; i < SesionesDelReceptor.IntentosPermitidos; i++) receptor.Canjear($"ZZZZ-ZZZZ-ZZZ{i}", "clave-larga-1", "e", Iteraciones);
-        var (resultado, _, esperar) = receptor.Canjear("ZZZZ-ZZZZ-ZZZZ", "clave-larga-1", "e", Iteraciones);
+        for (var i = 0; i < SesionesDelReceptor.IntentosPermitidos; i++) receptor.Canjear($"ZZZZ-ZZZZ-ZZZ{i}", "clave-bien-larga-1", "e", Iteraciones);
+        var (resultado, _, esperar) = receptor.Canjear("ZZZZ-ZZZZ-ZZZZ", "clave-bien-larga-1", "e", Iteraciones);
         Assert.That(resultado, Is.EqualTo(ResultadoDelAlta.Frenado));
         Assert.That(esperar, Is.EqualTo(SesionesDelReceptor.Freno));
     }
@@ -112,7 +112,7 @@ public class PrimeraEntradaDelReceptorTests
             Assert.That(receptor.Validar(antes!.AccessToken), Is.Null, "el acceso de antes da 401 en las respuestas");
             Assert.That(receptor.Renovar(antes.Renovacion), Is.Null, "la renovación de antes da 401");
             Assert.That(receptor.Ingresar("encuestadora", "clave-vieja", "equipo-1").Resultado, Is.EqualTo(ResultadoDelIngreso.Credenciales));
-            var (resultado, despues, _) = receptor.Canjear(codigo, "clave-nueva-1", "equipo-1", Iteraciones);
+            var (resultado, despues, _) = receptor.Canjear(codigo, "clave-nueva-larga-1", "equipo-1", Iteraciones);
             Assert.That(resultado, Is.EqualTo(ResultadoDelAlta.Aceptado));
             Assert.That(despues!.UsuarioId, Is.EqualTo(antes.UsuarioId), "el dueño de lo pendiente («api:{id}») no cambia");
         });
@@ -124,9 +124,9 @@ public class PrimeraEntradaDelReceptorTests
     {
         var codigo = CodigoDe(Comando("alta-nueva", "--cuentas", _archivo, "--usuario", "a"));
         var receptor = Receptor();
-        var (_, primero, _) = receptor.Canjear(codigo, "clave-larga-1", "equipo-1", Iteraciones);
+        var (_, primero, _) = receptor.Canjear(codigo, "clave-bien-larga-1", "equipo-1", Iteraciones);
         _reloj.Ahora += TimeSpan.FromMinutes(1);
-        var (_, segundo, _) = receptor.Ingresar("a", "clave-larga-1", "equipo-2");
+        var (_, segundo, _) = receptor.Ingresar("a", "clave-bien-larga-1", "equipo-2");
         Comando("cuenta-revocar", "--cuentas", _archivo, "--usuario", "a", "--equipo", "equipo-1");
         var lista = Comando("cuenta-equipos", "--cuentas", _archivo, "--usuario", "a");
         Assert.Multiple(() =>
@@ -144,7 +144,7 @@ public class PrimeraEntradaDelReceptorTests
     public void ElArchivoNoGuardaCodigosNiClavesEnClaro()
     {
         var codigo = CodigoDe(Comando("alta-nueva", "--cuentas", _archivo, "--usuario", "a"));
-        Receptor().Canjear(codigo, "clave-larga-1", "equipo-1", Iteraciones);
+        Receptor().Canjear(codigo, "clave-bien-larga-1", "equipo-1", Iteraciones);
         var otro = CodigoDe(Comando("cuenta-reseteo", "--cuentas", _archivo, "--usuario", "a"));
         var texto = File.ReadAllText(_archivo);
         Assert.Multiple(() =>
@@ -154,7 +154,7 @@ public class PrimeraEntradaDelReceptorTests
                 Assert.That(texto, Does.Not.Contain(c).And.Not.Contain(c.Replace("-", "")));
                 Assert.That(texto, Does.Contain(CodigoDeAlta.Hash(otro)));
             }
-            Assert.That(texto, Does.Not.Contain("clave-larga-1"));
+            Assert.That(texto, Does.Not.Contain("clave-bien-larga-1"));
             if (!OperatingSystem.IsWindows())
                 Assert.That(File.GetUnixFileMode(_archivo), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
         });
