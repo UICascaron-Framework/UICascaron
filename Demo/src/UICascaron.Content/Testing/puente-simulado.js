@@ -10,7 +10,7 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.6.0          versión del puente que informa el handshake (por defecto 2.6.0). Como un cascarón
+//   ?puente=2.6.0          versión del puente que informa el handshake (por defecto 2.7.0). Como un cascarón
 //                          anterior: con 2.2.0 o menos, diagnostics.open contesta Método inexistente; con 2.3.0 o
 //                          menos, también diagnostics.lastExit, diagnostics.reportFault y camera.pending; con 2.4.0
 //                          o menos, también config.get, config.set, outbox.items, sync.run, sync.status y
@@ -79,7 +79,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.6.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
+        { definicion: '1', puente: '2.7.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -169,7 +169,10 @@
             if (!repetida && envio && !evaluar(envio).quedaPendiente) setTimeout(vaciarOutbox, 300);
             return { claveIdempotencia: e.claveIdempotencia, encolada: !repetida };
         },
-        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas(), enviando: 0 }),
+        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas(), enviando: 0, otrosDuenos: 0, segundoPlano: 'apagado' }),
+        // Puente 2.7.0, notifications.local: el simulador no tiene avisos del sistema («sin avisos»).
+        'notifications.status': () => ({ permitidas: false }),
+        'notifications.request': () => ({ permitidas: false }),
         // Puente 2.5, 02 §2.8: el estado de cada envío. Lo encolado es «pendiente»; lo que vació «Enviar ahora» queda
         // «enviado» 24 h (el recibo). Sin cascarón no hay «enviando», «rechazado» ni «enRevision» reales, ni
         // «adjuntos» con su «avance» de la subida reanudable (K2-12): sin receptor, nada sube por partes.
@@ -580,6 +583,7 @@
         { clave: 'sync.red', tipo: 'opcion', opciones: ['solo_wifi', 'cualquiera', 'sistema'], defecto: 'solo_wifi' },
         { clave: 'envio.appCerrada', tipo: 'bool', defecto: false },
         { clave: 'envio.red', tipo: 'opcion', opciones: ['solo_wifi', 'cualquiera', 'sistema'], defecto: 'solo_wifi' },
+        { clave: 'sync.segundoPlano', tipo: 'opcion', opciones: ['apagado', 'cualquiera', 'wifi'], defecto: 'apagado' },
         { clave: 'ui.tema', tipo: 'opcion', opciones: ['sistema', 'claro', 'oscuro'], defecto: 'sistema', libre: true },
         { clave: 'ui.tamanoLetra', tipo: 'opcion', opciones: ['normal', 'grande', 'muy_grande'], defecto: 'normal', libre: true },
         { clave: 'ui.idioma', tipo: 'opcion', opciones: ['es'], defecto: 'es', libre: true },

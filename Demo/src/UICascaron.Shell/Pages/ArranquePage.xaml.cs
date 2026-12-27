@@ -95,6 +95,12 @@ public partial class ArranquePage : ContentPage
             _sincronizador.PasadaTerminada += () => _ = equipo.PuntoSeguroAsync("ronda");
             _ = equipo.PuntoSeguroAsync("arranque");
         }
+        // ADR-0004, K2-6 — El trabajo de fondo de la bandeja: toma sync.segundoPlano y lo programa o lo cancela.
+        if (IPlatformApplication.Current!.Services.GetService(typeof(TrabajoDeFondo)) is TrabajoDeFondo fondo)
+        {
+            try { await fondo.IniciarAsync(); }
+            catch (Exception ex) { Bitacora.Log("fondo: no se pudo iniciar: " + ex.Message); }
+        }
 
         foreach (var diferencia in ImplementacionesDelCatalogo.Diferencias())
             Bitacora.Log("catálogo: " + diferencia);

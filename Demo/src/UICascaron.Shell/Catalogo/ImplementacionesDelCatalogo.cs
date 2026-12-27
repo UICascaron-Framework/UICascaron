@@ -31,11 +31,12 @@ public static class ImplementacionesDelCatalogo
     /// <summary>
     /// Folio 038 — Las entradas que se atienden con servicios del cascarón (estado de red, sesión) y no con una función
     /// suelta: network.status → Red/AtencionDeRed.cs; auth.session → Auth/AtencionDeSesion.cs; camera.capture →
-    /// Catalogo/CamaraDelCascaron.cs (camera.capture y camera.discard).
+    /// Catalogo/CamaraDelCascaron.cs (camera.capture y camera.discard); config.managed → Configuracion/ConfiguracionDelEquipo.cs;
+    /// notifications.local → Sync/TrabajoDeFondo.cs (INotificacionesLocales, puente 2.7.0).
     /// </summary>
     public static IReadOnlySet<string> AtendidasPorServicios { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        "network.status", "auth.session", "camera.capture"
+        "network.status", "auth.session", "camera.capture", "config.managed", "notifications.local"
     };
 
     /// <summary>¿Este binario implementa la entrada?</summary>

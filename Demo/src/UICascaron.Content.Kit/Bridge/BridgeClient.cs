@@ -151,7 +151,7 @@ public sealed partial class BridgeClient(IJSRuntime js)
 public sealed record RespuestaDeEncolado(string ClaveIdempotencia, bool Encolada);
 
 /// <summary>Respuesta de <c>outbox.status</c> y parámetros del evento <c>outbox.changed</c>.</summary>
-public sealed record EstadoDelOutbox(int Pendientes, int Rechazadas, int Enviando = 0);
+public sealed record EstadoDelOutbox(int Pendientes, int Rechazadas, int Enviando = 0, int OtrosDuenos = 0, string? SegundoPlano = null);
 
 /// <summary>Puente 2.5.0 — La respuesta de outbox.items.</summary>
 public sealed record EstadosDeEnvios(IReadOnlyList<Core.Outbox.EstadoDeEnvio> Envios);

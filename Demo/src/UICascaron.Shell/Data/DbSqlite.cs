@@ -225,6 +225,17 @@ public sealed class DbSqlite : IDb
         return (pendientes, rechazadas);
     }
 
+    public async Task<int> ContarPendientesDeOtrosAsync(string? duenoVisible, CancellationToken ct = default)
+    {
+        if (duenoVisible is null) return 0;   // modo Dispositivo: todas son visibles
+
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (visible, corte) = (duenoVisible, ct);
+        // Sólo el conteo: ninguna columna de las filas ajenas sale de la base.
+        return await db.Outbox.CountAsync(f => f.Estado == EstadoDeFila.Pendiente && f.Dueno != visible, corte);
+    }
+
     // --- Definiciones ---
 
     public async Task GuardarDefinicionAsync(DefinicionEncuesta definicion, string json, CancellationToken ct = default)

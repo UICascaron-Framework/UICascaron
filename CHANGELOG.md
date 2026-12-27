@@ -13,6 +13,13 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Trabajo de fondo de la bandeja y puente 2.7.0 (ADR-0004, K2-6; el PO, 21/12/2026, K3 1 y 4)
+- Puente **2.7.0**, cambio menor: `outbox.status` y `outbox.changed` suman `otrosDuenos?: int` y `segundoPlano?: "envia" | "avisa" | "apagado"`; capacidad nueva `notifications.local` 1.0.0 (`POST_NOTIFICATIONS`) con `notifications.status` y `notifications.request` → `{permitidas}`.
+- Android: un solo trabajo de `JobScheduler` por app, persistido (`RECEIVE_BOOT_COMPLETED`), con la red de `sync.segundoPlano` (`cualquiera`: cualquier red; `wifi`: no medida). Se programa con filas pendientes y el ajuste encendido; se cancela sin pendientes o apagado. En `Dispositivo` envía; con cuenta, con `ICredencialesDeEquipo` por dueño (en esta versión, sin emitir: avisa «hay N pendientes: abrí la app» si hay permiso).
+- Clave administrada `sync.segundoPlano` (`apagado`, `cualquiera`, `wifi`; `apagado` por defecto en la demo).
+- Consulta nueva `IDb.ContarPendientesDeOtrosAsync`: cuenta las filas pendientes de otros dueños sin leer sus datos.
+- Diagnóstico muestra el ajuste, la última corrida del trabajo de fondo y «sin avisos» cuando falta el permiso.
+
 ### Subida reanudable, del lado del teléfono (ADR-0004, K2-12)
 - Un adjunto de un tipo activado que supera una parte sube por partes sobre `/respuestas/{clave}/adjuntos/{id}/subida`: HEAD para saber cuánto tiene el receptor, PUT con `Content-Range` y 204 por parte, y la última contesta como el PUT entero (con el `paquete`). Un 404 en el HEAD vuelve al PUT entero; un 409 se corrige con un HEAD; un 422 vuelve a 0 y cuenta un intento. La verdad es el HEAD.
 - `-p:FcReanudableTipos=video` (por prefijo del tipo MIME; `ninguno` la apaga) y `-p:FcReanudableParteKiB=4096` (valor inicial sin medir).

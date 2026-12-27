@@ -51,7 +51,8 @@ public sealed class DespachadorDelPuente(
     CamaraDelCascaron camara,
     UICascaron.Shell.Configuracion.AtencionDeConfiguracion atencionDeConfiguracion,
     AlmacenDeFotos fotos,
-    CapturaDeFallas fallas)
+    CapturaDeFallas fallas,
+    UICascaron.Shell.Sync.INotificacionesLocales avisos)
 {
     /// <summary>Colección de documentos donde quedan las respuestas de encuesta, junto a su fila del outbox.</summary>
     public const string ColeccionDeRespuestas = "respuestas";
@@ -261,8 +262,17 @@ public sealed class DespachadorDelPuente(
             case "outbox.status":
             {
                 var (pendientes, rechazadas) = await db.ContarOutboxDeAsync(sesion.DuenoVisible);   // P4 — sólo lo del dueño visible
-                return new { pendientes, rechazadas, enviando = sincronizador.EnviandoDe(sesion.DuenoVisible) };   // 2.5.0
+                var (otrosDuenos, segundoPlano) = await sincronizador.OtrosYSegundoPlanoAsync(CancellationToken.None);   // 2.7.0
+                return new { pendientes, rechazadas, enviando = sincronizador.EnviandoDe(sesion.DuenoVisible), otrosDuenos, segundoPlano };   // 2.5.0
             }
+
+            // notifications.local 1.0.0 (puente 2.7.0, D4) — El permiso de avisos: se consulta, y se pide en el uso con el
+            // motivo antes, como camera.capture (capítulo 02, §2.9). Negado o negado para siempre: {permitidas: false}.
+            case "notifications.status":
+                return new { permitidas = avisos.Permitidas };
+
+            case "notifications.request":
+                return new { permitidas = await MainThread.InvokeOnMainThreadAsync(avisos.PedirAsync) };
 
             case "outbox.items":   // Puente 2.5.0, 02 §2.8 — el estado de cada envío, sólo del dueño visible
                 return new { envios = await sincronizador.EstadosAsync(ListaOpcional(p, "claves"), CancellationToken.None) };

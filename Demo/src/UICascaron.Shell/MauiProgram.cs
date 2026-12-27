@@ -91,6 +91,18 @@ public static class MauiProgram
         // ADR-0004, regla 5 y K3 2 y 10 — La hora del servidor y la sincronización con comprobante (sync.*).
         s.AddSingleton<AjustesDeSincronizacion>();
         s.AddSingleton<ServicioDeSincronizacion>();
+        // ADR-0004, K2-6; D1 y D4 — El trabajo de fondo de la bandeja y los avisos locales (notifications.local). La
+        // credencial del teléfono que lo deja enviar con cuenta (K3 1) es de la otra pieza: acá, sin emitir.
+        s.AddSingleton<ICredencialesDeEquipo, CredencialesDeEquipoSinEmitir>();
+        s.AddSingleton<EstadoDelSegundoPlano>();
+        s.AddSingleton<TrabajoDeFondo>();
+#if ANDROID
+        s.AddSingleton<IProgramadorDelTrabajoDeFondo, UICascaron.Shell.Fondo.ProgramadorDeAndroid>();
+        s.AddSingleton<INotificacionesLocales, UICascaron.Shell.Fondo.NotificacionesDeAndroid>();
+#else
+        s.AddSingleton<IProgramadorDelTrabajoDeFondo, ProgramadorSinFondo>();
+        s.AddSingleton<INotificacionesLocales, NotificacionesSinSoporte>();
+#endif
         // camera.capture — Las fotos, en el almacenamiento propio del cascarón (con -p:FcDesbloqueo=Sistema, fuera de
         // la copia de seguridad: Platforms/Android/Copia/extraccion_sin_base.xml).
         s.AddSingleton(_ => new AlmacenDeFotos(Path.Combine(FileSystem.AppDataDirectory, "fotos")));

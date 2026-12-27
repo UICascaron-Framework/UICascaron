@@ -26,7 +26,9 @@ public class CatalogoFrenteAlManifiestoTests
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> PermisosPropiosDelCascaron = new Dictionary<string, string>
     {
-        ["android.permission.INTERNET"] = "el actualizador baja el canal (P2) y la sincronización envía el outbox (P5)"
+        ["android.permission.INTERNET"] = "el actualizador baja el canal (P2) y la sincronización envía el outbox (P5)",
+        ["android.permission.RECEIVE_BOOT_COMPLETED"] =
+            "el trabajo de fondo de la bandeja es persistido y JobScheduler lo exige para reprogramarlo al reiniciar (ADR-0004, K2-6)"
     };
 
     private static XDocument LeerManifiesto()

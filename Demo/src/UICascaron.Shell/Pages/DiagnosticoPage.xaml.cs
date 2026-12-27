@@ -153,6 +153,17 @@ public partial class DiagnosticoPage : ContentPage
             ? $"{d.ToString(CultureInfo.InvariantCulture)} s{(fueraDeUmbral ? $" — sobre el umbral de {_configuracion.UmbralDeDesfaseSeg} s: «Revisá la hora del teléfono»" : "")}"
             : "sin medir");
         Fila("Última respuesta del servidor", ultimaRespuesta?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "ninguna");
+        // ADR-0004, K2-6 y regla 6 — El trabajo de fondo: su ajuste, su última corrida y «sin avisos» sin el permiso.
+        var servicios = IPlatformApplication.Current?.Services;
+        if (servicios?.GetService(typeof(TrabajoDeFondo)) is TrabajoDeFondo fondo
+            && servicios.GetService(typeof(EstadoDelSegundoPlano)) is EstadoDelSegundoPlano segundoPlano)
+        {
+            Fila("Envío con la app cerrada", UICascaron.Core.Sync.PoliticaDelTrabajoDeFondo.Texto(segundoPlano.Ajuste));
+            Fila("Última corrida del trabajo de fondo",
+                (await fondo.UltimaCorridaAsync())?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "nunca");
+        }
+        if (servicios?.GetService(typeof(INotificacionesLocales)) is INotificacionesLocales avisos)
+            Fila("Avisos", avisos.Permitidas ? "permitidos" : UICascaron.Core.Sync.PoliticaDelTrabajoDeFondo.SinAvisos);
         // K2-1, respuesta 7 del PO — El espacio: libre, lo que ocupan las fotos pendientes y las enviadas que se guardan.
         var (bytesPendientes, bytesEnviadas) = _fotos.Ocupado();
         Fila("Espacio libre", _espacio.LibreBytes() is { } libre
