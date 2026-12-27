@@ -36,6 +36,10 @@ public sealed record TramoDeEnvio(ResultadoDeEnvio Resultado, string Detalle)
     /// </summary>
     public RespuestaDelPaquete? Paquete { get; init; }
 
+    /// <summary>El código HTTP del pedido, si hubo respuesta. El trabajo de fondo lo mira para saber si el receptor
+    /// rechazó la credencial del teléfono (401 o 403) y no la fila.</summary>
+    public int? Codigo { get; init; }
+
     /// <summary>
     /// K2-5 (B2) — El pedido lo cortó un cambio de red (<see cref="Red.RenovadorDeClientes"/>): es falla de red
     /// (Reintentar, nunca carta muerta) y no suma al contador de la foto (K2-4), porque el corte no es culpa del adjunto.
@@ -117,9 +121,9 @@ public static class EnvioConFotos
         var detalle = $"HTTP {codigo} {(cuerpo.Length <= 200 ? cuerpo : cuerpo[..200] + "…")}";
         var paquete = PaqueteDe(cuerpo);
         // K3 3 — Un 202 sin paquete, o la versión retirada sin nada que falte: «recibida, en revisión».
-        if (codigo is >= 200 and < 300) return new(ResultadoDeAceptada(codigo, paquete), detalle) { Paquete = paquete };
-        if (codigo is 401 or 408 or 429 || codigo >= 500) return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
-        return new(ResultadoDeEnvio.Rechazada, detalle) { Paquete = paquete };
+        if (codigo is >= 200 and < 300) return new(ResultadoDeAceptada(codigo, paquete), detalle) { Paquete = paquete, Codigo = codigo };
+        if (codigo is 401 or 408 or 429 || codigo >= 500) return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete, Codigo = codigo };
+        return new(ResultadoDeEnvio.Rechazada, detalle) { Paquete = paquete, Codigo = codigo };
     }
 
     /// <summary>K2-1, K2-8 — Los estados con los que la fila pasa a Enviada: Completo, o cerrado a mano sin el adjunto.</summary>

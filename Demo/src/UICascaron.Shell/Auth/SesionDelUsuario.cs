@@ -772,6 +772,12 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     /// Después de cada ingreso, alta o renovación con cuenta de la API: si el dueño no tiene credencial guardada, la
     /// pide. De mejor esfuerzo y sin esperar: sin ella la app sigue enviando con su sesión; el trabajo de fondo avisa.
     /// </summary>
+    /// <summary>
+    /// D3 — La credencial del teléfono se usa, y por eso se pide, sólo si <c>sync.segundoPlano</c> no está en
+    /// <c>apagado</c>. Lo conecta el arranque, con el estado del trabajo de fondo; sin conectar, no se pide.
+    /// </summary>
+    public Func<bool> SegundoPlanoEncendido { get; set; } = () => false;
+
     private void AsegurarCredencialDeEquipo()
     {
         if (_api is not { } api || _dueno is not { } dueno || _access is not { } access) return;
@@ -780,7 +786,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
             try
             {
                 var credenciales = CredencialesDeEquipo.Instancia;
-                if (!CredencialDelTelefono.HayQuePedirla(true, dueno, await credenciales.DeAsync(dueno) is not null)) return;
+                if (!CredencialDelTelefono.HayQuePedirla(true, SegundoPlanoEncendido(), dueno, await credenciales.DeAsync(dueno) is not null)) return;
                 var credencial = await api.PedirCredencialAsync(access, await _identidad.ObtenerAsync(), CancellationToken.None);
                 await credenciales.GuardarAsync(dueno, credencial);
                 Bitacora.Log($"sesión: credencial de equipo guardada ({dueno})");

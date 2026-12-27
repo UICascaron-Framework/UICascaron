@@ -53,18 +53,27 @@ public static class PoliticaDelTrabajoDeFondo
     };
 
     /// <summary>
-    /// K3 1 (el PO, 21/12/2026) — Con el ajuste apagado no hay trabajo de fondo. Encendido: en <c>Dispositivo</c> envía,
-    /// porque no necesita token; con cuenta envía sólo con la credencial propia del teléfono, porque el token de la
-    /// persona no se abre sin pantalla (ADR-0002). Sin credencial (no emitida, revocada o vencida), avisa.
+    /// K3 1 (el PO, 21/12/2026) y K2-6 — Con el ajuste apagado el trabajo no envía, pero avisa: el aviso «hay N
+    /// pendientes: abrí la app» queda para cuando la pieza está apagada, la credencial se revocó o la sesión venció.
+    /// Encendido: en <c>Dispositivo</c> envía, porque no necesita token; con cuenta envía sólo con la credencial propia
+    /// del teléfono, porque el token de la persona no se abre sin pantalla (ADR-0002). Sin credencial (no emitida,
+    /// revocada o vencida), avisa. <see cref="DecisionDeFondo.Apagado"/> queda en el contrato del puente y ya no sale de acá.
     /// </summary>
     public static DecisionDeFondo Decidir(ModoDeSesion modo, SegundoPlano ajuste, bool hayCredencial) =>
-        ajuste == SegundoPlano.Apagado ? DecisionDeFondo.Apagado
-        : modo == ModoDeSesion.Dispositivo || hayCredencial ? DecisionDeFondo.Envia
+        ajuste != SegundoPlano.Apagado && (modo == ModoDeSesion.Dispositivo || hayCredencial) ? DecisionDeFondo.Envia
         : DecisionDeFondo.Avisa;
 
-    /// <summary>D1 — El trabajo se programa mientras haya filas pendientes y el ajuste no esté apagado.</summary>
-    public static bool DebeProgramarse(SegundoPlano ajuste, int pendientes) =>
-        ajuste != SegundoPlano.Apagado && pendientes > 0;
+    /// <summary>
+    /// D1 y K2-6 — El trabajo sigue programado mientras haya filas pendientes, con el ajuste encendido o apagado: apagado,
+    /// corre sólo para avisar.
+    /// </summary>
+    public static bool DebeProgramarse(SegundoPlano ajuste, int pendientes) => pendientes > 0;
+
+    /// <summary>
+    /// El PO, 21/12/2026, K3 1 — Un 401 o un 403 a la credencial del teléfono quiere decir que se revocó o venció: se
+    /// olvida y la fila queda pendiente, sin contar un intento ni ir a carta muerta (K2-7); el trabajo avisa.
+    /// </summary>
+    public static bool CredencialRechazada(int? codigo) => codigo is 401 or 403;
 
     /// <summary>D1 — Con <c>wifi</c>, la condición del sistema es una red no medida; con <c>cualquiera</c>, cualquier red.</summary>
     public static bool SoloRedNoMedida(SegundoPlano ajuste) => ajuste == SegundoPlano.Wifi;
@@ -77,6 +86,12 @@ public static class PoliticaDelTrabajoDeFondo
 
     /// <summary>Regla 6 — La marca de Diagnóstico y de la app cuando el sistema no deja publicar avisos.</summary>
     public const string SinAvisos = "sin avisos";
+
+    /// <summary>K3 4 (el PO, 21/12/2026) — El diálogo al cerrar sesión con pendientes, que ofrece «enviar ahora».</summary>
+    public const string TituloAntesDeCerrar = "Quedan envíos pendientes";
+    public static string TextoAntesDeCerrar(int pendientes) =>
+        (pendientes == 1 ? "Queda 1 envío pendiente." : $"Quedan {pendientes} envíos pendientes.")
+        + " Podés enviarlos ahora o cerrar igual: quedan guardados y salen cuando vuelvas a entrar.";
 
     /// <summary>El aviso del trabajo de fondo cuando no puede enviar (Q8: el mismo de la sesión vencida).</summary>
     public static string TextoDelAviso(int pendientes) =>

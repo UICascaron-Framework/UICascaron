@@ -35,6 +35,25 @@ public sealed class CredencialesDeEquipo : ICredencialesDeEquipo
         }
     }
 
+    /// <summary>El PO, 21/12/2026, K3 1 — Olvida la credencial del dueño: el receptor la rechazó porque se revocó o venció.</summary>
+    public async Task OlvidarAsync(string dueno, CancellationToken ct = default)
+    {
+        await _cerrojo.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            SecureStorage.Default.Remove(CredencialDelTelefono.ClaveDe(dueno));
+            var quedan = CredencialDelTelefono.LeerIndice(await SecureStorage.Default.GetAsync(CredencialDelTelefono.ClaveDelIndice).ConfigureAwait(false))
+                .Where(d => !string.Equals(d, dueno, StringComparison.Ordinal)).ToList();
+            if (quedan.Count == 0) SecureStorage.Default.Remove(CredencialDelTelefono.ClaveDelIndice);
+            else await SecureStorage.Default.SetAsync(CredencialDelTelefono.ClaveDelIndice, CredencialDelTelefono.EscribirIndice(quedan)).ConfigureAwait(false);
+            Bitacora.Log($"sesión: credencial de equipo olvidada ({dueno}, el receptor la rechazó)");
+        }
+        finally
+        {
+            _cerrojo.Release();
+        }
+    }
+
     /// <summary>
     /// Olvida la credencial de cada dueño guardado que ya no es el de la sesión y no tiene pendientes
     /// (<see cref="CredencialDelTelefono.HayQueOlvidarla"/>). Se llama al cerrar sesión y cuando sale lo pendiente.

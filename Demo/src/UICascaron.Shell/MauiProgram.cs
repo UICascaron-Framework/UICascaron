@@ -93,7 +93,7 @@ public static class MauiProgram
         s.AddSingleton<ServicioDeSincronizacion>();
         // ADR-0004, K2-6; D1 y D4 — El trabajo de fondo de la bandeja y los avisos locales (notifications.local). La
         // credencial del teléfono que lo deja enviar con cuenta (K3 1) es de la otra pieza: acá, sin emitir.
-        s.AddSingleton<ICredencialesDeEquipo, CredencialesDeEquipoSinEmitir>();
+        s.AddSingleton<ICredencialesDeEquipo>(CredencialesDeEquipo.Instancia);   // K3 1: la credencial del teléfono, en SecureStorage
         s.AddSingleton<EstadoDelSegundoPlano>();
         s.AddSingleton<TrabajoDeFondo>();
 #if ANDROID

@@ -76,6 +76,10 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     public Task<TramoDeEnvio> EnviarFotoConCredencialAsync(string clave, string id, byte[] jpeg, string credencial, CancellationToken ct) =>
         EnviarFotoAsync(clave, id, jpeg, ConCredencial(credencial), ct);
 
+    /// <summary>El DELETE de lo parcial con la credencial del teléfono (D3: la anulación también es subir).</summary>
+    public Task DescartarSubidaConCredencialAsync(string clave, string id, string credencial, CancellationToken ct) =>
+        Subida.DescartarConAutorizacionAsync(clave, id, ConCredencial(credencial), ct);
+
     public Task<TramoDeEnvio?> SubirReanudableAsync(UICascaron.Core.Fotos.AlmacenDeFotos almacen, string clave, string id, string tipo,
         byte[] bytes, string? token, CancellationToken ct) =>
         Subida.SubirAsync(almacen, clave, id, tipo, bytes, token, ct);

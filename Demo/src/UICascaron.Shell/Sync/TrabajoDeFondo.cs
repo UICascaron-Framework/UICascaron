@@ -42,15 +42,6 @@ public sealed class NotificacionesSinSoporte : INotificacionesLocales
 }
 
 /// <summary>
-/// K3 1 (el PO, 21/12/2026) — Esta rama no emite credenciales del teléfono: con cuenta, el trabajo de fondo avisa. La
-/// implementación real la registra la rama de la credencial.
-/// </summary>
-public sealed class CredencialesDeEquipoSinEmitir : ICredencialesDeEquipo
-{
-    public Task<string?> DeAsync(string dueno, CancellationToken ct = default) => Task.FromResult<string?>(null);
-}
-
-/// <summary>
 /// ADR-0004, K2-6 — El estado del envío con la app cerrada que ve el contenido (outbox.status y outbox.changed,
 /// campo <c>segundoPlano</c> del puente 2.7.0): el ajuste <c>sync.segundoPlano</c> vigente y la decisión por dueño.
 /// </summary>
@@ -71,6 +62,19 @@ public sealed class EstadoDelSegundoPlano(ConfiguracionDelCascaron configuracion
     }
 
     /// <summary>La credencial del dueño, o null si no hay o si leerla falló (un error de lectura no frena el envío de otros).</summary>
+    /// <summary>K3 1 — Olvida la credencial del dueño que el receptor rechazó (401 o 403). De mejor esfuerzo.</summary>
+    public async Task OlvidarAsync(string dueno, CancellationToken ct)
+    {
+        try
+        {
+            if (credenciales is CredencialesDeEquipo guardadas) await guardadas.OlvidarAsync(dueno, ct);
+        }
+        catch (Exception ex)
+        {
+            Bitacora.Log($"fondo: no se pudo olvidar la credencial del teléfono ({ex.GetType().Name})");
+        }
+    }
+
     public async Task<string?> CredencialAsync(string dueno, CancellationToken ct)
     {
         try { return await credenciales.DeAsync(dueno, ct); }
@@ -157,10 +161,12 @@ public sealed class TrabajoDeFondo(
         if (AjusteDeLaConfiguracion() is null)
             estado.Ajuste = PoliticaDelTrabajoDeFondo.Leer(await db.LeerConfiguracionAsync(ClaveDelAjuste, ct));
 
-        var sinCredencial = 0;
+        // K2-6 — Con el ajuste apagado no envía, pero avisa de todo lo pendiente.
+        var pendientes = (await db.ListarOutboxSinEnviarAsync(ct)).Where(f => f.Estado == EstadoDeFila.Pendiente).ToList();
+        var sinCredencial = pendientes.Count;
         if (estado.Ajuste != SegundoPlano.Apagado)
         {
-            var pendientes = (await db.ListarOutboxSinEnviarAsync(ct)).Where(f => f.Estado == EstadoDeFila.Pendiente).ToList();
+            sinCredencial = 0;
             Dictionary<string, string>? credenciales = null;
             if (estado.Modo != ModoDeSesion.Dispositivo)
             {
@@ -173,6 +179,12 @@ public sealed class TrabajoDeFondo(
             {
                 var r = await sincronizador.PasadaDeFondoAsync(credenciales, ct);
                 Bitacora.Log($"fondo: pasada con {r.Enviadas} enviadas, quedan {r.Pendientes} del dueño visible");
+                // K3 1 — La credencial que el receptor rechazó (revocada o vencida) se olvida; sus filas quedan pendientes y avisan.
+                foreach (var dueno in r.CredencialesRechazadas)
+                {
+                    await estado.OlvidarAsync(dueno, ct);
+                    sinCredencial += pendientes.Count(f => f.Dueno == dueno);
+                }
             }
         }
 

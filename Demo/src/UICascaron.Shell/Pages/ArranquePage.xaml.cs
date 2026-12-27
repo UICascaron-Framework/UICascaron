@@ -100,6 +100,10 @@ public partial class ArranquePage : ContentPage
         {
             try { await fondo.IniciarAsync(); }
             catch (Exception ex) { Bitacora.Log("fondo: no se pudo iniciar: " + ex.Message); }
+            // D3 — La sesión pide la credencial del teléfono sólo con el envío con la app cerrada encendido.
+            if (IPlatformApplication.Current.Services.GetService(typeof(ISesionDelUsuario)) is UICascaron.Shell.Auth.SesionDelUsuario sesionConCuenta
+                && IPlatformApplication.Current.Services.GetService(typeof(EstadoDelSegundoPlano)) is EstadoDelSegundoPlano segundoPlano)
+                sesionConCuenta.SegundoPlanoEncendido = () => segundoPlano.Ajuste != UICascaron.Core.Sync.SegundoPlano.Apagado;
         }
 
         foreach (var diferencia in ImplementacionesDelCatalogo.Diferencias())

@@ -9,10 +9,11 @@ public class CredencialDelTelefonoTests
     [Test]
     public void SePideSoloConCuentaDeLaApiYSiNoLaTiene()
     {
-        Assert.That(CredencialDelTelefono.HayQuePedirla(true, "api:u-1", yaLaTiene: false), Is.True);
-        Assert.That(CredencialDelTelefono.HayQuePedirla(true, "api:u-1", yaLaTiene: true), Is.False);
-        Assert.That(CredencialDelTelefono.HayQuePedirla(false, "api:u-1", yaLaTiene: false), Is.False);
-        Assert.That(CredencialDelTelefono.HayQuePedirla(true, null, yaLaTiene: false), Is.False);
+        Assert.That(CredencialDelTelefono.HayQuePedirla(true, true, "api:u-1", yaLaTiene: false), Is.True);
+        Assert.That(CredencialDelTelefono.HayQuePedirla(true, true, "api:u-1", yaLaTiene: true), Is.False);
+        Assert.That(CredencialDelTelefono.HayQuePedirla(false, true, "api:u-1", yaLaTiene: false), Is.False);
+        Assert.That(CredencialDelTelefono.HayQuePedirla(true, true, null, yaLaTiene: false), Is.False);
+        Assert.That(CredencialDelTelefono.HayQuePedirla(true, segundoPlanoEncendido: false, "api:u-1", yaLaTiene: false), Is.False);   // D3
     }
 
     [TestCase(0, true, TestName = "Al cerrar sin pendientes, se olvida")]

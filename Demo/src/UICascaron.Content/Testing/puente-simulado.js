@@ -169,7 +169,7 @@
             if (!repetida && envio && !evaluar(envio).quedaPendiente) setTimeout(vaciarOutbox, 300);
             return { claveIdempotencia: e.claveIdempotencia, encolada: !repetida };
         },
-        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas(), enviando: 0, otrosDuenos: 0, segundoPlano: 'apagado' }),
+        'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas(), enviando: 0, otrosDuenos: 0, segundoPlano: 'avisa' }),   // K2-6: con sync.segundoPlano apagado, el trabajo de fondo avisa,
         // Puente 2.7.0, notifications.local: el simulador no tiene avisos del sistema («sin avisos»).
         'notifications.status': () => ({ permitidas: false }),
         'notifications.request': () => ({ permitidas: false }),

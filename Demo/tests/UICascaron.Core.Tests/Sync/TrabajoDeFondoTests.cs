@@ -11,10 +11,10 @@ namespace UICascaron.Core.Tests.Sync;
 [TestFixture]
 public class TrabajoDeFondoTests
 {
-    [TestCase(ModoDeSesion.Dispositivo, SegundoPlano.Apagado, false, DecisionDeFondo.Apagado)]
     [TestCase(ModoDeSesion.Dispositivo, SegundoPlano.Cualquiera, false, DecisionDeFondo.Envia)]
     [TestCase(ModoDeSesion.Dispositivo, SegundoPlano.Wifi, false, DecisionDeFondo.Envia)]
-    [TestCase(ModoDeSesion.Api, SegundoPlano.Apagado, true, DecisionDeFondo.Apagado)]
+    [TestCase(ModoDeSesion.Api, SegundoPlano.Apagado, true, DecisionDeFondo.Avisa)]
+    [TestCase(ModoDeSesion.Dispositivo, SegundoPlano.Apagado, false, DecisionDeFondo.Avisa)]
     [TestCase(ModoDeSesion.Api, SegundoPlano.Cualquiera, true, DecisionDeFondo.Envia)]
     [TestCase(ModoDeSesion.Api, SegundoPlano.Cualquiera, false, DecisionDeFondo.Avisa)]
     [TestCase(ModoDeSesion.Oidc, SegundoPlano.Wifi, true, DecisionDeFondo.Envia)]
@@ -38,15 +38,18 @@ public class TrabajoDeFondoTests
     }
 
     [Test]
-    public void SeProgramaSoloConPendientesYElAjusteEncendido()
+    public void SeProgramaConPendientesAunqueElAjusteEsteApagado()
     {
         Assert.Multiple(() =>
         {
             Assert.That(PoliticaDelTrabajoDeFondo.DebeProgramarse(SegundoPlano.Cualquiera, 1), Is.True);
             Assert.That(PoliticaDelTrabajoDeFondo.DebeProgramarse(SegundoPlano.Cualquiera, 0), Is.False);
-            Assert.That(PoliticaDelTrabajoDeFondo.DebeProgramarse(SegundoPlano.Apagado, 5), Is.False);
+            Assert.That(PoliticaDelTrabajoDeFondo.DebeProgramarse(SegundoPlano.Apagado, 5), Is.True);
+            Assert.That(PoliticaDelTrabajoDeFondo.DebeProgramarse(SegundoPlano.Apagado, 0), Is.False);
             Assert.That(PoliticaDelTrabajoDeFondo.TextoDelAviso(1), Is.EqualTo("Hay 1 pendiente: abrí la app"));
             Assert.That(PoliticaDelTrabajoDeFondo.TextoDelAviso(3), Is.EqualTo("Hay 3 pendientes: abrí la app"));
+            Assert.That(PoliticaDelTrabajoDeFondo.TextoAntesDeCerrar(1), Does.StartWith("Queda 1 envío pendiente."));
+            Assert.That(PoliticaDelTrabajoDeFondo.TextoAntesDeCerrar(2), Does.StartWith("Quedan 2 envíos pendientes."));
         });
     }
 
@@ -75,6 +78,24 @@ public class TrabajoDeFondoTests
             Assert.That(CatalogoDeCapacidades.Buscar("notifications.local")!.Version.ToString(), Is.EqualTo("1.0.0"));
             Assert.That(TablaDeMetodos.Buscar("notifications.request")!.Capacidad, Is.EqualTo("notifications.local"));
             Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.7.0"));
+        });
+    }
+
+    [TestCase(401, true)]
+    [TestCase(403, true)]
+    [TestCase(400, false)]
+    [TestCase(500, false)]
+    [TestCase(null, false)]
+    public void UnCuatrocientosUnoOTresALaCredencialEsRechazoDeLaCredencial(int? codigo, bool esperado) =>
+        Assert.That(PoliticaDelTrabajoDeFondo.CredencialRechazada(codigo), Is.EqualTo(esperado));
+
+    [Test]
+    public void ElTramoGuardaElCodigoHttp()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(UICascaron.Core.Outbox.EnvioConFotos.TramoDeRespuesta(403, "").Codigo, Is.EqualTo(403));
+            Assert.That(UICascaron.Core.Outbox.EnvioConFotos.TramoDeRespuesta(403, "").Resultado, Is.EqualTo(UICascaron.Core.Outbox.ResultadoDeEnvio.Rechazada));
         });
     }
 }

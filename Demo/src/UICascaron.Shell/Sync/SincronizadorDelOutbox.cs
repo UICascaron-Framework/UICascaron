@@ -182,11 +182,15 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         try
         {
             var enviadas = 0;
+            var credencialesRechazadas = new HashSet<string>(StringComparer.Ordinal);
             Func<FilaDeOutbox, bool> puede = credenciales is null ? _ => true : f => credenciales.ContainsKey(f.Dueno);
             foreach (var fila in await ElegirParaEnviarAsync(ct, ignorarBackoff: false, puede))
-                if (await EnviarAsync(fila, ct, credenciales ?? SinCredenciales) == ResultadoDeEnvio.Aceptada) enviadas++;
+            {
+                if (credencialesRechazadas.Contains(fila.Dueno)) continue;   // su credencial ya no sirve: espera a su dueño
+                if (await EnviarAsync(fila, ct, credenciales ?? SinCredenciales, credencialesRechazadas) == ResultadoDeEnvio.Aceptada) enviadas++;
+            }
             var (pendientes, rechazadas) = await AvisarSiCambioAsync(ct);
-            return new ResultadoDePasada(enviadas, pendientes, rechazadas);
+            return new ResultadoDePasada(enviadas, pendientes, rechazadas) { CredencialesRechazadas = credencialesRechazadas };
         }
         finally
         {
@@ -221,7 +225,9 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
 
     /// <param name="credenciales">Sólo el trabajo de fondo: el token de la fila es la credencial del teléfono de su
     /// dueño (null en modo Dispositivo), sin pasar por la sesión.</param>
-    private async Task<ResultadoDeEnvio?> EnviarAsync(FilaDeOutbox fila, CancellationToken ct, IReadOnlyDictionary<string, string>? credenciales = null)
+    /// <param name="credencialesRechazadas">Sólo el trabajo de fondo: los dueños cuya credencial el receptor rechazó.</param>
+    private async Task<ResultadoDeEnvio?> EnviarAsync(FilaDeOutbox fila, CancellationToken ct, IReadOnlyDictionary<string, string>? credenciales = null,
+        ISet<string>? credencialesRechazadas = null)
     {
         // Corrector E03 — La fila se eligió al principio de la pasada; la sesión pudo cambiar después (cierre, otra
         // cuenta). Justo antes de enviar se vuelve a validar el dueño y se toma SU token, juntos y bajo el cerrojo de la
@@ -242,8 +248,26 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         _enviando[fila.ClaveIdempotencia] = fila.Dueno;
         await AvisarSiCambioAsync(ct, ClaveVisible(fila));
         TramoDeEnvio tramo;
-        try { tramo = await EnviarConSusFotosAsync(fila, token, ct); }
+        var credencialRechazada = false;
+        try
+        {
+            // El PO, 21/12/2026, K3 1 — Con cuenta, el trabajo de fondo sube con la credencial del teléfono
+            // («Authorization: Equipo …»), nunca con el token de la sesión.
+            if (credenciales is not null && token is not null)
+                (tramo, credencialRechazada) = await EnviarConCredencialAsync(fila, token, ct);
+            else tramo = await EnviarConSusFotosAsync(fila, token, ct);
+        }
         catch { _enviando.TryRemove(fila.ClaveIdempotencia, out _); throw; }
+        if (credencialRechazada)
+        {
+            // K3 1 y K2-7 — Un 401 o un 403 a la credencial no es culpa de la fila: queda como estaba, pendiente, sin
+            // contar un intento ni ir a carta muerta. El trabajo de fondo olvida la credencial y avisa.
+            _enviando.TryRemove(fila.ClaveIdempotencia, out _);
+            credencialesRechazadas?.Add(fila.Dueno);
+            await AvisarSiCambioAsync(ct, ClaveVisible(fila));
+            Bitacora.Log($"outbox: {fila.ClaveIdempotencia} no sale ahora (el receptor rechazó la credencial del teléfono: {tramo.Detalle})");
+            return null;
+        }
         var (resultado, detalle) = tramo;
         // K2-7 — Un paquete incompleto no es una falla: no cuenta un intento. El detalle queda a la vista (Diagnóstico).
         if (EnvioConFotos.CuentaIntento(resultado)) fila.Intentos++;
@@ -309,6 +333,32 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     {
         var borradas = fotos.LimpiarCompletos(DateTimeOffset.UtcNow, configuracion.DiasDeLoEnviado);
         if (borradas > 0) Bitacora.Log($"cámara: {borradas} carpeta(s) enviada(s) hace más de {configuracion.DiasDeLoEnviado} día(s), borradas");
+    }
+
+    /// <summary>
+    /// El PO, 21/12/2026, K3 1 — Lo mismo que <see cref="EnviarConSusFotosAsync"/>, con la credencial del teléfono en cada
+    /// pedido. Si el receptor contesta 401 o 403 a cualquiera de ellos, la credencial se revocó o venció.
+    /// </summary>
+    private async Task<(TramoDeEnvio Tramo, bool CredencialRechazada)> EnviarConCredencialAsync(FilaDeOutbox fila, string credencial, CancellationToken ct)
+    {
+        var rechazada = false;
+        TramoDeEnvio Mirar(TramoDeEnvio t)
+        {
+            if (PoliticaDelTrabajoDeFondo.CredencialRechazada(t.Codigo)) rechazada = true;
+            return t;
+        }
+        var ids = fila.Accion == ClienteDelReceptor.AccionCrearRespuesta ? EnvioConFotos.FotosDe(fila.Payload) : [];
+        if (ids.Count == 0) return (Mirar(await receptor.EnviarConCredencialAsync(fila, credencial, ct)), rechazada);
+        var tramo = await EnvioConFotos.EnviarAsync(
+            fila.ClaveIdempotencia, ids, fotos,
+            async c => Mirar(await receptor.EnviarConCredencialAsync(fila, credencial, c)),
+            async (id, jpeg, c) => Mirar(await receptor.EnviarFotoConCredencialAsync(fila.ClaveIdempotencia, id, jpeg, credencial, c)),
+            ct,
+            async (id, bytes, c) => await receptor.SubirReanudableConCredencialAsync(fotos, fila.ClaveIdempotencia, id,
+                AlmacenDeFotos.TipoDeFoto, bytes, credencial, c) is { } t ? Mirar(t) : null,
+            // Con la credencial rechazada, lo parcial no se descarta: la fila sigue pendiente.
+            (id, c) => rechazada ? Task.CompletedTask : receptor.DescartarSubidaConCredencialAsync(fila.ClaveIdempotencia, id, credencial, c));
+        return (tramo, rechazada);
     }
 
     private async Task<TramoDeEnvio> EnviarConSusFotosAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
@@ -391,4 +441,8 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
 }
 
 /// <summary>Lo que dejó una pasada del sincronizador: filas aceptadas y conteo visible después.</summary>
-public sealed record ResultadoDePasada(int Enviadas, int Pendientes, int Rechazadas);
+public sealed record ResultadoDePasada(int Enviadas, int Pendientes, int Rechazadas)
+{
+    /// <summary>El PO, 21/12/2026, K3 1 — Los dueños cuya credencial del teléfono rechazó el receptor (401 o 403).</summary>
+    public IReadOnlyCollection<string> CredencialesRechazadas { get; init; } = [];
+}

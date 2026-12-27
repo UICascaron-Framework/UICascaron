@@ -354,6 +354,16 @@ try {
         const directo = await sim(p, () => window.puente.llamar('2.0.0', 'acciones.ejecutar',
             JSON.stringify({ accion: 'actas.alta', coleccion: 'actas', id: 'x', datos: {} })).then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)));
         comprobar(String(directo).includes('-32005'), `Actas: el doble cerrojo rechaza acciones.ejecutar con AccionBloqueada (${String(directo).slice(0, 120)})`);
+        // Puente 2.7.0 (K2-6, D4) — El simulador informa los campos nuevos de outbox.status y contesta notifications.*.
+        const llamar = (metodo) => p.evaluate(m => window.puente.llamar('2.0.0', m, '{}')
+            .then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)), metodo);
+        const estadoDelOutbox = String(await llamar('outbox.status'));
+        comprobar(estadoDelOutbox.includes('"otrosDuenos":0') && estadoDelOutbox.includes('"segundoPlano":"avisa"'),
+            `Puente 2.7.0: outbox.status trae otrosDuenos y segundoPlano «avisa» con la pieza apagada (${estadoDelOutbox.slice(0, 160)})`);
+        for (const metodo of ['notifications.status', 'notifications.request']) {
+            const avisos = String(await llamar(metodo));
+            comprobar(avisos.includes('"permitidas":false'), `Puente 2.7.0: ${metodo} contesta «sin avisos» en el simulador (${avisos.slice(0, 120)})`);
+        }
         await capturar(p, '11-actas-sin-red', 'Actas sin red y sin el plan: cartel «Sólo consulta» (el estado lo dice el aviso) y los tres botones con su motivo.',
             'Comprobado: cartel con motivos, botones deshabilitados, AccionBloqueada al llamar directo.');
         comprobar(p.csp.length === 0 && p.errores.length === 0, `Actas: sin errores de consola ni CSP (${p.errores.join(' | ')})`);

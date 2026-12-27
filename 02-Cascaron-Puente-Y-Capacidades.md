@@ -386,13 +386,13 @@ campos nuevos y contesta `MetodoInexistente` a `notifications.*`; el contenido p
 **Entrada del catálogo.** `notifications.local` 1.0.0 declara `android.permission.POST_NOTIFICATIONS`.
 
 **El trabajo de fondo.** Un solo `JobService` por app, que el `JobScheduler` corre con la red de la clave administrada
-`sync.segundoPlano` (`cualquiera`: cualquier red; `wifi`: red no medida; `apagado`: sin trabajo, el valor de la demo),
-persistido con `RECEIVE_BOOT_COMPLETED`. Se programa mientras haya filas pendientes y el ajuste esté encendido. En
+`sync.segundoPlano` (`cualquiera`: cualquier red; `wifi`: red no medida; `apagado`: no envía y sólo avisa, el valor de la demo),
+persistido con `RECEIVE_BOOT_COMPLETED`. Se programa mientras haya filas pendientes, con el ajuste encendido o apagado (K2-6). En
 `Dispositivo` envía; con cuenta pide la credencial del teléfono por dueño (K3 1) y, sin ella, publica «hay N pendientes:
 abrí la app» si hay permiso. Guarda la hora de su última corrida, que muestra Diagnóstico. No es una garantía de
 entrega: en Doze no corre.
 
-**El simulador del navegador** informa 2.7.0, con `otrosDuenos: 0`, `segundoPlano: "apagado"` y `permitidas: false`.
+**El simulador del navegador** informa 2.7.0, con `otrosDuenos: 0`, `segundoPlano: "avisa"` y `permitidas: false`.
 
 ## 3. Aplicación por escenario
 

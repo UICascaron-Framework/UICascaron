@@ -17,8 +17,10 @@ public static class CredencialDelTelefono
     /// Se pide después de cada ingreso, alta o renovación con cuenta, sólo si ese dueño no la tiene guardada: pedirla
     /// otra vez reemplaza la anterior en la API, así que no se pide de más.
     /// </summary>
-    public static bool HayQuePedirla(bool conCuentaDeLaApi, string? dueno, bool yaLaTiene) =>
-        conCuentaDeLaApi && !string.IsNullOrEmpty(dueno) && !yaLaTiene;
+    /// <param name="segundoPlanoEncendido">D3 — La credencial se usa, y por eso se pide, sólo si <c>sync.segundoPlano</c>
+    /// no está en <c>apagado</c>.</param>
+    public static bool HayQuePedirla(bool conCuentaDeLaApi, bool segundoPlanoEncendido, string? dueno, bool yaLaTiene) =>
+        conCuentaDeLaApi && segundoPlanoEncendido && !string.IsNullOrEmpty(dueno) && !yaLaTiene;
 
     /// <summary>
     /// Al cerrar sesión, o al revisar después de un envío: la credencial de un dueño se olvida cuando ese dueño ya no es
