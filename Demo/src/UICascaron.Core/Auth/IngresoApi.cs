@@ -112,6 +112,10 @@ public static class ContratoDeLaApi
     /// <summary>La primera entrada con código de alta (el PO, 20/12/2026; PrimeraEntrada.cs).</summary>
     public const string RutaDelAlta = "sesion/alta";
     public const string RutaDeLasFormas = "sesion/formas";
+    /// <summary>La credencial propia del teléfono, que sólo sirve para subir (el PO, 21/12/2026, K3 1).</summary>
+    public const string RutaDeLaCredencial = "sesion/credencial-de-equipo";
+    /// <summary>El esquema con que la credencial va en «Authorization» (el token de la sesión va como «Bearer»).</summary>
+    public const string EsquemaDeLaCredencial = "Equipo";
 
     /// <summary>Prefijo del dueño de lo pendiente con el ingreso Api: «api:{usuario.id}».</summary>
     public const string PrefijoDelDueno = "api:";
@@ -133,6 +137,21 @@ public static class ContratoDeLaApi
     {
         if (!string.IsNullOrEmpty(equipo)) cuerpo["equipo"] = equipo;
         return cuerpo;
+    }
+
+    /// <summary>{"equipo"}: el pedido de la credencial del teléfono.</summary>
+    public static string CuerpoDeLaCredencial(string equipo) =>
+        JsonSerializer.Serialize(new Dictionary<string, string>(StringComparer.Ordinal) { ["equipo"] = equipo });
+
+    /// <summary>Lee {"credencial"}; si falta o no es texto, <see cref="FormatException"/>.</summary>
+    public static string LeerCredencial(string json)
+    {
+        using var documento = JsonDocument.Parse(json);
+        return documento.RootElement.ValueKind == JsonValueKind.Object
+               && documento.RootElement.TryGetProperty("credencial", out var c) && c.ValueKind == JsonValueKind.String
+               && c.GetString() is { Length: > 0 } credencial
+            ? credencial
+            : throw new FormatException("La respuesta de la credencial no trae «credencial».");
     }
 
     /// <summary>{"renovacion"}: el mismo cuerpo para la renovación y para el cierre.</summary>
@@ -224,6 +243,27 @@ public sealed class ClienteDeLaApi(HttpClient http, ConfiguracionApi configuraci
         using var cuerpo = new StringContent(ContratoDeLaApi.CuerpoConRenovacion(renovacion), Encoding.UTF8, "application/json");
         using var respuesta = await http.PostAsync(ContratoDeLaApi.Url(Configuracion, ContratoDeLaApi.RutaDelCierre), cuerpo, ct).ConfigureAwait(false);
         return (int)respuesta.StatusCode;
+    }
+
+    /// <summary>
+    /// POST {api}/sesion/credencial-de-equipo con el token de una sesión con cuenta: la credencial propia del teléfono
+    /// para ese equipo, que reemplaza la anterior (el PO, 21/12/2026, K3 1). 401 → <see cref="RechazoDeLaApi.RenovacionRechazada"/>
+    /// (la sesión ya no vale); otra cosa, una falla.
+    /// </summary>
+    public async Task<string> PedirCredencialAsync(string accessToken, string equipo, CancellationToken ct)
+    {
+        using var pedido = new HttpRequestMessage(HttpMethod.Post, ContratoDeLaApi.Url(Configuracion, ContratoDeLaApi.RutaDeLaCredencial))
+        {
+            Content = new StringContent(ContratoDeLaApi.CuerpoDeLaCredencial(equipo), Encoding.UTF8, "application/json")
+        };
+        pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var respuesta = await http.SendAsync(pedido, ct).ConfigureAwait(false);
+        return respuesta.StatusCode switch
+        {
+            HttpStatusCode.OK => ContratoDeLaApi.LeerCredencial(await respuesta.Content.ReadAsStringAsync(ct).ConfigureAwait(false)),
+            HttpStatusCode.Unauthorized => throw new RechazoDeLaApiException(RechazoDeLaApi.RenovacionRechazada),
+            _ => throw new HttpRequestException($"La API contestó HTTP {(int)respuesta.StatusCode}.", null, respuesta.StatusCode)
+        };
     }
 
     private async Task<SesionDeLaApi> PostearSesionAsync(string ruta, string json, RechazoDeLaApi siEs401, CancellationToken ct)

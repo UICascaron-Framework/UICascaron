@@ -71,8 +71,16 @@ public sealed class SubidaReanudable(
     /// Sube <paramref name="bytes"/> por partes. Devuelve null si el adjunto va por el PUT entero (tipo no activado,
     /// adjunto chico o modo «entero» por un 404 en el HEAD); si no, cómo terminó el intento, como el PUT entero.
     /// </summary>
-    public async Task<TramoDeEnvio?> SubirAsync(AlmacenDeFotos almacen, string clave, string id, string tipo, byte[] bytes,
-        string? token, CancellationToken ct)
+    public Task<TramoDeEnvio?> SubirAsync(AlmacenDeFotos almacen, string clave, string id, string tipo, byte[] bytes,
+        string? token, CancellationToken ct) =>
+        SubirConAutorizacionAsync(almacen, clave, id, tipo, bytes, Bearer(token), ct);
+
+    /// <summary>
+    /// Lo mismo con otra autorización: la credencial del teléfono («Equipo …», el PO, 21/12/2026, K3 1) en lugar del token
+    /// de la sesión, para el envío con la app cerrada.
+    /// </summary>
+    public async Task<TramoDeEnvio?> SubirConAutorizacionAsync(AlmacenDeFotos almacen, string clave, string id, string tipo, byte[] bytes,
+        AuthenticationHeaderValue? autorizacion, CancellationToken ct)
     {
         if (!configuracion.Aplica(tipo, bytes.LongLength)) return null;
         long largo = bytes.LongLength;
@@ -84,7 +92,7 @@ public sealed class SubidaReanudable(
 
         var corte = corteDeRed();
         var correcciones = 0;
-        var cabeza = await HeadAsync(clave, id, token, corte, ct);
+        var cabeza = await HeadAsync(clave, id, autorizacion, corte, ct);
         while (true)
         {
             if (cabeza.Tramo is { } fallaDelHead) return fallaDelHead;
@@ -105,23 +113,27 @@ public sealed class SubidaReanudable(
             // para recibir el paquete (200 «repetida», idempotencia de hoy).
             if (cabeza.Completo || desde >= largo) desde = Math.Max(0, (largo - 1) / configuracion.ParteBytes * configuracion.ParteBytes);
 
-            var parte = await PartesAsync(almacen, clave, id, bytes, estado, desde, token, corte, ct);
+            var parte = await PartesAsync(almacen, clave, id, bytes, estado, desde, autorizacion, corte, ct);
             if (parte.Tramo is { } fin) return fin;
             // 409: lo que el teléfono creía confirmado no es lo del receptor. Se corrige con un HEAD, pocas veces por intento.
             if (++correcciones > CorreccionesPorIntento)
                 return new(ResultadoDeEnvio.Reintentar, $"adjunto {id}: el receptor contestó 409 {correcciones} veces seguidas");
-            cabeza = await HeadAsync(clave, id, token, corte, ct);
+            cabeza = await HeadAsync(clave, id, autorizacion, corte, ct);
             if (cabeza.Completo && parte.Repetida)
                 return null;   // el receptor lo tiene entero y no da el paquete por partes: el PUT entero lo iguala (idempotente)
         }
     }
 
     /// <summary>K2-12 — DELETE de lo parcial: cuando la fila pasa a carta muerta o a versión retirada. Si falla, no se reintenta.</summary>
-    public async Task DescartarAsync(string clave, string id, string? token, CancellationToken ct)
+    public Task DescartarAsync(string clave, string id, string? token, CancellationToken ct) =>
+        DescartarConAutorizacionAsync(clave, id, Bearer(token), ct);
+
+    /// <summary>El DELETE de lo parcial con otra autorización (la credencial del teléfono).</summary>
+    public async Task DescartarConAutorizacionAsync(string clave, string id, AuthenticationHeaderValue? autorizacion, CancellationToken ct)
     {
         try
         {
-            using var pedido = Pedido(HttpMethod.Delete, clave, id, token);
+            using var pedido = Pedido(HttpMethod.Delete, clave, id, autorizacion);
             using var vence = CancellationTokenSource.CreateLinkedTokenSource(ct);
             vence.CancelAfter(TopesDelEnvio.DelJson);
             using var respuesta = await http().SendAsync(pedido, vence.Token);
@@ -137,9 +149,9 @@ public sealed class SubidaReanudable(
 
     private sealed record FinDePartes(TramoDeEnvio? Tramo, bool Repetida);
 
-    private async Task<Cabeza> HeadAsync(string clave, string id, string? token, CancellationToken corte, CancellationToken ct)
+    private async Task<Cabeza> HeadAsync(string clave, string id, AuthenticationHeaderValue? autorizacion, CancellationToken corte, CancellationToken ct)
     {
-        using var pedido = Pedido(HttpMethod.Head, clave, id, token);
+        using var pedido = Pedido(HttpMethod.Head, clave, id, autorizacion);
         using var vence = CancellationTokenSource.CreateLinkedTokenSource(ct, corte);
         vence.CancelAfter(TopesDelEnvio.DelJson);   // K2-4 — El HEAD lleva el tope corto del JSON.
         try
@@ -165,7 +177,7 @@ public sealed class SubidaReanudable(
 
     /// <summary>Las partes desde <paramref name="desde"/>: un tramo final, o null + Repetida si hay que corregir con un HEAD (409).</summary>
     private async Task<FinDePartes> PartesAsync(AlmacenDeFotos almacen, string clave, string id, byte[] bytes,
-        EstadoDeSubida estado, long desde, string? token, CancellationToken corte, CancellationToken ct)
+        EstadoDeSubida estado, long desde, AuthenticationHeaderValue? autorizacion, CancellationToken corte, CancellationToken ct)
     {
         long largo = bytes.LongLength;
         var a = desde;
@@ -175,7 +187,7 @@ public sealed class SubidaReanudable(
             var tamano = b - a + 1;
             var rango = $"{a}-{b}/{largo}";
             using var vigia = new VigiaDeAvance(TopesDelEnvio.SinAvance, TimeProvider.System);
-            using var pedido = Pedido(HttpMethod.Put, clave, id, token);
+            using var pedido = Pedido(HttpMethod.Put, clave, id, autorizacion);
             pedido.Content = new ContenidoConVigia(bytes[(int)a..(int)(b + 1)], vigia);
             pedido.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
             pedido.Content.Headers.ContentRange = new ContentRangeHeaderValue(a, b, largo);
@@ -245,10 +257,12 @@ public sealed class SubidaReanudable(
         }
     }
 
-    private static HttpRequestMessage Pedido(HttpMethod metodo, string clave, string id, string? token)
+    private static AuthenticationHeaderValue? Bearer(string? token) => token is null ? null : new("Bearer", token);
+
+    private static HttpRequestMessage Pedido(HttpMethod metodo, string clave, string id, AuthenticationHeaderValue? autorizacion)
     {
         var pedido = new HttpRequestMessage(metodo, RutaDeSubida(clave, id));
-        if (token is not null) pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (autorizacion is not null) pedido.Headers.Authorization = autorizacion;
         return pedido;
     }
 

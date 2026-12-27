@@ -13,6 +13,19 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### La credencial propia del teléfono, sólo para subir (el PO, 21/12/2026, K3 1)
+- Receptor: `POST /sesion/credencial-de-equipo` emite, a una sesión con cuenta, un secreto de 256 bits atado a la
+  cuenta, al equipo, a la generación y a las revocaciones del equipo; guarda sólo su SHA-256 y reemplaza la anterior.
+- Receptor: el esquema `Authorization: Equipo <credencial>` vale sólo en `POST /respuestas`, fotos y adjuntos, la
+  subida por partes y el cierre (política `subida`); en otro punto, 403. Deja de servir con `cuenta-reseteo`, con
+  `cuenta-revocar` del equipo y tras `--credencial-dias` sin uso (180 por defecto). `cuenta-equipos` la muestra con
+  su último uso.
+- Core: `ClienteDeLaApi.PedirCredencialAsync`, `CredencialDelTelefono` (cuándo se pide y cuándo se olvida) y
+  `SubidaReanudable` con una autorización dada.
+- Cascarón: `ICredencialesDeEquipo` y `CredencialesDeEquipo` (en `SecureStorage`, una por dueño); la sesión la pide
+  tras cada ingreso, alta o renovación y la olvida al cerrar si el dueño no tiene pendientes; `ClienteDelReceptor`
+  sube con la credencial en lugar del token (`EnviarConCredencialAsync` y afines). El trabajo de fondo todavía no la usa.
+
 ### La primera entrada con código de alta, el reseteo y la revocación (el PO, 20/12/2026)
 - Core: `CodigoDeAlta` (12 caracteres de Crockford, `XXXX-XXXX-XXXX`, normalización, enlace `<esquema>://alta?codigo=…`,
   hash), `FormasDeAlta`, `POST /sesion/alta` y `GET /sesion/formas` en `ClienteDeLaApi`; el ingreso manda el `equipo`.

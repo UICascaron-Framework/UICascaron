@@ -21,7 +21,16 @@ internal sealed record CuentaDeDemo(string Usuario, string Id, string? Nombre, s
     public IReadOnlyDictionary<string, int> Revocaciones { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
     public IReadOnlyList<IngresoRegistrado> Ingresos { get; init; } = [];
     public int RevocacionesDe(string? equipo) => equipo is not null && Revocaciones.TryGetValue(equipo, out var n) ? n : 0;
+    /// <summary>La credencial propia de cada equipo (sólo su hash), por id de equipo: una por equipo, la última emitida.</summary>
+    public IReadOnlyDictionary<string, CredencialDeEquipo> Credenciales { get; init; } = new Dictionary<string, CredencialDeEquipo>(StringComparer.Ordinal);
 }
+
+/// <summary>
+/// El PO, 21/12/2026, K3 1 — La credencial propia del teléfono, que sólo sirve para subir. Se guarda el SHA-256 (hex) del
+/// secreto, la generación y la cuenta de revocaciones del equipo al emitirla (las mismas ataduras que una sesión) y el
+/// último uso válido, que corre el vencimiento por falta de uso.
+/// </summary>
+internal sealed record CredencialDeEquipo(string Hash, int Generacion, int Revocaciones, DateTimeOffset UltimoUso);
 
 /// <summary>El código de alta vigente de una cuenta: el hash (CodigoDeAlta.Hash), el vencimiento y si ya se usó.</summary>
 internal sealed record AltaPendiente(string Hash, DateTimeOffset Vence, bool Usado);
@@ -148,6 +157,59 @@ internal sealed class CuentasDelReceptor
                 Reemplazar(Anotar(actual, "clave", equipo, ahora));
     }
 
+    /// <summary>
+    /// POST /sesion/credencial-de-equipo — Una credencial nueva para la cuenta en ese equipo; reemplaza la anterior. Devuelve
+    /// el secreto en claro (256 bits aleatorios, base64url) para entregarlo una sola vez; el archivo guarda sólo su SHA-256.
+    /// null si la cuenta ya no existe.
+    /// </summary>
+    public string? EmitirCredencial(string usuarioId, string equipo, DateTimeOffset ahora)
+    {
+        var secreto = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        lock (_cerrojo)
+        {
+            if (_porUsuario.Values.FirstOrDefault(c => c.Id == usuarioId) is not { } actual) return null;
+            var credenciales = new Dictionary<string, CredencialDeEquipo>(actual.Credenciales, StringComparer.Ordinal)
+            {
+                [equipo] = new(HashDeCredencial(secreto), actual.Generacion, actual.RevocacionesDe(equipo), ahora)
+            };
+            Reemplazar(actual with { Credenciales = credenciales });
+        }
+        return secreto;
+    }
+
+    /// <summary>
+    /// Authorization: Equipo — La cuenta y el equipo de una credencial vigente: la cuenta existe, no se reseteó, el equipo
+    /// no se revocó después de emitirla y se usó hace menos de <paramref name="vida"/>. Cada uso válido corre el último uso.
+    /// </summary>
+    public (CuentaDeDemo Cuenta, string Equipo)? UsarCredencial(string? secreto, DateTimeOffset ahora, TimeSpan vida)
+    {
+        if (string.IsNullOrEmpty(secreto)) return null;
+        var hash = Encoding.ASCII.GetBytes(HashDeCredencial(secreto));
+        lock (_cerrojo)
+        {
+            foreach (var cuenta in _porUsuario.Values)
+                foreach (var (equipo, credencial) in cuenta.Credenciales)
+                {
+                    if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(credencial.Hash), hash)) continue;
+                    if (credencial.Generacion != cuenta.Generacion || credencial.Revocaciones != cuenta.RevocacionesDe(equipo)
+                        || ahora - credencial.UltimoUso >= vida)
+                        return null;
+                    var credenciales = new Dictionary<string, CredencialDeEquipo>(cuenta.Credenciales, StringComparer.Ordinal)
+                    {
+                        [equipo] = credencial with { UltimoUso = ahora }
+                    };
+                    var usada = cuenta with { Credenciales = credenciales };
+                    Reemplazar(usada);
+                    return (usada, equipo);
+                }
+        }
+        return null;
+    }
+
+    /// <summary>SHA-256 en hex: el secreto tiene 256 bits aleatorios, así que no hace falta un hash lento (a diferencia de la clave).</summary>
+    public static string HashDeCredencial(string secreto) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secreto))).ToLowerInvariant();
+
     /// <summary>La traza guarda los últimos <see cref="IngresosGuardados"/> ingresos de cada cuenta.</summary>
     public const int IngresosGuardados = 50;
 
@@ -237,7 +299,11 @@ internal sealed class CuentasDelReceptor
                 Revocaciones = (n["revocaciones"] as JsonObject ?? new JsonObject()).ToDictionary(p => p.Key, p => (int?)p.Value ?? 0, StringComparer.Ordinal),
                 Ingresos = (n["ingresos"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
                     .Select(i => new IngresoRegistrado((string?)i["forma"] ?? "", DateTimeOffset.Parse((string?)i["cuando"] ?? "", CultureInfo.InvariantCulture), (string?)i["equipo"] ?? ""))
-                    .ToList()
+                    .ToList(),
+                Credenciales = (n["credenciales"] as JsonObject ?? new JsonObject())
+                    .Where(p => p.Value is JsonObject)
+                    .ToDictionary(p => p.Key, p => new CredencialDeEquipo((string?)p.Value!["hash"] ?? "", (int?)p.Value["generacion"] ?? 0,
+                        (int?)p.Value["revocaciones"] ?? 0, DateTimeOffset.Parse((string?)p.Value["ultimoUso"] ?? "", CultureInfo.InvariantCulture)), StringComparer.Ordinal)
             })
             .ToList();
     }
@@ -256,7 +322,12 @@ internal sealed class CuentasDelReceptor
             ["ingresos"] = new JsonArray(c.Ingresos.Select(i => (JsonNode?)new JsonObject
             {
                 ["forma"] = i.Forma, ["cuando"] = i.Cuando.ToString("O", CultureInfo.InvariantCulture), ["equipo"] = i.Equipo
-            }).ToArray())
+            }).ToArray()),
+            ["credenciales"] = new JsonObject(c.Credenciales.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)new JsonObject
+            {
+                ["hash"] = p.Value.Hash, ["generacion"] = p.Value.Generacion, ["revocaciones"] = p.Value.Revocaciones,
+                ["ultimoUso"] = p.Value.UltimoUso.ToString("O", CultureInfo.InvariantCulture)
+            })))
         });
         var carpeta = Path.GetDirectoryName(Path.GetFullPath(archivo));
         if (carpeta is not null) Directory.CreateDirectory(carpeta);
@@ -285,7 +356,8 @@ internal sealed class CuentasDelReceptor
             Nombre = nombre ?? anterior?.Nombre,
             Alta = new AltaPendiente(CodigoDeAlta.Hash(codigo), ahora + vence, false)
         };
-        if (resetear) cuenta = cuenta with { Clave = null, Generacion = cuenta.Generacion + 1 };
+        // El reseteo también borra las credenciales de los equipos (el PO, 21/12/2026, K3 1): ya no coincidirían con la generación.
+        if (resetear) cuenta = cuenta with { Clave = null, Generacion = cuenta.Generacion + 1, Credenciales = new Dictionary<string, CredencialDeEquipo>(StringComparer.Ordinal) };
         Escribir(archivo, existentes.Select(c => c == anterior ? cuenta : c).Concat(anterior is null ? [cuenta] : []));
         return (cuenta, codigo);
     }
@@ -297,7 +369,9 @@ internal sealed class CuentasDelReceptor
         var anterior = existentes.FirstOrDefault(c => Normalizar(c.Usuario) == Normalizar(usuario));
         if (anterior is null) return null;
         var revocaciones = new Dictionary<string, int>(anterior.Revocaciones, StringComparer.Ordinal) { [equipo] = anterior.RevocacionesDe(equipo) + 1 };
-        var cuenta = anterior with { Revocaciones = revocaciones };
+        var credenciales = new Dictionary<string, CredencialDeEquipo>(anterior.Credenciales, StringComparer.Ordinal);
+        credenciales.Remove(equipo);
+        var cuenta = anterior with { Revocaciones = revocaciones, Credenciales = credenciales };
         Escribir(archivo, existentes.Select(c => c == anterior ? cuenta : c));
         return cuenta;
     }

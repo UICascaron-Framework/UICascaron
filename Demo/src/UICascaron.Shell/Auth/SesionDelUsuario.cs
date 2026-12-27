@@ -302,6 +302,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
             // cancelación: la renovación vieja ya no vale en el servidor y la nueva no se puede perder.
             await PersistirRenovacionAsync(CancellationToken.None);
             Bitacora.Log($"sesión: access renovado (vence {tokens.ExpiraEn:HH:mm:ss}Z)");
+            AsegurarCredencialDeEquipo();
             return _access;
         }
         catch (Exception ex) when (ex is ErrorDelEmisorException { EsInvalidGrant: true }
@@ -434,6 +435,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
             var canje = reloj.ElapsedMilliseconds;
             await AdoptarIdentidadAsync(respuesta.UsuarioId, PropiedadDelOutbox.DuenoApi(respuesta.UsuarioId), respuesta.UsuarioNombre,
                 respuesta.ComoTokens(), reloj, canje, ct).ConfigureAwait(false);
+            AsegurarCredencialDeEquipo();
             _intentosFallidosConClave = 0;
             _proximoIntentoConClave = null;
             return Actual;
@@ -498,6 +500,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
             Bitacora.Log("sesión: código de alta canjeado; la clave nueva quedó en el servidor");
             await AdoptarIdentidadAsync(respuesta.UsuarioId, PropiedadDelOutbox.DuenoApi(respuesta.UsuarioId), respuesta.UsuarioNombre,
                 respuesta.ComoTokens(), reloj, canje, ct).ConfigureAwait(false);
+            AsegurarCredencialDeEquipo();
             _intentosFallidosConClave = 0;
             _proximoIntentoConClave = null;
             return Actual;
@@ -763,6 +766,47 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         Bitacora.Log("sesión: cofre configurado (clave de datos nueva, sellada por la clave del sistema)");
     }
 
+    // --- la credencial del teléfono (el PO, 21/12/2026, K3 1) ----------------------------------------------------
+
+    /// <summary>
+    /// Después de cada ingreso, alta o renovación con cuenta de la API: si el dueño no tiene credencial guardada, la
+    /// pide. De mejor esfuerzo y sin esperar: sin ella la app sigue enviando con su sesión; el trabajo de fondo avisa.
+    /// </summary>
+    private void AsegurarCredencialDeEquipo()
+    {
+        if (_api is not { } api || _dueno is not { } dueno || _access is not { } access) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var credenciales = CredencialesDeEquipo.Instancia;
+                if (!CredencialDelTelefono.HayQuePedirla(true, dueno, await credenciales.DeAsync(dueno) is not null)) return;
+                var credencial = await api.PedirCredencialAsync(access, await _identidad.ObtenerAsync(), CancellationToken.None);
+                await credenciales.GuardarAsync(dueno, credencial);
+                Bitacora.Log($"sesión: credencial de equipo guardada ({dueno})");
+            }
+            catch (Exception ex)
+            {
+                Bitacora.Error("sesión: credencial de equipo", ex);
+            }
+        });
+    }
+
+    /// <summary>Olvida las credenciales de los dueños que no son el de la sesión y ya no tienen pendientes.</summary>
+    public async Task RevisarCredencialesAsync(string? duenoDeLaSesion)
+    {
+        if (_api is null) return;
+        try
+        {
+            await CredencialesDeEquipo.Instancia.RevisarAsync(duenoDeLaSesion,
+                async d => (await _db.ContarOutboxDeAsync(d, CancellationToken.None)).Pendientes);
+        }
+        catch (Exception ex)
+        {
+            Bitacora.Error("sesión: revisión de credenciales de equipo", ex);
+        }
+    }
+
     // --- auth.signOut ------------------------------------------------------------------------------------------
 
     public async Task<(SesionInformada Sesion, int PendientesConservados)> CerrarAsync(CancellationToken ct)
@@ -795,6 +839,10 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
                     Bitacora.Error("sesión: revocación", ex);
                 }
             }
+
+            // El PO, 21/12/2026, K3 1 — La credencial del teléfono se olvida si este dueño ya no tiene pendientes; si
+            // le quedan, se guarda hasta que salgan (también revisa la de dueños anteriores que ya se vaciaron).
+            await RevisarCredencialesAsync(null);
 
             _access = _refresh = null;
             _refreshVence = null;

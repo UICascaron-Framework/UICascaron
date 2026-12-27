@@ -145,7 +145,7 @@ internal static class RecepcionDeRespuestas
             };
         });
 
-        if (conAutenticacion) recepcion.RequireAuthorization(AutenticacionDelReceptor.Politica);
+        if (conAutenticacion) recepcion.RequireAuthorization(AutenticacionDelReceptor.PoliticaDeSubida);
 
         // Corrector E03 — Con autenticación (--ingreso-api o --oidc-emisor), GET /respuestas* exige token y muestra sólo las respuestas de ese «sub»
         // (clave, versión y valores ajenos daban lo necesario para pisarlas). El operador lee el almacén
@@ -245,7 +245,7 @@ internal static class RecepcionDeRespuestas
         {
             listado.RequireAuthorization(AutenticacionDelReceptor.Politica);
             incompletas.RequireAuthorization(AutenticacionDelReceptor.Politica);
-            cierre.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            cierre.RequireAuthorization(AutenticacionDelReceptor.PoliticaDeSubida);
             decision.RequireAuthorization(AutenticacionDelReceptor.Politica);
             una.RequireAuthorization(AutenticacionDelReceptor.Politica);
         }

@@ -27,6 +27,13 @@ internal static class IngresoApiDelReceptor
 {
     public const string Esquema = "ingreso-api";
 
+    /// <summary>El esquema de la credencial del teléfono: «Authorization: Equipo &lt;credencial&gt;» (el PO, 21/12/2026, K3 1).</summary>
+    public const string EsquemaDeEquipo = "credencial-de-equipo";
+    public const string PrefijoDeEquipo = "Equipo ";
+
+    /// <summary>El claim que marca una identidad que viene de la credencial del teléfono: sólo vale en los puntos de subida.</summary>
+    public const string ClaimDeEquipo = "credencial-de-equipo";
+
     /// <summary>Registra las cuentas, las sesiones y el esquema de autenticación del token propio.</summary>
     public static void Configurar(WebApplicationBuilder builder, string archivoDeCuentas, IReloj reloj)
     {
@@ -44,8 +51,14 @@ internal static class IngresoApiDelReceptor
         if (builder.Configuration["clave-minima"] is { } texto
             && (!int.TryParse(texto, NumberStyles.None, CultureInfo.InvariantCulture, out claveMinima) || claveMinima is < 8 or > 64))
             throw new InvalidOperationException($"--clave-minima: «{texto}» no sirve. Va de 8 a 64 (15 por defecto; 8 sólo si la clave se usa junto con otro factor).");
-        builder.Services.AddSingleton(new SesionesDelReceptor(cuentas, reloj, formas.Contains("codigo"), claveMinima));
-        builder.Services.AddAuthentication(Esquema).AddScheme<AuthenticationSchemeOptions, ValidacionDelToken>(Esquema, null);
+        var dias = SesionesDelReceptor.DiasDeLaCredencialPorDefecto;
+        if (builder.Configuration["credencial-dias"] is { } textoDias
+            && (!int.TryParse(textoDias, NumberStyles.None, CultureInfo.InvariantCulture, out dias) || dias < 1))
+            throw new InvalidOperationException($"--credencial-dias: «{textoDias}» no sirve. Son días enteros, desde 1 (180 por defecto).");
+        builder.Services.AddSingleton(new SesionesDelReceptor(cuentas, reloj, formas.Contains("codigo"), claveMinima) { VidaDeLaCredencial = TimeSpan.FromDays(dias) });
+        builder.Services.AddAuthentication(Esquema)
+            .AddScheme<AuthenticationSchemeOptions, ValidacionDelToken>(Esquema, null)
+            .AddScheme<AuthenticationSchemeOptions, ValidacionDeLaCredencial>(EsquemaDeEquipo, null);
     }
 
     public static void Mapear(WebApplication app, SesionesDelReceptor sesiones)
@@ -115,6 +128,21 @@ internal static class IngresoApiDelReceptor
             return Results.NoContent();
         });
 
+        // El PO, 21/12/2026, K3 1 — La credencial propia del teléfono, para que el envío siga con la app cerrada. La pide
+        // una sesión con cuenta (no otra credencial: la política común la rechaza con 403) para el equipo del cuerpo, que
+        // tiene que ser el de la sesión si ésta lo trae. Pedirla otra vez reemplaza la anterior.
+        app.MapPost("/sesion/credencial-de-equipo", async (HttpContext http) =>
+        {
+            var equipo = Texto(await LeerAsync(http), "equipo")?.Trim();
+            if (string.IsNullOrEmpty(equipo)) return Results.Json(new { error = "equipo" }, statusCode: StatusCodes.Status400BadRequest);
+            if (http.User.FindFirst("equipo")?.Value is { Length: > 0 } deLaSesion && deLaSesion != equipo)
+                return Results.Json(new { error = "equipo" }, statusCode: StatusCodes.Status403Forbidden);
+            if (sesiones.EmitirCredencial(http.User.FindFirst("sub")!.Value, equipo) is not { } credencial)
+                return Results.Json(new { error = "cuenta" }, statusCode: StatusCodes.Status401Unauthorized);
+            app.Logger.LogInformation("ingreso api: credencial de equipo emitida para {Usuario}", http.User.FindFirst("sub")!.Value);
+            return Results.Json(new { credencial });
+        }).RequireAuthorization(AutenticacionDelReceptor.Politica);
+
         app.Logger.LogInformation("receptor: ingreso Api activo (/sesion/ingreso, /sesion/renovacion, /sesion/cierre, /sesion/formas, /sesion/alta; código de alta {Codigo}); POST /respuestas exige su token", sesiones.Formas.Codigo ? "habilitado" : "no habilitado");
     }
 
@@ -158,10 +186,30 @@ internal static class IngresoApiDelReceptor
             if (!encabezado.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return Task.FromResult(AuthenticateResult.NoResult());
             if (sesiones.Validar(encabezado["Bearer ".Length..].Trim()) is not { } identidad)
                 return Task.FromResult(AuthenticateResult.Fail("token vencido, revocado o desconocido"));
-            var claims = new List<Claim> { new("sub", identidad.UsuarioId) };
-            if (identidad.Nombre is { } nombre) claims.Add(new Claim("preferred_username", nombre));
-            var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Esquema, "preferred_username", null));
-            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Esquema)));
+            return Task.FromResult(AuthenticateResult.Success(Ticket(identidad, Esquema)));
+        }
+    }
+
+    private static AuthenticationTicket Ticket(IdentidadDelToken identidad, string esquema)
+    {
+        var claims = new List<Claim> { new("sub", identidad.UsuarioId) };
+        if (identidad.Nombre is { } nombre) claims.Add(new Claim("preferred_username", nombre));
+        if (identidad.Equipo is { Length: > 0 } equipo) claims.Add(new Claim("equipo", equipo));
+        if (esquema == EsquemaDeEquipo) claims.Add(new Claim(ClaimDeEquipo, "subida"));
+        return new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, esquema, "preferred_username", null)), esquema);
+    }
+
+    /// <summary>Authorization: Equipo — la credencial del teléfono. Autentica, pero sólo la política de subida la acepta.</summary>
+    private sealed class ValidacionDeLaCredencial(IOptionsMonitor<AuthenticationSchemeOptions> opciones, ILoggerFactory registro, UrlEncoder codificador, SesionesDelReceptor sesiones)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(opciones, registro, codificador)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var encabezado = Request.Headers.Authorization.ToString();
+            if (!encabezado.StartsWith(PrefijoDeEquipo, StringComparison.OrdinalIgnoreCase)) return Task.FromResult(AuthenticateResult.NoResult());
+            return Task.FromResult(sesiones.ValidarCredencial(encabezado[PrefijoDeEquipo.Length..].Trim()) is { } identidad
+                ? AuthenticateResult.Success(Ticket(identidad, EsquemaDeEquipo))
+                : AuthenticateResult.Fail("credencial de equipo vencida, revocada o desconocida"));
         }
     }
 }

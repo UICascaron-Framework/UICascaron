@@ -12,7 +12,7 @@ internal sealed record SesionEmitida(string AccessToken, int ExpiraEn, string Re
 }
 
 /// <summary>Quién es el dueño de un token de acceso válido: «sub» = id de la cuenta.</summary>
-internal sealed record IdentidadDelToken(string UsuarioId, string? Nombre);
+internal sealed record IdentidadDelToken(string UsuarioId, string? Nombre, string? Equipo = null);
 
 internal enum ResultadoDelIngreso { Aceptado, Credenciales, Frenado }
 
@@ -37,6 +37,25 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
 {
     /// <summary>--clave-minima: el largo mínimo de la clave nueva al canjear; vuelve en el 400 «clave-corta».</summary>
     public int ClaveMinima => claveMinima;
+
+    /// <summary>
+    /// --credencial-dias: la credencial del teléfono deja de servir después de tantos días sin uso; por defecto, los
+    /// mismos de la vida de la sesión en la demo (el PO, 21/12/2026, K3 1).
+    /// </summary>
+    public TimeSpan VidaDeLaCredencial { get; init; } = TimeSpan.FromDays(DiasDeLaCredencialPorDefecto);
+    public const int DiasDeLaCredencialPorDefecto = 180;
+
+    /// <summary>POST /sesion/credencial-de-equipo: la credencial nueva en claro, o null si la cuenta ya no existe.</summary>
+    public string? EmitirCredencial(string usuarioId, string equipo) => cuentas.EmitirCredencial(usuarioId, equipo, reloj.Ahora);
+
+    /// <summary>Authorization: Equipo — la identidad de una credencial vigente (y corre su último uso).</summary>
+    public IdentidadDelToken? ValidarCredencial(string? credencial)
+    {
+        cuentas.Refrescar();
+        return cuentas.UsarCredencial(credencial, reloj.Ahora, VidaDeLaCredencial) is var (cuenta, equipo)
+            ? new IdentidadDelToken(cuenta.Id, cuenta.Nombre ?? cuenta.Usuario, equipo)
+            : null;
+    }
 
     /// <summary>--formas-de-alta codigo: el servidor decide y hace cumplir las formas de la primera entrada.</summary>
     public FormasDeAlta Formas { get; } = new(codigoHabilitado, false);
@@ -226,7 +245,7 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
                 return null;
             }
             f.SucesorUsado = true;
-            return new IdentidadDelToken(f.UsuarioId, f.Nombre);
+            return new IdentidadDelToken(f.UsuarioId, f.Nombre, f.Equipo);
         }
     }
 

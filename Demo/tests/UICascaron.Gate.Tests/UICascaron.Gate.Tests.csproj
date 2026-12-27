@@ -36,6 +36,8 @@
     <ProjectReference Include="../../tools/UICascaron.Tools/UICascaron.Tools.csproj" />
     <!-- El contexto de la base con su modelo de diseño (el cascarón es MAUI y no se puede referenciar). -->
     <ProjectReference Include="../../tools/UICascaron.Shell.Diseno/UICascaron.Shell.Diseno.csproj" />
+    <!-- La credencial del teléfono se prueba por HTTP contra el receptor en marcha: sólo se compila antes, no se referencia. -->
+    <ProjectReference Include="../../tools/UICascaron.Receptor/UICascaron.Receptor.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

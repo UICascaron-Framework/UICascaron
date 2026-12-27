@@ -66,9 +66,9 @@ internal static class RecepcionDeSubidas
 
         if (conAutenticacion)
         {
-            consultar.RequireAuthorization(AutenticacionDelReceptor.Politica);
-            poner.RequireAuthorization(AutenticacionDelReceptor.Politica);
-            descartar.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            consultar.RequireAuthorization(AutenticacionDelReceptor.PoliticaDeSubida);
+            poner.RequireAuthorization(AutenticacionDelReceptor.PoliticaDeSubida);
+            descartar.RequireAuthorization(AutenticacionDelReceptor.PoliticaDeSubida);
         }
     }
 

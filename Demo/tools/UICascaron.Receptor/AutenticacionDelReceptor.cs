@@ -28,6 +28,12 @@ internal static class AutenticacionDelReceptor
     /// <summary>Nombre de la política que exige un token válido (la usa RecepcionDeRespuestas).</summary>
     public const string Politica = "token-del-emisor";
 
+    /// <summary>
+    /// La política de los puntos de subida (POST /respuestas, fotos y adjuntos, subida por partes y cierre): además del
+    /// token de la sesión, acepta la credencial del teléfono (el PO, 21/12/2026, K3 1). La común la rechaza con 403.
+    /// </summary>
+    public const string PoliticaDeSubida = "subida";
+
     /// <summary>Registra la autenticación si hay --ingreso-api o --oidc-emisor. Devuelve si quedó activada.</summary>
     public static bool Configurar(WebApplicationBuilder builder, IReloj reloj)
     {
@@ -39,7 +45,11 @@ internal static class AutenticacionDelReceptor
         {
             IngresoApiDelReceptor.Configurar(builder, cuentas, reloj);
             builder.Services.AddAuthorizationBuilder()
-                .AddPolicy(Politica, p => p.AddAuthenticationSchemes(IngresoApiDelReceptor.Esquema).RequireAuthenticatedUser().RequireClaim("sub"));
+                .AddPolicy(Politica, p => p.AddAuthenticationSchemes(IngresoApiDelReceptor.Esquema, IngresoApiDelReceptor.EsquemaDeEquipo)
+                    .RequireAuthenticatedUser().RequireClaim("sub")
+                    .RequireAssertion(c => !c.User.HasClaim(x => x.Type == IngresoApiDelReceptor.ClaimDeEquipo)))
+                .AddPolicy(PoliticaDeSubida, p => p.AddAuthenticationSchemes(IngresoApiDelReceptor.Esquema, IngresoApiDelReceptor.EsquemaDeEquipo)
+                    .RequireAuthenticatedUser().RequireClaim("sub"));
             return true;
         }
         if (string.IsNullOrEmpty(emisor)) return false;
@@ -81,7 +91,8 @@ internal static class AutenticacionDelReceptor
                 };
             });
         builder.Services.AddAuthorizationBuilder()
-            .AddPolicy(Politica, p => p.RequireAuthenticatedUser().RequireClaim("sub"));
+            .AddPolicy(Politica, p => p.RequireAuthenticatedUser().RequireClaim("sub"))
+            .AddPolicy(PoliticaDeSubida, p => p.RequireAuthenticatedUser().RequireClaim("sub"));
         return true;
     }
 

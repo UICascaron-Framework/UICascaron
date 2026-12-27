@@ -205,6 +205,30 @@ receptor de la demo, con `--formas-de-alta codigo`).
 En la demo, el panel son comandos del receptor (`alta-nueva`, `cuenta-reseteo`, `cuenta-equipos`, `cuenta-revocar`,
 ver `Demo/README.md`); el receptor en marcha relee el archivo de cuentas cuando cambia.
 
+#### La credencial del teléfono y su alcance (el PO, 21/12/2026, K3 1)
+
+Para que lo pendiente salga con la app cerrada, el teléfono tiene una credencial propia, distinta de la sesión:
+
+- **Quién la emite.** La API, a una sesión con cuenta: `POST /sesion/credencial-de-equipo` con `Authorization: Bearer`
+  y `{"equipo":"<id de la instalación>"}` devuelve `{"credencial":"…"}`. Si la sesión trae equipo, tiene que ser el
+  mismo. Pedirla otra vez reemplaza la anterior.
+- **Qué es.** Un secreto opaco de 256 bits aleatorios (base64url). El servidor guarda sólo su SHA-256, junto a la
+  cuenta, con la generación, la cuenta de revocaciones del equipo y el último uso: las mismas ataduras que una sesión.
+- **Para qué sirve.** Sólo para subir: va como `Authorization: Equipo <credencial>` en `POST /respuestas`, el PUT de
+  fotos y adjuntos, la subida por partes (`HEAD`, `PUT` y `DELETE` de `…/subida`) y `POST /respuestas/{clave}/cierre`.
+  En cualquier otro punto (leer respuestas, bajar referencias o configuración, pedir otra credencial) el servidor
+  contesta 403. Con un token de sesión, los puntos de subida funcionan igual que antes.
+- **Cuándo deja de servir.** Con el reseteo de la cuenta, con la revocación de su equipo y después de N días sin uso
+  (en la demo, `--credencial-dias`, 180 por defecto: los mismos de la vida de la sesión). Cada uso válido corre el
+  último uso. Después, 401: el teléfono avisa y espera a que la persona vuelva a entrar.
+- **Dónde vive en el teléfono.** En `SecureStorage` (en Android, cifrada con una clave de la Keystore), una por dueño
+  (`api:{id}`). La sesión la pide después de cada ingreso, alta o renovación con cuenta si ese dueño no la tiene.
+  Al cerrar sesión se olvida si ese dueño ya no tiene pendientes; si le quedan, se guarda hasta que salgan.
+- **Cuándo se usa.** Sólo en el envío con la app cerrada, y sólo si `sync.segundoPlano` no está en `apagado`. Con la
+  app abierta, el envío sigue usando el token de la sesión.
+
+`cuenta-equipos` muestra qué equipos tienen credencial y cuándo la usaron por última vez.
+
 ### 2.4.2 Ensayo y producción
 
 | Tema | Ensayo (receptor didáctico) | Producción |
