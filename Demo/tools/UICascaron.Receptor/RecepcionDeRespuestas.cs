@@ -39,9 +39,15 @@ internal static class RecepcionDeRespuestas
     /// guarda el «sub» como dueño de la respuesta (P4).</param>
     /// <param name="regla">ADR-0004, K2-8 — La pieza del paquete completo; null = encendida con la cifra por defecto.</param>
     public static void Mapear(WebApplication app, AlmacenDeRespuestas almacen, RegistroDeDefiniciones registro, IReloj reloj, bool conAutenticacion = false,
-        ReglaDelPaqueteCompleto? regla = null)
+        ReglaDelPaqueteCompleto? regla = null, SubidasPorPartes? subidas = null)
     {
         var paquete = regla ?? ReglaDelPaqueteCompleto.PorDefecto;
+        // ADR-0004, K2-12 — Cuando una respuesta PASA a VersionRetirada o CartaMuerta, lo parcial de sus adjuntos se borra.
+        void AlPasarA(EstadoDeRecepcion? antes, RespuestaRecibida? despues)
+        {
+            if (despues is { Estado: EstadoDeRecepcion.VersionRetirada or EstadoDeRecepcion.CartaMuerta } && despues.Estado != antes)
+                subidas?.DescartarClave(despues.Clave);
+        }
         // Respuesta 13 del PO — Con la pieza encendida, cada pedido del dueño deja el último contacto del teléfono.
         DateTimeOffset? Contacto(RespuestaRecibida r, DateTimeOffset ahora) => paquete.Encendida ? ahora : r.UltimoContacto;
 
@@ -72,11 +78,13 @@ internal static class RecepcionDeRespuestas
             var clasificacion = Clasificar(envio, registro);
             var ahora = reloj.Ahora;
             var cuerpo = JsonDelContrato.Escribir(envio);
+            EstadoDeRecepcion? antes = null;
 
             var (status, guardada, duplicada) = almacen.Con<(int Status, RespuestaRecibida? Guardada, bool Duplicada)>(respuestas =>
             {
                 if (respuestas.TryGetValue(envio.ClaveIdempotencia, out var existente))
                 {
+                    antes = existente.Estado;
                     // Corrector E03 — Una respuesta sólo la toca su dueño: otra identidad (otro «sub») recibe 403, ni
                     // reenvío ni modificación. Sin --oidc-emisor los dos dueños son null y no cambia nada (A1–A3).
                     if (!string.Equals(existente.Dueno, dueno, StringComparison.Ordinal))
@@ -119,6 +127,7 @@ internal static class RecepcionDeRespuestas
                 respuestas[creada.Clave] = creada;
                 return ((StatusDe(creada, 201), creada, false), true);
             });
+            AlPasarA(antes, guardada);
 
             // K3 3 — La bitácora nombra la clave, la versión de la definición y el estado con que quedó.
             log.LogInformation("respuestas: {Clave} {Encuesta} v{Version} → {Status} {Estado}{Duplicada}{Dueno}",
@@ -214,6 +223,7 @@ internal static class RecepcionDeRespuestas
                 if (resultado.Decidida is { } d) respuestas[clave] = d;
                 return (resultado, resultado.Decidida is not null);
             });
+            AlPasarA(EstadoDeRecepcion.VersionRetirada, decidida);
             log.LogInformation("decisión: {Clave} v{Version} → {Status} {Estado} {Detalle}", clave, decidida?.Envio.VersionDefinicion, status,
                 decidida?.Estado.ToString() ?? "sin cambio", detalle);
             return decidida is null

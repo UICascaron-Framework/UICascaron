@@ -57,6 +57,8 @@
     <Compile Include="../../tools/UICascaron.Receptor/FotosRecibidas.cs" Link="Receptor/FotosRecibidas.cs" />
     <!-- ADR-0004, K2-8 — La regla del paquete completo, sin levantar el servidor (Receptor/PaqueteCompletoTests.cs). -->
     <Compile Include="../../tools/UICascaron.Receptor/ReglaDelPaqueteCompleto.cs" Link="Receptor/ReglaDelPaqueteCompleto.cs" />
+    <!-- ADR-0004, K2-12 — La subida reanudable, sin levantar el servidor (Receptor/SubidasPorPartesTests.cs). -->
+    <Compile Include="../../tools/UICascaron.Receptor/SubidasPorPartes.cs" Link="Receptor/SubidasPorPartes.cs" />
     <Compile Include="../UICascaron.Core.Tests/Fotos/MuestrasJpeg.cs" Link="Receptor/MuestrasJpeg.cs" />
   </ItemGroup>
 
