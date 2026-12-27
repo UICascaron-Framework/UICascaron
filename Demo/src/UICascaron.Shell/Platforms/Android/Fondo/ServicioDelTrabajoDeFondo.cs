@@ -13,7 +13,7 @@ namespace UICascaron.Shell.Fondo;
 ///
 /// Los servicios salen de <c>IPlatformApplication.Current.Services</c>: MainApplication.OnCreate arma la app de MAUI
 /// también cuando el sistema levanta el proceso sólo para el trabajo, sin actividad. Si no están, se anota en la
-/// bitácora y el trabajo termina sin reintentar.
+/// bitácora y el trabajo termina con reintento.
 /// </summary>
 [Service(Name = "com.uicascaron.fondo.ServicioDelTrabajoDeFondo", Permission = "android.permission.BIND_JOB_SERVICE", Exported = true)]
 public sealed class ServicioDelTrabajoDeFondo : JobService
@@ -22,23 +22,42 @@ public sealed class ServicioDelTrabajoDeFondo : JobService
 
     public override bool OnStartJob(JobParameters? parametros)
     {
-        if (IPlatformApplication.Current?.Services.GetService(typeof(TrabajoDeFondo)) is not TrabajoDeFondo trabajo)
+        // K2-6 — Ningún error del trabajo cierra la app: todo se atrapa, se anota en la bitácora y el trabajo termina
+        // con reintento (el del sistema, con espera exponencial). Lo que tira acá, en el hilo principal del servicio,
+        // o en la tarea que sigue, sería una excepción sin atrapar del proceso entero.
+        try
         {
-            Bitacora.Log("fondo: el trabajo corrió sin los servicios de MAUI; no hace nada");
-            return false;
+            if (IPlatformApplication.Current?.Services.GetService(typeof(TrabajoDeFondo)) is not TrabajoDeFondo trabajo)
+            {
+                Bitacora.Log("fondo: el trabajo corrió sin los servicios de MAUI; vuelve a correr");
+                return Terminar(parametros, reintentar: true);
+            }
+            Bitacora.Log("fondo: corre el trabajo (" + (Platform.CurrentActivity is null ? "sin actividad" : "con la app abierta") + ")");
+            var corte = new CancellationTokenSource();
+            _corte = corte;
+            _ = Task.Run(async () =>
+            {
+                var reintentar = true;
+                try { reintentar = await trabajo.CorrerAsync(corte.Token); }
+                catch (OperationCanceledException) when (corte.IsCancellationRequested) { return; }   // lo paró el sistema
+                catch (Exception ex) { Bitacora.Error("fondo: la corrida falló; vuelve a correr", ex); }
+                Terminar(parametros, reintentar);
+            });
+            return true;   // sigue en otro hilo: termina con JobFinished
         }
-        Bitacora.Log("fondo: corre el trabajo (" + (Platform.CurrentActivity is null ? "sin actividad" : "con la app abierta") + ")");
-        var corte = new CancellationTokenSource();
-        _corte = corte;
-        _ = Task.Run(async () =>
+        catch (Exception ex)
         {
-            var reintentar = false;
-            try { reintentar = await trabajo.CorrerAsync(corte.Token); }
-            catch (OperationCanceledException) when (corte.IsCancellationRequested) { return; }   // lo paró el sistema
-            catch (Exception ex) { Bitacora.Error("fondo: la corrida falló", ex); }
-            JobFinished(parametros, reintentar);
-        });
-        return true;   // sigue en otro hilo: termina con JobFinished
+            Bitacora.Error("fondo: el trabajo no pudo arrancar; vuelve a correr", ex);
+            return Terminar(parametros, reintentar: true);
+        }
+    }
+
+    /// <summary>Avisa al sistema que el trabajo terminó. Devuelve true para OnStartJob: el trabajo ya lo cerró JobFinished.</summary>
+    private bool Terminar(JobParameters? parametros, bool reintentar)
+    {
+        try { JobFinished(parametros, reintentar); }
+        catch (Exception ex) { Bitacora.Error("fondo: no se pudo cerrar el trabajo", ex); }
+        return true;
     }
 
     /// <summary>El sistema lo para (se fue la red o se acabó el tiempo): se corta y se vuelve a programar.</summary>

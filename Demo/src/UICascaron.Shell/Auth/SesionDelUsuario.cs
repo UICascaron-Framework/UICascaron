@@ -769,16 +769,17 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     // --- la credencial del teléfono (el PO, 21/12/2026, K3 1) ----------------------------------------------------
 
     /// <summary>
-    /// Después de cada ingreso, alta o renovación con cuenta de la API: si el dueño no tiene credencial guardada, la
-    /// pide. De mejor esfuerzo y sin esperar: sin ella la app sigue enviando con su sesión; el trabajo de fondo avisa.
-    /// </summary>
-    /// <summary>
     /// D3 — La credencial del teléfono se usa, y por eso se pide, sólo si <c>sync.segundoPlano</c> no está en
     /// <c>apagado</c>. Lo conecta el arranque, con el estado del trabajo de fondo; sin conectar, no se pide.
     /// </summary>
     public Func<bool> SegundoPlanoEncendido { get; set; } = () => false;
 
-    private void AsegurarCredencialDeEquipo()
+    /// <summary>
+    /// Después de cada ingreso, alta o renovación con cuenta de la API, y cuando <c>sync.segundoPlano</c> deja de estar
+    /// en <c>apagado</c> (la configuración llega después del ingreso): si el dueño no tiene credencial guardada, la
+    /// pide. De mejor esfuerzo y sin esperar: sin ella la app sigue enviando con su sesión; el trabajo de fondo avisa.
+    /// </summary>
+    public void AsegurarCredencialDeEquipo()
     {
         if (_api is not { } api || _dueno is not { } dueno || _access is not { } access) return;
         _ = Task.Run(async () =>

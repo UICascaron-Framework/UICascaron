@@ -123,6 +123,12 @@ public sealed class ConfiguracionDelEquipo(
     private string _instalacion = "";
     private string? _duenoAnterior;
 
+    /// <summary>
+    /// Se aplicó una configuración nueva o cambió el dueño de las elecciones: el trabajo de fondo vuelve a tomar
+    /// <c>sync.segundoPlano</c> (D2) en ese momento, sin esperar a la pasada siguiente.
+    /// </summary>
+    public event Action? Aplicada;
+
     /// <summary>null hasta que <see cref="IniciarAsync"/> termina.</summary>
     public ServicioDeConfiguracion? Servicio { get; private set; }
 
@@ -150,6 +156,7 @@ public sealed class ConfiguracionDelEquipo(
         var r = s.Obtener();
         if (r.Version is { } v) Emitir(new CambioDeConfiguracion([.. r.Ajustes.Select(a => a.Clave)], v));
         else emisor.Emitir("config.changed", new { claves = r.Ajustes.Select(a => a.Clave).ToArray() });
+        Aplicada?.Invoke();
     }
 
     /// <summary>K2-2 — Baja la configuración, la aplica y sube el acuse. Nunca se superpone consigo mismo.</summary>
@@ -166,7 +173,11 @@ public sealed class ConfiguracionDelEquipo(
                 Bitacora.Log($"configuración ({momento}): {detalle}");
                 if (capa is not null) s.Recibir(capa);
             }
-            if (s.AplicarPendiente() is { } cambio) Emitir(cambio);
+            if (s.AplicarPendiente() is { } cambio)
+            {
+                Emitir(cambio);
+                Aplicada?.Invoke();
+            }
 
             if (red.Actual.ConServidor && s.AcusePendiente() is { } acuse)
             {

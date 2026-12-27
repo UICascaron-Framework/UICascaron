@@ -55,6 +55,8 @@ public sealed class NotificacionesDeAndroid : INotificacionesLocales
         constructor.SetAutoCancel(true);
         constructor.SetOnlyAlertOnce(true);
         var aviso = constructor.Build()!;
-        gestor.Notify(IdDelAviso, aviso);
+        // Regla 6 — El permiso se puede quitar entre la consulta y el aviso: sin permiso no hay aviso, y no es un error.
+        try { gestor.Notify(IdDelAviso, aviso); }
+        catch (Java.Lang.SecurityException ex) { Bitacora.Log("fondo: sin permiso para avisar: " + ex.Message); }
     }
 }

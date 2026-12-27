@@ -110,6 +110,9 @@ public sealed class TrabajoDeFondo(
     public const string ClaveDeLaUltimaCorrida = "fondo.ultimaCorrida";
 
     private (SegundoPlano Ajuste, bool Programado)? _ultimo;
+
+    /// <summary>D3 — El ajuste dejó de estar en apagado: la sesión revisa si falta la credencial del teléfono.</summary>
+    public event Action? SeEncendio;
     private int _suscripto;
 
     /// <summary>Al arrancar la app (después de la configuración del equipo): reprograma al terminar cada pasada.</summary>
@@ -131,7 +134,9 @@ public sealed class TrabajoDeFondo(
         {
             if (AjusteDeLaConfiguracion() is { } ajuste && ajuste != estado.Ajuste)
             {
+                var anterior = estado.Ajuste;
                 estado.Ajuste = ajuste;
+                if (CredencialDelTelefono.HayQueRevisarlaAlCambiarElAjuste(anterior, ajuste)) SeEncendio?.Invoke();
                 await db.EscribirConfiguracionAsync(ClaveDelAjuste, PoliticaDelTrabajoDeFondo.Texto(ajuste), ct);
                 Bitacora.Log($"fondo: sync.segundoPlano = {PoliticaDelTrabajoDeFondo.Texto(ajuste)}");
             }
