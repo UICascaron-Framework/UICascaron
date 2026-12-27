@@ -1,0 +1,14 @@
+{
+  "volverASugerido": true,
+  "eleccionesEnElServidor": false,
+  "ajustes": [
+    { "clave": "sync.automatica", "tipo": "bool", "defecto": true, "fijable": true, "versionDeAlta": "1.0.0" },
+    { "clave": "sync.red", "tipo": "opcion", "opciones": ["solo_wifi", "cualquiera", "sistema"], "defecto": "solo_wifi", "fijable": true, "versionDeAlta": "1.0.0" },
+    { "clave": "envio.appCerrada", "tipo": "bool", "defecto": false, "fijable": true, "versionDeAlta": "1.0.0" },
+    { "clave": "envio.red", "tipo": "opcion", "opciones": ["solo_wifi", "cualquiera", "sistema"], "defecto": "solo_wifi", "fijable": true, "versionDeAlta": "1.0.0" },
+    { "clave": "ui.tema", "tipo": "opcion", "opciones": ["sistema", "claro", "oscuro"], "defecto": "sistema", "libre": true, "versionDeAlta": "1.0.0" },
+    { "clave": "ui.tamanoLetra", "tipo": "opcion", "opciones": ["normal", "grande", "muy_grande"], "defecto": "normal", "libre": true, "versionDeAlta": "1.0.0" },
+    { "clave": "ui.idioma", "tipo": "opcion", "opciones": ["es"], "defecto": "es", "libre": true, "versionDeAlta": "1.0.0" },
+    { "clave": "config.acceso", "tipo": "opcion", "opciones": ["abierta", "cerrada"], "defecto": "abierta", "fijable": true, "versionDeAlta": "1.0.0" }
+  ]
+}

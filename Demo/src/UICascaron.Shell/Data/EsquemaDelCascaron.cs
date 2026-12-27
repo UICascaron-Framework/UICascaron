@@ -9,7 +9,15 @@ namespace UICascaron.Shell.Data;
 /// </summary>
 public static class EsquemaDelCascaron
 {
-    public const int Version = 1;
+    public const int Version = 2;
+
+    /// <summary>
+    /// Esquema 2 (ADR-0005) — La tabla «ajustes». Está en el modelo de EF y en el script de creación; este SQL, igual al
+    /// del script, es el único paso de subida de una base del esquema 1 (y no hace nada si la tabla ya está).
+    /// </summary>
+    public const string SqlDeAjustes =
+        "CREATE TABLE IF NOT EXISTS \"ajustes\" (\"Dueno\" TEXT NOT NULL, \"Clave\" TEXT NOT NULL, \"Valor\" TEXT NOT NULL, " +
+        "CONSTRAINT \"PK_ajustes\" PRIMARY KEY (\"Dueno\", \"Clave\"));";
 
     public const string NombreDelArchivo = "cascaron.db";
 }

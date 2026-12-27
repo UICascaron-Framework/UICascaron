@@ -49,6 +49,9 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     /// <summary>Cambió el conteo (pendientes, en carta muerta). La pantalla de contenido muestra la carta muerta (P5).</summary>
     public event Action<int, int>? ConteoCambiado;
 
+    /// <summary>ADR-0005, K2-2 — Terminó una pasada (ya liberada): es un punto seguro para la configuración.</summary>
+    public event Action? PasadaTerminada;
+
     /// <summary>
     /// K3 10 — Terminó una pasada automática que envió (la red de la automática lo permitía y había servidor). La
     /// sincronización la usa para bajar las referencias con -p:FcBajada=automatica o para mirar si hay algo nuevo.
@@ -162,6 +165,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         finally
         {
             _unaPasada.Release();
+            PasadaTerminada?.Invoke();
             if (envioSola) PasadaAutomaticaHecha?.Invoke();
         }
     }

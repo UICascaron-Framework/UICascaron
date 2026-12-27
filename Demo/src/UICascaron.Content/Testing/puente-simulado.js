@@ -10,9 +10,12 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.4.0          versión del puente que informa el handshake (por defecto 2.4.0). Como un cascarón
+//   ?puente=2.6.0          versión del puente que informa el handshake (por defecto 2.6.0). Como un cascarón
 //                          anterior: con 2.2.0 o menos, diagnostics.open contesta Método inexistente; con 2.3.0 o
-//                          menos, también diagnostics.lastExit, diagnostics.reportFault y camera.pending
+//                          menos, también diagnostics.lastExit, diagnostics.reportFault y camera.pending; con 2.4.0
+//                          o menos, también config.get, config.set, outbox.items, sync.run, sync.status y
+//                          sync.setAutomatic
+//   ?acceso=cerrada        puente 2.5: el administrador cerró la configuración (sólo las claves libres se cambian)
 //   ?cierre=bajoMemoria    puente 2.4: el cierre inesperado anterior que devuelve diagnostics.lastExit, UNA vez
 //                          (bajoMemoria, fallaNativa, anr, fallaAdministrada u otro; sin el parámetro, ninguno)
 //   ?catalogo=a,b          ids del catálogo (por defecto device.info,network.status,auth.session; «ninguno» = vacío)
@@ -76,7 +79,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.4.0', cierre: '', catalogo: 'device.info,network.status,auth.session', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
+        { definicion: '1', puente: '2.6.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -95,7 +98,7 @@
 
     // Versión de cada entrada como en Core/Contracts/Puente/CatalogoDeCapacidades.cs («auth.session» 2.1.0: el
     // desbloqueo del sistema, también sin cuenta; «camera.capture» 1.0.0, puente 2.2).
-    const versionDeEntrada = { 'device.info': '1.0.0', 'network.status': '1.1.0', 'auth.session': '2.1.0', 'camera.capture': '1.0.0' };
+    const versionDeEntrada = { 'device.info': '1.0.0', 'network.status': '1.1.0', 'auth.session': '2.1.0', 'camera.capture': '1.0.0', 'config.managed': '1.0.0' };
     const catalogo = config.catalogo === 'ninguno' ? [] : config.catalogo.split(',').filter(Boolean)
         .map(id => ({ id: id, version: versionDeEntrada[id] || '1.0.0' }));
     if (config.camara === '1' && !catalogo.some(e => e.id === 'camera.capture')) catalogo.push({ id: 'camera.capture', version: versionDeEntrada['camera.capture'] });
@@ -103,7 +106,7 @@
 
     // --- Métodos -----------------------------------------------------------------------------------------
     class ErrorDelPuente extends Error {
-        constructor(code, message) { super(message); this.code = code; }
+        constructor(code, message, data) { super(message); this.code = code; this.data = data; }
     }
 
     const coleccion = nombre => (datos.documentos[nombre] = datos.documentos[nombre] || {});
@@ -171,6 +174,7 @@
         // «enviado» 24 h (el recibo). Sin cascarón no hay «enviando», «rechazado» ni «enRevision» reales, ni
         // «adjuntos» con su «avance» de la subida reanudable (K2-12): sin receptor, nada sube por partes.
         'outbox.items': (p) => {
+            exigirPuente25('outbox.items');
             const desde = Date.now() - 24 * 3600 * 1000;
             const envios = datos.outbox.map(f => ({ clave: f.claveIdempotencia, estado: 'pendiente', intentos: 0 }))
                 .concat((datos.enviados || []).filter(f => f.enviadoEn >= desde)
@@ -238,6 +242,31 @@
             return pendiente.llega ? { foto: sacarFoto(pendiente.maxLado, pendiente.calidad) } : { perdida: true };
         },
 
+        // Puente 2.5 (ADR-0005): la configuración en dos capas contra el esquema de la demo, en memoria.
+        'config.get': p => {
+            exigirPuente25('config.get');
+            const claves = Array.isArray(p && p.claves) ? p.claves : null;
+            return {
+                ajustes: ESQUEMA_DE_AJUSTES.filter(d => !claves || claves.includes(d.clave)).map(ajusteResuelto),
+                version: { epoca: 1, numero: 1 }, acceso: ajusteResuelto(ESQUEMA_DE_AJUSTES.find(d => d.clave === 'config.acceso')).valor,
+                avisos: avisosDeConfiguracion,
+            };
+        },
+        'config.set': p => {
+            exigirPuente25('config.set');
+            const d = ESQUEMA_DE_AJUSTES.find(x => x.clave === (p && p.clave));
+            if (!d) throw new ErrorDelPuente(-32009, 'Este ajuste no existe en esta versión de la app.');
+            const admin = CAPA_DEL_ADMINISTRADOR[d.clave];
+            if (d.clave === 'config.acceso') throw new ErrorDelPuente(-32008, 'El acceso a la configuración lo define el administrador.', { motivo: 'solo_administrador' });
+            if (admin && admin.modo === 'fijo') throw new ErrorDelPuente(-32008, 'Lo definió el administrador.', { motivo: admin.motivo });
+            if (!d.libre && config.acceso === 'cerrada') throw new ErrorDelPuente(-32008, 'La configuración está cerrada.', { motivo: 'configuracion_cerrada' });
+            const valido = d.tipo === 'bool' ? typeof p.valor === 'boolean' : d.opciones.includes(p.valor);
+            if (!valido) throw new ErrorDelPuente(-32010, 'Ese valor no sirve para este ajuste.');
+            eleccionesDelUsuario[d.clave] = { valor: p.valor, fecha: new Date().toISOString() };
+            const ajuste = ajusteResuelto(d);
+            emitir('config.changed', { claves: [d.clave], version: { epoca: 1, numero: 1 } });
+            return { ajuste: ajuste };
+        },
         'device.info': () => ({ fabricante: 'Simulador', modelo: 'Navegador', plataforma: 'Web', versionSistema: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0] || '?' }),
         'network.status': () => Object.assign({ conectado: config.red === '1', estado: estadoDeRed() }, motivoDeRed() ? { motivo: motivoDeRed() } : {}),
 
@@ -253,6 +282,7 @@
         'outbox.sendNow': () => ({ enviadas: vaciarOutbox(), pendientes: datos.outbox.length, rechazadas: rechazadas() }),
         // ADR-0004 (puente 2.5): sync.run sube con la misma pasada y «baja» sin conjuntos; fin en la hora del navegador.
         'sync.run': () => {
+            exigirPuente25('sync.run');
             const subidas = vaciarOutbox();
             const pendientes = datos.outbox.length;
             datos.comprobante = { resultado: pendientes === 0 ? 'completa' : 'incompleta',
@@ -261,8 +291,12 @@
             emitir('sync.changed', { enCurso: false, comprobante: datos.comprobante });
             return { comprobante: datos.comprobante };
         },
-        'sync.status': () => ({ ultimo: datos.comprobante, automatica: datos.automatica || 'wifiYDatos', desfaseSeg: 0 }),
+        'sync.status': () => {
+            exigirPuente25('sync.status');
+            return { ultimo: datos.comprobante, automatica: datos.automatica || 'wifiYDatos', desfaseSeg: 0 };
+        },
         'sync.setAutomatic': (p) => {
+            exigirPuente25('sync.setAutomatic');
             if (!['apagada', 'wifi', 'wifiYDatos'].includes(p && p.red)) throw new ErrorDelPuente(-32602, 'Red de la automática desconocida: ' + (p && p.red));
             datos.automatica = p.red;
             return { automatica: p.red };
@@ -539,6 +573,38 @@
     const CODIGOS_DEL_CIERRE = { bajoMemoria: 3, fallaNativa: 5, anr: 6, fallaAdministrada: 4, otro: 13 };   // ApplicationExitInfo
     const fallasDelContenido = [];
     let cierresPedidos = 0;
+    // El esquema de Core/Configuracion/ajustes.demo.json y una capa del administrador de ejemplo: un fijo con motivo, un
+    // sugerido y un «volver a lo sugerido» ya aplicado (el aviso). Fijo > usuario > sugerido > defecto (K2-1).
+    const ESQUEMA_DE_AJUSTES = [
+        { clave: 'sync.automatica', tipo: 'bool', defecto: true },
+        { clave: 'sync.red', tipo: 'opcion', opciones: ['solo_wifi', 'cualquiera', 'sistema'], defecto: 'solo_wifi' },
+        { clave: 'envio.appCerrada', tipo: 'bool', defecto: false },
+        { clave: 'envio.red', tipo: 'opcion', opciones: ['solo_wifi', 'cualquiera', 'sistema'], defecto: 'solo_wifi' },
+        { clave: 'ui.tema', tipo: 'opcion', opciones: ['sistema', 'claro', 'oscuro'], defecto: 'sistema', libre: true },
+        { clave: 'ui.tamanoLetra', tipo: 'opcion', opciones: ['normal', 'grande', 'muy_grande'], defecto: 'normal', libre: true },
+        { clave: 'ui.idioma', tipo: 'opcion', opciones: ['es'], defecto: 'es', libre: true },
+        { clave: 'config.acceso', tipo: 'opcion', opciones: ['abierta', 'cerrada'], defecto: 'abierta' },
+    ];
+    const CAPA_DEL_ADMINISTRADOR = {
+        'envio.appCerrada': { valor: true, modo: 'fijo', motivo: 'Política del área' },
+        'sync.red': { valor: 'cualquiera', modo: 'sugerido', motivo: 'Recomendado por el área' },
+    };
+    if (config.acceso === 'cerrada') CAPA_DEL_ADMINISTRADOR['config.acceso'] = { valor: 'cerrada', modo: 'fijo', motivo: 'Equipo compartido' };
+    const eleccionesDelUsuario = {};
+    const avisosDeConfiguracion = [{ id: 'aviso-1', clave: 'sync.red', texto: 'El administrador volvió «Red para sincronizar» a lo sugerido.', fecha: new Date().toISOString() }];
+    function ajusteResuelto(d) {
+        const admin = CAPA_DEL_ADMINISTRADOR[d.clave];
+        const usuario = eleccionesDelUsuario[d.clave];
+        const base = { clave: d.clave, libre: !!d.libre };
+        if (admin && admin.modo === 'fijo') return Object.assign(base, { valor: admin.valor, modo: 'fijo', motivo: admin.motivo });
+        if (usuario) return Object.assign(base, { valor: usuario.valor, modo: 'usuario', fecha: usuario.fecha });
+        if (admin) return Object.assign(base, { valor: admin.valor, modo: 'sugerido' });
+        return Object.assign(base, { valor: d.defecto, modo: 'defecto' });
+    }
+    function exigirPuente25(metodo) {
+        const [mayor, menor] = config.puente.split('.').map(Number);
+        if (mayor === 2 && menor < 5) throw new ErrorDelPuente(-32601, 'Método inexistente: ' + metodo);
+    }
     function exigirPuente24(metodo) {
         const [mayor, menor] = config.puente.split('.').map(Number);
         if (mayor === 2 && menor < 4) throw new ErrorDelPuente(-32601, 'Método inexistente: ' + metodo);
@@ -619,7 +685,7 @@
             exigirDesbloqueada(sobre.method);
             return responder({ result: await metodo(sobre.params || {}) });
         } catch (e) {
-            return responder({ error: { code: e.code || -32603, message: e.message } });
+            return responder({ error: Object.assign({ code: e.code || -32603, message: e.message }, e.data ? { data: e.data } : {}) });
         }
     }
 

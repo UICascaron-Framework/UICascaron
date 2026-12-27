@@ -5,6 +5,12 @@ namespace UICascaron.Shell.Data.Compilado;
 public static class SqlDeCreacion
 {
     public const string Script = """
+        CREATE TABLE "ajustes" (
+            "Dueno" TEXT NOT NULL,
+            "Clave" TEXT NOT NULL,
+            "Valor" TEXT NOT NULL,
+            CONSTRAINT "PK_ajustes" PRIMARY KEY ("Dueno", "Clave")
+        );
         CREATE TABLE "configuracion" (
             "Clave" TEXT NOT NULL CONSTRAINT "PK_configuracion" PRIMARY KEY,
             "Valor" TEXT NOT NULL

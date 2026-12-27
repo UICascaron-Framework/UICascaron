@@ -47,6 +47,22 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 - `-p:FcSincronizacionAutomatica` (`apagada`, `wifi` o `wifiYDatos`; por defecto `wifiYDatos`) decide si la bandeja envía sola, y lo que la persona elige con `sync.setAutomatic` manda sobre ese valor. `-p:FcBajada` (`automatica` o `manual`; por defecto `manual`) decide si las referencias bajan solas o con aviso.
 - Una fila de una versión retirada que el receptor acepta con un 202 pasa al estado final `EnRevision`: no se reintenta y no es carta muerta. Antes iba a rechazada.
 
+### Configuración en dos capas (puente 2.6.0, cambio menor)
+
+- `config.get`, `config.set`, el evento `config.changed` y la entrada del catálogo `config.managed` 1.0.0, con los
+  errores `AjusteFijo` (-32008, con `data.motivo`), `AjusteDesconocido` (-32009) y `ValorInvalido` (-32010)
+  ([FC-TEM-02 §2.12](02-Cascaron-Puente-Y-Capacidades.md#212-el-puente-250-la-configuración-en-dos-capas)).
+- Kit: `BridgeClient.ConfigGetAsync` y `ConfigSetAsync`, `ConfiguracionDelContenido` (se actualiza con
+  `config.changed`) y `BridgeException.Motivo`.
+- Demo: la página «Ajustes» en el menú y el puente simulado en 2.6.0.
+- Receptor de la demo: la versión se lleva por equipo (huella de la configuración efectiva y número que sube cuando
+  cambia) con la época del receptor; antes era la suma de los archivos y bajaba si se borraba la excepción de un equipo.
+- La tabla `ajustes` está en el modelo compilado de EF (esquema 2); el SQL propio queda sólo para subir una base del esquema 1.
+
+Pendientes:
+
+- El almacén de ajustes serializa por reflexión; no está probado con recorte en Release.
+
 ### Topes del adjunto (ADR-0004, K2-4)
 
 - El PUT de cada foto tiene su propio tope, que crece con el tamaño: `min(300 s, 20 s + bytes / 15 000 B/s)`, con la velocidad mínima de unos 120 kbit/s medida en la prueba de la bandeja (E5 y E6). La fila (JSON) sigue con su tope fijo de 20 s, y la conexión tiene un tope corto propio de 10 s (en Android). Antes, un solo tope de 20 s por pedido no dejaba llegar nunca una foto de 1 MB en red lenta.

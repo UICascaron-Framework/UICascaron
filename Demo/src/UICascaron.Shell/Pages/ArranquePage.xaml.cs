@@ -85,6 +85,16 @@ public partial class ArranquePage : ContentPage
         await _sesion.IniciarAsync();   // P4 — SinCuenta, Bloqueada o Vencida; no toca la red. Con Sistema, puede no abrir
         await _sincronizacion.IniciarAsync();   // ADR-0004 — red de la automática y desfase guardado, antes del sincronizador
         _sincronizador.Iniciar();
+        // ADR-0005, K2-2 — la configuración del equipo: punto seguro al arrancar y al terminar cada ronda.
+        var equipo = IPlatformApplication.Current!.Services.GetService(typeof(UICascaron.Shell.Configuracion.ConfiguracionDelEquipo))
+            as UICascaron.Shell.Configuracion.ConfiguracionDelEquipo;
+        if (equipo is not null)
+        {
+            try { await equipo.IniciarAsync(); }
+            catch (Exception ex) { Bitacora.Log("configuración: no se pudo iniciar: " + ex.Message); }
+            _sincronizador.PasadaTerminada += () => _ = equipo.PuntoSeguroAsync("ronda");
+            _ = equipo.PuntoSeguroAsync("arranque");
+        }
 
         foreach (var diferencia in ImplementacionesDelCatalogo.Diferencias())
             Bitacora.Log("catálogo: " + diferencia);

@@ -1,0 +1,4 @@
+{ "version": { "epoca": 1, "numero": 3 },
+  "ajustes": [
+    { "clave": "sync.red", "valor": "cualquiera", "modo": "sugerido", "motivo": "Recomendado por el área" },
+    { "clave": "envio.appCerrada", "valor": true, "modo": "fijo", "motivo": "Política del área" } ] }
