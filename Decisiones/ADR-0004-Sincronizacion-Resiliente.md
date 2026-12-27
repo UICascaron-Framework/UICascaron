@@ -59,6 +59,8 @@ El puente pasa de 2.4.0 a 2.5.0, **cambio menor**: métodos nuevos (`sync.*`, `n
 
 La credencial del teléfono se usa sólo si la pieza de la bandeja con la app cerrada está encendida y la app tiene cuenta. El contenedor, el receptor y el panel suman emitirla, guardarla y revocarla.
 
+**K2-6 implementada (puente 2.7.0):** el trabajo de fondo de la bandeja corre en la demo con `JobScheduler` (sin WorkManager, para no sumar una dependencia), la clave `sync.segundoPlano` y `notifications.local` 1.0.0; con cuenta avisa hasta que la credencial del teléfono esté emitida. Con la pieza apagada no hay trabajo de fondo: lo pendiente sale con la app abierta.
+
 ## 3. Reglas
 
 1. Un registro cuenta sólo cuando el servidor tiene sus datos y todos sus adjuntos con los bytes y la huella del manifiesto. Lo deduce el servidor, nunca una marca del cliente.

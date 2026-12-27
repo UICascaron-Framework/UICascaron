@@ -29,7 +29,7 @@ namespace UICascaron.Shell.Sync;
 ///     Completo y después FcDiasDeLoEnviado días (respuesta 9 del PO). Sin «paquete», lo de antes.
 /// </summary>
 public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, EmisorDeEventos emisor, IMonitorDeRed red, ISesionDelUsuario sesion,
-    AlmacenDeFotos fotos, ConfiguracionDelCascaron configuracion, AjustesDeSincronizacion ajustes)
+    AlmacenDeFotos fotos, ConfiguracionDelCascaron configuracion, AjustesDeSincronizacion ajustes, EstadoDelSegundoPlano segundoPlano)
 {
     private static readonly TimeSpan EsperaEntrePasadas = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BackoffInicial = TimeSpan.FromSeconds(5);
@@ -42,7 +42,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     // Folio 038 — Volvió el servidor: la próxima pasada no respeta el backoff de las filas (ver Iniciar).
     private volatile bool _reconexion;
     private bool _conServidor;
-    private (int, int, int) _ultimoConteo = (-1, -1, -1);
+    private (int, int, int, int, string) _ultimoConteo = (-1, -1, -1, -1, "");
     // 02 §2.8 — Las filas que están saliendo ahora (clave → dueño): «enviando» en outbox.items, .status y .changed.
     private readonly ConcurrentDictionary<string, string?> _enviando = new(StringComparer.Ordinal);
 
@@ -170,9 +170,38 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         }
     }
 
-    /// <summary>La primera fila pendiente de cada entidad, si su entidad no está trabada y ya pasó su backoff.</summary>
-    private async Task<IReadOnlyList<FilaDeOutbox>> ElegirParaEnviarAsync(CancellationToken ct, bool ignorarBackoff)
+    /// <summary>
+    /// ADR-0004, K2-6; D1 — La pasada del trabajo de fondo (Sync/TrabajoDeFondo.cs), sin pantalla y sin la sesión de la
+    /// persona. Con <paramref name="credenciales"/> null (modo Dispositivo) salen todas las filas, sin token; con cuenta,
+    /// sólo las de los dueños que tienen credencial del teléfono, cada una con la suya (K3 1). La red ya la exige el
+    /// sistema con la condición del trabajo; una falla cuenta el backoff como en cualquier pasada.
+    /// </summary>
+    public async Task<ResultadoDePasada> PasadaDeFondoAsync(IReadOnlyDictionary<string, string>? credenciales, CancellationToken ct)
     {
+        await _unaPasada.WaitAsync(ct);
+        try
+        {
+            var enviadas = 0;
+            Func<FilaDeOutbox, bool> puede = credenciales is null ? _ => true : f => credenciales.ContainsKey(f.Dueno);
+            foreach (var fila in await ElegirParaEnviarAsync(ct, ignorarBackoff: false, puede))
+                if (await EnviarAsync(fila, ct, credenciales ?? SinCredenciales) == ResultadoDeEnvio.Aceptada) enviadas++;
+            var (pendientes, rechazadas) = await AvisarSiCambioAsync(ct);
+            return new ResultadoDePasada(enviadas, pendientes, rechazadas);
+        }
+        finally
+        {
+            _unaPasada.Release();
+            PasadaTerminada?.Invoke();
+        }
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> SinCredenciales = new Dictionary<string, string>();
+
+    /// <summary>La primera fila pendiente de cada entidad, si su entidad no está trabada y ya pasó su backoff.</summary>
+    private async Task<IReadOnlyList<FilaDeOutbox>> ElegirParaEnviarAsync(CancellationToken ct, bool ignorarBackoff,
+        Func<FilaDeOutbox, bool>? puede = null)
+    {
+        puede ??= f => sesion.PuedeEnviarFilaDe(f.Dueno);
         var sinEnviar = await db.ListarOutboxSinEnviarAsync(ct);   // ordenadas por Id: el orden en que se encolaron
         var ahora = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var elegidas = new List<FilaDeOutbox>();
@@ -180,7 +209,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
 
         // P4 — Las filas de otro dueño, o sin sesión válida, ni se miran: quedan esperando a su dueño. Se filtran ANTES
         // del orden por entidad, para que una fila ajena no trabe a nadie.
-        foreach (var fila in sinEnviar.Where(f => sesion.PuedeEnviarFilaDe(f.Dueno)))
+        foreach (var fila in sinEnviar.Where(puede))
         {
             // La primera fila sin enviar de cada entidad decide: si está en carta muerta, la entidad queda trabada;
             // si está pendiente, es la única de su entidad que puede salir en esta pasada.
@@ -190,13 +219,17 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         return elegidas;
     }
 
-    private async Task<ResultadoDeEnvio?> EnviarAsync(FilaDeOutbox fila, CancellationToken ct)
+    /// <param name="credenciales">Sólo el trabajo de fondo: el token de la fila es la credencial del teléfono de su
+    /// dueño (null en modo Dispositivo), sin pasar por la sesión.</param>
+    private async Task<ResultadoDeEnvio?> EnviarAsync(FilaDeOutbox fila, CancellationToken ct, IReadOnlyDictionary<string, string>? credenciales = null)
     {
         // Corrector E03 — La fila se eligió al principio de la pasada; la sesión pudo cambiar después (cierre, otra
         // cuenta). Justo antes de enviar se vuelve a validar el dueño y se toma SU token, juntos y bajo el cerrojo de la
         // sesión. Si ya no corresponde, la fila no sale ni cuenta un intento: espera a su dueño.
         string? token = null;
-        if (sesion.Actual.Modo != ModoDeSesion.Dispositivo)   // con cuenta: Api u Oidc (ADR-0002)
+        if (credenciales is not null)
+            token = credenciales.GetValueOrDefault(fila.Dueno);
+        else if (sesion.Actual.Modo != ModoDeSesion.Dispositivo)   // con cuenta: Api u Oidc (ADR-0002)
         {
             token = await sesion.ObtenerAccessTokenParaAsync(fila.Dueno, ct);
             if (token is null)
@@ -301,13 +334,28 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         // P4 — Sólo las filas del dueño visible: las de otra identidad no se muestran.
         var conteo = await db.ContarOutboxDeAsync(sesion.DuenoVisible, ct);
         var enviando = EnviandoDe(sesion.DuenoVisible);
-        if ((conteo.Pendientes, conteo.Rechazadas, enviando) == _ultimoConteo && claves is null) return conteo;
+        var (otros, fondo) = await OtrosYSegundoPlanoAsync(ct);
+        if ((conteo.Pendientes, conteo.Rechazadas, enviando, otros, fondo) == _ultimoConteo && claves is null) return conteo;
         if ((conteo.Pendientes, conteo.Rechazadas) != (_ultimoConteo.Item1, _ultimoConteo.Item2))
             ConteoCambiado?.Invoke(conteo.Pendientes, conteo.Rechazadas);
-        _ultimoConteo = (conteo.Pendientes, conteo.Rechazadas, enviando);
-        // Puente 2.5.0 — «enviando» y «claves» son campos opcionales nuevos (cambio menor).
-        emisor.Emitir("outbox.changed", new { pendientes = conteo.Pendientes, rechazadas = conteo.Rechazadas, enviando, claves = claves ?? [] });
+        _ultimoConteo = (conteo.Pendientes, conteo.Rechazadas, enviando, otros, fondo);
+        // Puente 2.5.0 — «enviando» y «claves» son campos opcionales nuevos (cambio menor). Puente 2.7.0 — «otrosDuenos»
+        // (K3 4) y «segundoPlano» (K2-6), también opcionales.
+        emisor.Emitir("outbox.changed", new
+        {
+            pendientes = conteo.Pendientes, rechazadas = conteo.Rechazadas, enviando, claves = claves ?? [], otrosDuenos = otros, segundoPlano = fondo
+        });
         return conteo;
+    }
+
+    /// <summary>
+    /// Puente 2.7.0 — Las filas pendientes de otros dueños (K3 4, sin datos de ellas) y lo que hace el trabajo de fondo
+    /// con las del dueño visible (K2-6): los dos campos nuevos de outbox.status y outbox.changed.
+    /// </summary>
+    public async Task<(int OtrosDuenos, string SegundoPlano)> OtrosYSegundoPlanoAsync(CancellationToken ct)
+    {
+        var otros = await db.ContarPendientesDeOtrosAsync(sesion.DuenoVisible, ct);
+        return (otros, PoliticaDelTrabajoDeFondo.Texto(await segundoPlano.DecisionAsync(sesion.DuenoVisible, ct)));
     }
 
     /// <summary>P4 — La clave de la fila va en outbox.changed sólo si la fila es del dueño visible.</summary>

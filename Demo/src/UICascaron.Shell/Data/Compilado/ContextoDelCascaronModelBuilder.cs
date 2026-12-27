@@ -15,7 +15,7 @@ namespace UICascaron.Shell.Data.Compilado
     public partial class ContextoDelCascaronModel
     {
         private ContextoDelCascaronModel()
-            : base(skipDetectChanges: false, modelId: new Guid("6a9f891b-225d-43dc-b5d9-2cf30926a104"), entityTypeCount: 6)
+            : base(skipDetectChanges: false, modelId: new Guid("b148e84d-8817-48c9-bdb0-3993df67515b"), entityTypeCount: 6)
         {
         }
 

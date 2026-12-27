@@ -8,7 +8,9 @@ namespace UICascaron.Core.Contracts.Puente;
 /// desbloqueo con la seguridad del teléfono también sin cuenta, pieza A de la ADR-0002; 2.2: camera.capture 1.0.0,
 /// métodos camera.capture y camera.discard; 2.3: diagnostics.open, la pantalla Diagnóstico desde el menú del contenido;
 /// 2.4: captura de fallas, diagnostics.lastExit y diagnostics.reportFault, y camera.pending, la foto que dejó una
-/// captura interrumpida; 2.5: configuración en dos capas, config.get, config.set y config.changed, y config.managed 1.0.0).
+/// captura interrumpida; 2.5: configuración en dos capas, config.get, config.set y config.changed, y config.managed 1.0.0;
+/// 2.7: el trabajo de fondo de la bandeja, otrosDuenos y segundoPlano en outbox.status y outbox.changed, y
+/// notifications.local 1.0.0 con notifications.status y notifications.request).
 ///
 /// P3 — Clasificación de un cambio (hueco de VPI §2.6 para este objeto):
 ///   método nuevo, entrada nueva del catálogo, campo opcional nuevo en una respuesta → MENOR;
@@ -66,9 +68,10 @@ public static class TablaDeMetodos
             [C("claveIdempotencia", "string"), C("encolada", "bool")]),
 
         new("outbox.status",
-            "Cuántas filas esperan envío y cuántas quedaron en carta muerta. Desde 2.5, «enviando»: cuántas de las pendientes están saliendo ahora.",
+            "Cuántas filas esperan envío y cuántas quedaron en carta muerta. Desde 2.5, «enviando»: cuántas de las pendientes están saliendo ahora. Desde 2.7, «otrosDuenos»: las filas pendientes de otros dueños del teléfono, sin datos de ellas (K3 4); y «segundoPlano»: qué hace el trabajo de fondo con las del dueño visible, envia, avisa o apagado (K2-6).",
             [],
-            [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true)]),
+            [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true),
+             C("otrosDuenos", "int", opcional: true), C("segundoPlano", "string", opcional: true)]),
 
         new("outbox.items",
             "Puente 2.5: el estado de cada envío del dueño visible, por su clave de idempotencia. Sin «claves», las filas sin terminar y las enviadas o en revisión de las últimas 24 h (el recibo). Estado: pendiente, enviando, enviado, rechazado (con motivo) o enRevision («recibida, en revisión»); enviado sólo con el paquete completo o cerradoSinAdjunto. «adjuntos» {subidos, faltan, avance?}, sólo en filas con adjuntos; «avance» [{id, bytes, confirmados}], los que suben por partes (subida reanudable).",
@@ -120,6 +123,19 @@ public static class TablaDeMetodos
             [C("clave", "string"), C("valor", "json")],
             [C("ajuste", "Ajuste")],
             Capacidad: "config.managed"),
+
+        // --- notifications.local 1.0.0 (puente 2.7, D4): el aviso «hay N pendientes: abrí la app» del trabajo de fondo ---
+        new("notifications.status",
+            "Si el sistema deja publicar avisos (desde Android 13, el permiso POST_NOTIFICATIONS). Sin permiso, la app y Diagnóstico muestran «sin avisos» (ADR-0004, regla 6).",
+            [],
+            [C("permitidas", "bool")],
+            Capacidad: "notifications.local"),
+
+        new("notifications.request",
+            "Pide el permiso de avisos en el uso, con el motivo antes del diálogo del sistema, como camera.capture (capítulo 02, §2.9). Negado o negado para siempre: permitidas en false.",
+            [],
+            [C("permitidas", "bool")],
+            Capacidad: "notifications.local"),
 
         // --- Pantallas propias del cascarón (puente 2.3). Sin capacidad: las tiene todo cascarón desde esa versión. ---
         new("diagnostics.open",
@@ -238,8 +254,9 @@ public static class TablaDeMetodos
     [
         new("network.changed", "Cambió la conectividad. Desde 1.1 lleva el estado combinado y su motivo (opcionales).",
             [C("conectado", "bool"), C("estado", "EstadoDeRed", opcional: true), C("motivo", "string", opcional: true)]),
-        new("outbox.changed", "Cambió la cantidad de filas del outbox. Desde 2.5, también cuando una fila cambia de estado: «enviando» y «claves», las que cambiaron.",
-            [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true), C("claves", "string[]", opcional: true)]),
+        new("outbox.changed", "Cambió la cantidad de filas del outbox. Desde 2.5, también cuando una fila cambia de estado: «enviando» y «claves», las que cambiaron. Desde 2.7, «otrosDuenos» y «segundoPlano», como outbox.status.",
+            [C("pendientes", "int"), C("rechazadas", "int"), C("enviando", "int", opcional: true), C("claves", "string[]", opcional: true),
+             C("otrosDuenos", "int", opcional: true), C("segundoPlano", "string", opcional: true)]),
         new("sync.changed", "Empezó (enCurso, con el comprobante anterior) o terminó una sincronización, o cambiaron las novedades del servidor.",
             [C("enCurso", "bool"), C("comprobante", "Comprobante", opcional: true), C("novedades", "string[]", opcional: true)]),
         new("actions.changed", "Cambió la evaluación de alguna acción (por la red o por la sesión). Puente 1.1.",

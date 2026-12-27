@@ -254,4 +254,13 @@ public static class PropiedadDelOutbox
         // muestra datos y en el campo no se pierde nada por bloquear); con cuenta (Api u Oidc), Activa (Vencida,
         // Revocada, Bloqueada no).
         && (sesion.Modo == ModoDeSesion.Dispositivo || sesion.Estado == EstadoDeSesion.Activa);
+
+    /// <summary>
+    /// K3 4 (el PO, 21/12/2026) — ¿La fila es de otro dueño que el visible? Cuenta para <c>otrosDuenos</c> de
+    /// outbox.status (puente 2.7.0), sin mostrar nada de ella. Sin dueño visible (modo <c>Dispositivo</c>) se ven todas y
+    /// no hay otros; con cuenta y sin nadie adentro (dueño visible vacío), todas son de otros. La consulta de
+    /// Shell/Data/DbSqlite.cs (ContarPendientesDeOtrosAsync) aplica esta misma regla.
+    /// </summary>
+    public static bool EsDeOtroDueno(string? duenoDeLaFila, string? duenoVisible) =>
+        duenoVisible is not null && !string.Equals(duenoDeLaFila, duenoVisible, StringComparison.Ordinal);
 }
