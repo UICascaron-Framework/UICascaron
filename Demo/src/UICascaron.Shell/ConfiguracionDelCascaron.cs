@@ -28,6 +28,10 @@ public sealed class ConfiguracionDelCascaron
             System.Globalization.CultureInfo.InvariantCulture, out var espacio) && espacio >= 0 ? espacio : 500;
         SincronizacionAutomatica = PoliticaDeSincronizacion.LeerRed(Leer("FcSincronizacionAutomatica", "wifiYDatos")) ?? RedDeLaAutomatica.WifiYDatos;
         Bajada = PoliticaDeSincronizacion.LeerBajada(Leer("FcBajada", "manual")) ?? ModoDeBajada.Manual;
+        // ADR-0004, K2-12 — La subida reanudable: qué tipos van por partes y el tamaño de la parte.
+        Reanudable = UICascaron.Core.Outbox.ConfiguracionReanudable.Leer(
+            Leer("FcReanudableTipos", UICascaron.Core.Outbox.ConfiguracionReanudable.TiposPorDefecto),
+            Leer("FcReanudableParteKiB", "4096"));
         PantallasDeSesionEnElCascaron = string.Equals(Leer("FcPantallasDeSesion", "Contenido"), "Cascaron", StringComparison.OrdinalIgnoreCase);
 
         // ADR-0002, piezas B y A — El ingreso con cuenta y el desbloqueo. El .csproj ya rechazó un valor desconocido, Oidc
@@ -103,6 +107,11 @@ public sealed class ConfiguracionDelCascaron
     /// wifiYDatos, lo que hacía la bandeja antes. Lo que elija la persona con sync.setAutomatic manda sobre esto.
     /// </summary>
     public RedDeLaAutomatica SincronizacionAutomatica { get; }
+    /// <summary>
+    /// ADR-0004, K2-12, K3 8 — Los adjuntos que suben por partes (-p:FcReanudableTipos, por defecto video; «ninguno» la
+    /// apaga) y el tamaño de la parte (-p:FcReanudableParteKiB, 4096: valor inicial sin medir).
+    /// </summary>
+    public UICascaron.Core.Outbox.ConfiguracionReanudable Reanudable { get; }
     /// <summary>K3 10 — Cómo bajan los cambios del servidor (-p:FcBajada=automatica|manual). Por defecto manual.</summary>
     public ModoDeBajada Bajada { get; }
     /// <summary>keyId de la clave pública embebida (claves/publica-demo.pem).</summary>

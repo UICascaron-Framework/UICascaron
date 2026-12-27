@@ -241,6 +241,9 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
 
 - **`adjuntos`** (ADR-0004, K2-1 y K2-8): campo opcional de `EstadoDeEnvio`, sólo en filas con adjuntos, con dos listas
   de ids: `subidos` (los que el receptor aceptó) y `faltan` (los que el receptor dice que le faltan, de su `paquete`).
+  Con un campo opcional, `avance: [{id, bytes, confirmados}]` (ADR-0004, K2-12; Propuesta §3.4): por cada adjunto
+  pendiente que sube por partes, sus bytes y los que el receptor ya confirmó (el último `Upload-Offset`). No aparece si
+  ninguno va por partes ([FC-TEM-07 §2.7](07-Red-Y-Autenticacion.md#27-fotos-en-el-envío)). Entra en el puente 2.5.0.
 - **`enviado`, con la regla del paquete completo:** si el receptor contesta con `paquete`, la fila es `enviado` sólo con
   `completo` o `cerradoSinAdjunto`; con `incompleto` sigue `pendiente`, sin sumar intentos
   ([FC-TEM-07 §2.7](07-Red-Y-Autenticacion.md#27-fotos-en-el-envío)). Sin `paquete`, como antes: cuando llegaron la
@@ -329,9 +332,9 @@ Hay dos campos opcionales que no estaban en la Propuesta. `avisoDeHora` trae «R
 
 Una fila tomada con una versión retirada (K3 3) termina en el estado `EnRevision` del outbox: «recibida, en revisión». No suma a `pendientes` ni a las rechazadas de `outbox.changed`, y la pantalla del contenido no la muestra como error. En el Kit, `Red/Sincronizar.razor` reemplaza a «Enviar ahora» en la demo: tiene el botón, el último comprobante con su hora, el aviso de hora y las novedades.
 
-### 2.12 El puente 2.5.0: la configuración en dos capas
+### 2.12 El puente 2.6.0: la configuración en dos capas
 
-El mismo puente 2.5.0 de §2.11 suma también dos métodos, un evento y una entrada del catálogo, y no cambia ninguno de los
+El puente 2.6.0 suma, sobre el 2.5.0 de §2.11, dos métodos, un evento y una entrada del catálogo, y no cambia ninguno de los
 que había: es un **cambio menor** por §2.6. Un cascarón anterior contesta `MetodoInexistente`; el contenido pregunta antes por la
 capacidad `config.managed` (§2.5). La configuración tiene dos capas: la del administrador, que baja del servidor con
 ajustes **fijos** o **sugeridos**, y la de la persona (ADR-0005).
@@ -365,7 +368,7 @@ pedir con `config.changed`. La página «Ajustes» del menú muestra cada ajuste
 administrador: <motivo>», o «Sugerido (lo podés cambiar)»; con el acceso cerrado deshabilita todo salvo las claves libres.
 La página guarda y muestra: el comportamiento de cada ajuste (tema, red, envío) no está conectado.
 
-**El simulador del navegador** informa 2.5.0, con `config.get` y `config.set` contra el esquema de la demo en memoria;
+**El simulador del navegador** informa 2.6.0, con `config.get` y `config.set` contra el esquema de la demo en memoria;
 `?acceso=cerrada` cierra la configuración.
 
 ## 3. Aplicación por escenario
