@@ -108,6 +108,9 @@
          -p:FcUmbralDeEspacioMb=500                     MB libres del teléfono por debajo de los cuales se avisa el espacio
          -p:FcSincronizacionAutomatica=wifiYDatos       red con que la bandeja envía sola: apagada, wifi o wifiYDatos
          -p:FcBajada=manual                             cómo bajan los cambios del servidor: manual (con aviso) o automatica
+         -p:FcReanudableTipos=video                     adjuntos que suben por partes (ADR-0004, K2-12): tipos MIME por
+                                                        prefijo, separados por comas; «ninguno» la apaga
+         -p:FcReanudableParteKiB=4096                   bytes de cada parte de la subida reanudable, en KiB
        FcIngreso, FcApiUrl, FcDesbloqueo y la migración de FcModoDeIngreso y FcOidcAutoridad están en
        IngresoDelCascaron.targets. Con FcDesbloqueo=Sistema, el desbloqueo del cascarón tapa el contenido aunque
        FcPantallasDeSesion sea Contenido.
@@ -127,6 +130,10 @@
     <FcUmbralDeEspacioMb Condition="'$(FcUmbralDeEspacioMb)' == ''">500</FcUmbralDeEspacioMb>
     <FcSincronizacionAutomatica Condition="'$(FcSincronizacionAutomatica)' == ''">wifiYDatos</FcSincronizacionAutomatica>
     <FcBajada Condition="'$(FcBajada)' == ''">manual</FcBajada>
+    <!-- ADR-0004, K2-12, K3 8 — La subida reanudable. MSBuild no distingue una propiedad vacía de una sin dar: para
+         apagarla, «ninguno». La parte, 4096 KiB: valor inicial sin medir (se fija con la regla de la parte, 07 §2.7). -->
+    <FcReanudableTipos Condition="'$(FcReanudableTipos)' == ''">video</FcReanudableTipos>
+    <FcReanudableParteKiB Condition="'$(FcReanudableParteKiB)' == ''">4096</FcReanudableParteKiB>
   </PropertyGroup>
 
   <!-- ADR-0002 — FcIngreso, FcApiUrl y FcDesbloqueo (después de FcReceptorUrl, el valor por defecto de FcApiUrl). -->
@@ -187,6 +194,14 @@
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>FcBajada</_Parameter1>
       <_Parameter2>$(FcBajada)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FcReanudableTipos</_Parameter1>
+      <_Parameter2>$(FcReanudableTipos)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FcReanudableParteKiB</_Parameter1>
+      <_Parameter2>$(FcReanudableParteKiB)</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>FcIngreso</_Parameter1>

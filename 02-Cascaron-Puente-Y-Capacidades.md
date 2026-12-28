@@ -241,6 +241,9 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
 
 - **`adjuntos`** (ADR-0004, K2-1 y K2-8): campo opcional de `EstadoDeEnvio`, sólo en filas con adjuntos, con dos listas
   de ids: `subidos` (los que el receptor aceptó) y `faltan` (los que el receptor dice que le faltan, de su `paquete`).
+  Con un campo opcional, `avance: [{id, bytes, confirmados}]` (ADR-0004, K2-12; Propuesta §3.4): por cada adjunto
+  pendiente que sube por partes, sus bytes y los que el receptor ya confirmó (el último `Upload-Offset`). No aparece si
+  ninguno va por partes ([FC-TEM-07 §2.7](07-Red-Y-Autenticacion.md#27-fotos-en-el-envío)). Entra en el puente 2.5.0.
 - **`enviado`, con la regla del paquete completo:** si el receptor contesta con `paquete`, la fila es `enviado` sólo con
   `completo` o `cerradoSinAdjunto`; con `incompleto` sigue `pendiente`, sin sumar intentos
   ([FC-TEM-07 §2.7](07-Red-Y-Autenticacion.md#27-fotos-en-el-envío)). Sin `paquete`, como antes: cuando llegaron la

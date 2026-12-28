@@ -90,12 +90,18 @@ internal sealed record ReglaDelPaqueteCompleto(bool Encendida, TimeSpan PlazoDeT
     /// (o no hay manifiesto, o la pieza está apagada: no hay contra qué verificar). Si no coincide, el motivo: el adjunto
     /// se rechaza y sigue en <c>faltan</c>.
     /// </summary>
-    public string? Verificar(AdjuntoDelManifiesto? declarado, string? tipo, byte[] cuerpo)
+    public string? Verificar(AdjuntoDelManifiesto? declarado, string? tipo, byte[] cuerpo) =>
+        Verificar(declarado, tipo, cuerpo.LongLength, Huella(cuerpo));
+
+    /// <summary>
+    /// K2-8 y K2-12 — Lo mismo con el largo y la huella ya medidos: la subida por partes los mide leyendo el archivo como
+    /// flujo, sin juntarlo en memoria (un video no entra en un byte[]).
+    /// </summary>
+    public string? Verificar(AdjuntoDelManifiesto? declarado, string? tipo, long bytes, string huella)
     {
         if (!Encendida || declarado is null) return null;
         if (!MismoTipo(declarado.Tipo, tipo)) return $"el adjunto va como {declarado.Tipo}, como lo declaró el manifiesto (llegó {tipo ?? "sin tipo"})";
-        if (cuerpo.LongLength != declarado.Bytes) return $"llegaron {cuerpo.LongLength} bytes y el manifiesto declaró {declarado.Bytes}";
-        var huella = Huella(cuerpo);
+        if (bytes != declarado.Bytes) return $"llegaron {bytes} bytes y el manifiesto declaró {declarado.Bytes}";
         return huella == declarado.Sha256 ? null : $"la huella SHA-256 no coincide con la del manifiesto (llegó {huella})";
     }
 
@@ -141,6 +147,9 @@ internal sealed record ReglaDelPaqueteCompleto(bool Encendida, TimeSpan PlazoDeT
     }
 
     public static string Huella(byte[] cuerpo) => Convert.ToHexString(SHA256.HashData(cuerpo)).ToLowerInvariant();
+
+    /// <summary>K2-12 — La huella de un archivo leído como flujo, sin cargarlo en memoria.</summary>
+    public static string Huella(Stream flujo) => Convert.ToHexString(SHA256.HashData(flujo)).ToLowerInvariant();
 
     /// <summary>¿Es JPEG lo que declara el manifiesto (o, sin manifiesto, la forma vieja: sólo fotos)?</summary>
     public static bool EsJpeg(AdjuntoDelManifiesto? declarado) => declarado is null || MismoTipo("image/jpeg", declarado.Tipo);

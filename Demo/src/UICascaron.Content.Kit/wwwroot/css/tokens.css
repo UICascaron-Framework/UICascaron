@@ -1,6 +1,6 @@
 /* GENERADO por Demo/scripts/tokens.py desde Demo/estilo/tokens.json: no se edita a mano.
    Tokens 0.3.0 de UICascaron. Marca vigente: «d» (Azul de la propuesta (#699)).
-   Tema claro: sin atributo. El oscuro, cuando exista, va en html[data-theme="dark"] (Guia-De-Estilo.md). */
+   Tema claro: sin atributo. El oscuro: html[data-theme="dark"], que pone js/tema.js (Guia-De-Estilo.md). */
 
 :root {
     --ink: #0D2622;
@@ -61,4 +61,38 @@
     --topbar-h: 60px;
     --bottomnav-h: 72px;
     --rail-w: 88px;
+}
+
+/* Tema oscuro: los mismos nombres con los valores de «oscuro» (colores y sombras). */
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #E4EEEB;
+    --ink-soft: #C3D2CE;
+    --muted: #9FB3AE;
+    --line: #2B3D39;
+    --line-strong: #71877F;
+    --bg: #0E1917;
+    --surface: #16241F;
+    --on-color: #0E1917;
+    --secundario: #B5AFA8;
+    --secundario-deep: #D8D3CD;
+    --secundario-tint: #2D2A27;
+    --secundario-tint-2: #22201E;
+    --terciario: #B3A7F0;
+    --terciario-deep: #D2CAFF;
+    --terciario-tint: #2B2647;
+    --terciario-tint-2: #201C37;
+    --danger: #F4ABA6;
+    --danger-tint: #3E1714;
+    --success: #86D69B;
+    --success-tint: #0F3019;
+    --warning: #F2C277;
+    --warning-tint: #352710;
+    --primario: #80BEE3;
+    --primario-deep: #AAD5EE;
+    --primario-tint: #12303F;
+    --primario-tint-2: #10232D;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .40);
+    --shadow: 0 2px 8px rgba(0, 0, 0, .45);
+    --shadow-hover: 0 6px 18px rgba(0, 0, 0, .55);
 }

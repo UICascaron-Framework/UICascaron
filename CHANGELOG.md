@@ -18,6 +18,27 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 - `outbox.items` suma `anulada: {codigo, texto?, el, reemplazadaPor?, enviada}`, opcional. `outbox.datos {claveDeEnvio}` devuelve la carga de la fila, o `null`.
 - Receptor: `POST /respuestas/{clave}/anulacion {codigo, texto?, el, reemplazadaPor?, firma}` (200 anulada, completada o repetida; 404 sin respuesta, y el teléfono reintenta; 409 otro motivo).
 
+### Tema oscuro del framework (el PO, 20/12/2026)
+- «El tema es del usuario, por accesibilidad»: el valor resuelto de `ui.tema` (sugerencia del administrador más la elección del usuario; el administrador no lo puede fijar) rige el contenido y las pantallas nativas.
+- Tokens: `estilo/tokens.json` suma el grupo `oscuro` (todos los colores, cada opción de marca y las sombras). `scripts/tokens.py` lo emite en `tokens.css` (`html[data-theme="dark"]`), en `marcas.css` y en `Tokens.xaml` (pares `…Oscuro`), y mide los 29 pares de contraste también en el oscuro; `--verificar` falla si un color no tiene oscuro o si el oscuro no llega a su piso.
+- Contenido: `js/tema.js` del Kit (en el `<head>`, sin dependencias) pone el atributo antes del primer pintado desde lo guardado y sigue a `prefers-color-scheme` en vivo; `TemaDelContenido` lo actualiza con cada cambio de configuración, sin reiniciar.
+- Cascarón: `TemaDelCascaron` fija `Application.UserAppTheme`, las pantallas propias usan `AppThemeBinding` y las barras del sistema (Android) siguen el tema. iOS deja de forzar el claro en `Info.plist`.
+
+### Subida reanudable, del lado del teléfono (ADR-0004, K2-12)
+- Un adjunto de un tipo activado que supera una parte sube por partes sobre `/respuestas/{clave}/adjuntos/{id}/subida`: HEAD para saber cuánto tiene el receptor, PUT con `Content-Range` y 204 por parte, y la última contesta como el PUT entero (con el `paquete`). Un 404 en el HEAD vuelve al PUT entero; un 409 se corrige con un HEAD; un 422 vuelve a 0 y cuenta un intento. La verdad es el HEAD.
+- `-p:FcReanudableTipos=video` (por prefijo del tipo MIME; `ninguno` la apaga) y `-p:FcReanudableParteKiB=4096` (valor inicial sin medir).
+- El teléfono guarda `{id}.subida` (`modo`, `confirmados`, `intentos`, `L`, `sha256`) después de cada 204. Tope y vigía por parte (K2-4). DELETE de lo parcial cuando la fila pasa a carta muerta o a revisión.
+- Puente 2.5.0: `EstadoDeEnvio.adjuntos` suma `avance? [{id, bytes, confirmados}]`.
+- Bitácora: `red: adjunto {id} parte {a}-{b}/{L} confirmada`, `red: adjunto {id} reanuda desde el HEAD: {N}/{L} confirmados` y `red: adjunto {id} sin subida reanudable en el receptor (HEAD {código}): va por el PUT entero`.
+
+### Subida reanudable en el receptor (ADR-0004, K2-12)
+- Nuevo recurso `/respuestas/{clave}/adjuntos/{id}/subida`, debajo del PUT de cada adjunto y con su misma autorización: `HEAD` (`Upload-Offset`, `Upload-Length`, `Upload-Complete`, `Upload-Limit`), `PUT` por partes con `Content-Range` (204; la última, lo mismo que el PUT entero) y `DELETE`. Códigos 400, 404, 409, 413, 422 y 200 «repetida». Sin dependencias nuevas.
+- Cada parte es atómica y hay un candado por `{clave, id}`. La última se verifica con el SHA-256 del manifiesto y pasa por la regla del PUT entero (`SubidasPorPartes`, sin HTTP, con pruebas en `Gate.Tests`).
+- Lo parcial queda en `{datos}/parciales/` y se borra al completar, ante una huella que no coincide, con un DELETE, cuando la respuesta pasa a `VersionRetirada` o a carta muerta, y a los 7 días sin avance (se barre al arrancar y en cada HEAD o PUT de la clave).
+- Opción `--parte-max-kib` (5120 por defecto). `/fotos/{id}` no tiene subida por partes.
+- Adjuntos grandes (K3 8, el video): el PUT entero sigue con 10 MB y un adjunto más grande sólo entra por partes, con su propio tope por adjunto, la opción `--reanudable-max-mib` (2048 por defecto, un valor inicial sin medir): un `Upload-Length` más grande da 413 en el HEAD y en la primera parte.
+- La verificación final va por flujo: el SHA-256 se calcula leyendo el `.part`, la regla del PUT entero recibe el archivo (nueva sobrecarga `FotosRecibidas.RecibirAdjunto` con un `FileInfo` y su huella; el camino de `byte[]` queda igual) y el `.part` aceptado se mueve al lugar del adjunto. La estructura se comprueba sólo en JPEG.
+
 ### Clientes al cambiar de red (ADR-0004, K2-5, B2)
 - Al cambiar de red se recrean los clientes HTTP del receptor y del canal (`ClienteRenovable`, `RenovadorDeClientes`) y se cancela el PUT en vuelo: falla de red que se reintenta, nunca va a carta muerta y no suma al contador de la foto.
 - `network.changed` y `network.status` llevan el motivo «Reconectando…» con el estado `RedSinServidor` hasta el próximo chequeo bueno; el puente no suma valores.
