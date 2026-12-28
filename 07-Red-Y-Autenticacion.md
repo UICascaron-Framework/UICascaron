@@ -537,6 +537,9 @@ Pendiente: frenar las capturas periódicas con el teléfono lleno no entra en es
 
 **Pendiente: el reintento corto de DNS (K2-5, B4).** No se hace todavía. La K2-5 lo condiciona a que la prueba E3, con un DNS de hasta 30 s, muestre en un **teléfono real** que el chequeo de salud corta a tiempo, y la E3 se midió en el emulador (`Expedientes/0003-Sincronizacion-Resiliente/Prueba-F2.md` §4 y §6). Además, con un DNS de 5 s o más, lo que deja la bandeja sin enviar con la red sana es el tope de 3 s del chequeo de salud, y un reintento corto no cambia eso; la prueba propone separar el tope de la resolución del tope del pedido. Queda pendiente de esa medida en un teléfono real; el chequeo de salud no cambia.
 
+### 2.9 La anulación en el receptor (el PO, 20/12/2026)
+`POST /respuestas/{clave}/anulacion {codigo, texto?, el, reemplazadaPor?, firma}`, con la misma autenticación que `/respuestas/{clave}/cierre` (ajena = 404). Se guarda junto a la respuesta, sin borrar nada, y el `GET /respuestas/{clave}` la muestra en `anulacion`. 200 «anulada»; la misma, 200 «repetida»; con `reemplazadaPor` nuevo, 200 «completada»; otro motivo, 409; sin respuesta todavía, 404, y el teléfono reintenta como cualquier fila; sin firma o código inválido, 400.
+
 ## 3. Aplicación por escenario
 
 | Escenario | Qué aporta | Según el contexto |

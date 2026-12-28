@@ -75,6 +75,18 @@ public static class TablaDeMetodos
             [C("claves", "string[]", opcional: true)],
             [C("envios", "EstadoDeEnvio[]")]),
 
+        // --- Anulación de una encuesta guardada (puente 2.7.0, 02 §2.9; el PO, 20/12/2026: «se anula y, si hace falta,
+        // se hace una nueva») ---
+        new("outbox.anular",
+            "Puente 2.5: anula un envío guardado, sin tocarlo ni borrarlo. Encola la anulación, que sale después de la original. Repetida, no cambia nada; con el mismo motivo y «reemplazadaPor» nuevo, la completa; con otro motivo, error.",
+            [C("claveDeEnvio", "string"), C("motivo", "MotivoDeAnulacion"), C("reemplazadaPor", "string", opcional: true)],
+            [C("anulada", "AnulacionDelEnvio")]),
+
+        new("outbox.datos",
+            "Puente 2.5: la carga de un envío del dueño visible (para abrir la nueva con los datos de la anulada), o null si el teléfono ya no la guarda.",
+            [C("claveDeEnvio", "string")],
+            [C("datos", "json", opcional: true)]),
+
         // --- Capacidades del dispositivo: sólo por el puente (P12) ---
         new("device.info",
             "Fabricante, modelo, plataforma y versión del sistema.",

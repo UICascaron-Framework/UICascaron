@@ -10,7 +10,7 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.6.0          versión del puente que informa el handshake (por defecto 2.6.0). Como un cascarón
+//   ?puente=2.7.0          versión del puente que informa el handshake (por defecto 2.7.0). Como un cascarón
 //                          anterior: con 2.2.0 o menos, diagnostics.open contesta Método inexistente; con 2.3.0 o
 //                          menos, también diagnostics.lastExit, diagnostics.reportFault y camera.pending; con 2.4.0
 //                          o menos, también config.get, config.set, outbox.items, sync.run, sync.status y
@@ -79,7 +79,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.6.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
+        { definicion: '1', puente: '2.7.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -176,11 +176,38 @@
         'outbox.items': (p) => {
             exigirPuente25('outbox.items');
             const desde = Date.now() - 24 * 3600 * 1000;
+            const anuladas = datos.anuladas || {};
+            const conAnulacion = e => anuladas[e.clave] ? Object.assign(e, { anulada: anuladas[e.clave] }) : e;
             const envios = datos.outbox.map(f => ({ clave: f.claveIdempotencia, estado: 'pendiente', intentos: 0 }))
                 .concat((datos.enviados || []).filter(f => f.enviadoEn >= desde)
-                    .map(f => ({ clave: f.clave, estado: 'enviado', intentos: 1, enviadoEn: f.enviadoEn })));
+                    .map(f => ({ clave: f.clave, estado: 'enviado', intentos: 1, enviadoEn: f.enviadoEn })))
+                .map(conAnulacion);
             const claves = p && Array.isArray(p.claves) ? p.claves : null;
             return { envios: claves ? envios.filter(e => claves.includes(e.clave)) : envios };
+        },
+
+        // Puente 2.7.0, 02 §2.9: anular un envío guardado y leer su carga para la nueva. El parámetro es «claveDeEnvio».
+        'outbox.anular': p => {
+            exigirPuente25('outbox.anular');
+            const clave = p && p.claveDeEnvio, m = p && p.motivo;
+            if (typeof clave !== 'string' || !clave) throw new ErrorDelPuente(-32602, 'Falta claveDeEnvio.');
+            if (!m || typeof m.codigo !== 'string' || !/^\S{1,64}$/.test(m.codigo)) throw new ErrorDelPuente(-32602, 'motivo.codigo: texto sin espacios, de 1 a 64.');
+            const existe = datos.outbox.some(f => f.claveIdempotencia === clave) || (datos.enviados || []).some(f => f.clave === clave);
+            if (!existe) throw new ErrorDelPuente(-32602, 'Envío desconocido: ' + clave + '.');
+            datos.anuladas = datos.anuladas || {};
+            const previa = datos.anuladas[clave];
+            if (previa && (previa.codigo !== m.codigo || (previa.texto || null) !== (m.texto || null)))
+                throw new ErrorDelPuente(-32602, 'Ya está anulada con otro motivo.');
+            datos.anuladas[clave] = Object.assign({ codigo: m.codigo, el: Date.now(), enviada: false },
+                m.texto ? { texto: m.texto } : {}, previa || {}, p.reemplazadaPor ? { reemplazadaPor: p.reemplazadaPor } : {});
+            guardar();
+            emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: rechazadas() });
+            return {};
+        },
+        'outbox.datos': p => {
+            exigirPuente25('outbox.datos');
+            if (!p || typeof p.claveDeEnvio !== 'string') throw new ErrorDelPuente(-32602, 'Falta claveDeEnvio.');
+            return datos.outbox.find(f => f.claveIdempotencia === p.claveDeEnvio) || null;
         },
 
         // --- Puente 2.2: la cámara («camera.capture» 1.0.0) ----------------------------------------------------
