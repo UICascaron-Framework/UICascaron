@@ -23,6 +23,10 @@ namespace UICascaron.Shell.Sync;
 ///   PUT {ReceptorUrl}/respuestas/{claveIdempotencia}/fotos/{id}
 ///   Content-Type: image/jpeg                 cuerpo = la foto tal como quedó en el teléfono (sin metadatos de ubicación)
 /// Mismas reglas de respuesta: 2xx = aceptada (también la repetida, el receptor es idempotente por {clave, id}).
+///
+/// ADR-0004, K2-12 — Un adjunto de un tipo activado (-p:FcReanudableTipos) que supera una parte va por la subida
+/// reanudable (Core/Outbox/SubidaReanudable.cs: HEAD y PUT por partes sobre respuestas/{clave}/adjuntos/{id}/subida);
+/// un 404 en el HEAD lo devuelve al PUT entero de arriba.
 /// </summary>
 public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, FabricaHttp fabrica)
 {
@@ -44,6 +48,21 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     // K2-5 (B2) — Renovables: se piden en cada uso (.Actual) y después de un cambio de red salen por un cliente nuevo.
     private readonly ClienteRenovable _http = fabrica.RenovableParaReceptor(configuracion.ReceptorUrl, TopesDelEnvio.DelJson);
     private readonly ClienteRenovable _httpDeAdjuntos = fabrica.RenovableParaReceptor(configuracion.ReceptorUrl, Timeout.InfiniteTimeSpan);
+
+    // K2-12 — Sale por el cliente de los adjuntos (sin tope propio): cada parte lleva el suyo, el HEAD el del JSON, y el
+    // corte de la red vigente (K2-5) cancela la parte en vuelo.
+    private SubidaReanudable? _subida;
+    private SubidaReanudable Subida => _subida ??=
+        new SubidaReanudable(configuracion.Reanudable, () => _httpDeAdjuntos.Actual, () => fabrica.CorteDeRed, Bitacora.Log);
+
+    /// <summary>K2-12 — La subida reanudable de un adjunto; null si va por el PUT entero (<see cref="EnviarFotoAsync"/>).</summary>
+    public Task<TramoDeEnvio?> SubirReanudableAsync(UICascaron.Core.Fotos.AlmacenDeFotos almacen, string clave, string id, string tipo,
+        byte[] bytes, string? token, CancellationToken ct) =>
+        Subida.SubirAsync(almacen, clave, id, tipo, bytes, token, ct);
+
+    /// <summary>K2-12 — DELETE de lo parcial de un adjunto, cuando la fila pasa a carta muerta o a versión retirada.</summary>
+    public Task DescartarSubidaAsync(string clave, string id, string? token, CancellationToken ct) =>
+        Subida.DescartarAsync(clave, id, token, ct);
 
     /// <param name="token">Corrector E03 — El access token del dueño de la fila (null en modo Dispositivo).</param>
     public async Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
@@ -113,21 +132,10 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         try
         {
             using var respuesta = await http.SendAsync(pedido, envio);
-            var codigo = (int)respuesta.StatusCode;
             var cuerpo = await respuesta.Content.ReadAsStringAsync(envio);
-            var detalle = $"HTTP {codigo} {Recortar(cuerpo)}";
-            // K2-8 — El «paquete» (estado y faltan) viene con la respuesta y con cada adjunto, también en un 422 de un
-            // adjunto que no coincide con el manifiesto. Sin él, el receptor tiene la pieza apagada: lo de siempre.
-            var paquete = EnvioConFotos.PaqueteDe(cuerpo);
-
-            // K3 3 — Un 202 sin paquete, o la versión retirada sin nada que falte: «recibida, en revisión».
-            if (respuesta.IsSuccessStatusCode) return new(EnvioConFotos.ResultadoDeAceptada(codigo, paquete), detalle) { Paquete = paquete };
-            // Folio 038, P4 — 401: la sesión dejó de valer, la fila no tiene la culpa. Se reintenta (ManejadorDeSesion
-            // ya le avisó a la sesión, que renueva una vez o pasa a Revocada y deja de enviar).
-            if (respuesta.StatusCode == HttpStatusCode.Unauthorized) return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
-            if (respuesta.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || codigo >= 500)
-                return new(ResultadoDeEnvio.Reintentar, detalle) { Paquete = paquete };
-            return new(ResultadoDeEnvio.Rechazada, detalle) { Paquete = paquete };
+            // 2xx = aceptada; 401 (folio 038, P4), 408, 429 y 5xx = reintentar; otro 4xx = rechazo; con el paquete de
+            // K2-8 si lo trae. La regla vive en Core para que la última parte de la subida reanudable conteste igual.
+            return EnvioConFotos.TramoDeRespuesta((int)respuesta.StatusCode, cuerpo);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
