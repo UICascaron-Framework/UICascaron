@@ -8,8 +8,12 @@ public partial class Tokens : ResourceDictionary
 {
     public Tokens() => InitializeComponent();
 
-    /// <summary>Un color de los tokens desde código (por ejemplo, la barra de navegación), una vez sumados a la app.</summary>
-    public static Color Color(string clave) =>
+    /// <summary>Un color de los tokens desde código, una vez sumados a la app. El PO, 20/12/2026 (pregunta 5): con el
+    /// tema oscuro en uso devuelve el par «…Oscuro».</summary>
+    public static Color Color(string clave) => ColorPorClave(Application.Current?.RequestedTheme == AppTheme.Dark ? clave + "Oscuro" : clave);
+
+    /// <summary>Un color por su clave exacta, sin mirar el tema (para armar un AppThemeBinding desde código).</summary>
+    public static Color ColorPorClave(string clave) =>
         Application.Current?.Resources.TryGetValue(clave, out var valor) == true && valor is Color color
             ? color
             : throw new InvalidOperationException($"Tokens: no está el color «{clave}». ¿App sumó Estilo.Tokens a sus recursos?");

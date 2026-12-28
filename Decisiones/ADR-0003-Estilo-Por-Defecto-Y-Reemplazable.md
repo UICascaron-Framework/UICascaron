@@ -14,7 +14,7 @@ traces: [FC-DECISIONES, FC-ADR-0001, FC-ADR-0002]
 
 # ADR-0003 — Estilo por defecto y reemplazable
 
-**Estado:** aceptado · **Fecha:** 2026-12-18
+**Estado:** aceptado · **Fecha:** 2026-12-18 · **Actualización (0.7.0):** el tema oscuro dejó de estar reservado: grupo `oscuro` de los tokens, `html[data-theme="dark"]` y pares `…Oscuro` en XAML (el PO, 20/12/2026).
 
 ## Índice
 

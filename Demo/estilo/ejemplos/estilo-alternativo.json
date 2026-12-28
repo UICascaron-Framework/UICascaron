@@ -4,8 +4,26 @@
   "marca": {
     "vigente": "verde",
     "opciones": {
-      "verde": { "nombre": "Verde de ejemplo", "primario": "#2E6B3F", "primario-deep": "#22512F", "primario-tint": "#E2F0E6", "primario-tint-2": "#F1F8F3" }
+      "verde": {
+        "nombre": "Verde de ejemplo",
+        "primario": "#2E6B3F",
+        "primario-deep": "#22512F",
+        "primario-tint": "#E2F0E6",
+        "primario-tint-2": "#F1F8F3"
+      }
     }
   },
-  "color": { "bg": "#F3F5F2" }
+  "color": {
+    "bg": "#F3F5F2"
+  },
+  "oscuro": {
+    "marca": {
+      "verde": {
+        "primario": "#7FCB93",
+        "primario-deep": "#A9DDB6",
+        "primario-tint": "#123321",
+        "primario-tint-2": "#0F2418"
+      }
+    }
+  }
 }

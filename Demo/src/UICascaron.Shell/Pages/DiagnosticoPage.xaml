@@ -9,7 +9,7 @@
              x:Class="UICascaron.Shell.Pages.DiagnosticoPage"
              Title="Diagnóstico"
              SafeAreaEdges="Container"
-             BackgroundColor="{StaticResource Bg}">
+             BackgroundColor="{AppThemeBinding Light={StaticResource Bg}, Dark={StaticResource BgOscuro}}">
     <!-- «Actualizar» va en la página y no en la barra: un ToolbarItem le quitaba ancho al título, que en un teléfono
          angosto o con la letra grande se cortaba («Diagnós…»). Sola con la flecha de volver, la barra deja el ancho
          entero para el título. -->

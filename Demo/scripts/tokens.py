@@ -61,6 +61,17 @@ def faltas_de_forma(t):
                    for k in op if k != 'nombre' and not k.startswith('primario')]
         faltas += [f'la opción {clave}: «{k}» = «{v}» no es #RRGGBB' for k, v in op.items() if k != 'nombre' and not hexa.match(v)]
     faltas += [f'«{k}» = «{v}» no es #RRGGBB' for k, v in t['color'].items() if not hexa.match(v)]
+    # Cada token de color tiene su valor oscuro, y cada opción de marca también (el PO, 20/12/2026, pregunta 5).
+    o = t.get('oscuro', {})
+    if set(o.get('color', {})) != set(t['color']):
+        faltas.append(f'«oscuro.color» no tiene los mismos tokens que «color»: {sorted(set(t["color"]) ^ set(o.get("color", {})))}')
+    for clave, op in opciones.items():
+        if set(o.get('marca', {}).get(clave, {})) != {k for k in op if k != 'nombre'}:
+            faltas.append(f'la opción de marca {clave} no tiene sus valores en «oscuro.marca.{clave}»')
+    faltas += [f'«oscuro»: «{k}» = «{v}» no es #RRGGBB' for k, v in
+               [*o.get('color', {}).items(), *(kv for m in o.get('marca', {}).values() for kv in m.items())] if not hexa.match(v)]
+    if set(o.get('elevacion', {})) != set(t['elevacion']):
+        faltas.append('«oscuro.elevacion» no tiene las mismas sombras que «elevacion»')
     nombres = set(t['color']) | {k for op in opciones.values() for k in op if k != 'nombre'}
     faltas += [f'el par {fg} sobre {bg} nombra un token que no existe' for fg, bg, _ in t['contraste'] if {fg, bg} - nombres]
     return faltas
@@ -70,20 +81,27 @@ def marca(t, clave):
     return {k: v for k, v in t['marca']['opciones'][clave].items() if k != 'nombre'}
 
 
-def colores(t, clave=None):
-    return {**t['color'], **marca(t, clave or t['marca']['vigente'])}
+def colores(t, clave=None, oscuro=False):
+    clave = clave or t['marca']['vigente']
+    if oscuro:   # El PO, 20/12/2026 (pregunta 5): el oscuro es del framework, con el mismo contrato de colores.
+        return {**t['oscuro']['color'], **t['oscuro']['marca'].get(clave, {})}
+    return {**t['color'], **marca(t, clave)}
 
 
 def css(t, aviso=AVISO):
     v = t['marca']['vigente']
     lineas = [f'/* {aviso}', f'   Tokens {t["version"]} de UICascaron. Marca vigente: «{v}» ({t["marca"]["opciones"][v]["nombre"]}).',
-              '   Tema claro: sin atributo. El oscuro, cuando exista, va en html[data-theme="dark"] (Guia-De-Estilo.md). */', '',
+              '   Tema claro: sin atributo. El oscuro: html[data-theme="dark"], que pone js/tema.js (Guia-De-Estilo.md). */', '',
               ':root {']
     for k, val in colores(t).items():
         lineas.append(f'    --{k}: {val};')
     for g in GRUPOS:
         lineas.append('')
         lineas += [f'    --{k}: {val};' for k, val in t[g].items()]
+    lineas += ['}', '', '/* Tema oscuro: los mismos nombres con los valores de «oscuro» (colores y sombras). */',
+               'html[data-theme="dark"] {', '    color-scheme: dark;']
+    lineas += [f'    --{k}: {val};' for k, val in colores(t, oscuro=True).items()]
+    lineas += [f'    --{k}: {val};' for k, val in t['oscuro']['elevacion'].items()]
     return '\n'.join(lineas + ['}', ''])
 
 
@@ -101,11 +119,13 @@ def numero(v):
 def xaml(t, aviso=AVISO, clase='UICascaron.Shell.Estilo.Tokens'):
     lineas = ['<?xml version="1.0" encoding="utf-8" ?>', f'<!-- {aviso}',
               '     Los colores y las medidas de los tokens como recursos: {StaticResource Ink}, {StaticResource TapMin}.',
+              '     Cada color tiene su par …Oscuro: {AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource InkOscuro}}.',
               '     Las fuentes, las sombras y el easing son de la web y no pasan a XAML. -->',
               '<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"',
               '                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"',
                     f'                    x:Class="{clase}">']
     lineas += [f'    <Color x:Key="{pascal(k)}">{v}</Color>' for k, v in colores(t).items()]
+    lineas += [f'    <Color x:Key="{pascal(k)}Oscuro">{v}</Color>' for k, v in colores(t, oscuro=True).items()]
     for g in ('forma', 'espacio', 'toque'):
         lineas += [f'    <x:Double x:Key="{pascal(k)}">{numero(v)}</x:Double>' for k, v in t[g].items() if v.endswith(('px', 'rem'))]
     lineas += [f'    <x:Double x:Key="{pascal(k)}">{numero(v)}</x:Double>'
@@ -118,6 +138,8 @@ def marcas(t):
     for clave, op in t['marca']['opciones'].items():
         lineas.append(f'[data-marca="{clave}"] {{  /* {op["nombre"]} */')
         lineas += [f'    --{k}: {v};' for k, v in marca(t, clave).items()]
+        lineas += ['}', f'[data-theme="dark"] [data-marca="{clave}"], [data-theme="dark"][data-marca="{clave}"] {{']
+        lineas += [f'    --{k}: {v};' for k, v in t['oscuro']['marca'][clave].items()]
         lineas += ['}', '']
     return '\n'.join(lineas)
 
@@ -136,15 +158,18 @@ def contraste(a, b):
 def faltas_de_contraste(t, mostrar=False, solo_vigente=False):
     faltas = []
     for clave in ([t['marca']['vigente']] if solo_vigente else t['marca']['opciones']):
-        c = colores(t, clave)
-        for fg, bg, piso in t['contraste']:
-            if clave != t['marca']['vigente'] and not {fg, bg} & set(marca(t, clave)):
-                continue   # el par no cambia con esta opción: ya se midió con la vigente
-            r = contraste(c[fg], c[bg])
-            if mostrar:
-                print(f'  [{clave}] {fg} sobre {bg}: {r:.2f}:1 (piso {piso})')
-            if r < piso:
-                faltas.append(f'[{clave}] {fg} sobre {bg}: {r:.2f}:1, piso {piso}:1')
+        # Los mismos pares y pisos en el claro y en el oscuro (AA en texto y controles en los dos temas).
+        temas = [(False, clave)] + ([(True, f'{clave} oscuro')] if clave in t.get('oscuro', {}).get('marca', {}) else [])
+        for oscuro, nombre in temas:
+            c = colores(t, clave, oscuro)
+            for fg, bg, piso in t['contraste']:
+                if clave != t['marca']['vigente'] and not {fg, bg} & set(marca(t, clave)):
+                    continue   # el par no cambia con esta opción: ya se midió con la vigente
+                r = contraste(c[fg], c[bg])
+                if mostrar:
+                    print(f'  [{nombre}] {fg} sobre {bg}: {r:.2f}:1 (piso {piso})')
+                if r < piso:
+                    faltas.append(f'[{nombre}] {fg} sobre {bg}: {r:.2f}:1, piso {piso}:1')
     return faltas
 
 
@@ -156,6 +181,17 @@ def montar(base, propio, ruta=''):
             t[clave] = valor
         elif clave == 'contraste':
             t['contraste'] = base['contraste'] + valor   # se suman pares; los del framework no se sacan
+        elif clave == 'oscuro':   # el oscuro del producto: sólo nombres del contrato, y opciones de marca nuevas
+            for grupo, valores in valor.items():
+                if grupo.startswith('_'):
+                    continue
+                if grupo == 'marca':
+                    t['oscuro']['marca'] = {**base['oscuro']['marca'], **valores}
+                elif grupo in base['oscuro'] and isinstance(valores, dict):
+                    faltas += [f'«oscuro.{grupo}.{k}» no es un token del contrato (ADR-0003)' for k in valores if k not in base['oscuro'][grupo]]
+                    t['oscuro'][grupo].update({k: v for k, v in valores.items() if k in base['oscuro'][grupo]})
+                else:
+                    faltas.append(f'«oscuro.{grupo}» no es un grupo del contrato (ADR-0003)')
         elif clave == 'marca':
             t['marca'] = {'vigente': valor.get('vigente', base['marca']['vigente']),
                           'opciones': {**base['marca']['opciones'], **valor.get('opciones', {})}}
@@ -222,6 +258,13 @@ def probar_reemplazo(base):
     malo, f2 = montar(base, json.loads((EJEMPLOS / 'estilo-sin-contraste.json').read_text(encoding='utf-8')))
     if f2 or not faltas_de_contraste(malo, solo_vigente=True):
         faltas.append('estilo-sin-contraste.json debería fallar por contraste y pasó')
+    sin_oscuro = json.loads(json.dumps(base))
+    sin_oscuro['oscuro']['color'].pop('danger')
+    if not faltas_de_forma(sin_oscuro):
+        faltas.append('un token de color sin valor oscuro debería fallar y pasó')
+    oscuro_bajo, _ = montar(base, {'oscuro': {'color': {'muted': '#3A4A46'}}})
+    if not faltas_de_contraste(oscuro_bajo, solo_vigente=True):
+        faltas.append('un oscuro sin contraste debería fallar y pasó')
     _, f3 = montar(base, {'color': {'texto-inventado': '#000000'}})
     if not f3:
         faltas.append('un nombre fuera del contrato debería fallar y pasó')
@@ -251,7 +294,7 @@ def main():
         if viejas or faltas or reemplazo:
             sys.exit(1)
         print(f'tokens: las {len(salidas)} salidas al día, {len(t["contraste"])} pares de contraste en su piso y el reemplazo '
-              'probado (el alternativo pasa y cambia CSS y XAML; el sin contraste y un nombre fuera del contrato fallan)')
+              'probado (el alternativo pasa y cambia CSS y XAML; el sin contraste, un nombre fuera del contrato, un color sin oscuro y un oscuro sin contraste fallan)')
         return
     for p, s in salidas.items():
         p.parent.mkdir(parents=True, exist_ok=True)

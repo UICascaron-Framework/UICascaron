@@ -12,7 +12,7 @@
              Title="Desbloquear"
              NavigationPage.HasNavigationBar="False"
              SafeAreaEdges="Container"
-             BackgroundColor="{StaticResource Bg}">
+             BackgroundColor="{AppThemeBinding Light={StaticResource Bg}, Dark={StaticResource BgOscuro}}">
     <ScrollView>
         <VerticalStackLayout Padding="16" Spacing="{StaticResource Space4}">
             <Border Style="{StaticResource CascaronTarjeta}">
