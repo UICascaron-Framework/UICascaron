@@ -1206,9 +1206,11 @@ try {
             `Cámara: el sobre de formulario.enviar lleva «envio.fotos» con 1 id y nada al lado de «envio» (${JSON.stringify(fotosDelEnvio)})`);
         // 02 §2.9: anular la guardada (sin tocarla) y verla anulada en outbox.items.
         const claveAnulada = envio?.params?.envio?.claveIdempotencia;
+        // window.puente.llamar recibe los parámetros como texto JSON y devuelve el sobre de respuesta como texto JSON.
         const vistaAnulada = await p.evaluate(async clave => {
-            await window.puente.llamar('2.7.0', 'outbox.anular', { claveDeEnvio: clave, motivo: { codigo: 'error_de_carga' } });
-            return (await window.puente.llamar('2.7.0', 'outbox.items', { claves: [clave] })).envios;
+            await window.puente.llamar('2.7.0', 'outbox.anular', JSON.stringify({ claveDeEnvio: clave, motivo: { codigo: 'error_de_carga' } }));
+            const sobre = JSON.parse(await window.puente.llamar('2.7.0', 'outbox.items', JSON.stringify({ claves: [clave] })));
+            return sobre.result?.envios ?? [];
         }, claveAnulada);
         comprobar(vistaAnulada.length === 1 && vistaAnulada[0].anulada?.codigo === 'error_de_carga',
             `Anulación: outbox.items muestra la guardada como anulada (${JSON.stringify(vistaAnulada)})`);
