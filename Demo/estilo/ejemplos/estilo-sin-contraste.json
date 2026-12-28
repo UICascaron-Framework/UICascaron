@@ -5,5 +5,10 @@
     "opciones": {
       "clara": { "nombre": "Celeste claro", "primario": "#8EC5E8", "primario-deep": "#5D9CC4", "primario-tint": "#EEF6FC", "primario-tint-2": "#F6FAFD" }
     }
+  },
+  "oscuro": {
+    "marca": {
+      "clara": { "primario": "#8EC5E8", "primario-deep": "#B5DAF1", "primario-tint": "#102A3A", "primario-tint-2": "#0C1F2B" }
+    }
   }
 }
