@@ -665,7 +665,7 @@ try {
     // El PO, 20/12/2026 (pregunta 5) — El tema es del usuario: «oscuro» en Ajustes pone html[data-theme="dark"] sin
     // recargar y el fondo pasa al --bg del oscuro; al recargar, js/tema.js lo pinta antes que Blazor (sin destello).
     {
-        const p = await abrir(BASE, 'ajustes');
+        const p = await abrir(V1, 'ajustes');
         const tema = '[id="ajuste-ui.tema"]';
         await p.waitForSelector(tema);
         await p.selectOption(tema, 'oscuro');
