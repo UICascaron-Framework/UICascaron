@@ -981,7 +981,7 @@ try {
             const canje = (await pa.evaluate(() => window.puenteSimulado.llamadas.filter(s => s.method === 'auth.signInWithCode'))).pop();
             comprobar(canje?.params?.codigo === 'DEMA-2026-ABCD' && Object.keys(canje.params).sort().join() === 'clave,codigo',
                 `Primera entrada: auth.signInWithCode lleva {codigo, clave} con el código normalizado (${canje?.params?.codigo})`);
-            comprobar(pa.csp.length === 0 && pa.errores.length === 0, `Primera entrada: sin errores de consola ni CSP (${pa.csp.concat(pa.errores).join(' | ')})`);
+            comprobar(pa.errores.length === 0, `Primera entrada: sin errores de consola (${pa.errores.join(' | ')})`);   // abrirSesion junta sólo los errores
             await pa.context().close();
         }
         p = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta&estado=sinRed&desbloqueo=sistema');
