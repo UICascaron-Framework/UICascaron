@@ -16,14 +16,24 @@ public static class TemaDelCascaron
     public const string Clave = "ui.tema";
     private const string Guardado = "uicascaron.tema";
     private static bool _escuchaAlSistema;
+    private static string _valor = ResolucionDelTema.Sistema;
+    private static Action<string>? _alContenido;
+
+    /// <summary>
+    /// El sistema cambió de tema con la app abierta. Las pantallas nativas lo siguen solas (AppThemeBinding); el
+    /// WebView no, porque la actividad no se recrea y prefers-color-scheme queda con el tema del arranque. Con
+    /// «sistema», el contenido recibe el tema por js/tema.js; con «claro» u «oscuro», nada.
+    /// </summary>
+    internal static void AvisarAlContenido(bool sistemaOscuro)
+    {
+        if (ResolucionDelTema.ScriptAlContenido(_valor, sistemaOscuro) is { } script) _alContenido?.Invoke(script);
+    }
 
     /// <summary>El tema del arranque anterior (o «sistema»).</summary>
     public static string Leer() => Preferences.Default.Get(Guardado, "sistema");
 
     /// <summary>«claro» u «oscuro» tal cual; cualquier otra cosa es «sistema».</summary>
-    public static string Resolver(ServicioDeConfiguracion? servicio) =>
-        servicio?.Obtener([Clave]).Ajustes.SingleOrDefault() is { Valor.ValueKind: System.Text.Json.JsonValueKind.String } a
-            && a.Valor.GetString() is "claro" or "oscuro" ? a.Valor.GetString()! : "sistema";
+    public static string Resolver(ServicioDeConfiguracion? servicio) => ResolucionDelTema.Resolver(servicio);
 
     public static AppTheme ComoAppTheme(string valor) => valor switch
     {
@@ -33,9 +43,12 @@ public static class TemaDelCascaron
     };
 
     /// <summary>Aplica el tema (en el hilo de la interfaz) y lo guarda para el próximo arranque.</summary>
-    public static void Aplicar(string valor)
+    /// <param name="alContenido">Evalúa un script en la vista del contenido (el tema en vivo); null si no hay vista.</param>
+    public static void Aplicar(string valor, Action<string>? alContenido = null)
     {
         Preferences.Default.Set(Guardado, valor);
+        _valor = valor;
+        if (alContenido is not null) _alContenido = alContenido;
         MainThread.BeginInvokeOnMainThread(() =>
         {
             if (Application.Current is not { } app) return;
@@ -43,9 +56,16 @@ public static class TemaDelCascaron
             if (!_escuchaAlSistema)
             {
                 _escuchaAlSistema = true;
-                app.RequestedThemeChanged += (_, _) => PintarBarras();
+                app.RequestedThemeChanged += (_, e) =>
+                {
+                    PintarBarras();
+                    AvisarAlContenido(e.RequestedTheme == AppTheme.Dark);
+                };
             }
             PintarBarras();
+            // Con «sistema», UserAppTheme queda sin fijar y RequestedTheme es el del sistema: el contenido lo recibe
+            // también al volver a «sistema» desde Ajustes, por si el sistema cambió desde que arrancó la vista.
+            AvisarAlContenido(app.RequestedTheme == AppTheme.Dark);
         });
     }
 
@@ -55,8 +75,9 @@ public static class TemaDelCascaron
 #if ANDROID
         if (Application.Current is not { } app || Platform.CurrentActivity?.Window is not { } ventana) return;
         var oscuro = app.RequestedTheme == AppTheme.Dark;
-        var estado = Tokens.ColorPorClave(oscuro ? "SurfaceOscuro" : "PrimarioDeep");   // clave exacta: Color() ya suma «Oscuro»
-        var navegacion = Tokens.ColorPorClave(oscuro ? "BgOscuro" : "Bg");
+        var claves = ResolucionDelTema.ClavesDeLasBarras(oscuro);   // claves exactas: Color() ya suma «Oscuro»
+        var estado = Tokens.ColorPorClave(claves.Estado);
+        var navegacion = Tokens.ColorPorClave(claves.Navegacion);
 #pragma warning disable CA1422, CS0618 // En Android 15 de borde a borde los colores no rigen; los íconos sí.
         ventana.SetStatusBarColor(estado.ToPlatform());
         ventana.SetNavigationBarColor(navegacion.ToPlatform());
