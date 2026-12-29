@@ -13,6 +13,11 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Tema en vivo (el PO, 20/12/2026, pregunta 5)
+- Con `ui.tema` en «sistema», cuando el sistema cambia de tema con la app abierta, el contenido web también cambia. En Android la actividad no se recrea y el WebView seguía respondiendo `prefers-color-scheme` con el tema del arranque: ahora el cascarón (`TemaDelCascaron`, con `Application.RequestedThemeChanged`) le pasa el tema del sistema a `js/tema.js` del Kit con `uicascaronTema.sistema(oscuro)`. No es un método ni un evento del puente: el contrato no cambia. Con «claro» u «oscuro» elegidos, el cambio del sistema no mueve nada.
+- `ResolucionDelTema` (Core) junta lo que el cascarón decide del tema sin MAUI: el valor resuelto, las claves de color de las barras y el aviso al contenido. Pruebas nuevas en `TemaTests` (22 casos), entre ellas la que pide cada clave de color de las barras a `Tokens.xaml` en los dos temas.
+- El simulador suma `puenteSimulado.cambiarTemaDelSistema(oscuro)` y el recorrido del navegador, un paso del tema en vivo.
+
 ### Anulación de una encuesta guardada (puente 2.7.0, cambio menor; el PO, 20/12/2026)
 - `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}`: la original no se toca ni se borra; la anulación es una fila más del outbox que sale después de ella (también si la original está rechazada o en carta muerta). Repetida no cambia nada; con el mismo motivo y `reemplazadaPor` nuevo, la completa; otro motivo, error.
 - `outbox.items` suma `anulada: {codigo, texto?, el, reemplazadaPor?, enviada}`, opcional. `outbox.datos {claveDeEnvio}` devuelve la carga de la fila, o `null`.
