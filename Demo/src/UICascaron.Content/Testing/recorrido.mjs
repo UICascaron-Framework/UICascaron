@@ -681,6 +681,28 @@ try {
         comprobar(await p.evaluate(() => !document.documentElement.dataset.theme), 'Tema claro desde Ajustes: sin atributo data-theme');
         await p.context().close();
     }
+
+    // Tema en vivo: con «sistema», el sistema pasa a oscuro con la app abierta y el cascarón se lo pasa al contenido
+    // (en Android el WebView no ve el cambio de prefers-color-scheme). Con «claro» elegido, el cambio no mueve nada.
+    {
+        const p = await abrir(V1, 'ajustes');
+        const tema = '[id="ajuste-ui.tema"]';
+        await p.waitForSelector(tema);
+        await p.selectOption(tema, 'sistema');
+        await p.waitForFunction(() => window.uicascaronTema && window.uicascaronTema.valor() === 'sistema', null, { timeout: 10000 }).catch(() => {});
+        const avisado = await p.evaluate(() => window.puenteSimulado.cambiarTemaDelSistema(true));
+        comprobar(avisado && await p.evaluate(() => document.documentElement.dataset.theme === 'dark'),
+            'Tema en vivo con «sistema»: el sistema pasa a oscuro y queda html[data-theme="dark"] sin recargar');
+        await p.evaluate(() => window.puenteSimulado.cambiarTemaDelSistema(false));
+        comprobar(await p.evaluate(() => !document.documentElement.dataset.theme),
+            'Tema en vivo con «sistema»: el sistema vuelve a claro y se quita data-theme');
+        await p.selectOption(tema, 'claro');
+        await p.waitForFunction(() => window.uicascaronTema && window.uicascaronTema.valor() === 'claro', null, { timeout: 10000 }).catch(() => {});
+        const conClaro = await p.evaluate(() => window.puenteSimulado.cambiarTemaDelSistema(true));
+        comprobar(!conClaro && await p.evaluate(() => !document.documentElement.dataset.theme),
+            'Tema en vivo con «claro»: el cambio del sistema a oscuro no mueve nada');
+        await p.context().close();
+    }
 } catch (e) {
     fallas.push('excepción: ' + e.message);
     console.log('FALLA excepción: ' + e.stack);

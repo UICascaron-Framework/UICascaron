@@ -433,7 +433,7 @@ En el paquete, `tokens.py` y el estilo por defecto están en `build/estilo/`.
 
 - **La hoja de los paneles.** Vive en el primer producto que la necesita y se escribe ahí. Cuando un segundo producto la
   repita, se decide si sube al framework.
-- **El tema oscuro.** Construido (el PO, 20/12/2026: «el tema es del usuario, por accesibilidad»): el grupo `oscuro` de `tokens.json` con los mismos nombres; `js/tema.js` pone `html[data-theme="dark"]` según `ui.tema` (`sistema` sigue a `prefers-color-scheme`); en XAML, `{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource InkOscuro}}`. Los 29 pares de contraste se miden en los dos temas.
+- **El tema oscuro.** Construido (el PO, 20/12/2026: «el tema es del usuario, por accesibilidad»): el grupo `oscuro` de `tokens.json` con los mismos nombres; `js/tema.js` pone `html[data-theme="dark"]` según `ui.tema` (`sistema` sigue a `prefers-color-scheme` y, en el cascarón, al tema del sistema que le pasa `TemaDelCascaron` con `uicascaronTema.sistema(oscuro)`, porque en Android el WebView no ve el cambio en vivo); en XAML, `{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource InkOscuro}}`. Los 29 pares de contraste se miden en los dos temas.
 
 ## 9. Conocimientos que cita
 

@@ -140,7 +140,8 @@ public sealed class ConfiguracionDelEquipo(
     }
 
     /// <summary>El PO, 20/12/2026 (pregunta 5) — El tema resuelto (ui.tema) en las pantallas nativas y las barras.</summary>
-    public void AplicarTema() => Estilo.TemaDelCascaron.Aplicar(Estilo.TemaDelCascaron.Resolver(Servicio));
+    public void AplicarTema() => Estilo.TemaDelCascaron.Aplicar(Estilo.TemaDelCascaron.Resolver(Servicio),
+        script => emisor.EvaluarDelKit("tema en vivo", script));
 
     /// <summary>Respuesta 8 del PO — Las elecciones son de la cuenta de la sesión; sin cuenta, de la instalación.</summary>
     public DuenoDeElecciones Dueno() =>

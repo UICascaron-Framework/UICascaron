@@ -786,6 +786,14 @@
             const antes = estadoDeRed();
             config.estado = estado; config.red = estado === 'sinRed' ? '0' : '1';
             avisarCambioDeRed(antes);
+        },
+        // Tema en vivo: el sistema cambia de tema con la app abierta. Hace lo mismo que el cascarón
+        // (Shell/Estilo/TemaDelCascaron, ResolucionDelTema.ScriptAlContenido): con «sistema», le pasa el tema a js/tema.js.
+        cambiarTemaDelSistema: oscuro => {
+            const tema = window.uicascaronTema;
+            if (!tema || tema.valor() !== 'sistema') return false;
+            tema.sistema(!!oscuro);
+            return true;
         }
     };
     console.log('puente simulado: ' + JSON.stringify(config));
