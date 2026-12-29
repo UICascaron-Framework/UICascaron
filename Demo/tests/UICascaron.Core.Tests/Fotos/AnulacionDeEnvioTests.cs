@@ -76,4 +76,26 @@ public sealed class AnulacionDeEnvioTests
         Assert.That(UICascaron.Core.Auth.PuertaDelDesbloqueo.PermiteConLaAppBloqueada("outbox.anular"), Is.False);
         Assert.That(UICascaron.Core.Auth.PuertaDelDesbloqueo.PermiteConLaAppBloqueada("outbox.datos"), Is.False);
     }
+
+    [Test]
+    [Description("Decisión 2 — El orden en una corrida del outbox: mientras la original está pendiente, sale sólo ella; " +
+                 "la anulación sale en la vuelta siguiente, y si llega antes que la original, el 404 la deja para reintentar")]
+    public void La_anulacion_sale_en_la_vuelta_despues_de_la_original()
+    {
+        var estados = new Dictionary<string, string> { ["c-1"] = "Pendiente", [AnulacionDeEnvio.ClaveDe("c-1")] = "Pendiente" };
+        List<string> Salen() => estados.Where(e => e.Value == "Pendiente")
+            .Where(e => !AnulacionDeEnvio.EsAnulacion(e.Key) || AnulacionDeEnvio.PuedeSalir(estados[AnulacionDeEnvio.OriginalDe(e.Key)]))
+            .Select(e => e.Key).ToList();
+
+        var primera = Salen();
+        estados["c-1"] = "Enviada";
+        var segunda = Salen();
+        Assert.Multiple(() =>
+        {
+            Assert.That(primera, Is.EqualTo(new[] { "c-1" }));
+            Assert.That(segunda, Is.EqualTo(new[] { AnulacionDeEnvio.ClaveDe("c-1") }));
+            Assert.That(AnulacionDeEnvio.SeReintenta(404), Is.True);
+            Assert.That(AnulacionDeEnvio.SeReintenta(409), Is.False);
+        });
+    }
 }
