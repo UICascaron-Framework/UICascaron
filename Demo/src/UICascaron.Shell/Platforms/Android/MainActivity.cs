@@ -22,6 +22,21 @@ public class MainActivity : MauiAppCompatActivity
         // miniatura de recientes; esta marca la corta desde el principio.
         if (IPlatformApplication.Current?.Services.GetService<ConfiguracionDelCascaron>() is { Piezas.ConDesbloqueo: true })
             Window?.SetFlags(Android.Views.WindowManagerFlags.Secure, Android.Views.WindowManagerFlags.Secure);
+        // CARTA-81 (falla 1c) — Sin autocompletado del sistema en toda la actividad. Quién lo pide: el campo HTML del
+        // contenido, como hijo virtual del WebView (dumpsys autofill: «i=1073741824:65536», id:virtualId, servicio
+        // com.google.android.gms y después el aumentado AiAiAugmentedAutofillService con la misma sesión), no el Entry
+        // de IngresoPage (sería un id sin «:virtualId»). El noExcludeDescendants que ContenidoPage pone en el WebView
+        // no alcanzó: Chromium avisa la entrada al campo con AutofillManager.notifyViewEntered(vista, idVirtual, …), y
+        // esa marca gobierna el recorrido de la estructura, no ese aviso [SIN VERIFICAR en el código de Chromium].
+        // Se excluye la raíz (DecorView) con IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS: «the view is not important
+        // for autofill, and its children (if any) will not be traversed» (developer.android.com/reference/android/view/
+        // View#IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS; guía: developer.android.com/identity/autofill/autofill-optimize,
+        // «Ensure data is available»). autocomplete="off" en el HTML no alcanza: MDN, «autocomplete» — los navegadores
+        // pueden ignorarlo en campos de ingreso. AutofillManager.disableAutofillServices() no se usa: apaga el servicio
+        // del usuario para todo el teléfono. WebSettings.SaveFormData no sirve desde Android 8 (el guardado de
+        // formularios del WebView quedó a cargo del autocompletado del sistema) [SIN VERIFICAR, cita de memoria].
+        if (OperatingSystem.IsAndroidVersionAtLeast(26) && Window?.DecorView is { } raiz)
+            raiz.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;
     }
 
     // camera.capture — La cámara del sistema vuelve acá, también cuando el proceso que la abrió ya murió y éste es uno

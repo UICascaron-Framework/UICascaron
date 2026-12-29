@@ -154,6 +154,23 @@ public class PropiedadesDelIngresoTests
         });
     }
 
+    [Test]
+    [Description("CARTA-81, falla 1c: el pedido de autocompletado venía del campo HTML (hijo virtual del WebView); la raíz de la actividad lo excluye")]
+    public void LaActividadExcluyeElAutocompletadoDesdeLaRaiz()
+    {
+        var actividad = File.ReadAllText(Repositorio.Ruta("src/UICascaron.Shell/Platforms/Android/MainActivity.cs"));
+        var contenido = File.ReadAllText(Repositorio.Ruta("src/UICascaron.Shell/Pages/ContenidoPage.xaml.cs"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(actividad, Does.Match(@"Window\?\.DecorView is \{ \} raiz\)\s+raiz\.ImportantForAutofill = Android\.Views\.ImportantForAutofill\.NoExcludeDescendants;"));
+            // Después de base.OnCreate: antes no hay ventana con contenido.
+            Assert.That(actividad.IndexOf("raiz.ImportantForAutofill", StringComparison.Ordinal),
+                Is.GreaterThan(actividad.IndexOf("base.OnCreate(savedInstanceState);", StringComparison.Ordinal)));
+            Assert.That(actividad, Does.Not.Contain("DisableAutofillServices"), "es global: apaga el servicio del usuario en todo el teléfono");
+            Assert.That(contenido, Does.Contain("web.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;"));
+        });
+    }
+
     private (int Codigo, string Salida) MsBuild(IEnumerable<string> propiedades)
     {
         var inicio = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } d ? d : "dotnet")
