@@ -15,6 +15,7 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ### Autocompletado fuera de toda la actividad en Android (falla 1c)
 - `MainActivity` pone `importantForAutofill=noExcludeDescendants` en la raíz (DecorView): el pedido venía del campo HTML como hijo virtual del WebView (`dumpsys autofill`, `i=…:65536`), no del `Entry` de `IngresoPage`.
+- Segunda vuelta: esa marca no alcanzaba, porque el WebView avisa el foco de cada campo HTML directo al `AutofillManager` (Android, `setImportantForAutofill`: «does not guarantee the view (and its children) will not be used for autofill purpose»). Mientras se crea el WebView del contenido, la actividad le da un `AutofillManager` nulo y Chromium no abre sesiones de autocompletado.
 
 ### Anulación de una encuesta guardada (puente 2.7.0, cambio menor; el PO, 20/12/2026)
 - `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}`: la original no se toca ni se borra; la anulación es una fila más del outbox que sale después de ella (también si la original está rechazada o en carta muerta). Repetida no cambia nada; con el mismo motivo y `reemplazadaPor` nuevo, la completa; otro motivo, error.

@@ -168,6 +168,12 @@ public class PropiedadesDelIngresoTests
                 Is.GreaterThan(actividad.IndexOf("base.OnCreate(savedInstanceState);", StringComparison.Ordinal)));
             Assert.That(actividad, Does.Not.Contain("DisableAutofillServices"), "es global: apaga el servicio del usuario en todo el teléfono");
             Assert.That(contenido, Does.Contain("web.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;"));
+            // Segunda vuelta: Chromium avisa el foco con notifyViewEntered sin mirar la marca; sólo calla si el Context le da
+            // un AutofillManager nulo al crear el WebView. La ventana abre en HandlerChanging y cierra en HandlerChanged.
+            Assert.That(actividad, Does.Match(@"CreandoWebViewSinAutocompletado && OperatingSystem\.IsAndroidVersionAtLeast\(26\) && name == AutofillService\s+\? null\s+: base\.GetSystemService\(name\)"));
+            Assert.That(contenido, Does.Contain("vista.HandlerChanging += (_, _) => MainActivity.CreandoWebViewSinAutocompletado = true;"));
+            var cierre = contenido.IndexOf("MainActivity.CreandoWebViewSinAutocompletado = false;", StringComparison.Ordinal);
+            Assert.That(cierre, Is.GreaterThan(contenido.IndexOf("vista.HandlerChanged += (_, _) =>", StringComparison.Ordinal)), "la ventana se cierra en HandlerChanged");
         });
     }
 

@@ -39,6 +39,25 @@ public class MainActivity : MauiAppCompatActivity
             raiz.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;
     }
 
+    // Falla 1c, segunda vuelta — Por qué no alcanzó la exclusión: la marca noExcludeDescendants gobierna qué vistas entran
+    // en la estructura, pero el WebView no espera a que lo recorran. Chromium (AutofillManagerWrapper.notifyVirtualViewEntered)
+    // llama directo a AutofillManager.notifyViewEntered(vista, idVirtual, límites) al enfocar un campo HTML, y eso abre la
+    // sesión y el pedido al servicio (y al aumentado). Android lo dice en View#setImportantForAutofill: «Setting the mode as
+    // IMPORTANT_FOR_AUTOFILL_NO or IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS does not guarantee the view (and its children)
+    // will not be used for autofill purpose; […] starting in UPSIDE_DOWN_CAKE the system uses other factors along with
+    // importance». Vaciar OnProvideAutofillVirtualStructure tampoco frena el pedido: llegaría vacío, pero llegaría.
+    // Lo que Chromium sí mira: toma el AutofillManager del Context del WebView al crearlo y, si es nulo, no avisa nada
+    // («Autofill is disabled: AutofillManager isn't available in given Context»). Por eso, sólo mientras ContenidoPage crea
+    // el WebView (entre HandlerChanging y HandlerChanged), la actividad responde null a «autofill». Fuera de esa ventana
+    // responde lo normal: el AutofillClientController de la actividad llama a getAutofillManager() sin mirar si es nulo al
+    // reanudar (forResume) y no puede quedar con null.
+    internal static bool CreandoWebViewSinAutocompletado;
+
+    public override Java.Lang.Object? GetSystemService(string name) =>
+        CreandoWebViewSinAutocompletado && OperatingSystem.IsAndroidVersionAtLeast(26) && name == AutofillService
+            ? null
+            : base.GetSystemService(name);
+
     // camera.capture — La cámara del sistema vuelve acá, también cuando el proceso que la abrió ya murió y éste es uno
     // nuevo (entonces la foto la entrega camera.pending). Ver Catalogo/CamaraDelSistema.
     protected override void OnActivityResult(int requestCode, Result resultCode, Android.Content.Intent? data)
