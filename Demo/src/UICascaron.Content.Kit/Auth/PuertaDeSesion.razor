@@ -33,6 +33,8 @@
     puerta-desbloquear, puerta-desbloqueo-sin-cuenta, puerta-sincuenta, puerta-tarjeta, puerta-emblema, puerta-campo-*, puerta-icono-ojo, puerta-*-error,
     puerta-clave-visible, puerta-spinner, puerta-leyenda-seguridad, puerta-reingresar, sesion-usuario, sesion-bloquear, sesion-cerrar,
     sesion-desbloqueo-no-disponible.
+    Primera entrada (puente 2.8.0): puerta-tengo-codigo, puerta-formulario-alta, puerta-codigo, puerta-clave-nueva,
+    puerta-clave-repetida, puerta-canjear, puerta-volver-al-ingreso (auth.signInWithCode).
 *@
 @if (!SesionDelUsuario.Conocida)
 {
@@ -227,6 +229,16 @@ else
     // Login tradicional — El formulario propio. La clave vive en el componente sólo hasta enviarla (ver IngresarConClaveAsync).
     private string _usuario = "";
     private string _clave = "";
+
+    // Primera entrada (puente 2.8.0; el PO, 20/12/2026) — «Tengo un código de alta»: el código y la clave nueva, que
+    // viven en el componente sólo hasta enviarlos (auth.signInWithCode, la clave cruza el puente una sola vez). Decide
+    // el servidor: si el alta con código no está habilitada, el cascarón lo dice con AutenticacionFallida.
+    private bool _conCodigo;
+    private string _codigo = "";
+    private string _claveNueva = "";
+    private string _claveRepetida = "";
+    private bool _errCodigo, _errClaveNueva, _errRepetida;
+    private ElementReference _refCodigo, _refClaveNueva, _refRepetida;
     private bool _mostrarClave;
 
     private bool _errUsuario;
@@ -242,6 +254,11 @@ else
     private RenderFragment Formulario => __builder =>
     {
         var ocupada = FormularioOcupado;
+        if (_conCodigo)
+        {
+            __builder.AddContent(0, FormularioDeAlta);
+            return;
+        }
         <form class="fc-puerta__formulario" data-testid="puerta-formulario" aria-labelledby="@(Sesion?.Estado is EstadoDeSesion.SinCuenta or EstadoDeSesion.Ingresando ? "puerta-titulo" : null)"
               novalidate @onsubmit="IngresarConClaveAsync" @onsubmit:preventDefault>
             <div class="fc-campo @(_errUsuario ? "fc-campo--error" : "")" data-testid="puerta-campo-usuario">
@@ -294,7 +311,100 @@ else
                 }
             </BotonDeAccion>
         </form>
+        <button type="button" class="fc-boton fc-boton--secundario fc-boton--bloque" data-testid="puerta-tengo-codigo"
+                disabled="@ocupada" @onclick="AbrirAlta">Tengo un código de alta</button>
     };
+
+    // Primera entrada — El formulario del código de alta: código, clave nueva y su repetición. El orden del foco es el
+    // del documento; cada error va junto a su campo (role="alert") y el foco vuelve al primero con error.
+    private RenderFragment FormularioDeAlta => __builder =>
+    {
+        var ocupada = FormularioOcupado;
+        <form class="fc-puerta__formulario" data-testid="puerta-formulario-alta" aria-label="Entrar con un código de alta"
+              novalidate @onsubmit="IngresarConCodigoAsync" @onsubmit:preventDefault>
+            <div class="fc-campo @(_errCodigo ? "fc-campo--error" : "")" data-testid="puerta-campo-codigo">
+                <label class="fc-campo__etiqueta" for="puerta-codigo">Código de alta</label>
+                <div class="fc-campo__envoltura">
+                    <input id="puerta-codigo" name="codigo" type="text" class="fc-input" data-testid="puerta-codigo" placeholder="XXXX-XXXX-XXXX"
+                           autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"
+                           aria-invalid="@(_errCodigo ? "true" : "false")" aria-describedby="@(_errCodigo ? "puerta-codigo-error" : null)"
+                           @bind="_codigo" @bind:event="oninput" @ref="_refCodigo" readonly="@ocupada" />
+                </div>
+                @if (_errCodigo)
+                {
+                    <p id="puerta-codigo-error" class="fc-campo__mensaje" role="alert" data-testid="puerta-codigo-error">Revisá el código: son 12 letras y números, como ABCD-EFGH-JKMN.</p>
+                }
+            </div>
+            <div class="fc-campo @(_errClaveNueva ? "fc-campo--error" : "")" data-testid="puerta-campo-clave-nueva">
+                <label class="fc-campo__etiqueta" for="puerta-clave-nueva">Clave nueva</label>
+                <div class="fc-campo__envoltura">
+                    <input id="puerta-clave-nueva" name="new-password" type="password" class="fc-input" data-testid="puerta-clave-nueva"
+                           autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"
+                           aria-invalid="@(_errClaveNueva ? "true" : "false")" aria-describedby="@(_errClaveNueva ? "puerta-clave-nueva-error" : null)"
+                           @bind="_claveNueva" @bind:event="oninput" @ref="_refClaveNueva" readonly="@ocupada" />
+                </div>
+                @if (_errClaveNueva)
+                {
+                    <p id="puerta-clave-nueva-error" class="fc-campo__mensaje" role="alert" data-testid="puerta-clave-nueva-error">Escribí la clave nueva.</p>
+                }
+            </div>
+            <div class="fc-campo @(_errRepetida ? "fc-campo--error" : "")" data-testid="puerta-campo-clave-repetida">
+                <label class="fc-campo__etiqueta" for="puerta-clave-repetida">Repetí la clave nueva</label>
+                <div class="fc-campo__envoltura">
+                    <input id="puerta-clave-repetida" name="new-password-repeat" type="password" class="fc-input" data-testid="puerta-clave-repetida"
+                           autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"
+                           aria-invalid="@(_errRepetida ? "true" : "false")" aria-describedby="@(_errRepetida ? "puerta-clave-repetida-error" : null)"
+                           @bind="_claveRepetida" @bind:event="oninput" @ref="_refRepetida" readonly="@ocupada" />
+                </div>
+                @if (_errRepetida)
+                {
+                    <p id="puerta-clave-repetida-error" class="fc-campo__mensaje" role="alert" data-testid="puerta-clave-repetida-error">Las dos claves no coinciden: escribilas de nuevo.</p>
+                }
+            </div>
+            <BotonDeAccion Accion="@AccionesDelFramework.Ingresar" Tipo="submit" TestId="puerta-canjear"
+                           Clase="fc-boton fc-boton--bloque" Ocupado="ocupada" Deshabilitado="ocupada">
+                <span>@(ocupada ? "Entrando…" : "Entrar con el código")</span>
+            </BotonDeAccion>
+        </form>
+        <button type="button" class="fc-boton fc-boton--secundario fc-boton--bloque" data-testid="puerta-volver-al-ingreso"
+                disabled="@ocupada" @onclick="CerrarAlta">Volver al ingreso con clave</button>
+    };
+
+    private void AbrirAlta()
+    {
+        _conCodigo = true;
+        _enfocar = _refCodigo;
+    }
+
+    private void CerrarAlta()
+    {
+        _conCodigo = false;
+        _claveNueva = _claveRepetida = "";
+        _errCodigo = _errClaveNueva = _errRepetida = false;
+    }
+
+    private async Task IngresarConCodigoAsync()
+    {
+        if (FormularioOcupado) return;
+        // Pegar «abcd efgh jkmn» vale: se ignoran mayúsculas, guiones y espacios (O→0, I y L→1).
+        var codigo = CodigoDeAlta.Normalizar(_codigo);
+        _errCodigo = codigo is null;
+        _errClaveNueva = _claveNueva.Length == 0;
+        _errRepetida = !_errClaveNueva && _claveRepetida != _claveNueva;
+        if (_errCodigo || _errClaveNueva || _errRepetida)
+        {
+            if (_errRepetida) _claveNueva = _claveRepetida = "";
+            _enfocar = _errCodigo ? _refCodigo : _refClaveNueva;
+            return;
+        }
+        _codigo = codigo!;
+        // La clave sale del componente ANTES del await, como en IngresarConClaveAsync.
+        var clave = _claveNueva;
+        _claveNueva = _claveRepetida = "";
+        await SesionDelUsuario.IngresarConCodigoAsync(codigo!, clave);
+        if (SesionDelUsuario.Error is { Length: > 0 }) _enfocar = _refClaveNueva;
+        StateHasChanged();
+    }
 
     private async Task IngresarConClaveAsync()
     {

@@ -32,6 +32,15 @@ public sealed class AtencionDeSesion(ISesionDelUsuario sesion)
                     throw ExcepcionDeAutenticacion.Fallida("Falta usuario o clave.");
                 return new { sesion = await sesion.IngresarConClaveAsync(usuario.GetString()!, clave.GetString()!, ct) };
             }
+            case "auth.signInWithCode":
+            {
+                // Primera entrada (puente 2.8.0; el PO, 20/12/2026): la clave nueva cruza el puente UNA vez, como en
+                // auth.signInWithPassword; va al canje y se descarta. Ni el código ni la clave se registran ni se guardan.
+                if (!p.TryGetProperty("codigo", out var codigo) || codigo.ValueKind != JsonValueKind.String
+                    || !p.TryGetProperty("clave", out var claveNueva) || claveNueva.ValueKind != JsonValueKind.String)
+                    throw ExcepcionDeAutenticacion.Fallida("Falta el código o la clave.");
+                return new { sesion = await sesion.IngresarConCodigoAsync(codigo.GetString()!, claveNueva.GetString()!, ct) };
+            }
             case "auth.lock":
                 return new { sesion = await sesion.BloquearAsync(ct) };
             case "auth.enableUnlock":

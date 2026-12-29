@@ -19,7 +19,7 @@ public class PuertaDelDesbloqueoTests
     private static readonly string[] PermitidosEsperados =
     [
         "bridge.handshake", "bridge.ready", "device.info", "network.status", "outbox.status", "actions.policy",
-        "auth.status", "auth.signIn", "auth.signInWithPassword", "auth.lock", "auth.enableUnlock", "auth.unlock", "auth.signOut"
+        "auth.status", "auth.signIn", "auth.signInWithPassword", "auth.signInWithCode", "auth.lock", "auth.enableUnlock", "auth.unlock", "auth.signOut"
     ];
 
     [Test]
@@ -89,7 +89,7 @@ public class PuertaDelDesbloqueoTests
         Assert.Multiple(() =>
         {
             Assert.That(CatalogoDeCapacidades.Buscar("auth.session")!.Version.ToString(), Is.EqualTo("2.1.0"));
-            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.7.0"));
+            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.8.0"));
             Assert.That(PiezasDeAutenticacion.SesionPorPiezas.ToString(), Is.EqualTo("2.0.0"));
         });
     }

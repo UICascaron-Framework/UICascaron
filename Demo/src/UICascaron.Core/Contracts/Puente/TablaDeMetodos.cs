@@ -221,6 +221,14 @@ public static class TablaDeMetodos
             [C("sesion", "SesionInformada")],
             Capacidad: "auth.session"),
 
+        // Puente 2.8.0 (primera entrada; el PO, 20/12/2026): método NUEVO, cambio menor. La clave nueva cruza el puente
+        // una sola vez y por un método propio, con las mismas reglas que auth.signInWithPassword (ADR-0002).
+        new("auth.signInWithCode",
+            "Primera entrada: el cascarón canjea el código de alta y la clave nueva en la API del producto (POST /sesion/alta) y los descarta. Nunca se registran ni se guardan. Sólo con -p:FcIngreso=Api; si no, CapacidadNoDisponible. Código que no sirve, clave corta, alta no habilitada o demasiados intentos: AutenticacionFallida con el texto para la persona. Acción sesion.ingresar (SoloEnLinea). Puente 2.8.0.",
+            [C("codigo", "string"), C("clave", "string")],
+            [C("sesion", "SesionInformada")],
+            Capacidad: "auth.session"),
+
         new("auth.lock",
             "Bloquea ya, igual que al volver de segundo plano, con cuenta o sin ella (2.1). Exige -p:FcDesbloqueo=Sistema; con Ninguno, CapacidadNoDisponible. Puente 1.2.",
             [],

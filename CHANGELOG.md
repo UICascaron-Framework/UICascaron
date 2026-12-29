@@ -13,7 +13,13 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
-### La primera entrada con código de alta, el reseteo y la revocación (el PO, 20/12/2026)
+### La primera entrada con código de alta, el reseteo y la revocación (puente 2.8.0, cambio menor; el PO, 20/12/2026)
+- Puente: `auth.signInWithCode {codigo, clave}`, con las reglas de `auth.signInWithPassword` (la clave cruza una sola
+  vez y el contenido no ve tokens); `PuertaDeSesion.razor` suma «Tengo un código de alta».
+- Cascarón: `-p:FcEsquemaDeAlta` (por defecto, el `ApplicationId`) y el filtro de intents de `<esquema>://alta?codigo=…`,
+  que abre la pantalla de alta con el código cargado; `IngresoPage` suma «Tengo un código de alta», con el código y la
+  clave nueva repetida. «Demasiados intentos: probá en N segundos.» reemplaza el texto anterior.
+- Demo: `guion.sh servir` pasa `--formas-de-alta codigo` con Api (`FC_FORMAS_DE_ALTA` vacía lo apaga).
 - Core: `CodigoDeAlta` (12 caracteres de Crockford, `XXXX-XXXX-XXXX`, normalización, enlace `<esquema>://alta?codigo=…`,
   hash), `FormasDeAlta`, `POST /sesion/alta` y `GET /sesion/formas` en `ClienteDeLaApi`; el ingreso manda el `equipo`.
 - Receptor: `--formas-de-alta codigo`, `/sesion/formas`, `/sesion/alta`, y los comandos `alta-nueva`, `cuenta-reseteo`,

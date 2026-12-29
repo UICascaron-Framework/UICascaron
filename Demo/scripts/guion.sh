@@ -70,6 +70,8 @@
 #   FC_API_URL      con FC_INGRESO=Api: raíz de la API del producto, si no es el receptor (-p:FcApiUrl)
 #   FC_DESBLOQUEO   desbloqueo con la seguridad del teléfono (ADR-0002, pieza A): Ninguno (por defecto) o Sistema
 #                   (obligatorio, con cuenta o sin ella; pide Android 11 o más y bloqueo de pantalla). -p:FcDesbloqueo
+#   FC_FORMAS_DE_ALTA con FC_INGRESO=Api: --formas-de-alta del receptor en «servir» (por defecto codigo, el alta con
+#                   código; vacía, sin alta con código)
 #   FC_CLAVE        con «cuenta-nueva»: la clave de la cuenta, en vez de una generada (por ejemplo 1234). No se muestra.
 #                   Sólo para cuentas de prueba en desarrollo: una clave corta no sirve fuera de ahí
 #   FC_PREFIJO      prefijo de los nombres en Docker (por defecto fc-demo): «servir» crea $FC_PREFIJO-receptor,
@@ -336,7 +338,9 @@ cmd_servir() {
   local ingreso=()
   case "$INGRESO" in
     Api) [ -s "$CUENTAS" ] || falla "FC_INGRESO=Api: no hay cuentas en $CUENTAS; creá una con «guion.sh cuenta-nueva <usuario>»"
-         ingreso=(--ingreso-api "$CUENTAS") ;;
+         ingreso=(--ingreso-api "$CUENTAS")
+         # Primera entrada (el PO, 20/12/2026): el alta con código habilitada, para probarla en el emulador.
+         [ -z "${FC_FORMAS_DE_ALTA-codigo}" ] || ingreso+=(--formas-de-alta "${FC_FORMAS_DE_ALTA-codigo}") ;;
     Oidc) [ -n "${FC_OIDC_AUTORIDAD:-}" ] || falla "FC_INGRESO=Oidc necesita FC_OIDC_AUTORIDAD (el emisor; sin verificar en la demo)"
           ingreso=(--oidc-emisor "$FC_OIDC_AUTORIDAD" --oidc-ca "$TLS/ca_demo_tls.crt") ;;
   esac

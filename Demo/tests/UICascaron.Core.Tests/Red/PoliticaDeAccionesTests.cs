@@ -57,6 +57,7 @@ public class PoliticaDeAccionesTests
     [TestCase("outbox.enviarAhora", ClaseDeAccion.SoloEnLinea, "outbox.sendNow")]
     [TestCase("sesion.ingresar", ClaseDeAccion.SoloEnLinea, "auth.signIn")]
     [TestCase("sesion.ingresar", ClaseDeAccion.SoloEnLinea, "auth.signInWithPassword")]
+    [TestCase("sesion.ingresar", ClaseDeAccion.SoloEnLinea, "auth.signInWithCode")]
     [TestCase("referencias.actualizar", ClaseDeAccion.SoloEnLinea, "referencias.actualizar")]
     public void LasAccionesDelFramework(string id, ClaseDeAccion clase, string metodo)
     {

@@ -21,6 +21,15 @@ public sealed partial class BridgeClient
         (await CallAsync<ConSesion>("auth.signInWithPassword", new { usuario, clave })).Sesion;
 
     /// <summary>
+    /// Primera entrada (puente 2.8.0; el PO, 20/12/2026): canjea el código de alta y elige la clave nueva. La clave cruza
+    /// el puente UNA vez, como en <see cref="AuthSignInWithPasswordAsync"/>. Sin -p:FcIngreso=Api, CapacidadNoDisponible
+    /// (-32002); código que no sirve, clave corta o demasiados intentos, AutenticacionFallida (-32007) con el texto para
+    /// la persona. No se registra.
+    /// </summary>
+    public async Task<SesionInformada> AuthSignInWithCodeAsync(string codigo, string clave) =>
+        (await CallAsync<ConSesion>("auth.signInWithCode", new { codigo, clave })).Sesion;
+
+    /// <summary>
     /// Puente 1.2: bloquea ya; el desbloqueo es el diálogo del sistema (auth.unlock). Con «auth.session» 2.1.0 vale
     /// también sin cuenta (modo Dispositivo), si el cascarón trae el desbloqueo del sistema (ADR-0002, pieza A).
     /// </summary>

@@ -187,10 +187,17 @@ receptor de la demo, con `--formas-de-alta codigo`).
   con una clave corta vuelve con `400 {"error":"clave-corta","minimo":N}` y la persona lee «La clave tiene que tener al
   menos N caracteres.».
 - **El QR** lleva el enlace `<esquema>://alta?codigo=XXXX-XXXX-XXXX`; lo arma el panel del producto, no el framework.
-  El esquema saldrá de `-p:FcEsquemaDeAlta` (pendiente: hoy el receptor usa `--esquema`, por defecto el `ApplicationId`, el mismo esquema privado del retorno de
-  OIDC con otra ruta). Siempre se puede escribir el código a mano. Riesgo: con un esquema propio, otra app puede
+  El esquema sale de `-p:FcEsquemaDeAlta` (por defecto, el `ApplicationId`: el mismo esquema privado del retorno de
+  OIDC, con otro host). El receptor de la demo lo imprime con `--esquema`. Siempre se puede escribir el código a mano. Riesgo: con un esquema propio, otra app puede
   registrar el mismo esquema y recibir el enlace (RFC 8252 §8.8); lo acota que el código sirve una vez y vence. En
   producción conviene un App Link verificado (https con `assetlinks.json`).
+- **En el teléfono.** El enlace lo recibe una actividad de paso (`AperturaDelEnlaceDeAlta`, con un filtro `VIEW` +
+  `BROWSABLE`, el esquema y el host `alta`), que trae al frente la app ya abierta y deja el código cargado en la
+  pantalla de ingreso. Un enlace con otro host o sin `codigo` se ignora, y lo dice la bitácora. La pantalla de ingreso
+  muestra «Tengo un código de alta» sólo si `/sesion/formas` anuncia `codigo` (sin red, lo muestra), y pide el código,
+  que se normaliza al pegarlo, y la clave nueva dos veces. Si el contenido tiene su propio formulario, usa
+  `auth.signInWithCode {codigo, clave}` (puente 2.8.0), con la misma regla que `auth.signInWithPassword`: la clave
+  cruza el puente una sola vez y el contenido nunca ve tokens.
 - **B. La cuenta del teléfono (pieza C de la ADR-0002): pendiente.** `/sesion/formas` la anuncia siempre como no
   disponible. Falta: la dependencia de Credential Manager / Sign in with Google, un cliente de Google por organización
   y la validación del token de identidad en la API del producto. Lo decide el PO.

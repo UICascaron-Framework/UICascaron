@@ -448,7 +448,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
             _proximoIntentoConClave = DateTimeOffset.UtcNow + espera;
             Transicionar(EventoDeSesion.IngresoFallido, MotivoDe(antes), antes);
             throw ExcepcionDeAutenticacion.Fallida(ex.Motivo == RechazoDeLaApi.DemasiadosIntentos
-                ? $"Demasiados intentos: esperá {Math.Max(1, (int)Math.Ceiling(espera.TotalSeconds))} s antes de volver a intentar."
+                ? ParametrosDeSesion.MotivoDemasiadosIntentos(espera)
                 : ParametrosDeSesion.MotivoClaveIncorrecta);
         }
         catch (ExcepcionDeAutenticacion)

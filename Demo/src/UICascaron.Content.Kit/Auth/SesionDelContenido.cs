@@ -118,6 +118,10 @@ public sealed class SesionDelContenido : IDisposable
     public Task IngresarConClaveAsync(string usuario, string clave) =>
         EjecutarAsync(() => Puente.AuthSignInWithPasswordAsync(usuario, clave));
 
+    /// <summary>Primera entrada: el código de alta y la clave nueva al cascarón (auth.signInWithCode). La clave no se guarda acá.</summary>
+    public Task IngresarConCodigoAsync(string codigo, string clave) =>
+        EjecutarAsync(() => Puente.AuthSignInWithCodeAsync(codigo, clave));
+
     /// <summary>
     /// El botón «Bloquear» (auth.lock). La puerta sólo lo muestra con el desbloqueo activado: la activación es del
     /// cascarón (pieza A en «Sistema»), el contenido no la pide.

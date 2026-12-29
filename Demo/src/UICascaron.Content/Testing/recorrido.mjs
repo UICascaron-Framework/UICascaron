@@ -114,7 +114,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '2.7.0', 'v1: Inicio muestra puente 2.7.0 (el que informa el simulador)')
+            & comprobar(await texto(p, 'inicio-version-puente') === '2.8.0', 'v1: Inicio muestra puente 2.8.0 (el que informa el simulador)')
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -128,7 +128,7 @@ try {
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 2.7.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / 2.8.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -630,7 +630,7 @@ try {
                     }));
                 const ids = opciones.map(o => o.id);
                 comprobar(ids.includes('menu-diagnostico') && ids.includes('menu-versiones'),
-                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.7.0) y «Versiones» (opciones: ${ids.join(', ')})`);
+                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.8.0) y «Versiones» (opciones: ${ids.join(', ')})`);
                 for (const o of opciones) {
                     comprobar(o.alcanzable,
                         `${vista}: la opción ${o.id} del menú ⋮ se puede tocar (en el centro de su caja está ${o.alcanzable ? 'la opción' : o.tocado})`);
@@ -960,6 +960,30 @@ try {
         // S8. Ingreso Api (usuario y clave contra la API del producto): formulario propio, clave incorrecta, ingreso,
         // y con el desbloqueo del sistema (pieza A) bloquear y desbloquear. El par de demostración es el del puente
         // simulado (ver su cabecera).
+        // Primera entrada (puente 2.8.0): «Tengo un código de alta» y auth.signInWithCode contra el simulador. El código
+        // pegado con espacios y en minúsculas se normaliza; la clave corta muestra el mínimo; la buena entra.
+        {
+            const pa = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta');
+            await pa.waitForSelector('[data-testid=puerta-tengo-codigo]');
+            await pa.click('[data-testid=puerta-tengo-codigo]');
+            await pa.waitForSelector('[data-testid=puerta-codigo]');
+            await pa.fill('[data-testid=puerta-codigo]', 'dema 2026 abcd');
+            await pa.fill('[data-testid=puerta-clave-nueva]', 'corta');
+            await pa.fill('[data-testid=puerta-clave-repetida]', 'corta');
+            await pa.click('[data-testid=puerta-canjear]');
+            await pa.waitForFunction(() => document.body.innerText.includes('al menos 15 caracteres'));
+            comprobar(true, 'Primera entrada: la clave corta muestra «La clave tiene que tener al menos 15 caracteres»');
+            const claveNueva = 'una clave larga de prueba';
+            await pa.fill('[data-testid=puerta-clave-nueva]', claveNueva);
+            await pa.fill('[data-testid=puerta-clave-repetida]', claveNueva);
+            await pa.click('[data-testid=puerta-canjear]');
+            await pa.waitForSelector('[data-testid=sesion-usuario]');
+            const canje = (await pa.evaluate(() => window.puenteSimulado.llamadas.filter(s => s.method === 'auth.signInWithCode'))).pop();
+            comprobar(canje?.params?.codigo === 'DEMA-2026-ABCD' && Object.keys(canje.params).sort().join() === 'clave,codigo',
+                `Primera entrada: auth.signInWithCode lleva {codigo, clave} con el código normalizado (${canje?.params?.codigo})`);
+            comprobar(pa.csp.length === 0 && pa.errores.length === 0, `Primera entrada: sin errores de consola ni CSP (${pa.csp.concat(pa.errores).join(' | ')})`);
+            await pa.context().close();
+        }
         p = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta&estado=sinRed&desbloqueo=sistema');
         await p.waitForSelector('[data-testid=puerta-usuario]');
         const sesionApi = await sim(p, () => window.puenteSimulado.sesion());
