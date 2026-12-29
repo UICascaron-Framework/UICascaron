@@ -106,6 +106,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
         _cofre = new CofreDeLaSesion(cofre);
         _conDesbloqueo = configuracion.Piezas.ConDesbloqueo;
         _emisor = emisor;
+        // Primera entrada (puente 2.8.0): con la puerta HTML del contenido, el enlace de alta llega por el puente. Sin esto
+        // sólo lo escuchaba IngresoPage (la pantalla propia), que con la puerta del contenido no está a la vista.
+        EnlaceDeAlta.Llego += () => _emisor.Emitir("auth.signupLink", new { });
         _red = red;
         _modoDeIngreso = configuracion.ModoDeIngreso;
         _oidc = configuracion.Oidc is { } oidc ? new ClienteDelEmisor(oidc, red, reloj) : null;

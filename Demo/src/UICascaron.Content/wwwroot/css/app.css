@@ -532,6 +532,14 @@ html[data-teclado="abierto"] .fc-envios { display: none; }
 .fc-puerta__leyenda-icono svg { width: 22px; height: 22px; }
 
 .fc-puerta__formulario { display: flex; flex-direction: column; gap: var(--e-4); width: 100%; }
+/* Primera entrada (verificación en el emulador, puente 2.8.0): en un teléfono bajo (691 px de alto), «Entrar con el
+   código» quedaba en el pliegue del área que se desplaza (.fc-principal termina en 620; el botón iba de 598 a 650) y su
+   centro caía bajo la línea de estado de abajo: el toque en el centro llegaba a «Por enviar». El botón de envío se pega al
+   borde inferior del área mientras su formulario siga a la vista: siempre entero y tocable, sin desplazar a mano. */
+.fc-puerta__formulario > .fc-accion:last-child {
+    position: sticky; bottom: 0; z-index: 1;
+    padding-top: var(--e-2); background: var(--color-fondo);
+}
 .fc-puerta__formulario .fc-campo { display: flex; flex-direction: column; gap: 0.375rem; margin: 0; }
 .fc-puerta__formulario .fc-campo__etiqueta { font-size: var(--letra-14); font-weight: 600; color: var(--color-texto); }
 .fc-campo__envoltura { position: relative; display: flex; align-items: center; }

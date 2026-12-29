@@ -185,6 +185,18 @@
       "capacidad": "auth.session"
     },
     {
+      "nombre": "auth.takeSignupCode",
+      "parametros": [],
+      "respuesta": [
+        {
+          "nombre": "codigo",
+          "tipo": "string",
+          "opcional": true
+        }
+      ],
+      "capacidad": "auth.session"
+    },
+    {
       "nombre": "auth.unlock",
       "parametros": [],
       "respuesta": [
@@ -798,6 +810,10 @@
           "opcional": false
         }
       ]
+    },
+    {
+      "nombre": "auth.signupLink",
+      "parametros": []
     },
     {
       "nombre": "config.changed",

@@ -198,6 +198,11 @@ receptor de la demo, con `--formas-de-alta codigo`).
   que se normaliza al pegarlo, y la clave nueva dos veces. Si el contenido tiene su propio formulario, usa
   `auth.signInWithCode {codigo, clave}` (puente 2.8.0), con la misma regla que `auth.signInWithPassword`: la clave
   cruza el puente una sola vez y el contenido nunca ve tokens.
+  Cuando la puerta es del contenido (HTML), el código del enlace llega por el puente: el cascarón emite
+  `auth.signupLink` (sin el código) al recibir el enlace, y el contenido lo pide con `auth.takeSignupCode` (puente
+  2.8.0), que lo entrega una sola vez. El contenido lo pide también al montar la puerta, porque el enlace pudo llegar
+  antes de que el contenido existiera (arranque en frío). La puerta abre el alta con el código cargado y el foco en
+  «Clave nueva», sólo si no hay cuenta o el ingreso está en curso.
 - **B. La cuenta del teléfono (pieza C de la ADR-0002): pendiente.** `/sesion/formas` la anuncia siempre como no
   disponible. Falta: la dependencia de Credential Manager / Sign in with Google, un cliente de Google por organización
   y la validación del token de identidad en la API del producto. Lo decide el PO.

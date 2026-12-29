@@ -41,6 +41,9 @@ public sealed class AtencionDeSesion(ISesionDelUsuario sesion)
                     throw ExcepcionDeAutenticacion.Fallida("Falta el código o la clave.");
                 return new { sesion = await sesion.IngresarConCodigoAsync(codigo.GetString()!, claveNueva.GetString()!, ct) };
             }
+            case "auth.takeSignupCode":
+                // Primera entrada (puente 2.8.0): el código del enlace de alta, una vez. No se registra.
+                return new { codigo = EnlaceDeAlta.Tomar() };
             case "auth.lock":
                 return new { sesion = await sesion.BloquearAsync(ct) };
             case "auth.enableUnlock":

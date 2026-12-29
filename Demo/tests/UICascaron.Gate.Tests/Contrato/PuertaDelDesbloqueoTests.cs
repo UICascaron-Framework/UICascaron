@@ -19,7 +19,9 @@ public class PuertaDelDesbloqueoTests
     private static readonly string[] PermitidosEsperados =
     [
         "bridge.handshake", "bridge.ready", "device.info", "network.status", "outbox.status", "actions.policy",
-        "auth.status", "auth.signIn", "auth.signInWithPassword", "auth.signInWithCode", "auth.lock", "auth.enableUnlock", "auth.unlock", "auth.signOut"
+        "auth.status", "auth.signIn", "auth.signInWithPassword", "auth.signInWithCode", "auth.takeSignupCode", "auth.lock", "auth.enableUnlock", "auth.unlock", "auth.signOut"
+        // auth.takeSignupCode (2.8.0) también: con el desbloqueo activado, el enlace de alta abre la app bloqueada y el
+        // contenido pide el código al montarse; si se negara, el código quedaría en el cascarón sin otro aviso.
     ];
 
     [Test]

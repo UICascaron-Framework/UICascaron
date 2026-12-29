@@ -28,6 +28,14 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
   `clave-corta` trae `minimo` y el teléfono muestra ese número.
 - Cascarón: el 401 en la renovación con Api avisa «Tu cuenta fue reseteada o este equipo fue revocado. Pedile un
   código al administrador.» y conserva lo pendiente; `IngresarConCodigoAsync`.
+- Puente: `auth.takeSignupCode` (el código del último enlace de alta, una vez) y el evento `auth.signupLink`. El enlace
+  de alta llegaba al cascarón, pero sólo lo escuchaba la pantalla propia de ingreso: con la puerta HTML del contenido, la
+  pantalla seguía en «Ingresá con tu cuenta». Ahora la puerta pide el código al montarse y con cada `auth.signupLink`, y
+  abre el alta con él cargado.
+- `config.managed` estaba en el catálogo sin implementación declarada: `config.get` contestaba CapacidadNoDisponible y
+  Ajustes decía que el cascarón no informa la configuración. Ajustes muestra además con qué cuenta se entró.
+- El botón de envío de la puerta se pega al borde inferior del área que se desplaza: en un teléfono bajo quedaba en el
+  pliegue y el toque en su centro caía en la línea de estado («Por enviar»).
 
 ### Anulación de una encuesta guardada (puente 2.7.0, cambio menor; el PO, 20/12/2026)
 - `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}`: la original no se toca ni se borra; la anulación es una fila más del outbox que sale después de ella (también si la original está rechazada o en carta muerta). Repetida no cambia nada; con el mismo motivo y `reemplazadaPor` nuevo, la completa; otro motivo, error.

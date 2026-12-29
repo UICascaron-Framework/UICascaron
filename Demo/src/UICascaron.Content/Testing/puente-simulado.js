@@ -397,6 +397,8 @@
         // Puente 2.8.0, primera entrada: canjea un código de alta y elige la clave nueva (modo api). Vale el código de
         // demostración CODIGO_DE_DEMOSTRACION, de un solo uso como el del receptor; la clave nueva, de 15 o más
         // caracteres (el mínimo por defecto del receptor). Los textos son los del cascarón. No se guarda ni se registra.
+        // Primera entrada (puente 2.8.0): el simulador no recibe enlaces de alta; no hay código que tomar.
+        'auth.takeSignupCode': () => ({ codigo: null }),
         'auth.signInWithCode': p => {
             const modo = sesionSimulada().modo;
             if (modo !== 'api') throw new ErrorDelPuente(-32002, 'Esta app no tiene alta con código.');
@@ -442,7 +444,7 @@
         'device.info': 'device.info', 'network.status': 'network.status',
         'camera.capture': 'camera.capture', 'camera.discard': 'camera.capture', 'camera.pending': 'camera.capture',
         'auth.status': 'auth.session', 'auth.signIn': 'auth.session', 'auth.enableUnlock': 'auth.session',
-        'auth.signInWithPassword': 'auth.session', 'auth.signInWithCode': 'auth.session', 'auth.lock': 'auth.session',
+        'auth.signInWithPassword': 'auth.session', 'auth.signInWithCode': 'auth.session', 'auth.takeSignupCode': 'auth.session', 'auth.lock': 'auth.session',
         'auth.unlock': 'auth.session', 'auth.signOut': 'auth.session'
     };
 

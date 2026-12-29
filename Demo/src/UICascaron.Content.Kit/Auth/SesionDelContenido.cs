@@ -100,7 +100,37 @@ public sealed class SesionDelContenido : IDisposable
             }
         }
         Conocida = true;
+        await TomarCodigoDeAltaAsync();
         Avisar();
+    }
+
+    /// <summary>
+    /// Primera entrada (puente 2.8.0) — El código del enlace de alta que trajo el cascarón, hasta que la puerta lo carga
+    /// en el alta (<see cref="SacarCodigoDeAlta"/>). Se pide al terminar la lectura inicial (el enlace pudo abrir la app
+    /// antes de que el contenido existiera) y con cada auth.signupLink (la app ya abierta).
+    /// </summary>
+    public string? CodigoDeAlta { get; private set; }
+
+    /// <summary>El código del enlace de alta, una vez: la puerta lo saca y abre el alta con él cargado.</summary>
+    public string? SacarCodigoDeAlta()
+    {
+        var codigo = CodigoDeAlta;
+        CodigoDeAlta = null;
+        return codigo;
+    }
+
+    private async Task TomarCodigoDeAltaAsync()
+    {
+        if (_sesion.Estado != EstadoDelPuente.Listo || !_sesion.Capacidad("auth.session").Disponible) return;
+        try
+        {
+            if (await Puente.AuthTakeSignupCodeAsync() is { Length: > 0 } codigo) CodigoDeAlta = codigo;
+        }
+        catch (BridgeException excepcion)
+        {
+            // Un cascarón anterior a 2.8.0 no tiene el método: no hay enlace de alta que tomar.
+            Console.WriteLine("sesión: no se pudo tomar el código de alta: " + excepcion.Code);
+        }
     }
 
     /// <summary>«Reintentar» de la puerta cuando auth.status falló.</summary>
@@ -170,12 +200,23 @@ public sealed class SesionDelContenido : IDisposable
 
     private void AlRecibirEvento(string metodo, JsonElement parametros)
     {
+        if (metodo == "auth.signupLink")
+        {
+            _ = TomarYAvisarAsync();
+            return;
+        }
         if (metodo != "auth.changed") return;
         Sesion = parametros.GetProperty("sesion").Deserialize<SesionInformada>(JsonDelContrato.Opciones);
         if (Sesion is not null) FallaDeLectura = null;
         if (Sesion?.Estado == EstadoDeSesion.Activa) PendientesConservados = null;
         // P4 — El dueño visible cambió (otra cuenta, o ninguna): el conteo «Por enviar» se vuelve a pedir.
         _ = _sesion.RefrescarAsync();
+        Avisar();
+    }
+
+    private async Task TomarYAvisarAsync()
+    {
+        await TomarCodigoDeAltaAsync();
         Avisar();
     }
 

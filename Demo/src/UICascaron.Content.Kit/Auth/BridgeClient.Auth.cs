@@ -51,6 +51,12 @@ public sealed partial class BridgeClient
         return (r.Sesion, r.PendientesConservados);
     }
 
+    /// <summary>Primera entrada (puente 2.8.0): el código del último enlace de alta, una sola vez (null si no hay).</summary>
+    public async Task<string?> AuthTakeSignupCodeAsync() =>
+        (await CallAsync<ConCodigo>("auth.takeSignupCode", new { })).Codigo;
+
+    private sealed record ConCodigo(string? Codigo);
+
     private sealed record ConSesion(SesionInformada Sesion);
 
     private sealed record CierreDeSesion(SesionInformada Sesion, int PendientesConservados);

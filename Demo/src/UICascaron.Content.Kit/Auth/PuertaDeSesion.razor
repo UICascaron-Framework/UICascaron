@@ -473,7 +473,11 @@ else
     {
         SesionDelUsuario.Cambio += AlCambiar;
         await SesionDelUsuario.IniciarAsync();
+        AlCambiar();   // la lectura inicial pudo terminar antes (otro componente la empezó): el código de alta pendiente, igual
     }
+
+    // Sólo sin cuenta (o con el ingreso en curso): con una sesión activa el código queda hasta que se cierre.
+    private bool SesionDelContenidoPuedeAbrirAlta => Sesion?.Estado is EstadoDeSesion.SinCuenta or EstadoDeSesion.Ingresando;
 
     private async Task CerrarAsync()
     {
@@ -485,6 +489,14 @@ else
     {
         // Vencida o Revocada: el formulario compacto trae precargado el usuario de la misma cuenta.
         if (_usuario.Length == 0 && Sesion?.Usuario is { Length: > 0 } usuario) _usuario = usuario;
+        // Primera entrada (puente 2.8.0): el enlace de alta del QR abre el alta con el código cargado y el foco en la clave.
+        if (SesionDelContenidoPuedeAbrirAlta && SesionDelUsuario.SacarCodigoDeAlta() is { } codigo)
+        {
+            _conCodigo = true;
+            _codigo = codigo;
+            _errCodigo = false;
+            _enfocar = _refClaveNueva;
+        }
         StateHasChanged();
     });
 
