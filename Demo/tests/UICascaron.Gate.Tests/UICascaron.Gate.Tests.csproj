@@ -48,17 +48,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- ADR-0002 — Lo puro del ingreso Api del receptor didáctico (sin ASP.NET), compilado acá para probarlo sin
-         levantar el servidor (Receptor/IngresoApiDelReceptorTests.cs). -->
-    <Compile Include="../../tools/UICascaron.Receptor/IngresoApi/CuentasDelReceptor.cs" Link="Receptor/CuentasDelReceptor.cs" />
-    <Compile Include="../../tools/UICascaron.Receptor/IngresoApi/SesionesDelReceptor.cs" Link="Receptor/SesionesDelReceptor.cs" />
-    <!-- camera.capture — Las fotos del receptor, sin levantar el servidor (Receptor/FotosDelReceptorTests.cs). -->
-    <Compile Include="../../tools/UICascaron.Receptor/AlmacenDeRespuestas.cs" Link="Receptor/AlmacenDeRespuestas.cs" />
-    <Compile Include="../../tools/UICascaron.Receptor/FotosRecibidas.cs" Link="Receptor/FotosRecibidas.cs" />
-    <!-- ADR-0004, K2-8 — La regla del paquete completo, sin levantar el servidor (Receptor/PaqueteCompletoTests.cs). -->
-    <Compile Include="../../tools/UICascaron.Receptor/ReglaDelPaqueteCompleto.cs" Link="Receptor/ReglaDelPaqueteCompleto.cs" />
-    <!-- ADR-0004, K2-12 — La subida reanudable, sin levantar el servidor (Receptor/SubidasPorPartesTests.cs). -->
-    <Compile Include="../../tools/UICascaron.Receptor/SubidasPorPartes.cs" Link="Receptor/SubidasPorPartes.cs" />
+    <!-- El receptor didáctico entero (con InternalsVisibleTo): lo puro se prueba sin levantar el servidor
+         (IngresoApi, fotos, paquete completo, subidas por partes) y las rutas, por HTTP en un Kestrel local
+         (Receptor/AnulacionPorHttpTests.cs, 07 §2.6). Antes se enlazaban sus archivos uno por uno. -->
+    <ProjectReference Include="../../tools/UICascaron.Receptor/UICascaron.Receptor.csproj" />
     <Compile Include="../UICascaron.Core.Tests/Fotos/MuestrasJpeg.cs" Link="Receptor/MuestrasJpeg.cs" />
   </ItemGroup>
 
