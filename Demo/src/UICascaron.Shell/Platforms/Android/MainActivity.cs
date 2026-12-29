@@ -53,7 +53,7 @@ public class MainActivity : MauiAppCompatActivity
     // reanudar (forResume) y no puede quedar con null.
     internal static bool CreandoWebViewSinAutocompletado;
 
-    public override Java.Lang.Object? GetSystemService(string name) =>
+    public override Java.Lang.Object? GetSystemService(string? name) =>
         CreandoWebViewSinAutocompletado && OperatingSystem.IsAndroidVersionAtLeast(26) && name == "autofill" // Context.AUTOFILL_MANAGER_SERVICE (developer.android.com)
             ? null
             : base.GetSystemService(name);
