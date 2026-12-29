@@ -15,8 +15,8 @@
     </ResourceDictionary.MergedDictionaries>
 
     <Style x:Key="CascaronTarjeta" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
-        <Setter Property="Stroke" Value="{StaticResource Line}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceOscuro}}" />
+        <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Line}, Dark={StaticResource LineOscuro}}" />
         <Setter Property="StrokeThickness" Value="1" />
         <Setter Property="StrokeShape" Value="RoundRectangle 16" />
         <Setter Property="Padding" Value="16" />
@@ -25,41 +25,41 @@
     <Style x:Key="CascaronTitulo" TargetType="Label">
         <Setter Property="FontSize" Value="{StaticResource Text2xl}" />
         <Setter Property="FontAttributes" Value="Bold" />
-        <Setter Property="TextColor" Value="{StaticResource Ink}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource InkOscuro}}" />
         <Setter Property="SemanticProperties.HeadingLevel" Value="Level1" />
     </Style>
 
     <Style x:Key="CascaronSubtitulo" TargetType="Label">
         <Setter Property="FontSize" Value="{StaticResource TextLg}" />
         <Setter Property="FontAttributes" Value="Bold" />
-        <Setter Property="TextColor" Value="{StaticResource Ink}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource InkOscuro}}" />
         <Setter Property="SemanticProperties.HeadingLevel" Value="Level2" />
     </Style>
 
     <Style x:Key="CascaronTexto" TargetType="Label">
         <Setter Property="FontSize" Value="{StaticResource Text}" />
-        <Setter Property="TextColor" Value="{StaticResource Ink}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource InkOscuro}}" />
         <Setter Property="LineHeight" Value="1.3" />
     </Style>
 
     <Style x:Key="CascaronTextoSecundario" TargetType="Label" BasedOn="{StaticResource CascaronTexto}">
-        <Setter Property="TextColor" Value="{StaticResource InkSoft}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource InkSoft}, Dark={StaticResource InkSoftOscuro}}" />
     </Style>
 
     <Style x:Key="CascaronNota" TargetType="Label">
         <Setter Property="FontSize" Value="{StaticResource TextSm}" />
-        <Setter Property="TextColor" Value="{StaticResource Muted}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource MutedOscuro}}" />
     </Style>
 
     <Style x:Key="CascaronMotivo" TargetType="Label">
         <Setter Property="FontSize" Value="{StaticResource TextSm}" />
-        <Setter Property="TextColor" Value="{StaticResource Danger}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerOscuro}}" />
     </Style>
 
     <!-- Button.CornerRadius es int y no toma el x:Double de RadiusSm: va el mismo valor, 12. -->
     <Style x:Key="CascaronBotonPrimario" TargetType="Button">
-        <Setter Property="BackgroundColor" Value="{StaticResource Primario}" />
-        <Setter Property="TextColor" Value="{StaticResource OnColor}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primario}, Dark={StaticResource PrimarioOscuro}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnColor}, Dark={StaticResource OnColorOscuro}}" />
         <Setter Property="FontSize" Value="{StaticResource Text}" />
         <Setter Property="FontAttributes" Value="Bold" />
         <Setter Property="MinimumHeightRequest" Value="{StaticResource TapMin}" />
@@ -68,14 +68,14 @@
     </Style>
 
     <Style x:Key="CascaronBotonSecundario" TargetType="Button" BasedOn="{StaticResource CascaronBotonPrimario}">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
-        <Setter Property="TextColor" Value="{StaticResource Primario}" />
-        <Setter Property="BorderColor" Value="{StaticResource LineStrong}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceOscuro}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primario}, Dark={StaticResource PrimarioOscuro}}" />
+        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource LineStrong}, Dark={StaticResource LineStrongOscuro}}" />
         <Setter Property="BorderWidth" Value="1" />
     </Style>
 
     <Style x:Key="CascaronIndicador" TargetType="ActivityIndicator">
-        <Setter Property="Color" Value="{StaticResource Primario}" />
+        <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Primario}, Dark={StaticResource PrimarioOscuro}}" />
     </Style>
 
     <!-- DiagnosticoPage arma sus filas en código: un título de sección y una fila «clave: valor». -->
@@ -85,6 +85,6 @@
 
     <Style x:Key="CascaronFila" TargetType="Label">
         <Setter Property="FontSize" Value="{StaticResource TextSm}" />
-        <Setter Property="TextColor" Value="{StaticResource InkSoft}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource InkSoft}, Dark={StaticResource InkSoftOscuro}}" />
     </Style>
 </ResourceDictionary>

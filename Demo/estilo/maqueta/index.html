@@ -8,11 +8,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>UICascaron · tokens y opciones de color</title>
   <link rel="icon" href="data:," />
+  <!-- Los dos temas: el mismo guion del contenido (js/tema.js) y el botón de abajo; el oscuro queda guardado. -->
+  <script src="../../src/UICascaron.Content.Kit/wwwroot/js/tema.js"></script>
   <link rel="stylesheet" href="../../src/UICascaron.Content.Kit/wwwroot/css/tokens.css" />
   <link rel="stylesheet" href="marcas.css" />
   <link rel="stylesheet" href="maqueta.css" />
 </head>
 <body>
+  <p><button type="button" onclick="uicascaronTema.aplicar(uicascaronTema.valor() === 'oscuro' ? 'claro' : 'oscuro')">Tema claro / oscuro</button></p>
   <main class="page">
     <h1>Tokens de UICascaron</h1>
     <p class="page__lead">Una sola fuente para los paneles, el contenido de las apps y las pantallas nativas. Grises neutros y un color
