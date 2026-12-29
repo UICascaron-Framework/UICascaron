@@ -34,8 +34,12 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
   abre el alta con él cargado.
 - `config.managed` estaba en el catálogo sin implementación declarada: `config.get` contestaba CapacidadNoDisponible y
   Ajustes decía que el cascarón no informa la configuración. Ajustes muestra además con qué cuenta se entró.
-- El botón de envío de la puerta se pega al borde inferior del área que se desplaza: en un teléfono bajo quedaba en el
-  pliegue y el toque en su centro caía en la línea de estado («Por enviar»).
+- El botón de envío de la puerta queda entero a la vista sin tapar ningún campo: va en el flujo (sin sticky) y la puerta
+  desplaza el formulario de alta hasta su final al abrirse y al mostrar un error. En un teléfono bajo quedaba en el
+  pliegue y el toque en su centro caía en la línea de estado («Por enviar»); pegado abajo, tapaba «Repetí la clave».
+- El enlace de alta deja el foco en «Clave nueva»: el destino del foco se resuelve después del render (antes se tomaba
+  la referencia del campo cuando todavía no existía y el foco no llegaba), y el cascarón le pide al WebView el foco
+  nativo al llegar el enlace, para que se abra el teclado.
 
 ### Anulación de una encuesta guardada (puente 2.7.0, cambio menor; el PO, 20/12/2026)
 - `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}`: la original no se toca ni se borra; la anulación es una fila más del outbox que sale después de ella (también si la original está rechazada o en carta muerta). Repetida no cambia nada; con el mismo motivo y `reemplazadaPor` nuevo, la completa; otro motivo, error.

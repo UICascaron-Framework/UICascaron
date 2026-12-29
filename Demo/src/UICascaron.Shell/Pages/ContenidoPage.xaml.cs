@@ -6,6 +6,7 @@ using UICascaron.Shell.Actualizacion;
 using UICascaron.Shell.Bridge;
 using UICascaron.Shell.Hosting;
 using UICascaron.Shell.Sync;
+using UICascaron.Shell.Auth;
 
 namespace UICascaron.Shell.Pages;
 
@@ -62,6 +63,13 @@ public partial class ContenidoPage : ContentPage
             if (OperatingSystem.IsAndroidVersionAtLeast(26) && vista.Handler?.PlatformView is Android.Webkit.WebView web)
                 web.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;
         };
+        // Primera entrada (2573): el enlace de alta llega con la app al frente pero sin vista con foco: el WebView no lo
+        // tiene (document.hasFocus() da false) y el focus() de la página no abre el teclado. Se le pide el foco nativo
+        // antes de que el contenido enfoque «Clave nueva», como hace IngresoPage con sus Entry.
+        EnlaceDeAlta.Llego += () => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (vista.Handler?.PlatformView is Android.Webkit.WebView web) web.RequestFocus();
+        });
 #endif
         Bitacora.Log($"contenido: hybridwebview agregado ({contenido.Version})");
 

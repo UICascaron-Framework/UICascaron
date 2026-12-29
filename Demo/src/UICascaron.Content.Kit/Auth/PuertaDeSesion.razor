@@ -1,7 +1,9 @@
 @using UICascaron.Core.Auth
 @using UICascaron.Core.Red
+@using Microsoft.JSInterop
 @implements IDisposable
 @inject SesionDelContenido SesionDelUsuario
+@inject IJSRuntime JS
 @*
     P4 — La puerta de la sesión (DISENO §3.7). Envuelve la página en MainLayout:
 
@@ -245,7 +247,13 @@ else
     private bool _errClave;
     private ElementReference _refUsuario;
     private ElementReference _refClave;
-    private ElementReference? _enfocar;
+    // Primera entrada (2573): el destino del foco se resuelve DESPUÉS del render. ElementReference es un struct: tomado
+    // antes de que exista el campo (el alta recién se abre) copiaba la referencia vacía y FocusAsync fallaba en silencio.
+    private Func<ElementReference>? _enfocar;
+    // Primera entrada (2573): al abrirse el alta o aparecer un error, el formulario se desplaza hasta su final para que
+    // «Entrar con el código» quede entero a la vista, sin pegarlo sobre los campos (ni fixed ni sticky).
+    private ElementReference _refFormularioAlta;
+    private bool _alFinalDelAlta;
 
     // Ocupada: una operación de sesión en curso, o el estado Ingresando con formulario.
     private bool FormularioOcupado => SesionDelUsuario.Ocupada || Sesion?.Estado == EstadoDeSesion.Ingresando;
@@ -320,7 +328,7 @@ else
     private RenderFragment FormularioDeAlta => __builder =>
     {
         var ocupada = FormularioOcupado;
-        <form class="fc-puerta__formulario" data-testid="puerta-formulario-alta" aria-label="Entrar con un código de alta"
+        <form class="fc-puerta__formulario" data-testid="puerta-formulario-alta" aria-label="Entrar con un código de alta" @ref="_refFormularioAlta"
               novalidate @onsubmit="IngresarConCodigoAsync" @onsubmit:preventDefault>
             <div class="fc-campo @(_errCodigo ? "fc-campo--error" : "")" data-testid="puerta-campo-codigo">
                 <label class="fc-campo__etiqueta" for="puerta-codigo">Código de alta</label>
@@ -373,7 +381,8 @@ else
     private void AbrirAlta()
     {
         _conCodigo = true;
-        _enfocar = _refCodigo;
+        _alFinalDelAlta = true;
+        _enfocar = () => _refCodigo;
     }
 
     private void CerrarAlta()
@@ -394,7 +403,8 @@ else
         if (_errCodigo || _errClaveNueva || _errRepetida)
         {
             if (_errRepetida) _claveNueva = _claveRepetida = "";
-            _enfocar = _errCodigo ? _refCodigo : _refClaveNueva;
+            _enfocar = () => _errCodigo ? _refCodigo : _refClaveNueva;
+            _alFinalDelAlta = true;
             return;
         }
         _codigo = codigo!;
@@ -402,7 +412,7 @@ else
         var clave = _claveNueva;
         _claveNueva = _claveRepetida = "";
         await SesionDelUsuario.IngresarConCodigoAsync(codigo!, clave);
-        if (SesionDelUsuario.Error is { Length: > 0 }) _enfocar = _refClaveNueva;
+        if (SesionDelUsuario.Error is { Length: > 0 }) { _enfocar = () => _refClaveNueva; _alFinalDelAlta = true; }
         StateHasChanged();
     }
 
@@ -415,7 +425,7 @@ else
         if (_errUsuario || _errClave)
         {
             // Error junto al campo: no se llama a la sesión.
-            _enfocar = _errUsuario ? _refUsuario : _refClave;
+            _enfocar = () => _errUsuario ? _refUsuario : _refClave;
             return;
         }
         // La clave sale del componente ANTES del await: el campo queda vacío pase lo que pase con el ingreso.
@@ -425,7 +435,7 @@ else
         // garantiza que el componente no guarde ninguna referencia.
         await SesionDelUsuario.IngresarConClaveAsync(_usuario.Trim(), clave);
         // Credenciales rechazadas: el usuario se conserva y el foco vuelve a la clave (vacía).
-        if (SesionDelUsuario.Error is { Length: > 0 }) _enfocar = _refClave;
+        if (SesionDelUsuario.Error is { Length: > 0 }) _enfocar = () => _refClave;
         StateHasChanged();
     }
 
@@ -434,7 +444,13 @@ else
         if (_enfocar is { } destino)
         {
             _enfocar = null;
-            try { await destino.FocusAsync(); } catch { /* el campo ya no está en pantalla */ }
+            try { await destino().FocusAsync(); } catch { /* el campo ya no está en pantalla */ }
+        }
+        if (_alFinalDelAlta && _conCodigo)
+        {
+            _alFinalDelAlta = false;
+            try { await JS.InvokeVoidAsync("Element.prototype.scrollIntoView.call", _refFormularioAlta, new { block = "end" }); }
+            catch (JSException) { /* sin el formulario a la vista no hay nada que desplazar */ }
         }
     }
 
@@ -495,7 +511,8 @@ else
             _conCodigo = true;
             _codigo = codigo;
             _errCodigo = false;
-            _enfocar = _refClaveNueva;
+            _alFinalDelAlta = true;
+            _enfocar = () => _refClaveNueva;
         }
         StateHasChanged();
     });
