@@ -13,6 +13,9 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Pruebas de la anulación
+- El receptor, por HTTP (07 §2.6): 200 «anulada», «repetida» y «completada»; 404 sin la original; 409 con otro motivo u otro reemplazo; 400 con un cuerpo o un código inválido, y 401 sin token, como el cierre. El orden de salida en el outbox, en Core. Las pruebas de la compuerta referencian el receptor (`InternalsVisibleTo`) en vez de enlazar sus archivos.
+
 ### Anulación de una encuesta guardada (puente 2.7.0, cambio menor; el PO, 20/12/2026)
 - `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}`: la original no se toca ni se borra; la anulación es una fila más del outbox que sale después de ella (también si la original está rechazada o en carta muerta). Repetida no cambia nada; con el mismo motivo y `reemplazadaPor` nuevo, la completa; otro motivo, error.
 - `outbox.items` suma `anulada: {codigo, texto?, el, reemplazadaPor?, enviada}`, opcional. `outbox.datos {claveDeEnvio}` devuelve la carga de la fila, o `null`.
