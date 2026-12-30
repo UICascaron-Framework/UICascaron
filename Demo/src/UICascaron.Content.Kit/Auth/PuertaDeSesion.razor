@@ -254,6 +254,7 @@ else
     // «Entrar con el código» quede entero a la vista, sin pegarlo sobre los campos (ni fixed ni sticky).
     private ElementReference _refFormularioAlta;
     private bool _alFinalDelAlta;
+    private IJSObjectReference? _moduloPuerta;   // js/puerta.js, cargado la primera vez que hay que desplazar
 
     // Ocupada: una operación de sesión en curso, o el estado Ingresando con formulario.
     private bool FormularioOcupado => SesionDelUsuario.Ocupada || Sesion?.Estado == EstadoDeSesion.Ingresando;
@@ -449,8 +450,12 @@ else
         if (_alFinalDelAlta && _conCodigo)
         {
             _alFinalDelAlta = false;
-            try { await JS.InvokeVoidAsync("Element.prototype.scrollIntoView.call", _refFormularioAlta, new { block = "end" }); }
-            catch (JSException) { /* sin el formulario a la vista no hay nada que desplazar */ }
+            try
+            {
+                _moduloPuerta ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/UICascaron.Content.Kit/js/puerta.js");
+                await _moduloPuerta.InvokeVoidAsync("alFinal", _refFormularioAlta);
+            }
+            catch (JSException excepcion) { Console.WriteLine("puerta: no se pudo desplazar el alta: " + excepcion.Message); }
         }
     }
 
@@ -517,5 +522,9 @@ else
         StateHasChanged();
     });
 
-    public void Dispose() => SesionDelUsuario.Cambio -= AlCambiar;
+    public void Dispose()
+    {
+        SesionDelUsuario.Cambio -= AlCambiar;
+        _ = _moduloPuerta?.DisposeAsync().AsTask();
+    }
 }

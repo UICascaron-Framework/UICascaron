@@ -35,11 +35,13 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 - `config.managed` estaba en el catálogo sin implementación declarada: `config.get` contestaba CapacidadNoDisponible y
   Ajustes decía que el cascarón no informa la configuración. Ajustes muestra además con qué cuenta se entró.
 - El botón de envío de la puerta queda entero a la vista sin tapar ningún campo: va en el flujo (sin sticky) y la puerta
-  desplaza el formulario de alta hasta su final al abrirse y al mostrar un error. En un teléfono bajo quedaba en el
-  pliegue y el toque en su centro caía en la línea de estado («Por enviar»); pegado abajo, tapaba «Repetí la clave».
+  desplaza el formulario de alta hasta su final al abrirse y al mostrar un error (`js/puerta.js` del Kit, cargado con
+  `import`). En un teléfono bajo quedaba en el pliegue y el toque en su centro caía en la línea de estado («Por
+  enviar»); pegado abajo, tapaba «Repetí la clave».
 - El enlace de alta deja el foco en «Clave nueva»: el destino del foco se resuelve después del render (antes se tomaba
-  la referencia del campo cuando todavía no existía y el foco no llegaba), y el cascarón le pide al WebView el foco
-  nativo al llegar el enlace, para que se abra el teclado.
+  la referencia del campo cuando todavía no existía y el foco no llegaba). En Android, el cascarón le pide al WebView
+  el foco nativo y, cuando la página ya enfocó el campo, muestra el teclado (`InputMethodManager.ShowSoftInput`): un
+  `focus()` sin gesto del usuario no lo abre. Cubre la app abierta y el arranque en frío.
 
 ### Pruebas de la anulación
 - El receptor, por HTTP (07 §2.6): 200 «anulada», «repetida» y «completada»; 404 sin la original; 409 con otro motivo u otro reemplazo; 400 con un cuerpo o un código inválido, y 401 sin token, como el cierre. El orden de salida en el outbox, en Core. Las pruebas de la compuerta referencian el receptor (`InternalsVisibleTo`) en vez de enlazar sus archivos.

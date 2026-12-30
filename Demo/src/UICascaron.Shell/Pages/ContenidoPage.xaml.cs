@@ -63,13 +63,11 @@ public partial class ContenidoPage : ContentPage
             if (OperatingSystem.IsAndroidVersionAtLeast(26) && vista.Handler?.PlatformView is Android.Webkit.WebView web)
                 web.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;
         };
-        // Primera entrada (2573): el enlace de alta llega con la app al frente pero sin vista con foco: el WebView no lo
-        // tiene (document.hasFocus() da false) y el focus() de la página no abre el teclado. Se le pide el foco nativo
-        // antes de que el contenido enfoque «Clave nueva», como hace IngresoPage con sus Entry.
-        EnlaceDeAlta.Llego += () => MainThread.BeginInvokeOnMainThread(() =>
-        {
-            if (vista.Handler?.PlatformView is Android.Webkit.WebView web) web.RequestFocus();
-        });
+        // Primera entrada: el enlace de alta llega con la app al frente pero sin vista con foco (document.hasFocus() da
+        // false), y un focus() de la página sin gesto del usuario no abre el teclado del WebView. En frío, además, el
+        // enlace llega antes de que el WebView esté listo. Se consulta cada 250 ms, hasta 10 s: sin foco nativo se lo
+        // pide; con un campo de texto enfocado en la página («Clave nueva»), muestra el teclado y termina.
+        EnlaceDeAlta.Llego += () => MainThread.BeginInvokeOnMainThread(() => MostrarElTecladoAlEnfocar(vista));
 #endif
         Bitacora.Log($"contenido: hybridwebview agregado ({contenido.Version})");
 
@@ -204,4 +202,36 @@ public partial class ContenidoPage : ContentPage
             if (Navigation.NavigationStack.LastOrDefault() is DiagnosticoPage) return;   // dos toques seguidos: una sola
             AlAbrirDiagnostico(this, EventArgs.Empty);
         });
+
+#if ANDROID
+    private const string CampoDeTextoEnfocado =
+        "(function(){var e=document.activeElement;return !!e&&e.tagName==='INPUT'&&document.hasFocus();})()";
+
+    private void MostrarElTecladoAlEnfocar(HybridWebView vista)
+    {
+        var vueltas = 0;
+        var mostrado = false;
+        Dispatcher.StartTimer(TimeSpan.FromMilliseconds(250), () =>
+        {
+            if (mostrado || ++vueltas > 40) return false;
+            if (vista.Handler?.PlatformView is not Android.Webkit.WebView web) return true;
+            if (!web.HasFocus) web.RequestFocus();
+            web.EvaluateJavascript(CampoDeTextoEnfocado, new AlEvaluar(resultado =>
+            {
+                if (mostrado || resultado != "true") return;
+                mostrado = true;
+                var teclado = (Android.Views.InputMethods.InputMethodManager?)web.Context?.GetSystemService(
+                    Android.Content.Context.InputMethodService);
+                teclado?.ShowSoftInput(web, 0);
+                Bitacora.Log($"alta: teclado pedido tras el enlace (vuelta {vueltas})");
+            }));
+            return true;
+        });
+    }
+
+    private sealed class AlEvaluar(Action<string?> alRecibir) : Java.Lang.Object, Android.Webkit.IValueCallback
+    {
+        public void OnReceiveValue(Java.Lang.Object? value) => alRecibir(value?.ToString());
+    }
+#endif
 }
