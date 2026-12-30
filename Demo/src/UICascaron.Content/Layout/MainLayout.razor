@@ -5,6 +5,7 @@
 @inject BridgeClient Puente
 @inject SesionDelContenido SesionDelUsuario
 @inject NavigationManager Navegacion
+@inject UICascaron.Content.Configuracion.TemaDelContenido Tema
 @*
     Marco de todas las páginas, con el diseño móvil de la propuesta del PO (#699): una sola barra superior (marca,
     versión del contenido, estado y menú ⋮), la página, y la navegación abajo (riel a la izquierda desde 600 px).
@@ -187,6 +188,8 @@
         // P2 — «Listo(version)» va después del PRIMER render con contenido real, no al cargar el script:
         // lo que se quiere saber es que el contenido llegó a dibujarse. Sólo se avisa una vez.
         if (Sesion.Estado != EstadoDelPuente.Conectando) await Sesion.AvisarListoAsync();
+        // El PO, 20/12/2026 (pregunta 5) — El tema resuelto (ui.tema) sobre lo que js/tema.js pintó desde lo guardado.
+        if (firstRender) await Tema.IniciarAsync();
     }
 
     private void AlternarDetalle() => _detalleElegido = !DetalleAbierto;

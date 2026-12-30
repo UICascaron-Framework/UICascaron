@@ -7,12 +7,24 @@
     --primario-tint: #F8E6DD;
     --primario-tint-2: #FCF3EE;
 }
+[data-theme="dark"] [data-marca="a"], [data-theme="dark"][data-marca="a"] {
+    --primario: #F0A27F;
+    --primario-deep: #F8C6AE;
+    --primario-tint: #3B2015;
+    --primario-tint-2: #2A1A12;
+}
 
 [data-marca="b"] {  /* Azul índigo */
     --primario: #3A4DB0;
     --primario-deep: #29378A;
     --primario-tint: #E3E7F8;
     --primario-tint-2: #F1F3FC;
+}
+[data-theme="dark"] [data-marca="b"], [data-theme="dark"][data-marca="b"] {
+    --primario: #A3B1F6;
+    --primario-deep: #C6CFFA;
+    --primario-tint: #1F2652;
+    --primario-tint-2: #181D3B;
 }
 
 [data-marca="c"] {  /* Ciruela */
@@ -21,10 +33,22 @@
     --primario-tint: #F3E5F2;
     --primario-tint-2: #F9F2F9;
 }
+[data-theme="dark"] [data-marca="c"], [data-theme="dark"][data-marca="c"] {
+    --primario: #DDA3DC;
+    --primario-deep: #ECC6EB;
+    --primario-tint: #37203B;
+    --primario-tint-2: #2A192C;
+}
 
 [data-marca="d"] {  /* Azul de la propuesta (#699) */
     --primario: #1D5E84;
     --primario-deep: #154A6A;
     --primario-tint: #E3EEF5;
     --primario-tint-2: #F1F7FA;
+}
+[data-theme="dark"] [data-marca="d"], [data-theme="dark"][data-marca="d"] {
+    --primario: #80BEE3;
+    --primario-deep: #AAD5EE;
+    --primario-tint: #12303F;
+    --primario-tint-2: #10232D;
 }

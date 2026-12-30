@@ -31,8 +31,11 @@ public static class ImplementacionesDelCatalogo
     /// <summary>
     /// Folio 038 — Las entradas que se atienden con servicios del cascarón (estado de red, sesión) y no con una función
     /// suelta: network.status → Red/AtencionDeRed.cs; auth.session → Auth/AtencionDeSesion.cs; camera.capture →
-    /// Catalogo/CamaraDelCascaron.cs (camera.capture y camera.discard); config.managed → Configuracion/ConfiguracionDelEquipo.cs;
-    /// notifications.local → Sync/TrabajoDeFondo.cs (INotificacionesLocales, puente 2.7.0).
+    /// Catalogo/CamaraDelCascaron.cs (camera.capture y camera.discard); config.managed → Configuracion/ConfiguracionDelEquipo.cs
+    /// (config.get y config.set). Sin config.managed acá, el arranque anotaba «está en el catálogo y no tiene
+    /// implementación», el puente contestaba CapacidadNoDisponible a config.get y Ajustes decía que el cascarón no informa
+    /// la configuración (verificación en el emulador, puente 2.8.0). notifications.local → Sync/TrabajoDeFondo.cs
+    /// (INotificacionesLocales, puente 2.9.0).
     /// </summary>
     public static IReadOnlySet<string> AtendidasPorServicios { get; } = new HashSet<string>(StringComparer.Ordinal)
     {

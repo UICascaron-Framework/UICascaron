@@ -881,16 +881,180 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
         #endregion Query8
         #region Query9
 
-        [InterceptsLocation(@"../DbSqlite.cs", 210, 42)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query9_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 210, 32)]
+        public static global::System.Linq.IQueryable<TEntity> Query9_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
+        where TEntity : class
         {
-            var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
+            var precompiledQueryContext = new PrecompiledQueryContext<TEntity>(((IInfrastructure<DbContext>)source).Instance);
+            return precompiledQueryContext;
+        }
+
+        [InterceptsLocation(@"../DbSqlite.cs", 210, 47)]
+        public static global::System.Threading.Tasks.Task<TSource?> Query9_FirstOrDefaultAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        {
+            var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
+            var binary1 = (BinaryExpression)predicate.Body;
+            queryContext.Parameters.Add(
+                "buscada",
+                Expression.Lambda<Func<object?>>(Expression.Convert(binary1.Right, typeof(object)))
+                .Compile(preferInterpretation: true)
+                .Invoke());
             Query9_Executor ??= Query9_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query9_Executor))(queryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query9_Executor))(queryContext);
         }
 
         private static object Query9_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        {
+            var relationalModel = dbContext.Model.GetRelationalModel();
+            var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
+            var materializerLiftableConstantContext = new RelationalMaterializerLiftableConstantContext(
+                dbContext.GetService<ShapedQueryCompilingExpressionVisitorDependencies>(),
+                dbContext.GetService<RelationalShapedQueryCompilingExpressionVisitorDependencies>(),
+                dbContext.GetService<RelationalCommandBuilderDependencies>());
+            var commandBuilderDependencies = materializerLiftableConstantContext.CommandBuilderDependencies;
+            var relationalCommandTemplate = ((IRelationalCommandTemplate)(new RelationalCommand(commandBuilderDependencies, "SELECT \"o\".\"Id\", \"o\".\"Accion\", \"o\".\"ClaveIdempotencia\", \"o\".\"CreadaEn\", \"o\".\"Dueno\", \"o\".\"EncuestaId\", \"o\".\"Entidad\", \"o\".\"EnviadaEn\", \"o\".\"Estado\", \"o\".\"Intentos\", \"o\".\"Payload\", \"o\".\"ProximoIntentoEn\", \"o\".\"UltimoError\", \"o\".\"VersionContenido\", \"o\".\"VersionDefinicion\", \"o\".\"VersionEsperada\", \"o\".\"VersionPayload\"\nFROM \"outbox\" AS \"o\"\nWHERE 0\nLIMIT 1", "SELECT \"o\".\"Id\", \"o\".\"Accion\", \"o\".\"ClaveIdempotencia\", \"o\".\"CreadaEn\", \"o\".\"Dueno\", \"o\".\"EncuestaId\", \"o\".\"Entidad\", \"o\".\"EnviadaEn\", \"o\".\"Estado\", \"o\".\"Intentos\", \"o\".\"Payload\", \"o\".\"ProximoIntentoEn\", \"o\".\"UltimoError\", \"o\".\"VersionContenido\", \"o\".\"VersionDefinicion\", \"o\".\"VersionEsperada\", \"o\".\"VersionPayload\"\nFROM \"outbox\" AS \"o\"\nWHERE 0\nLIMIT 1", new IRelationalParameter[] { })));
+            var relationalCommandTemplate0 = ((IRelationalCommandTemplate)(new RelationalCommand(commandBuilderDependencies, "SELECT \"o\".\"Id\", \"o\".\"Accion\", \"o\".\"ClaveIdempotencia\", \"o\".\"CreadaEn\", \"o\".\"Dueno\", \"o\".\"EncuestaId\", \"o\".\"Entidad\", \"o\".\"EnviadaEn\", \"o\".\"Estado\", \"o\".\"Intentos\", \"o\".\"Payload\", \"o\".\"ProximoIntentoEn\", \"o\".\"UltimoError\", \"o\".\"VersionContenido\", \"o\".\"VersionDefinicion\", \"o\".\"VersionEsperada\", \"o\".\"VersionPayload\"\nFROM \"outbox\" AS \"o\"\nWHERE \"o\".\"ClaveIdempotencia\" = @buscada\nLIMIT 1", "SELECT \"o\".\"Id\", \"o\".\"Accion\", \"o\".\"ClaveIdempotencia\", \"o\".\"CreadaEn\", \"o\".\"Dueno\", \"o\".\"EncuestaId\", \"o\".\"Entidad\", \"o\".\"EnviadaEn\", \"o\".\"Estado\", \"o\".\"Intentos\", \"o\".\"Payload\", \"o\".\"ProximoIntentoEn\", \"o\".\"UltimoError\", \"o\".\"VersionContenido\", \"o\".\"VersionDefinicion\", \"o\".\"VersionEsperada\", \"o\".\"VersionPayload\"\nFROM \"outbox\" AS \"o\"\nWHERE \"o\".\"ClaveIdempotencia\" = @buscada\nLIMIT 1", new IRelationalParameter[] { new TypeMappedRelationalParameter("buscada", "@buscada", relationalTypeMappingSource.FindMapping(typeof(string), "TEXT", false, false, (int? )(null), false, false, (int? )(null), (int? )(null)), true, ParameterDirection.Input) })));
+            var emptyValueBuffer = ValueBuffer.Empty;
+            var emptySnapshot = Snapshot.Empty;
+            var filaDeOutboxEntityType = materializerLiftableConstantContext.Dependencies.Model.FindEntityType("UICascaron.Shell.Data.FilaDeOutbox");
+            var estadoProperty = ((IPropertyBase)(((ITypeBase)filaDeOutboxEntityType).FindProperty("Estado")));
+            var filaDeOutboxEntityType0 = ((RuntimeEntityType)filaDeOutboxEntityType);
+            var FilaDeOutboxPrimaryKeyProperties = filaDeOutboxEntityType.FindPrimaryKey().Properties;
+            return Task<FilaDeOutbox> (QueryContext queryContext) => ShapedQueryCompilingExpressionVisitor.SingleOrDefaultAsync(SingleQueryingEnumerable.Create(((RelationalQueryContext)queryContext), IRelationalCommandTemplate (Dictionary<string, object> parameters) =>
+{
+    IRelationalCommandTemplate result = default(IRelationalCommandTemplate);
+    if (parameters["buscada"] == null)
+    {
+        result = relationalCommandTemplate;
+    }
+    else
+    {
+        result = relationalCommandTemplate0;
+    }
+
+    return result;
+}, (ReaderColumn[])(null), FilaDeOutbox (QueryContext queryContext, DbDataReader dataReader, ResultContext resultContext, SingleQueryResultCoordinator resultCoordinator) =>
+{
+    IEntityType entityType1 = default(IEntityType);
+    var materializationContext1 = new MaterializationContext(in emptyValueBuffer, queryContext.Context);
+    var instance1 = default(FilaDeOutbox);
+    if (((object)(dataReader.GetInt64(0))) != null)
+    {
+        var shadowSnapshot1 = emptySnapshot;
+        entityType1 = filaDeOutboxEntityType;
+        if (entityType1 == filaDeOutboxEntityType)
+        {
+            var instance = new FilaDeOutbox();
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Id_Set(instance) = dataReader.GetInt64(0);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Accion_Set(instance) = dataReader.GetString(1);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_ClaveIdempotencia_Set(instance) = dataReader.GetString(2);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_CreadaEn_Set(instance) = dataReader.GetInt64(3);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Dueno_Set(instance) = dataReader.GetString(4);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_EncuestaId_Set(instance) = dataReader.GetString(5);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Entidad_Set(instance) = dataReader.GetString(6);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_EnviadaEn_Set(instance) = (dataReader.IsDBNull(7) ? default(long? ) : ((long? )(dataReader.GetInt64(7))));
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Estado_Set(instance) = ((ValueConverter<EstadoDeFila, int>)(((IReadOnlyProperty)estadoProperty).GetTypeMapping().Converter)).ConvertFromProviderTyped(dataReader.GetInt32(8));
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Intentos_Set(instance) = dataReader.GetInt32(9);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_Payload_Set(instance) = dataReader.GetString(10);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_ProximoIntentoEn_Set(instance) = dataReader.GetInt64(11);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_UltimoError_Set(instance) = (dataReader.IsDBNull(12) ? default(string) : dataReader.GetString(12));
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_VersionContenido_Set(instance) = dataReader.GetString(13);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_VersionDefinicion_Set(instance) = dataReader.GetInt32(14);
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_VersionEsperada_Set(instance) = (dataReader.IsDBNull(15) ? default(int? ) : ((int? )(dataReader.GetInt32(15))));
+            UnsafeAccessor_UICascaron_Shell_Data_FilaDeOutbox_VersionPayload_Set(instance) = dataReader.GetInt32(16);
+            if ((object)instance is IInjectableService)
+            {
+                ((IInjectableService)(object)instance).Injected(materializationContext1.Context, instance, QueryTrackingBehavior.NoTracking, filaDeOutboxEntityType0);
+            }
+
+            instance1 = instance;
+        }
+        else
+        {
+            instance1 = default(FilaDeOutbox);
+        }
+    }
+    else
+    {
+        var keyValues1 = new object[]
+        {
+            ((object)(dataReader.GetInt64(0)))
+        };
+        ShapedQueryCompilingExpressionVisitor.CreateNullKeyValueInNoTrackingQuery(filaDeOutboxEntityType, FilaDeOutboxPrimaryKeyProperties, keyValues1);
+    }
+
+    var entity = instance1;
+    return entity;
+}, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
+        }
+
+        private static object Query9_Executor;
+
+        #endregion Query9
+        #region Query10
+
+        [InterceptsLocation(@"../DbSqlite.cs", 218, 29)]
+        public static global::System.Threading.Tasks.Task<global::System.Boolean> Query10_AnyAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        {
+            var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
+            var queryContext = precompiledQueryContext.QueryContext;
+            var binary1 = (BinaryExpression)predicate.Body;
+            queryContext.Parameters.Add(
+                "clave",
+                Expression.Lambda<Func<object?>>(Expression.Convert(binary1.Right, typeof(object)))
+                .Compile(preferInterpretation: true)
+                .Invoke());
+            Query10_Executor ??= Query10_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<bool>>)(Query10_Executor))(queryContext);
+        }
+
+        private static object Query10_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        {
+            var relationalModel = dbContext.Model.GetRelationalModel();
+            var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
+            var materializerLiftableConstantContext = new RelationalMaterializerLiftableConstantContext(
+                dbContext.GetService<ShapedQueryCompilingExpressionVisitorDependencies>(),
+                dbContext.GetService<RelationalShapedQueryCompilingExpressionVisitorDependencies>(),
+                dbContext.GetService<RelationalCommandBuilderDependencies>());
+            var commandBuilderDependencies = materializerLiftableConstantContext.CommandBuilderDependencies;
+            var relationalCommandTemplate = ((IRelationalCommandTemplate)(new RelationalCommand(commandBuilderDependencies, "SELECT 0", "SELECT 0", new IRelationalParameter[] { })));
+            var relationalCommandTemplate0 = ((IRelationalCommandTemplate)(new RelationalCommand(commandBuilderDependencies, "SELECT EXISTS (\n    SELECT 1\n    FROM \"outbox\" AS \"o\"\n    WHERE \"o\".\"ClaveIdempotencia\" = @clave)", "SELECT EXISTS (\n    SELECT 1\n    FROM \"outbox\" AS \"o\"\n    WHERE \"o\".\"ClaveIdempotencia\" = @clave)", new IRelationalParameter[] { new TypeMappedRelationalParameter("clave", "@clave", relationalTypeMappingSource.FindMapping(typeof(string), "TEXT", false, false, (int? )(null), false, false, (int? )(null), (int? )(null)), true, ParameterDirection.Input) })));
+            return Task<bool> (QueryContext queryContext) => ShapedQueryCompilingExpressionVisitor.SingleAsync(SingleQueryingEnumerable.Create(((RelationalQueryContext)queryContext), IRelationalCommandTemplate (Dictionary<string, object> parameters) =>
+{
+    IRelationalCommandTemplate result = default(IRelationalCommandTemplate);
+    if (parameters["clave"] == null)
+    {
+        result = relationalCommandTemplate;
+    }
+    else
+    {
+        result = relationalCommandTemplate0;
+    }
+
+    return result;
+}, (ReaderColumn[])(null), bool (QueryContext queryContext, DbDataReader dataReader, ResultContext resultContext, SingleQueryResultCoordinator resultCoordinator) =>
+{
+    var value1 = (dataReader.IsDBNull(0) ? default(bool? ) : ((bool? )(dataReader.GetBoolean(0))));
+    return ((bool)value1);
+}, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
+        }
+
+        private static object Query10_Executor;
+
+        #endregion Query10
+        #region Query11
+
+        [InterceptsLocation(@"../DbSqlite.cs", 230, 42)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query11_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        {
+            var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
+            var queryContext = precompiledQueryContext.QueryContext;
+            Query11_Executor ??= Query11_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query11_Executor))(queryContext);
+        }
+
+        private static object Query11_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -906,21 +1070,21 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query9_Executor;
+        private static object Query11_Executor;
 
-        #endregion Query9
-        #region Query10
+        #endregion Query11
+        #region Query12
 
-        [InterceptsLocation(@"../DbSqlite.cs", 211, 42)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query10_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 231, 42)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query12_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
-            Query10_Executor ??= Query10_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query10_Executor))(queryContext);
+            Query12_Executor ??= Query12_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query12_Executor))(queryContext);
         }
 
-        private static object Query10_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query12_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -936,13 +1100,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query10_Executor;
+        private static object Query12_Executor;
 
-        #endregion Query10
-        #region Query11
+        #endregion Query12
+        #region Query13
 
-        [InterceptsLocation(@"../DbSqlite.cs", 223, 42)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query11_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 243, 42)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query13_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -953,11 +1117,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary2.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query11_Executor ??= Query11_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query11_Executor))(queryContext);
+            Query13_Executor ??= Query13_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query13_Executor))(queryContext);
         }
 
-        private static object Query11_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query13_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -988,13 +1152,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query11_Executor;
+        private static object Query13_Executor;
 
-        #endregion Query11
-        #region Query12
+        #endregion Query13
+        #region Query14
 
-        [InterceptsLocation(@"../DbSqlite.cs", 224, 42)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query12_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 244, 42)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query14_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1005,11 +1169,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary2.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query12_Executor ??= Query12_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query12_Executor))(queryContext);
+            Query14_Executor ??= Query14_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query14_Executor))(queryContext);
         }
 
-        private static object Query12_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query14_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1040,13 +1204,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query12_Executor;
+        private static object Query14_Executor;
 
-        #endregion Query12
-        #region Query13
+        #endregion Query14
+        #region Query15
 
-        [InterceptsLocation(@"../DbSqlite.cs", 236, 32)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query13_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 256, 32)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query15_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1057,11 +1221,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary2.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query13_Executor ??= Query13_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query13_Executor))(queryContext);
+            Query15_Executor ??= Query15_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query15_Executor))(queryContext);
         }
 
-        private static object Query13_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query15_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1092,13 +1256,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query13_Executor;
+        private static object Query15_Executor;
 
-        #endregion Query13
-        #region Query14
+        #endregion Query15
+        #region Query16
 
-        [InterceptsLocation(@"../DbSqlite.cs", 248, 36)]
-        public static global::System.Threading.Tasks.Task<global::System.Boolean> Query14_AnyAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 268, 36)]
+        public static global::System.Threading.Tasks.Task<global::System.Boolean> Query16_AnyAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1115,11 +1279,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary4.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query14_Executor ??= Query14_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<bool>>)(Query14_Executor))(queryContext);
+            Query16_Executor ??= Query16_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<bool>>)(Query16_Executor))(queryContext);
         }
 
-        private static object Query14_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query16_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1150,21 +1314,21 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query14_Executor;
+        private static object Query16_Executor;
 
-        #endregion Query14
-        #region Query15
+        #endregion Query16
+        #region Query17
 
-        [InterceptsLocation(@"../DbSqlite.cs", 266, 38)]
-        public static global::System.Linq.IQueryable<TEntity> Query15_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
+        [InterceptsLocation(@"../DbSqlite.cs", 286, 38)]
+        public static global::System.Linq.IQueryable<TEntity> Query17_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
         where TEntity : class
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TEntity>(((IInfrastructure<DbContext>)source).Instance);
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 266, 53)]
-        public static global::System.Threading.Tasks.Task<TSource?> Query15_FirstOrDefaultAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 286, 53)]
+        public static global::System.Threading.Tasks.Task<TSource?> Query17_FirstOrDefaultAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1181,11 +1345,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary4.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query15_Executor ??= Query15_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query15_Executor))(queryContext);
+            Query17_Executor ??= Query17_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query17_Executor))(queryContext);
         }
 
-        private static object Query15_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query17_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1257,45 +1421,45 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query15_Executor;
+        private static object Query17_Executor;
 
-        #endregion Query15
-        #region Query16
+        #endregion Query17
+        #region Query18
 
-        [InterceptsLocation(@"../DbSqlite.cs", 278, 42)]
-        public static global::System.Linq.IQueryable<TEntity> Query16_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
+        [InterceptsLocation(@"../DbSqlite.cs", 298, 42)]
+        public static global::System.Linq.IQueryable<TEntity> Query18_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
         where TEntity : class
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TEntity>(((IInfrastructure<DbContext>)source).Instance);
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 279, 18)]
-        public static global::System.Linq.IOrderedQueryable<TSource> Query16_OrderBy2<TSource, TKey>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
+        [InterceptsLocation(@"../DbSqlite.cs", 299, 18)]
+        public static global::System.Linq.IOrderedQueryable<TSource> Query18_OrderBy2<TSource, TKey>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 279, 45)]
-        public static global::System.Linq.IOrderedQueryable<TSource> Query16_ThenBy3<TSource, TKey>(this global::System.Linq.IOrderedQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
+        [InterceptsLocation(@"../DbSqlite.cs", 299, 45)]
+        public static global::System.Linq.IOrderedQueryable<TSource> Query18_ThenBy3<TSource, TKey>(this global::System.Linq.IOrderedQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 280, 18)]
-        public static global::System.Threading.Tasks.Task<global::System.Collections.Generic.List<TSource>> Query16_ToListAsync4<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 300, 18)]
+        public static global::System.Threading.Tasks.Task<global::System.Collections.Generic.List<TSource>> Query18_ToListAsync4<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
-            Query16_Executor ??= Query16_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            var queryingEnumerable = ((Func<QueryContext, IAsyncEnumerable<TSource>>)(Query16_Executor))(queryContext);
+            Query18_Executor ??= Query18_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            var queryingEnumerable = ((Func<QueryContext, IAsyncEnumerable<TSource>>)(Query18_Executor))(queryContext);
             var asyncQueryingEnumerable = new PrecompiledQueryableAsyncEnumerableAdapter<TSource>(queryingEnumerable);
             return asyncQueryingEnumerable.ToListAsync(cancellationToken);
         }
 
-        private static object Query16_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query18_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1352,21 +1516,21 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true);
         }
 
-        private static object Query16_Executor;
+        private static object Query18_Executor;
 
-        #endregion Query16
-        #region Query17
+        #endregion Query18
+        #region Query19
 
-        [InterceptsLocation(@"../DbSqlite.cs", 281, 38)]
-        public static global::System.Linq.IQueryable<TEntity> Query17_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
+        [InterceptsLocation(@"../DbSqlite.cs", 301, 38)]
+        public static global::System.Linq.IQueryable<TEntity> Query19_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
         where TEntity : class
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TEntity>(((IInfrastructure<DbContext>)source).Instance);
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 282, 14)]
-        public static global::System.Linq.IQueryable<TSource> Query17_Where2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate)
+        [InterceptsLocation(@"../DbSqlite.cs", 302, 14)]
+        public static global::System.Linq.IQueryable<TSource> Query19_Where2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1379,32 +1543,32 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 283, 14)]
-        public static global::System.Linq.IOrderedQueryable<TSource> Query17_OrderBy3<TSource, TKey>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
+        [InterceptsLocation(@"../DbSqlite.cs", 303, 14)]
+        public static global::System.Linq.IOrderedQueryable<TSource> Query19_OrderBy3<TSource, TKey>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 283, 41)]
-        public static global::System.Linq.IOrderedQueryable<TSource> Query17_ThenBy4<TSource, TKey>(this global::System.Linq.IOrderedQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
+        [InterceptsLocation(@"../DbSqlite.cs", 303, 41)]
+        public static global::System.Linq.IOrderedQueryable<TSource> Query19_ThenBy4<TSource, TKey>(this global::System.Linq.IOrderedQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 284, 14)]
-        public static global::System.Threading.Tasks.Task<global::System.Collections.Generic.List<TSource>> Query17_ToListAsync5<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 304, 14)]
+        public static global::System.Threading.Tasks.Task<global::System.Collections.Generic.List<TSource>> Query19_ToListAsync5<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
-            Query17_Executor ??= Query17_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            var queryingEnumerable = ((Func<QueryContext, IAsyncEnumerable<TSource>>)(Query17_Executor))(queryContext);
+            Query19_Executor ??= Query19_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            var queryingEnumerable = ((Func<QueryContext, IAsyncEnumerable<TSource>>)(Query19_Executor))(queryContext);
             var asyncQueryingEnumerable = new PrecompiledQueryableAsyncEnumerableAdapter<TSource>(queryingEnumerable);
             return asyncQueryingEnumerable.ToListAsync(cancellationToken);
         }
 
-        private static object Query17_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query19_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1476,28 +1640,28 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true);
         }
 
-        private static object Query17_Executor;
+        private static object Query19_Executor;
 
-        #endregion Query17
-        #region Query18
+        #endregion Query19
+        #region Query20
 
-        [InterceptsLocation(@"../DbSqlite.cs", 302, 46)]
-        public static global::System.Linq.IQueryable<TEntity> Query18_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
+        [InterceptsLocation(@"../DbSqlite.cs", 322, 46)]
+        public static global::System.Linq.IQueryable<TEntity> Query20_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
         where TEntity : class
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TEntity>(((IInfrastructure<DbContext>)source).Instance);
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 302, 61)]
-        public static global::System.Linq.IOrderedQueryable<TSource> Query18_OrderByDescending2<TSource, TKey>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
+        [InterceptsLocation(@"../DbSqlite.cs", 322, 61)]
+        public static global::System.Linq.IOrderedQueryable<TSource> Query20_OrderByDescending2<TSource, TKey>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,TKey>> keySelector)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 302, 90)]
-        public static global::System.Linq.IQueryable<TSource> Query18_Take3<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Int32 count)
+        [InterceptsLocation(@"../DbSqlite.cs", 322, 90)]
+        public static global::System.Linq.IQueryable<TSource> Query20_Take3<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Int32 count)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1505,18 +1669,18 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 302, 101)]
-        public static global::System.Threading.Tasks.Task<global::System.Collections.Generic.List<TSource>> Query18_ToListAsync4<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 322, 101)]
+        public static global::System.Threading.Tasks.Task<global::System.Collections.Generic.List<TSource>> Query20_ToListAsync4<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
-            Query18_Executor ??= Query18_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            var queryingEnumerable = ((Func<QueryContext, IAsyncEnumerable<TSource>>)(Query18_Executor))(queryContext);
+            Query20_Executor ??= Query20_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            var queryingEnumerable = ((Func<QueryContext, IAsyncEnumerable<TSource>>)(Query20_Executor))(queryContext);
             var asyncQueryingEnumerable = new PrecompiledQueryableAsyncEnumerableAdapter<TSource>(queryingEnumerable);
             return asyncQueryingEnumerable.ToListAsync(cancellationToken);
         }
 
-        private static object Query18_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query20_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1572,21 +1736,21 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true);
         }
 
-        private static object Query18_Executor;
+        private static object Query20_Executor;
 
-        #endregion Query18
-        #region Query19
+        #endregion Query20
+        #region Query21
 
-        [InterceptsLocation(@"../DbSqlite.cs", 310, 40)]
-        public static global::System.Linq.IQueryable<TEntity> Query19_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
+        [InterceptsLocation(@"../DbSqlite.cs", 330, 40)]
+        public static global::System.Linq.IQueryable<TEntity> Query21_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
         where TEntity : class
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TEntity>(((IInfrastructure<DbContext>)source).Instance);
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 310, 55)]
-        public static global::System.Threading.Tasks.Task<TSource?> Query19_FirstOrDefaultAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 330, 55)]
+        public static global::System.Threading.Tasks.Task<TSource?> Query21_FirstOrDefaultAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1596,11 +1760,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary1.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query19_Executor ??= Query19_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query19_Executor))(queryContext);
+            Query21_Executor ??= Query21_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query21_Executor))(queryContext);
         }
 
-        private static object Query19_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query21_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1669,13 +1833,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query19_Executor;
+        private static object Query21_Executor;
 
-        #endregion Query19
-        #region Query20
+        #endregion Query21
+        #region Query22
 
-        [InterceptsLocation(@"../DbSqlite.cs", 318, 43)]
-        public static global::System.Threading.Tasks.Task<TSource?> Query20_FirstOrDefaultAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 338, 43)]
+        public static global::System.Threading.Tasks.Task<TSource?> Query22_FirstOrDefaultAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1685,11 +1849,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary1.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query20_Executor ??= Query20_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query20_Executor))(queryContext);
+            Query22_Executor ??= Query22_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query22_Executor))(queryContext);
         }
 
-        private static object Query20_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query22_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1762,31 +1926,31 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query20_Executor;
+        private static object Query22_Executor;
 
-        #endregion Query20
-        #region Query21
+        #endregion Query22
+        #region Query23
 
-        [InterceptsLocation(@"../DbSqlite.cs", 331, 33)]
-        public static global::System.Linq.IQueryable<TEntity> Query21_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
+        [InterceptsLocation(@"../DbSqlite.cs", 351, 33)]
+        public static global::System.Linq.IQueryable<TEntity> Query23_AsNoTracking1<TEntity>(this global::System.Linq.IQueryable<TEntity> source)
         where TEntity : class
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TEntity>(((IInfrastructure<DbContext>)source).Instance);
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 331, 48)]
-        public static global::System.Threading.Tasks.Task<global::System.Collections.Generic.List<TSource>> Query21_ToListAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 351, 48)]
+        public static global::System.Threading.Tasks.Task<global::System.Collections.Generic.List<TSource>> Query23_ToListAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
-            Query21_Executor ??= Query21_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            var queryingEnumerable = ((Func<QueryContext, IAsyncEnumerable<TSource>>)(Query21_Executor))(queryContext);
+            Query23_Executor ??= Query23_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            var queryingEnumerable = ((Func<QueryContext, IAsyncEnumerable<TSource>>)(Query23_Executor))(queryContext);
             var asyncQueryingEnumerable = new PrecompiledQueryableAsyncEnumerableAdapter<TSource>(queryingEnumerable);
             return asyncQueryingEnumerable.ToListAsync(cancellationToken);
         }
 
-        private static object Query21_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query23_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1842,13 +2006,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true);
         }
 
-        private static object Query21_Executor;
+        private static object Query23_Executor;
 
-        #endregion Query21
-        #region Query22
+        #endregion Query23
+        #region Query24
 
-        [InterceptsLocation(@"../DbSqlite.cs", 339, 37)]
-        public static global::System.Threading.Tasks.Task<TSource?> Query22_FirstOrDefaultAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 359, 37)]
+        public static global::System.Threading.Tasks.Task<TSource?> Query24_FirstOrDefaultAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1865,11 +2029,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary4.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query22_Executor ??= Query22_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query22_Executor))(queryContext);
+            Query24_Executor ??= Query24_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<TSource>>)(Query24_Executor))(queryContext);
         }
 
-        private static object Query22_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query24_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -1958,13 +2122,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query22_Executor;
+        private static object Query24_Executor;
 
-        #endregion Query22
-        #region Query23
+        #endregion Query24
+        #region Query25
 
-        [InterceptsLocation(@"../DbSqlite.cs", 356, 14)]
-        public static global::System.Linq.IQueryable<TSource> Query23_Where1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate)
+        [InterceptsLocation(@"../DbSqlite.cs", 376, 14)]
+        public static global::System.Linq.IQueryable<TSource> Query25_Where1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -1978,16 +2142,16 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
             return precompiledQueryContext;
         }
 
-        [InterceptsLocation(@"../DbSqlite.cs", 357, 14)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query23_ExecuteDeleteAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 377, 14)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query25_ExecuteDeleteAsync2<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = (PrecompiledQueryContext<TSource>)source;
             var queryContext = precompiledQueryContext.QueryContext;
-            Query23_Executor ??= Query23_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query23_Executor))(queryContext);
+            Query25_Executor ??= Query25_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query25_Executor))(queryContext);
         }
 
-        private static object Query23_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query25_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -2014,21 +2178,21 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), CommandSource.BulkUpdate, true);
         }
 
-        private static object Query23_Executor;
+        private static object Query25_Executor;
 
-        #endregion Query23
-        #region Query24
+        #endregion Query25
+        #region Query26
 
-        [InterceptsLocation(@"../DbSqlite.cs", 400, 37)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query24_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 420, 37)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query26_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
-            Query24_Executor ??= Query24_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query24_Executor))(queryContext);
+            Query26_Executor ??= Query26_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query26_Executor))(queryContext);
         }
 
-        private static object Query24_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query26_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -2044,21 +2208,21 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query24_Executor;
+        private static object Query26_Executor;
 
-        #endregion Query24
-        #region Query25
+        #endregion Query26
+        #region Query27
 
-        [InterceptsLocation(@"../DbSqlite.cs", 401, 37)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query25_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 421, 37)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query27_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
-            Query25_Executor ??= Query25_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query25_Executor))(queryContext);
+            Query27_Executor ??= Query27_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query27_Executor))(queryContext);
         }
 
-        private static object Query25_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query27_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -2074,13 +2238,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query25_Executor;
+        private static object Query27_Executor;
 
-        #endregion Query25
-        #region Query26
+        #endregion Query27
+        #region Query28
 
-        [InterceptsLocation(@"../DbSqlite.cs", 402, 33)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query26_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 422, 33)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query28_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -2091,11 +2255,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary2.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query26_Executor ??= Query26_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query26_Executor))(queryContext);
+            Query28_Executor ??= Query28_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query28_Executor))(queryContext);
         }
 
-        private static object Query26_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query28_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -2126,13 +2290,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query26_Executor;
+        private static object Query28_Executor;
 
-        #endregion Query26
-        #region Query27
+        #endregion Query28
+        #region Query29
 
-        [InterceptsLocation(@"../DbSqlite.cs", 403, 33)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query27_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 423, 33)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query29_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -2143,11 +2307,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary2.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query27_Executor ??= Query27_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query27_Executor))(queryContext);
+            Query29_Executor ??= Query29_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query29_Executor))(queryContext);
         }
 
-        private static object Query27_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query29_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -2178,13 +2342,13 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query27_Executor;
+        private static object Query29_Executor;
 
-        #endregion Query27
-        #region Query28
+        #endregion Query29
+        #region Query30
 
-        [InterceptsLocation(@"../DbSqlite.cs", 404, 33)]
-        public static global::System.Threading.Tasks.Task<global::System.Int32> Query28_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
+        [InterceptsLocation(@"../DbSqlite.cs", 424, 33)]
+        public static global::System.Threading.Tasks.Task<global::System.Int32> Query30_CountAsync1<TSource>(this global::System.Linq.IQueryable<TSource> source, global::System.Linq.Expressions.Expression<global::System.Func<TSource,global::System.Boolean>> predicate, global::System.Threading.CancellationToken cancellationToken)
         {
             var precompiledQueryContext = new PrecompiledQueryContext<TSource>(((IInfrastructure<DbContext>)source).Instance);
             var queryContext = precompiledQueryContext.QueryContext;
@@ -2195,11 +2359,11 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
                 Expression.Lambda<Func<object?>>(Expression.Convert(binary2.Right, typeof(object)))
                 .Compile(preferInterpretation: true)
                 .Invoke());
-            Query28_Executor ??= Query28_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
-            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query28_Executor))(queryContext);
+            Query30_Executor ??= Query30_GenerateExecutor(precompiledQueryContext.DbContext, precompiledQueryContext.QueryContext);
+            return ((Func<QueryContext, global::System.Threading.Tasks.Task<int>>)(Query30_Executor))(queryContext);
         }
 
-        private static object Query28_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
+        private static object Query30_GenerateExecutor(DbContext dbContext, QueryContext queryContext)
         {
             var relationalModel = dbContext.Model.GetRelationalModel();
             var relationalTypeMappingSource = dbContext.GetService<IRelationalTypeMappingSource>();
@@ -2230,9 +2394,9 @@ namespace Microsoft.EntityFrameworkCore.GeneratedInterceptors
 }, typeof(ContextoDelCascaron), false, false, true), queryContext.CancellationToken);
         }
 
-        private static object Query28_Executor;
+        private static object Query30_Executor;
 
-        #endregion Query28
+        #endregion Query30
         #region Unsafe accessors
         [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Coleccion>k__BackingField")]
 private static extern ref string UnsafeAccessor_UICascaron_Shell_Data_FilaDeDocumento_Coleccion_Set(FilaDeDocumento instance);

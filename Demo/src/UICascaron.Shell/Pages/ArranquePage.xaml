@@ -8,16 +8,16 @@
              x:Class="UICascaron.Shell.Pages.ArranquePage"
              NavigationPage.HasNavigationBar="False"
              SafeAreaEdges="Container"
-             BackgroundColor="{StaticResource Primario}">
+             BackgroundColor="{AppThemeBinding Light={StaticResource Primario}, Dark={StaticResource PrimarioOscuro}}">
     <VerticalStackLayout Padding="16" Spacing="{StaticResource Space4}" VerticalOptions="Center">
         <Image Source="emblema.png" WidthRequest="96" HeightRequest="96" HorizontalOptions="Center"
                SemanticProperties.Description="Emblema de la app" />
         <Label x:Name="NombreDeLaApp" FontSize="{StaticResource Text2xl}" FontAttributes="Bold"
-               TextColor="{StaticResource OnColor}" HorizontalOptions="Center" HorizontalTextAlignment="Center"
+               TextColor="{AppThemeBinding Light={StaticResource OnColor}, Dark={StaticResource OnColorOscuro}}" HorizontalOptions="Center" HorizontalTextAlignment="Center"
                SemanticProperties.HeadingLevel="Level1" />
-        <ActivityIndicator IsRunning="True" Color="{StaticResource OnColor}" HorizontalOptions="Center"
+        <ActivityIndicator IsRunning="True" Color="{AppThemeBinding Light={StaticResource OnColor}, Dark={StaticResource OnColorOscuro}}" HorizontalOptions="Center"
                            Margin="0,8,0,0" />
-        <Label x:Name="Estado" Text="Arrancando…" FontSize="{StaticResource Text}" TextColor="{StaticResource OnColor}"
+        <Label x:Name="Estado" Text="Arrancando…" FontSize="{StaticResource Text}" TextColor="{AppThemeBinding Light={StaticResource OnColor}, Dark={StaticResource OnColorOscuro}}"
                HorizontalOptions="Center" HorizontalTextAlignment="Center" />
     </VerticalStackLayout>
 </ContentPage>

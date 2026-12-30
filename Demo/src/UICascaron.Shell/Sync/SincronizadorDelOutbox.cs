@@ -213,8 +213,14 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
 
         // P4 — Las filas de otro dueño, o sin sesión válida, ni se miran: quedan esperando a su dueño. Se filtran ANTES
         // del orden por entidad, para que una fila ajena no trabe a nadie.
+        // Decisión 2 de la presidencia (el PO, 20/12/2026) — La anulación sale DESPUÉS de la original: mientras la
+        // original esté pendiente, espera. En carta muerta, rechazada, enviada o fuera del teléfono, sale.
+        var estadoPorClave = sinEnviar.ToDictionary(f => f.ClaveIdempotencia, f => f.Estado.ToString(), StringComparer.Ordinal);
         foreach (var fila in sinEnviar.Where(puede))
         {
+            if (fila.Accion == AnulacionDeEnvio.Accion
+                && !AnulacionDeEnvio.PuedeSalir(estadoPorClave.GetValueOrDefault(AnulacionDeEnvio.OriginalDe(fila.ClaveIdempotencia))))
+                continue;
             // La primera fila sin enviar de cada entidad decide: si está en carta muerta, la entidad queda trabada;
             // si está pendiente, es la única de su entidad que puede salir en esta pasada.
             if (!vistas.Add(fila.Entidad)) continue;
@@ -302,6 +308,8 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         finally { _enviando.TryRemove(fila.ClaveIdempotencia, out _); }
         await AvisarSiCambioAsync(ct, ClaveVisible(fila));
         Bitacora.Log($"outbox: {fila.ClaveIdempotencia} intento {fila.Intentos} → {fila.Estado} ({detalle})");
+        if (fila.Accion == AnulacionDeEnvio.Accion && resultado == ResultadoDeEnvio.Aceptada)
+            Bitacora.Log($"outbox: anulación de {AnulacionDeEnvio.OriginalDe(fila.ClaveIdempotencia)} ({CuerpoDeAnulacion.Leer(fila.Payload)?.Codigo}) enviada ({string.Join(' ', detalle.Split(' ').Take(2))})");
         // camera.capture — Las fotos de una fila enviada (sus marcas) se borran DESPUÉS de guardarla: si la app se corta
         // antes, el próximo intento ve las fotos como enviadas y no la manda a carta muerta.
         // K2-1, respuesta 9 del PO — Con paquete (Completo o CerradoSinAdjunto), la carpeta se guarda los días de lo enviado
@@ -389,7 +397,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         if ((conteo.Pendientes, conteo.Rechazadas) != (_ultimoConteo.Item1, _ultimoConteo.Item2))
             ConteoCambiado?.Invoke(conteo.Pendientes, conteo.Rechazadas);
         _ultimoConteo = (conteo.Pendientes, conteo.Rechazadas, enviando, otros, fondo);
-        // Puente 2.5.0 — «enviando» y «claves» son campos opcionales nuevos (cambio menor). Puente 2.7.0 — «otrosDuenos»
+        // Puente 2.5.0 — «enviando» y «claves» son campos opcionales nuevos (cambio menor). Puente 2.9.0 — «otrosDuenos»
         // (K3 4) y «segundoPlano» (K2-6), también opcionales.
         emisor.Emitir("outbox.changed", new
         {
@@ -399,7 +407,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     }
 
     /// <summary>
-    /// Puente 2.7.0 — Las filas pendientes de otros dueños (K3 4, sin datos de ellas) y lo que hace el trabajo de fondo
+    /// Puente 2.9.0 — Las filas pendientes de otros dueños (K3 4, sin datos de ellas) y lo que hace el trabajo de fondo
     /// con las del dueño visible (K2-6): los dos campos nuevos de outbox.status y outbox.changed.
     /// </summary>
     public async Task<(int OtrosDuenos, string SegundoPlano)> OtrosYSegundoPlanoAsync(CancellationToken ct)
@@ -426,7 +434,12 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         var desde = ahora.Subtract(EstadosDeEnvio.DuracionDelRecibo).ToUnixTimeMilliseconds();
         var dueno = sesion.DuenoVisible;
         var pedidas = claves is null ? null : new HashSet<string>(claves, StringComparer.Ordinal);
-        return (await db.ListarOutboxParaEstadosAsync(desde, ct))
+        var filas = await db.ListarOutboxParaEstadosAsync(desde, ct);
+        // 02 §2.9 — La fila de una anulación no es un envío propio: se informa como «anulada» de su original.
+        var anulaciones = filas.Where(f => f.Accion == AnulacionDeEnvio.Accion)
+            .ToDictionary(f => AnulacionDeEnvio.OriginalDe(f.ClaveIdempotencia), StringComparer.Ordinal);
+        return filas
+            .Where(f => f.Accion != AnulacionDeEnvio.Accion)
             .Where(f => EstadosDeEnvio.Corresponde(f.Dueno, dueno, f.ClaveIdempotencia, pedidas))
             .Select(f =>
             {
@@ -434,9 +447,85 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
                 var terminada = f.Estado is EstadoDeFila.Enviada or EstadoDeFila.EnRevision;
                 return EstadosDeEnvio.Desde(f.ClaveIdempotencia, estado, f.Intentos, f.EnviadaEn, f.UltimoError,
                     _enviando.ContainsKey(f.ClaveIdempotencia),
-                    EstadosDeEnvio.AdjuntosDe(f.ClaveIdempotencia, EnvioConFotos.FotosDe(f.Payload), fotos, terminada));
+                    EstadosDeEnvio.AdjuntosDe(f.ClaveIdempotencia, EnvioConFotos.FotosDe(f.Payload), fotos, terminada))
+                    with { Anulada = anulaciones.TryGetValue(f.ClaveIdempotencia, out var a)
+                        ? AnulacionDeEnvio.Informar(a.Payload, a.Estado is EstadoDeFila.Enviada or EstadoDeFila.EnRevision) : null };
             })
             .ToArray();
+    }
+
+    /// <summary>
+    /// outbox.anular (puente 2.7.0, 02 §2.9; el PO, 20/12/2026) — Anula el envío <paramref name="clave"/> del dueño
+    /// visible: la original no se toca ni se borra; la anulación entra como una fila más, con el dueño de la original
+    /// (sale con su token), y el sincronizador la manda después de ella. Repetida no cambia nada; con el mismo motivo y
+    /// <paramref name="reemplazadaPor"/> nuevo se completa y vuelve a salir. El sistema no controla si la persona sigue
+    /// presente: queda la traza (quién, cuándo, motivo y reemplazo).
+    /// </summary>
+    public async Task<AnulacionDelEnvio> AnularAsync(string clave, MotivoDeAnulacion motivo, string? reemplazadaPor, CancellationToken ct)
+    {
+        AnulacionDeEnvio.Validar(clave, motivo, reemplazadaPor);
+        var original = await db.ObtenerFilaDeOutboxAsync(clave, ct);
+        // P4 — La de otro dueño es como si no existiera, igual que en outbox.items.
+        if (original is null || original.Accion == AnulacionDeEnvio.Accion
+            || !EstadosDeEnvio.Corresponde(original.Dueno, sesion.DuenoVisible, clave, null))
+            throw new ArgumentException($"No hay un envío con la clave «{clave}».");
+
+        var claveDeAnulacion = AnulacionDeEnvio.ClaveDe(clave);
+        var fila = await db.ObtenerFilaDeOutboxAsync(claveDeAnulacion, ct);
+        var previa = CuerpoDeAnulacion.Leer(fila?.Payload);
+        var decision = AnulacionDeEnvio.Decidir(previa, motivo, reemplazadaPor);
+        if (decision == DecisionDeAnulacion.Repetida)
+            return AnulacionDeEnvio.Informar(fila!.Payload, fila.Estado is EstadoDeFila.Enviada or EstadoDeFila.EnRevision)!;
+
+        var cuerpo = decision == DecisionDeAnulacion.Completa
+            ? previa! with { ReemplazadaPor = reemplazadaPor }
+            : new CuerpoDeAnulacion(motivo.Codigo, motivo.Texto, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), reemplazadaPor,
+                Firma: original.Dueno.Length == 0 ? "dispositivo" : original.Dueno);
+        if (fila is null)
+        {
+            fila = new FilaDeOutbox
+            {
+                ClaveIdempotencia = claveDeAnulacion,
+                Dueno = original.Dueno,
+                Accion = AnulacionDeEnvio.Accion,
+                Entidad = $"anulaciones/{clave}",
+                VersionPayload = 1,
+                VersionContenido = original.VersionContenido,
+                EncuestaId = original.EncuestaId,
+                VersionDefinicion = original.VersionDefinicion,
+                Payload = cuerpo.Escribir(),
+                Estado = EstadoDeFila.Pendiente
+            };
+            if (!await db.GuardarFilaDeOutboxAsync(fila, ct)) throw new InvalidOperationException("La anulación ya estaba en cola.");
+        }
+        else
+        {
+            // Completa: la misma fila, con reemplazadaPor, vuelve a salir (el receptor la toma como completado: 200).
+            fila.Payload = cuerpo.Escribir();
+            fila.Estado = EstadoDeFila.Pendiente;
+            fila.EnviadaEn = null;
+            fila.ProximoIntentoEn = 0;
+            await db.ActualizarFilaAsync(fila, ct);
+        }
+        Bitacora.Log($"outbox: anulación de {clave} ({motivo.Codigo}) en cola");
+        await AvisarSiCambioAsync(ct, [clave]);
+        Despertar();
+        return AnulacionDeEnvio.Informar(fila.Payload, enviada: false)!;
+    }
+
+    /// <summary>
+    /// outbox.datos (02 §2.9) — La carga de la fila <paramref name="clave"/> del dueño visible, para abrir la nueva con
+    /// los datos de la anulada; null si el teléfono ya no la tiene. Hoy el outbox no borra filas: la carga queda mientras
+    /// la app tenga sus datos (se pierde al desinstalar o borrar los datos de la app).
+    /// </summary>
+    public async Task<System.Text.Json.JsonElement?> DatosAsync(string clave, CancellationToken ct)
+    {
+        var fila = await db.ObtenerFilaDeOutboxAsync(clave, ct);
+        if (fila is null || fila.Accion == AnulacionDeEnvio.Accion || string.IsNullOrEmpty(fila.Payload)
+            || !EstadosDeEnvio.Corresponde(fila.Dueno, sesion.DuenoVisible, clave, null))
+            return null;
+        using var documento = System.Text.Json.JsonDocument.Parse(fila.Payload);
+        return documento.RootElement.Clone();
     }
 }
 

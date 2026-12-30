@@ -77,7 +77,7 @@ public class TrabajoDeFondoTests
             Assert.That(cambio.Count(c => c.Nombre is "otrosDuenos" or "segundoPlano" && c.Opcional), Is.EqualTo(2));
             Assert.That(CatalogoDeCapacidades.Buscar("notifications.local")!.Version.ToString(), Is.EqualTo("1.0.0"));
             Assert.That(TablaDeMetodos.Buscar("notifications.request")!.Capacidad, Is.EqualTo("notifications.local"));
-            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.7.0"));
+            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.9.0"));
         });
     }
 

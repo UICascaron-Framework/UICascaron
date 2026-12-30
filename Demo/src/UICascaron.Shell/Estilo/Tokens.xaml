@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- GENERADO por Demo/scripts/tokens.py desde Demo/estilo/tokens.json: no se edita a mano.
      Los colores y las medidas de los tokens como recursos: {StaticResource Ink}, {StaticResource TapMin}.
+     Cada color tiene su par …Oscuro: {AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource InkOscuro}}.
      Las fuentes, las sombras y el easing son de la web y no pasan a XAML. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
@@ -31,6 +32,32 @@
     <Color x:Key="PrimarioDeep">#154A6A</Color>
     <Color x:Key="PrimarioTint">#E3EEF5</Color>
     <Color x:Key="PrimarioTint2">#F1F7FA</Color>
+    <Color x:Key="InkOscuro">#E4EEEB</Color>
+    <Color x:Key="InkSoftOscuro">#C3D2CE</Color>
+    <Color x:Key="MutedOscuro">#9FB3AE</Color>
+    <Color x:Key="LineOscuro">#2B3D39</Color>
+    <Color x:Key="LineStrongOscuro">#71877F</Color>
+    <Color x:Key="BgOscuro">#0E1917</Color>
+    <Color x:Key="SurfaceOscuro">#16241F</Color>
+    <Color x:Key="OnColorOscuro">#0E1917</Color>
+    <Color x:Key="SecundarioOscuro">#B5AFA8</Color>
+    <Color x:Key="SecundarioDeepOscuro">#D8D3CD</Color>
+    <Color x:Key="SecundarioTintOscuro">#2D2A27</Color>
+    <Color x:Key="SecundarioTint2Oscuro">#22201E</Color>
+    <Color x:Key="TerciarioOscuro">#B3A7F0</Color>
+    <Color x:Key="TerciarioDeepOscuro">#D2CAFF</Color>
+    <Color x:Key="TerciarioTintOscuro">#2B2647</Color>
+    <Color x:Key="TerciarioTint2Oscuro">#201C37</Color>
+    <Color x:Key="DangerOscuro">#F4ABA6</Color>
+    <Color x:Key="DangerTintOscuro">#3E1714</Color>
+    <Color x:Key="SuccessOscuro">#86D69B</Color>
+    <Color x:Key="SuccessTintOscuro">#0F3019</Color>
+    <Color x:Key="WarningOscuro">#F2C277</Color>
+    <Color x:Key="WarningTintOscuro">#352710</Color>
+    <Color x:Key="PrimarioOscuro">#80BEE3</Color>
+    <Color x:Key="PrimarioDeepOscuro">#AAD5EE</Color>
+    <Color x:Key="PrimarioTintOscuro">#12303F</Color>
+    <Color x:Key="PrimarioTint2Oscuro">#10232D</Color>
     <x:Double x:Key="Radius">16</x:Double>
     <x:Double x:Key="RadiusSm">12</x:Double>
     <x:Double x:Key="RadiusPill">999</x:Double>

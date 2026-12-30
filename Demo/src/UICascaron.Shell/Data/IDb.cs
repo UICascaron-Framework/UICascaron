@@ -32,6 +32,10 @@ public interface IDb
     /// <summary>02 §2.8, outbox.items — Las filas sin terminar y las enviadas o en revisión desde <paramref name="enviadasDesde"/> (ms Unix).</summary>
     Task<IReadOnlyList<FilaDeOutbox>> ListarOutboxParaEstadosAsync(long enviadasDesde, CancellationToken ct = default);
     Task ActualizarFilaAsync(FilaDeOutbox fila, CancellationToken ct = default);
+    /// <summary>02 §2.9 — La fila del outbox con esa clave de idempotencia, en cualquier estado; null si no está.</summary>
+    Task<FilaDeOutbox?> ObtenerFilaDeOutboxAsync(string clave, CancellationToken ct = default);
+    /// <summary>02 §2.9 — Encola una fila sola (la anulación, sin documento). False si la clave ya estaba.</summary>
+    Task<bool> GuardarFilaDeOutboxAsync(FilaDeOutbox fila, CancellationToken ct = default);
     Task<(int Pendientes, int Rechazadas)> ContarOutboxAsync(CancellationToken ct = default);
 
     /// <summary>

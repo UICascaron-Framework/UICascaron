@@ -5,7 +5,7 @@
        auth.session   → USE_BIOMETRIC y <queries> CustomTabsService (folio 038; DISENO-RED-Y-AUTENTICACION.md §7)
        camera.capture → CAMERA, WRITE_EXTERNAL_STORAGE sólo hasta Android 12 (maxSdkVersion 32: MediaPicker de MAUI 10
                         lo exige ahí) y <queries> IMAGE_CAPTURE. Los dos permisos se piden en el uso, nunca al instalar.
-       notifications.local → POST_NOTIFICATIONS (desde Android 13), pedido en el uso con su motivo (puente 2.7.0).
+       notifications.local → POST_NOTIFICATIONS (desde Android 13), pedido en el uso con su motivo (puente 2.9.0).
      INTERNET lo usa el actualizador para el canal, no es una capacidad del contenido. RECEIVE_BOOT_COMPLETED tampoco:
      el trabajo de fondo de la bandeja es persistido y JobScheduler lo exige para volver a programarlo después de
      reiniciar el teléfono (ADR-0004, K2-6; Shell/Platforms/Android/Fondo/). La compuerta compara este

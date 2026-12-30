@@ -187,10 +187,22 @@ receptor de la demo, con `--formas-de-alta codigo`).
   con una clave corta vuelve con `400 {"error":"clave-corta","minimo":N}` y la persona lee «La clave tiene que tener al
   menos N caracteres.».
 - **El QR** lleva el enlace `<esquema>://alta?codigo=XXXX-XXXX-XXXX`; lo arma el panel del producto, no el framework.
-  El esquema saldrá de `-p:FcEsquemaDeAlta` (pendiente: hoy el receptor usa `--esquema`, por defecto el `ApplicationId`, el mismo esquema privado del retorno de
-  OIDC con otra ruta). Siempre se puede escribir el código a mano. Riesgo: con un esquema propio, otra app puede
+  El esquema sale de `-p:FcEsquemaDeAlta` (por defecto, el `ApplicationId`: el mismo esquema privado del retorno de
+  OIDC, con otro host). El receptor de la demo lo imprime con `--esquema`. Siempre se puede escribir el código a mano. Riesgo: con un esquema propio, otra app puede
   registrar el mismo esquema y recibir el enlace (RFC 8252 §8.8); lo acota que el código sirve una vez y vence. En
   producción conviene un App Link verificado (https con `assetlinks.json`).
+- **En el teléfono.** El enlace lo recibe una actividad de paso (`AperturaDelEnlaceDeAlta`, con un filtro `VIEW` +
+  `BROWSABLE`, el esquema y el host `alta`), que trae al frente la app ya abierta y deja el código cargado en la
+  pantalla de ingreso. Un enlace con otro host o sin `codigo` se ignora, y lo dice la bitácora. La pantalla de ingreso
+  muestra «Tengo un código de alta» sólo si `/sesion/formas` anuncia `codigo` (sin red, lo muestra), y pide el código,
+  que se normaliza al pegarlo, y la clave nueva dos veces. Si el contenido tiene su propio formulario, usa
+  `auth.signInWithCode {codigo, clave}` (puente 2.8.0), con la misma regla que `auth.signInWithPassword`: la clave
+  cruza el puente una sola vez y el contenido nunca ve tokens.
+  Cuando la puerta es del contenido (HTML), el código del enlace llega por el puente: el cascarón emite
+  `auth.signupLink` (sin el código) al recibir el enlace, y el contenido lo pide con `auth.takeSignupCode` (puente
+  2.8.0), que lo entrega una sola vez. El contenido lo pide también al montar la puerta, porque el enlace pudo llegar
+  antes de que el contenido existiera (arranque en frío). La puerta abre el alta con el código cargado y el foco en
+  «Clave nueva», sólo si no hay cuenta o el ingreso está en curso.
 - **B. La cuenta del teléfono (pieza C de la ADR-0002): pendiente.** `/sesion/formas` la anuncia siempre como no
   disponible. Falta: la dependencia de Credential Manager / Sign in with Google, un cliente de Google por organización
   y la validación del token de identidad en la API del producto. Lo decide el PO.
@@ -215,7 +227,8 @@ Para que lo pendiente salga con la app cerrada, el teléfono tiene una credencia
 - **Qué es.** Un secreto opaco de 256 bits aleatorios (base64url). El servidor guarda sólo su SHA-256, junto a la
   cuenta, con la generación, la cuenta de revocaciones del equipo y el último uso: las mismas ataduras que una sesión.
 - **Para qué sirve.** Sólo para subir: va como `Authorization: Equipo <credencial>` en `POST /respuestas`, el PUT de
-  fotos y adjuntos, la subida por partes (`HEAD`, `PUT` y `DELETE` de `…/subida`) y `POST /respuestas/{clave}/cierre`.
+  fotos y adjuntos, la subida por partes (`HEAD`, `PUT` y `DELETE` de `…/subida`), `POST /respuestas/{clave}/cierre` y
+  `POST /respuestas/{clave}/anulacion` (§2.9: la anulación es una fila del outbox más, con la autenticación del cierre).
   En cualquier otro punto (leer respuestas, bajar referencias o configuración, pedir otra credencial) el servidor
   contesta 403. Con un token de sesión, los puntos de subida funcionan igual que antes.
 - **Cuándo deja de servir.** Con el reseteo de la cuenta, con la revocación de su equipo y después de N días sin uso
@@ -597,6 +610,9 @@ Pendiente: frenar las capturas periódicas con el teléfono lleno no entra en es
 - Lo que se vio en el emulador: la recreación al volver el Wi-Fi (`red: clientes recreados (sin red → WiFi)`) y la fila siguiente aceptada. La cancelación del PUT no se pudo provocar: apagar el Wi-Fi del emulador aborta el socket antes de que la app cancele, y la fila se reintenta igual, sin carta muerta y sin duplicarse en el receptor. La cancelación sirve para el caso en que el socket viejo queda colgado, como al pasar de Wi-Fi a datos en un teléfono; se mide en un teléfono real, junto con la B4.
 
 **Pendiente: el reintento corto de DNS (K2-5, B4).** No se hace todavía. La K2-5 lo condiciona a que la prueba E3, con un DNS de hasta 30 s, muestre en un **teléfono real** que el chequeo de salud corta a tiempo, y la E3 se midió en el emulador (`Expedientes/0003-Sincronizacion-Resiliente/Prueba-F2.md` §4 y §6). Además, con un DNS de 5 s o más, lo que deja la bandeja sin enviar con la red sana es el tope de 3 s del chequeo de salud, y un reintento corto no cambia eso; la prueba propone separar el tope de la resolución del tope del pedido. Queda pendiente de esa medida en un teléfono real; el chequeo de salud no cambia.
+
+### 2.9 La anulación en el receptor (el PO, 20/12/2026)
+`POST /respuestas/{clave}/anulacion {codigo, texto?, el, reemplazadaPor?, firma}`, con la misma autenticación que `/respuestas/{clave}/cierre` (ajena = 404). Se guarda junto a la respuesta, sin borrar nada, y el `GET /respuestas/{clave}` la muestra en `anulacion`. 200 «anulada»; la misma, 200 «repetida»; con `reemplazadaPor` nuevo, 200 «completada»; otro motivo, 409; sin respuesta todavía, 404, y el teléfono reintenta como cualquier fila; sin firma o código inválido, 400.
 
 ## 3. Aplicación por escenario
 

@@ -1,5 +1,5 @@
 {
-  "version": "2.7.0",
+  "version": "2.9.0",
   "transporte": {
     "script": "_framework/hybridwebview.js",
     "rutaDeInvocacion": "POST /__hwvInvokeDotNet",
@@ -110,6 +110,29 @@
       "capacidad": "auth.session"
     },
     {
+      "nombre": "auth.signInWithCode",
+      "parametros": [
+        {
+          "nombre": "codigo",
+          "tipo": "string",
+          "opcional": false
+        },
+        {
+          "nombre": "clave",
+          "tipo": "string",
+          "opcional": false
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "sesion",
+          "tipo": "SesionInformada",
+          "opcional": false
+        }
+      ],
+      "capacidad": "auth.session"
+    },
+    {
       "nombre": "auth.signInWithPassword",
       "parametros": [
         {
@@ -157,6 +180,18 @@
           "nombre": "sesion",
           "tipo": "SesionInformada",
           "opcional": false
+        }
+      ],
+      "capacidad": "auth.session"
+    },
+    {
+      "nombre": "auth.takeSignupCode",
+      "parametros": [],
+      "respuesta": [
+        {
+          "nombre": "codigo",
+          "tipo": "string",
+          "opcional": true
         }
       ],
       "capacidad": "auth.session"
@@ -567,6 +602,50 @@
       "capacidad": "notifications.local"
     },
     {
+      "nombre": "outbox.anular",
+      "parametros": [
+        {
+          "nombre": "claveDeEnvio",
+          "tipo": "string",
+          "opcional": false
+        },
+        {
+          "nombre": "motivo",
+          "tipo": "MotivoDeAnulacion",
+          "opcional": false
+        },
+        {
+          "nombre": "reemplazadaPor",
+          "tipo": "string",
+          "opcional": true
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "anulada",
+          "tipo": "AnulacionDelEnvio",
+          "opcional": false
+        }
+      ]
+    },
+    {
+      "nombre": "outbox.datos",
+      "parametros": [
+        {
+          "nombre": "claveDeEnvio",
+          "tipo": "string",
+          "opcional": false
+        }
+      ],
+      "respuesta": [
+        {
+          "nombre": "datos",
+          "tipo": "json",
+          "opcional": true
+        }
+      ]
+    },
+    {
       "nombre": "outbox.items",
       "parametros": [
         {
@@ -765,6 +844,10 @@
           "opcional": false
         }
       ]
+    },
+    {
+      "nombre": "auth.signupLink",
+      "parametros": []
     },
     {
       "nombre": "config.changed",

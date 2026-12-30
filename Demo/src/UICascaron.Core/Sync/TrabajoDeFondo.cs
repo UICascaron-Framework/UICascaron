@@ -18,7 +18,7 @@ public enum SegundoPlano
     Wifi
 }
 
-/// <summary>Puente 2.7.0 — Qué hace el trabajo de fondo con las filas de un dueño: <c>envia</c>, <c>avisa</c> o <c>apagado</c>.</summary>
+/// <summary>Puente 2.9.0 — Qué hace el trabajo de fondo con las filas de un dueño: <c>envia</c>, <c>avisa</c> o <c>apagado</c>.</summary>
 public enum DecisionDeFondo { Envia, Avisa, Apagado }
 
 /// <summary>

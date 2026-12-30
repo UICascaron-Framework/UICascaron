@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UICascaron.Core.Outbox;
 using UICascaron.Core.Auth;
 using UICascaron.Core.Contracts;
 using UICascaron.Core.Contracts.Encuestas;
@@ -262,11 +263,11 @@ public sealed class DespachadorDelPuente(
             case "outbox.status":
             {
                 var (pendientes, rechazadas) = await db.ContarOutboxDeAsync(sesion.DuenoVisible);   // P4 — sólo lo del dueño visible
-                var (otrosDuenos, segundoPlano) = await sincronizador.OtrosYSegundoPlanoAsync(CancellationToken.None);   // 2.7.0
+                var (otrosDuenos, segundoPlano) = await sincronizador.OtrosYSegundoPlanoAsync(CancellationToken.None);   // 2.9.0
                 return new { pendientes, rechazadas, enviando = sincronizador.EnviandoDe(sesion.DuenoVisible), otrosDuenos, segundoPlano };   // 2.5.0
             }
 
-            // notifications.local 1.0.0 (puente 2.7.0, D4) — El permiso de avisos: se consulta, y se pide en el uso con el
+            // notifications.local 1.0.0 (puente 2.9.0, D4) — El permiso de avisos: se consulta, y se pide en el uso con el
             // motivo antes, como camera.capture (capítulo 02, §2.9). Negado o negado para siempre: {permitidas: false}.
             case "notifications.status":
                 return new { permitidas = avisos.Permitidas };
@@ -276,6 +277,21 @@ public sealed class DespachadorDelPuente(
 
             case "outbox.items":   // Puente 2.5.0, 02 §2.8 — el estado de cada envío, sólo del dueño visible
                 return new { envios = await sincronizador.EstadosAsync(ListaOpcional(p, "claves"), CancellationToken.None) };
+
+            // --- Anulación de una encuesta guardada (puente 2.7.0, 02 §2.9; el PO, 20/12/2026) ---
+            case "outbox.anular":
+            {
+                var motivo = p.GetProperty("motivo");
+                return new
+                {
+                    anulada = await sincronizador.AnularAsync(Texto(p, "claveDeEnvio"),
+                        new MotivoDeAnulacion(Texto(motivo, "codigo"), TextoOpcional(motivo, "texto")),
+                        TextoOpcional(p, "reemplazadaPor"), CancellationToken.None)
+                };
+            }
+
+            case "outbox.datos":   // 02 §2.9 — la carga de la fila, o null si el teléfono ya no la guarda
+                return new { datos = await sincronizador.DatosAsync(Texto(p, "claveDeEnvio"), CancellationToken.None) };
 
             // --- Capacidades del dispositivo: sólo por el puente (P12) ---
             default:

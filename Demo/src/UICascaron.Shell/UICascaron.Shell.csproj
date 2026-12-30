@@ -85,6 +85,7 @@
   <ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' != 'android'">
     <Compile Remove="Auth/CofreDeSesion.cs" />
     <Compile Remove="Auth/CallbackDeAutenticacion.cs" />
+    <Compile Remove="Auth/AperturaDelEnlaceDeAlta.cs" />
   </ItemGroup>
 
   <!-- Configuración del canal. Se cambia al compilar, sin tocar el código:
@@ -146,6 +147,16 @@
     <AndroidManifestPlaceholders Condition="'$(AndroidManifestPlaceholders)' != ''">$(AndroidManifestPlaceholders);</AndroidManifestPlaceholders>
     <AndroidManifestPlaceholders>$(AndroidManifestPlaceholders)fcPermiteCopia=$(_FcPermiteCopia);fcReglasDeExtraccion=$(_FcReglasDeExtraccion)</AndroidManifestPlaceholders>
   </PropertyGroup>
+
+  <!-- Primera entrada (el PO, 20/12/2026) — -p:FcEsquemaDeAlta: el esquema del enlace «{esquema}://alta?codigo=…» del QR.
+       Por defecto, el ApplicationId: es único por app en la tienda y es la forma que pide RFC 8252 §7.1 para un esquema
+       privado (el mismo criterio que el retorno de OIDC). Llega al filtro de intents de Auth/AperturaDelEnlaceDeAlta.cs
+       por el marcador fcEsquemaDeAlta y al código por AssemblyMetadata. Otra app puede registrar el mismo esquema: en
+       producción conviene un App Link verificado (capítulo 07). -->
+  <PropertyGroup>
+    <FcEsquemaDeAlta Condition="'$(FcEsquemaDeAlta)' == ''">$(ApplicationId)</FcEsquemaDeAlta>
+    <AndroidManifestPlaceholders>$(AndroidManifestPlaceholders);fcEsquemaDeAlta=$(FcEsquemaDeAlta)</AndroidManifestPlaceholders>
+  </PropertyGroup>
   <ItemGroup>
     <None Remove="Platforms/Android/Copia/**" />
   </ItemGroup>
@@ -202,6 +213,10 @@
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>FcReanudableParteKiB</_Parameter1>
       <_Parameter2>$(FcReanudableParteKiB)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FcEsquemaDeAlta</_Parameter1>
+      <_Parameter2>$(FcEsquemaDeAlta)</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>FcIngreso</_Parameter1>

@@ -1,6 +1,6 @@
 namespace UICascaron.Content.Bridge;
 
-// Puente 2.7.0: los avisos del teléfono («notifications.local» 1.0.0, opcional en la declaración del contenido). D4: el
+// Puente 2.9.0: los avisos del teléfono («notifications.local» 1.0.0, opcional en la declaración del contenido). D4: el
 // permiso se pide en el uso, con el motivo antes, y se trata igual que el de la cámara (capítulo 02, §2.9).
 public sealed partial class BridgeClient
 {
@@ -20,5 +20,5 @@ public sealed partial class BridgeClient
     public Task<EstadoDeLosAvisos> NotificationsRequestAsync() => CallAsync<EstadoDeLosAvisos>("notifications.request");
 }
 
-/// <summary>Puente 2.7.0 — La respuesta de notifications.status y notifications.request.</summary>
+/// <summary>Puente 2.9.0 — La respuesta de notifications.status y notifications.request.</summary>
 public sealed record EstadoDeLosAvisos(bool Permitidas);

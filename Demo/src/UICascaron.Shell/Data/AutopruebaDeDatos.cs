@@ -30,6 +30,7 @@ public static class AutopruebaDeDatos
         nameof(IDb.ContarOutboxAsync),
         nameof(IDb.ContarOutboxDeAsync),
         nameof(IDb.ContarPendientesDeOtrosAsync),
+        nameof(IDb.ObtenerFilaDeOutboxAsync),
         nameof(IDb.ContarParaComprobanteAsync),
         nameof(IDb.ObtenerDefinicionAsync),
         nameof(IDb.ListarDefinicionesAsync),
@@ -73,6 +74,12 @@ public static class AutopruebaDeDatos
             var fila = (await db.ListarOutboxSinEnviarAsync(ct)).FirstOrDefault();
             var (pendientes, enRevision, otros) = await db.ContarParaComprobanteAsync(fila?.Dueno ?? "", ct);
             return pendientes + enRevision + otros;
+        });
+        await Probar(nameof(IDb.ObtenerFilaDeOutboxAsync), async () =>
+        {
+            // 02 §2.9 — La fila por su clave (la usa outbox.anular); con la clave de una fila real, para que la consulta corra.
+            var fila = (await db.ListarOutboxSinEnviarAsync(ct)).FirstOrDefault();
+            return await db.ObtenerFilaDeOutboxAsync(fila?.ClaveIdempotencia ?? "", ct) is null ? 0 : 1;
         });
         await Probar(nameof(IDb.ContarOutboxDeAsync), async () =>
         {

@@ -43,7 +43,7 @@ public sealed class NotificacionesSinSoporte : INotificacionesLocales
 
 /// <summary>
 /// ADR-0004, K2-6 — El estado del envío con la app cerrada que ve el contenido (outbox.status y outbox.changed,
-/// campo <c>segundoPlano</c> del puente 2.7.0): el ajuste <c>sync.segundoPlano</c> vigente y la decisión por dueño.
+/// campo <c>segundoPlano</c> del puente 2.9.0): el ajuste <c>sync.segundoPlano</c> vigente y la decisión por dueño.
 /// </summary>
 public sealed class EstadoDelSegundoPlano(ConfiguracionDelCascaron configuracion, ICredencialesDeEquipo credenciales)
 {

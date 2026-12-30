@@ -74,7 +74,7 @@ public static class CatalogoDeCapacidades
         //   el dispositivo: sin permisos. Apagada, la app usa sólo valores por defecto y del usuario.
         new("config.managed", VersionSemantica.Parse("1.0.0"), [], []),
 
-        // notifications.local 1.0.0 (puente 2.7.0, entrada nueva: menor). D4, ADR-0004 regla 6: el aviso «hay N
+        // notifications.local 1.0.0 (puente 2.9.0, entrada nueva: menor). D4, ADR-0004 regla 6: el aviso «hay N
         //   pendientes: abrí la app» del trabajo de fondo. POST_NOTIFICATIONS: permiso «peligroso» desde Android 13; se
         //   pide en el uso con su motivo, como camera.capture (Platforms/Android/Fondo/NotificacionesDeAndroid.cs). Sin
         //   él, «sin avisos». iOS no se miró: sin claves del Info.plist.

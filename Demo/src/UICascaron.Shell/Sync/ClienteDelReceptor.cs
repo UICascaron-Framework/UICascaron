@@ -94,7 +94,10 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
 
     private async Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, System.Net.Http.Headers.AuthenticationHeaderValue? autorizacion, CancellationToken ct)
     {
-        if (RutaDe(fila.Accion) is not { } ruta)
+        // 02 §2.9 — La anulación va a la ruta de su original: POST respuestas/{clave}/anulacion.
+        var anulacion = fila.Accion == UICascaron.Core.Outbox.AnulacionDeEnvio.Accion;
+        if ((anulacion ? UICascaron.Core.Outbox.AnulacionDeEnvio.RutaDe(
+                UICascaron.Core.Outbox.AnulacionDeEnvio.OriginalDe(fila.ClaveIdempotencia)) : RutaDe(fila.Accion)) is not { } ruta)
             return new(ResultadoDeEnvio.Rechazada, $"acción desconocida «{fila.Accion}»");
 
         using var pedido = new HttpRequestMessage(HttpMethod.Post, ruta)
@@ -107,7 +110,7 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         if (fila.VersionEsperada is int esperada)
             pedido.Headers.TryAddWithoutValidation("If-Match", $"\"{esperada}\"");
 
-        return await MandarAsync(_http.Actual, pedido, ct, ct);
+        return await MandarAsync(_http.Actual, pedido, ct, ct, noEncontradaSeReintenta: anulacion);
     }
 
     /// <summary>
@@ -157,7 +160,8 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
 
     /// <param name="envio">El token del pedido: el de quien llama, o ese más el tope del adjunto y el vigía (K2-4).</param>
     /// <param name="ct">El de quien llama: si ése se cancela, no es una falla de la fila.</param>
-    private static async Task<TramoDeEnvio> MandarAsync(HttpClient http, HttpRequestMessage pedido, CancellationToken envio, CancellationToken ct)
+    private static async Task<TramoDeEnvio> MandarAsync(HttpClient http, HttpRequestMessage pedido, CancellationToken envio, CancellationToken ct,
+        bool noEncontradaSeReintenta = false)
     {
         try
         {
@@ -165,7 +169,11 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             var cuerpo = await respuesta.Content.ReadAsStringAsync(envio);
             // 2xx = aceptada; 401 (folio 038, P4), 408, 429 y 5xx = reintentar; otro 4xx = rechazo; con el paquete de
             // K2-8 si lo trae. La regla vive en Core para que la última parte de la subida reanudable conteste igual.
-            return EnvioConFotos.TramoDeRespuesta((int)respuesta.StatusCode, cuerpo);
+            var tramo = EnvioConFotos.TramoDeRespuesta((int)respuesta.StatusCode, cuerpo);
+            // Decisión 5 (anulación) — 404: la respuesta todavía no llegó al receptor; se reintenta como cualquier fila.
+            if (noEncontradaSeReintenta && UICascaron.Core.Outbox.AnulacionDeEnvio.SeReintenta((int)respuesta.StatusCode))
+                return tramo with { Resultado = ResultadoDeEnvio.Reintentar };
+            return tramo;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

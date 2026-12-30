@@ -2,6 +2,7 @@
 @using System.Text.Json
 @using UICascaron.Content.Configuracion
 @inject ConfiguracionDelContenido Configuracion
+@inject SesionDelContenido SesionDelUsuario
 @implements IDisposable
 @*
     ADR-0005 — La página «Ajustes» de la demo: cada ajuste con el valor que rige y de dónde sale.
@@ -16,6 +17,12 @@
 <PageTitle>UICascaron PoC — Ajustes</PageTitle>
 
 <h1>Ajustes</h1>
+
+@* Primera entrada (el PO, 20/12/2026): Ajustes dice con qué cuenta se entró. *@
+@if (SesionDelUsuario.Sesion?.Usuario is { Length: > 0 } cuenta)
+{
+    <p class="fc-nota" data-testid="ajustes-cuenta">Cuenta: <strong>@cuenta</strong></p>
+}
 
 @if (Configuracion.Actual is not { } actual)
 {

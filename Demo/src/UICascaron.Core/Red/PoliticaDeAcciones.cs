@@ -103,7 +103,7 @@ public static class AccionesDelFramework
             "«Enviar ahora»: fuerza una pasada del sincronizador. Sin servidor no tiene sentido: se bloquea con motivo."),
         new(Sincronizar, ClaseDeAccion.SoloEnLinea, ["sync.run"],
             "«Sincronizar»: sube lo pendiente y baja las referencias, con comprobante. Sin servidor, se bloquea con motivo."),
-        new(Ingresar, ClaseDeAccion.SoloEnLinea, ["auth.signIn", "auth.signInWithPassword"],
+        new(Ingresar, ClaseDeAccion.SoloEnLinea, ["auth.signIn", "auth.signInWithPassword", "auth.signInWithCode"],
             "Ingresar con la cuenta (formulario propio o navegador del sistema): necesita llegar al emisor."),
         new(ActualizarReferencias, ClaseDeAccion.SoloEnLinea, ["referencias.actualizar"],
             "Bajar un conjunto de datos de referencia (el plan del día, las zonas): necesita el servidor."),

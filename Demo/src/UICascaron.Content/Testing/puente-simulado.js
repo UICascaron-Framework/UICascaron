@@ -10,7 +10,7 @@
 //
 // Se configura con la dirección de la página (se recuerda en sessionStorage):
 //   ?definicion=1|2        versión vigente de poc-formulario (archivo definiciones/poc-formulario/vN.json)
-//   ?puente=2.6.0          versión del puente que informa el handshake (por defecto 2.7.0). Como un cascarón
+//   ?puente=2.8.0          versión del puente que informa el handshake (por defecto 2.9.0). Como un cascarón
 //                          anterior: con 2.2.0 o menos, diagnostics.open contesta Método inexistente; con 2.3.0 o
 //                          menos, también diagnostics.lastExit, diagnostics.reportFault y camera.pending; con 2.4.0
 //                          o menos, también config.get, config.set, outbox.items, sync.run, sync.status y
@@ -79,7 +79,7 @@
     // --- Configuración -----------------------------------------------------------------------------------
     const consulta = new URLSearchParams(location.search);
     const config = Object.assign(
-        { definicion: '1', puente: '2.7.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
+        { definicion: '1', puente: '2.9.0', acceso: 'abierta', cierre: '', catalogo: 'device.info,network.status,auth.session,config.managed', red: '1', estado: '', sinpuente: '0', sesion: 'dispositivo', sesionFalla: '', desbloqueo: 'ninguno', camara: '0', camaraFalla: '', rechazadas: '0' },
         JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || '{}'));
     for (const clave of Object.keys(config)) {
         if (consulta.has(clave)) config[clave] = consulta.get(clave);
@@ -170,7 +170,7 @@
             return { claveIdempotencia: e.claveIdempotencia, encolada: !repetida };
         },
         'outbox.status': () => ({ pendientes: datos.outbox.length, rechazadas: rechazadas(), enviando: 0, otrosDuenos: 0, segundoPlano: 'avisa' }),   // K2-6: con sync.segundoPlano apagado, el trabajo de fondo avisa,
-        // Puente 2.7.0, notifications.local: el simulador no tiene avisos del sistema («sin avisos»).
+        // Puente 2.9.0, notifications.local: el simulador no tiene avisos del sistema («sin avisos»).
         'notifications.status': () => ({ permitidas: false }),
         'notifications.request': () => ({ permitidas: false }),
         // Puente 2.5, 02 §2.8: el estado de cada envío. Lo encolado es «pendiente»; lo que vació «Enviar ahora» queda
@@ -179,11 +179,38 @@
         'outbox.items': (p) => {
             exigirPuente25('outbox.items');
             const desde = Date.now() - 24 * 3600 * 1000;
+            const anuladas = datos.anuladas || {};
+            const conAnulacion = e => anuladas[e.clave] ? Object.assign(e, { anulada: anuladas[e.clave] }) : e;
             const envios = datos.outbox.map(f => ({ clave: f.claveIdempotencia, estado: 'pendiente', intentos: 0 }))
                 .concat((datos.enviados || []).filter(f => f.enviadoEn >= desde)
-                    .map(f => ({ clave: f.clave, estado: 'enviado', intentos: 1, enviadoEn: f.enviadoEn })));
+                    .map(f => ({ clave: f.clave, estado: 'enviado', intentos: 1, enviadoEn: f.enviadoEn })))
+                .map(conAnulacion);
             const claves = p && Array.isArray(p.claves) ? p.claves : null;
             return { envios: claves ? envios.filter(e => claves.includes(e.clave)) : envios };
+        },
+
+        // Puente 2.7.0, 02 §2.9: anular un envío guardado y leer su carga para la nueva. El parámetro es «claveDeEnvio».
+        'outbox.anular': p => {
+            exigirPuente25('outbox.anular');
+            const clave = p && p.claveDeEnvio, m = p && p.motivo;
+            if (typeof clave !== 'string' || !clave) throw new ErrorDelPuente(-32602, 'Falta claveDeEnvio.');
+            if (!m || typeof m.codigo !== 'string' || !/^\S{1,64}$/.test(m.codigo)) throw new ErrorDelPuente(-32602, 'motivo.codigo: texto sin espacios, de 1 a 64.');
+            const existe = datos.outbox.some(f => f.claveIdempotencia === clave) || (datos.enviados || []).some(f => f.clave === clave);
+            if (!existe) throw new ErrorDelPuente(-32602, 'Envío desconocido: ' + clave + '.');
+            datos.anuladas = datos.anuladas || {};
+            const previa = datos.anuladas[clave];
+            if (previa && (previa.codigo !== m.codigo || (previa.texto || null) !== (m.texto || null)))
+                throw new ErrorDelPuente(-32602, 'Ya está anulada con otro motivo.');
+            datos.anuladas[clave] = Object.assign({ codigo: m.codigo, el: Date.now(), enviada: false },
+                m.texto ? { texto: m.texto } : {}, previa || {}, p.reemplazadaPor ? { reemplazadaPor: p.reemplazadaPor } : {});
+            guardar();
+            emitir('outbox.changed', { pendientes: datos.outbox.length, rechazadas: rechazadas() });
+            return {};
+        },
+        'outbox.datos': p => {
+            exigirPuente25('outbox.datos');
+            if (!p || typeof p.claveDeEnvio !== 'string') throw new ErrorDelPuente(-32602, 'Falta claveDeEnvio.');
+            return datos.outbox.find(f => f.claveIdempotencia === p.claveDeEnvio) || null;
         },
 
         // --- Puente 2.2: la cámara («camera.capture» 1.0.0) ----------------------------------------------------
@@ -370,6 +397,26 @@
             // El desbloqueo no cambia al ingresar: con ?desbloqueo=sistema ya está «activado», sin oferta.
             return { sesion: cambiarSesion({ estado: 'activa', usuario: p.usuario, motivo: undefined }) };
         },
+        // Puente 2.8.0, primera entrada: canjea un código de alta y elige la clave nueva (modo api). Vale el código de
+        // demostración CODIGO_DE_DEMOSTRACION, de un solo uso como el del receptor; la clave nueva, de 15 o más
+        // caracteres (el mínimo por defecto del receptor). Los textos son los del cascarón. No se guarda ni se registra.
+        // Primera entrada (puente 2.8.0): el simulador no recibe enlaces de alta; no hay código que tomar.
+        'auth.takeSignupCode': () => ({ codigo: null }),
+        'auth.signInWithCode': p => {
+            const modo = sesionSimulada().modo;
+            if (modo !== 'api') throw new ErrorDelPuente(-32002, 'Esta app no tiene alta con código.');
+            if (intentosFallidos >= MAXIMO_DE_INTENTOS) throw new ErrorDelPuente(-32007, 'Demasiados intentos: probá en 30 segundos.');
+            const codigo = String((p && p.codigo) || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+            if (!p || !p.clave) throw new ErrorDelPuente(-32007, 'Escribí la clave nueva.');
+            if (codigoUsado || codigo !== CODIGO_DE_DEMOSTRACION.replace(/-/g, '')) {
+                intentosFallidos++;
+                throw new ErrorDelPuente(-32007, 'El código no sirve: pedile otro al administrador.');
+            }
+            if (p.clave.length < 15) throw new ErrorDelPuente(-32007, 'La clave tiene que tener al menos 15 caracteres.');
+            intentosFallidos = 0;
+            codigoUsado = true;
+            return { sesion: cambiarSesion({ estado: 'activa', usuario: 'nuevo', motivo: undefined }) };
+        },
         // Pieza A (ADR-0002): bloquear y desbloquear valen con cuenta y sin ella; sin la pieza no hay qué bloquear.
         'auth.lock': () => {
             exigirDesbloqueoDelSistema();
@@ -400,7 +447,7 @@
         'device.info': 'device.info', 'network.status': 'network.status',
         'camera.capture': 'camera.capture', 'camera.discard': 'camera.capture', 'camera.pending': 'camera.capture',
         'auth.status': 'auth.session', 'auth.signIn': 'auth.session', 'auth.enableUnlock': 'auth.session',
-        'auth.signInWithPassword': 'auth.session', 'auth.lock': 'auth.session',
+        'auth.signInWithPassword': 'auth.session', 'auth.signInWithCode': 'auth.session', 'auth.takeSignupCode': 'auth.session', 'auth.lock': 'auth.session',
         'auth.unlock': 'auth.session', 'auth.signOut': 'auth.session'
     };
 
@@ -408,7 +455,7 @@
     // rechaza con AccionBloqueada (-32005) aunque el contenido no haya deshabilitado el botón.
     const metodosDeAccion = { 'documents.put': 'documentos.guardar', 'documents.delete': 'documentos.guardar',
         'encuestas.enqueueRespuesta': 'formulario.enviar', 'outbox.sendNow': 'outbox.enviarAhora', 'sync.run': 'sync.sincronizar', 'auth.signIn': 'sesion.ingresar',
-        'auth.signInWithPassword': 'sesion.ingresar', 'referencias.actualizar': 'referencias.actualizar' };
+        'auth.signInWithPassword': 'sesion.ingresar', 'auth.signInWithCode': 'sesion.ingresar', 'referencias.actualizar': 'referencias.actualizar' };
     // T1-6 — Las colecciones que empiezan con «_» son del cascarón (como DespachadorDelPuente).
     for (const metodo of ['documents.put', 'documents.delete']) {
         const ejecutar = metodos[metodo];
@@ -536,6 +583,9 @@
     let sesion = null;
     const PAR_DE_DEMOSTRACION = { usuario: 'encuestador', clave: 'demo-encuestador' };   // no es una credencial real
     const MAXIMO_DE_INTENTOS = 5;
+    // Primera entrada (puente 2.8.0): el código de alta de demostración de auth.signInWithCode, de un solo uso.
+    const CODIGO_DE_DEMOSTRACION = 'DEMA-2026-ABCD';
+    let codigoUsado = false;
     let intentosFallidos = 0;
     const DESBLOQUEO = config.desbloqueo === 'sistema' || /(^|-)bloqueada$/.test(config.sesion) ? 'sistema' : 'ninguno';
     const DESBLOQUEO_LOCAL = DESBLOQUEO === 'sistema' ? 'activado' : 'noDisponible';
@@ -740,6 +790,14 @@
             const antes = estadoDeRed();
             config.estado = estado; config.red = estado === 'sinRed' ? '0' : '1';
             avisarCambioDeRed(antes);
+        },
+        // Tema en vivo: el sistema cambia de tema con la app abierta. Hace lo mismo que el cascarón
+        // (Shell/Estilo/TemaDelCascaron, ResolucionDelTema.ScriptAlContenido): con «sistema», le pasa el tema a js/tema.js.
+        cambiarTemaDelSistema: oscuro => {
+            const tema = window.uicascaronTema;
+            if (!tema || tema.valor() !== 'sistema') return false;
+            tema.sistema(!!oscuro);
+            return true;
         }
     };
     console.log('puente simulado: ' + JSON.stringify(config));

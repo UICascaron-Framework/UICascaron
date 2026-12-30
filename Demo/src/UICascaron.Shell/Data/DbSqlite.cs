@@ -202,6 +202,26 @@ public sealed class DbSqlite : IDb
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task<FilaDeOutbox?> ObtenerFilaDeOutboxAsync(string clave, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (buscada, corte) = (clave, ct);
+        return await db.Outbox.AsNoTracking().FirstOrDefaultAsync(f => f.ClaveIdempotencia == buscada, corte);
+    }
+
+    public async Task<bool> GuardarFilaDeOutboxAsync(FilaDeOutbox fila, CancellationToken ct = default)
+    {
+        using var turno = await TomarTurnoAsync(ct);
+        await using var db = NuevoContexto();
+        var (clave, corte) = (fila.ClaveIdempotencia, ct);
+        if (await db.Outbox.AnyAsync(f => f.ClaveIdempotencia == clave, corte)) return false;
+        fila.CreadaEn = Ahora;
+        db.Outbox.Add(fila);
+        await db.SaveChangesAsync(corte);
+        return true;
+    }
+
     public async Task<(int Pendientes, int Rechazadas)> ContarOutboxAsync(CancellationToken ct = default)
     {
         using var turno = await TomarTurnoAsync(ct);

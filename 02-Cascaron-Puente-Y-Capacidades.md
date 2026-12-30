@@ -259,6 +259,13 @@ lo sabe: cada fila guarda su estado (`Pendiente`, `Enviada`, `Rechazada`, `Error
 
 Qué muestra cada estado, con su texto y su color: `Conocimientos/Knowledge-Blazor-WebAssembly.md` §6.5.
 
+#### 2.8.1 Anulación de un envío (puente 2.7.0; el PO, 20/12/2026: «se anula y, si hace falta, se hace una nueva»)
+- `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}` → `{anulada}`. `codigo` lo define cada app (`ya_respondio`, `error_de_carga`); el framework lo valida (no vacío, hasta 64 caracteres, sin espacios) y no lo interpreta. Escritura: dueño visible, sesión y desbloqueo. La misma otra vez no cambia nada; con el mismo motivo y sólo `reemplazadaPor` nuevo, la completa; otro motivo, error.
+- La anulación es una fila más del outbox (clave `{clave}#anulacion`) y sale **después** de la original: espera mientras la original esté pendiente; si está rechazada o en carta muerta, sale igual y el receptor decide. La original no se toca ni se borra.
+- `outbox.items` suma, en la original, `anulada: {codigo, texto?, el (ms Unix), reemplazadaPor?, enviada}`, opcional.
+- `outbox.datos {claveDeEnvio}` → `{datos}`: la carga de la fila, para abrir la nueva con los datos de la anulada, o `null`. Hoy el outbox no borra filas: la carga queda mientras la app conserve sus datos.
+- Bitácora: `outbox: anulación de {clave} ({codigo}) en cola` y `outbox: anulación de {clave} ({codigo}) enviada (HTTP {n})`.
+
 ### 2.9 Fotos
 
 **El contrato.** `camera.capture {maxLado, calidad}` saca una foto con la cámara del sistema. `maxLado` va de 256 a
@@ -368,11 +375,12 @@ pedir con `config.changed`. La página «Ajustes» del menú muestra cada ajuste
 administrador: <motivo>», o «Sugerido (lo podés cambiar)»; con el acceso cerrado deshabilita todo salvo las claves libres.
 La página guarda y muestra: el comportamiento de cada ajuste (tema, red, envío) no está conectado.
 
-**El simulador del navegador** informa 2.6.0, con `config.get` y `config.set` contra el esquema de la demo en memoria;
+**El simulador del navegador** informa 2.7.0, con `config.get` y `config.set` contra el esquema de la demo en memoria;
 `?acceso=cerrada` cierra la configuración.
-### 2.13 El puente 2.7.0: el trabajo de fondo de la bandeja
+### 2.13 El puente 2.9.0: el trabajo de fondo de la bandeja
 
-El puente 2.7.0 suma, sobre el 2.6.0 de §2.12, dos campos opcionales a un método y a un evento, dos métodos y una entrada
+El puente 2.9.0 suma, sobre el 2.8.0 (la anulación de §2.8.1 en 2.7.0 y la primera entrada de FC-TEM-07 §2.4.1.1
+en 2.8.0), dos campos opcionales a un método y a un evento, dos métodos y una entrada
 del catálogo, y no cambia ninguno de los que había: es un **cambio menor** por §2.6. Un cascarón anterior no manda los
 campos nuevos y contesta `MetodoInexistente` a `notifications.*`; el contenido pregunta antes por la capacidad
 `notifications.local` (§2.5).
@@ -392,7 +400,7 @@ persistido con `RECEIVE_BOOT_COMPLETED`. Se programa mientras haya filas pendien
 abrí la app» si hay permiso. Guarda la hora de su última corrida, que muestra Diagnóstico. No es una garantía de
 entrega: en Doze no corre.
 
-**El simulador del navegador** informa 2.7.0, con `otrosDuenos: 0`, `segundoPlano: "avisa"` y `permitidas: false`.
+**El simulador del navegador** informa 2.9.0, con `otrosDuenos: 0`, `segundoPlano: "avisa"` y `permitidas: false`.
 
 ## 3. Aplicación por escenario
 

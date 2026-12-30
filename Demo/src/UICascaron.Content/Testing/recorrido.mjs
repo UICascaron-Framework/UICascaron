@@ -17,6 +17,10 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_CORE);
 
 const SALIDA = process.env.SALIDA;
+// La versión del puente que informa el simulador por defecto, leída del mismo archivo que se sirve (SIM): la espera
+// sigue al simulador y no hay que tocarla en cada subida del puente.
+const PUENTE_SIMULADO = /definicion: '1', puente: '(\d+\.\d+\.\d+)'/.exec(fs.readFileSync(process.env.SIM, 'utf8'))?.[1];
+if (!PUENTE_SIMULADO) throw new Error(`no encuentro la versión por defecto del puente en ${process.env.SIM}`);
 const TIPOS = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
     '.json': 'application/json', '.wasm': 'application/wasm', '.dat': 'application/octet-stream', '.png': 'image/png'
@@ -114,7 +118,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '2.6.0', 'v1: Inicio muestra puente 2.6.0 (el que informa el simulador)')
+            & comprobar(await texto(p, 'inicio-version-puente') === PUENTE_SIMULADO, `v1: Inicio muestra puente ${PUENTE_SIMULADO} (el que informa el simulador)`)
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -128,7 +132,7 @@ try {
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 2.6.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / ${PUENTE_SIMULADO}, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -354,15 +358,15 @@ try {
         const directo = await sim(p, () => window.puente.llamar('2.0.0', 'acciones.ejecutar',
             JSON.stringify({ accion: 'actas.alta', coleccion: 'actas', id: 'x', datos: {} })).then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)));
         comprobar(String(directo).includes('-32005'), `Actas: el doble cerrojo rechaza acciones.ejecutar con AccionBloqueada (${String(directo).slice(0, 120)})`);
-        // Puente 2.7.0 (K2-6, D4) — El simulador informa los campos nuevos de outbox.status y contesta notifications.*.
+        // Puente 2.9.0 (K2-6, D4) — El simulador informa los campos nuevos de outbox.status y contesta notifications.*.
         const llamar = (metodo) => p.evaluate(m => window.puente.llamar('2.0.0', m, '{}')
             .then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)), metodo);
         const estadoDelOutbox = String(await llamar('outbox.status'));
         comprobar(estadoDelOutbox.includes('"otrosDuenos":0') && estadoDelOutbox.includes('"segundoPlano":"avisa"'),
-            `Puente 2.7.0: outbox.status trae otrosDuenos y segundoPlano «avisa» con la pieza apagada (${estadoDelOutbox.slice(0, 160)})`);
+            `Puente 2.9.0: outbox.status trae otrosDuenos y segundoPlano «avisa» con la pieza apagada (${estadoDelOutbox.slice(0, 160)})`);
         for (const metodo of ['notifications.status', 'notifications.request']) {
             const avisos = String(await llamar(metodo));
-            comprobar(avisos.includes('"permitidas":false'), `Puente 2.7.0: ${metodo} contesta «sin avisos» en el simulador (${avisos.slice(0, 120)})`);
+            comprobar(avisos.includes('"permitidas":false'), `Puente 2.9.0: ${metodo} contesta «sin avisos» en el simulador (${avisos.slice(0, 120)})`);
         }
         await capturar(p, '11-actas-sin-red', 'Actas sin red y sin el plan: cartel «Sólo consulta» (el estado lo dice el aviso) y los tres botones con su motivo.',
             'Comprobado: cartel con motivos, botones deshabilitados, AccionBloqueada al llamar directo.');
@@ -640,7 +644,7 @@ try {
                     }));
                 const ids = opciones.map(o => o.id);
                 comprobar(ids.includes('menu-diagnostico') && ids.includes('menu-versiones'),
-                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.6.0) y «Versiones» (opciones: ${ids.join(', ')})`);
+                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado ${PUENTE_SIMULADO}) y «Versiones» (opciones: ${ids.join(', ')})`);
                 for (const o of opciones) {
                     comprobar(o.alcanzable,
                         `${vista}: la opción ${o.id} del menú ⋮ se puede tocar (en el centro de su caja está ${o.alcanzable ? 'la opción' : o.tocado})`);
@@ -670,6 +674,48 @@ try {
                 `Ancho ${ancho} px: navegación en ${medida.flujo} (se esperaba ${esperado.flujo}) y menú ⋮ con order ${medida.orden} (se esperaba ${esperado.orden})`);
             await p.context().close();
         }
+    }
+
+    // El PO, 20/12/2026 (pregunta 5) — El tema es del usuario: «oscuro» en Ajustes pone html[data-theme="dark"] sin
+    // recargar y el fondo pasa al --bg del oscuro; al recargar, js/tema.js lo pinta antes que Blazor (sin destello).
+    {
+        const p = await abrir(V1, 'ajustes');
+        const tema = '[id="ajuste-ui.tema"]';
+        await p.waitForSelector(tema);
+        await p.selectOption(tema, 'oscuro');
+        await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 10000 }).catch(() => {});
+        const fondo = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        comprobar(await p.evaluate(() => document.documentElement.dataset.theme === 'dark') && fondo === 'rgb(14, 25, 23)',
+            `Tema oscuro desde Ajustes: html[data-theme="dark"] y fondo ${fondo} (se esperaba rgb(14, 25, 23), --bg del oscuro)`);
+        await p.reload({ waitUntil: 'domcontentloaded' });
+        comprobar(await p.evaluate(() => document.documentElement.dataset.theme === 'dark'),
+            'Tema oscuro al recargar: el atributo ya está con el DOM recién cargado, antes del primer render de Blazor (sin destello claro)');
+        await p.selectOption(tema, 'claro').catch(async () => { await p.waitForSelector(tema); await p.selectOption(tema, 'claro'); });
+        await p.waitForFunction(() => !document.documentElement.dataset.theme, null, { timeout: 10000 }).catch(() => {});
+        comprobar(await p.evaluate(() => !document.documentElement.dataset.theme), 'Tema claro desde Ajustes: sin atributo data-theme');
+        await p.context().close();
+    }
+
+    // Tema en vivo: con «sistema», el sistema pasa a oscuro con la app abierta y el cascarón se lo pasa al contenido
+    // (en Android el WebView no ve el cambio de prefers-color-scheme). Con «claro» elegido, el cambio no mueve nada.
+    {
+        const p = await abrir(V1, 'ajustes');
+        const tema = '[id="ajuste-ui.tema"]';
+        await p.waitForSelector(tema);
+        await p.selectOption(tema, 'sistema');
+        await p.waitForFunction(() => window.uicascaronTema && window.uicascaronTema.valor() === 'sistema', null, { timeout: 10000 }).catch(() => {});
+        const avisado = await p.evaluate(() => window.puenteSimulado.cambiarTemaDelSistema(true));
+        comprobar(avisado && await p.evaluate(() => document.documentElement.dataset.theme === 'dark'),
+            'Tema en vivo con «sistema»: el sistema pasa a oscuro y queda html[data-theme="dark"] sin recargar');
+        await p.evaluate(() => window.puenteSimulado.cambiarTemaDelSistema(false));
+        comprobar(await p.evaluate(() => !document.documentElement.dataset.theme),
+            'Tema en vivo con «sistema»: el sistema vuelve a claro y se quita data-theme');
+        await p.selectOption(tema, 'claro');
+        await p.waitForFunction(() => window.uicascaronTema && window.uicascaronTema.valor() === 'claro', null, { timeout: 10000 }).catch(() => {});
+        const conClaro = await p.evaluate(() => window.puenteSimulado.cambiarTemaDelSistema(true));
+        comprobar(!conClaro && await p.evaluate(() => !document.documentElement.dataset.theme),
+            'Tema en vivo con «claro»: el cambio del sistema a oscuro no mueve nada');
+        await p.context().close();
     }
 } catch (e) {
     fallas.push('excepción: ' + e.message);
@@ -950,6 +996,30 @@ try {
         // S8. Ingreso Api (usuario y clave contra la API del producto): formulario propio, clave incorrecta, ingreso,
         // y con el desbloqueo del sistema (pieza A) bloquear y desbloquear. El par de demostración es el del puente
         // simulado (ver su cabecera).
+        // Primera entrada (puente 2.8.0): «Tengo un código de alta» y auth.signInWithCode contra el simulador. El código
+        // pegado con espacios y en minúsculas se normaliza; la clave corta muestra el mínimo; la buena entra.
+        {
+            const pa = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta');
+            await pa.waitForSelector('[data-testid=puerta-tengo-codigo]');
+            await pa.click('[data-testid=puerta-tengo-codigo]');
+            await pa.waitForSelector('[data-testid=puerta-codigo]');
+            await pa.fill('[data-testid=puerta-codigo]', 'dema 2026 abcd');
+            await pa.fill('[data-testid=puerta-clave-nueva]', 'corta');
+            await pa.fill('[data-testid=puerta-clave-repetida]', 'corta');
+            await pa.click('[data-testid=puerta-canjear]');
+            await pa.waitForFunction(() => document.body.innerText.includes('al menos 15 caracteres'));
+            comprobar(true, 'Primera entrada: la clave corta muestra «La clave tiene que tener al menos 15 caracteres»');
+            const claveNueva = 'una clave larga de prueba';
+            await pa.fill('[data-testid=puerta-clave-nueva]', claveNueva);
+            await pa.fill('[data-testid=puerta-clave-repetida]', claveNueva);
+            await pa.click('[data-testid=puerta-canjear]');
+            await pa.waitForSelector('[data-testid=sesion-usuario]');
+            const canje = (await pa.evaluate(() => window.puenteSimulado.llamadas.filter(s => s.method === 'auth.signInWithCode'))).pop();
+            comprobar(canje?.params?.codigo === 'DEMA-2026-ABCD' && Object.keys(canje.params).sort().join() === 'clave,codigo',
+                `Primera entrada: auth.signInWithCode lleva {codigo, clave} con el código normalizado (${canje?.params?.codigo})`);
+            comprobar(pa.errores.length === 0, `Primera entrada: sin errores de consola (${pa.errores.join(' | ')})`);   // abrirSesion junta sólo los errores
+            await pa.context().close();
+        }
         p = await abrirSesion('?reiniciar=1&definicion=1&sesion=api-sinCuenta&estado=sinRed&desbloqueo=sistema');
         await p.waitForSelector('[data-testid=puerta-usuario]');
         const sesionApi = await sim(p, () => window.puenteSimulado.sesion());
@@ -1214,6 +1284,16 @@ try {
         const fotosDelEnvio = envio?.params?.envio?.fotos;
         comprobar(Array.isArray(fotosDelEnvio) && fotosDelEnvio.length === 1 && fotosDelEnvio[0] === segunda[0] && envio.params.fotos === undefined,
             `Cámara: el sobre de formulario.enviar lleva «envio.fotos» con 1 id y nada al lado de «envio» (${JSON.stringify(fotosDelEnvio)})`);
+        // 02 §2.9: anular la guardada (sin tocarla) y verla anulada en outbox.items.
+        const claveAnulada = envio?.params?.envio?.claveIdempotencia;
+        // window.puente.llamar recibe los parámetros como texto JSON y devuelve el sobre de respuesta como texto JSON.
+        const vistaAnulada = await p.evaluate(async clave => {
+            await window.puente.llamar('2.7.0', 'outbox.anular', JSON.stringify({ claveDeEnvio: clave, motivo: { codigo: 'error_de_carga' } }));
+            const sobre = JSON.parse(await window.puente.llamar('2.7.0', 'outbox.items', JSON.stringify({ claves: [clave] })));
+            return sobre.result?.envios ?? [];
+        }, claveAnulada);
+        comprobar(vistaAnulada.length === 1 && vistaAnulada[0].anulada?.codigo === 'error_de_carga',
+            `Anulación: outbox.items muestra la guardada como anulada (${JSON.stringify(vistaAnulada)})`);
         const despues = await sim(p, () => window.puenteSimulado.fotos());
         comprobar(despues.sacadas.length === 0 && despues.enviadas.includes(segunda[0]) && (await sobres(p, 'camera.discard')).length === 1,
             `Cámara: la foto registrada no se descarta (sacadas ${despues.sacadas.length}, enviadas ${despues.enviadas.join(', ')})`);

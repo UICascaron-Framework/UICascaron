@@ -32,6 +32,20 @@ public sealed class EmisorDeEventos
 
     public void Conectar(HybridWebView vista) => _vista = vista;
 
+    /// <summary>
+    /// Evalúa un script del Kit en la vista, sin sobre del puente (no es un evento del contrato). Lo usa el tema en vivo:
+    /// ver <see cref="Core.Configuracion.ResolucionDelTema.ScriptAlContenido"/>. Como los eventos, sólo tras el handshake.
+    /// </summary>
+    public void EvaluarDelKit(string nombre, string script)
+    {
+        if (_vista is not { } vista || !Habilitado) return;
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try { await ScriptEnLaVista.EvaluarAsync(vista, script).WaitAsync(EsperaMaxima); }
+            catch (Exception ex) { Bitacora.Error(nombre, ex); }
+        });
+    }
+
     public void Emitir(string evento, object parametros)
     {
         if (_vista is not { } vista || !Habilitado) return;

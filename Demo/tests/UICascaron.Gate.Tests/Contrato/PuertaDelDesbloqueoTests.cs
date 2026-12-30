@@ -19,7 +19,9 @@ public class PuertaDelDesbloqueoTests
     private static readonly string[] PermitidosEsperados =
     [
         "bridge.handshake", "bridge.ready", "device.info", "network.status", "outbox.status", "actions.policy",
-        "auth.status", "auth.signIn", "auth.signInWithPassword", "auth.lock", "auth.enableUnlock", "auth.unlock", "auth.signOut"
+        "auth.status", "auth.signIn", "auth.signInWithPassword", "auth.signInWithCode", "auth.takeSignupCode", "auth.lock", "auth.enableUnlock", "auth.unlock", "auth.signOut"
+        // auth.takeSignupCode (2.8.0) también: con el desbloqueo activado, el enlace de alta abre la app bloqueada y el
+        // contenido pide el código al montarse; si se negara, el código quedaría en el cascarón sin otro aviso.
     ];
 
     [Test]
@@ -89,7 +91,7 @@ public class PuertaDelDesbloqueoTests
         Assert.Multiple(() =>
         {
             Assert.That(CatalogoDeCapacidades.Buscar("auth.session")!.Version.ToString(), Is.EqualTo("2.1.0"));
-            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.7.0"));
+            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.9.0"));
             Assert.That(PiezasDeAutenticacion.SesionPorPiezas.ToString(), Is.EqualTo("2.0.0"));
         });
     }

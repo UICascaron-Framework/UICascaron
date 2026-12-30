@@ -6,7 +6,11 @@
      La presenta PresentadorDeSesion encima del contenido mientras la sesión está SinCuenta o Ingresando.
      «Ingresar» va dentro del ScrollView y el relleno inferior suma el alto del pie fijo de abajo (la barra del sistema
      o la franja del teclado): siempre se puede desplazar por encima. El Usuario no participa del autocompletado del
-     sistema (IngresoPage.xaml.cs, ApagarAutocompletado). -->
+     sistema (IngresoPage.xaml.cs, ApagarAutocompletado).
+     Primera entrada (el PO, 20/12/2026): «Tengo un código de alta» abre la sección de alta (código, clave nueva y su
+     repetición). Aparece sólo con el formulario (FcIngreso=Api) y si GET /sesion/formas dice «codigo»; sin red, aparece
+     y decide el servidor. El enlace del QR (EnlaceDeAlta) la abre con el código cargado. El orden del foco es el de la
+     lectura: cada campo pasa al siguiente con «Siguiente» del teclado y el último canjea. -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:auth="clr-namespace:UICascaron.Shell.Auth"
@@ -21,7 +25,20 @@
                    Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
             <Entry x:Name="Clave" AutomationId="ingreso-clave" Placeholder="Clave" IsPassword="True" IsVisible="False" />
             <Button x:Name="BotonIngresar" AutomationId="ingreso-ingresar" Text="Ingresar con tu cuenta" Clicked="AlIngresar" />
-            <Label x:Name="Motivo" AutomationId="ingreso-motivo" FontSize="13" TextColor="{StaticResource Danger}" IsVisible="False" />
+            <Button x:Name="BotonTengoCodigo" AutomationId="ingreso-tengo-codigo" Text="Tengo un código de alta" IsVisible="False"
+                    SemanticProperties.Hint="Entrá por primera vez con el código que te dio el administrador" Clicked="AlTenerCodigo" />
+            <VerticalStackLayout x:Name="SeccionDeAlta" IsVisible="False" Spacing="16">
+                <Entry x:Name="Codigo" AutomationId="alta-codigo" Placeholder="Código de alta (XXXX-XXXX-XXXX)"
+                       SemanticProperties.Description="Código de alta" Keyboard="Plain" IsSpellCheckEnabled="False"
+                       IsTextPredictionEnabled="False" ReturnType="Next" TextChanged="AlCambiarCodigo" Completed="AlCompletarCodigo" />
+                <Entry x:Name="ClaveNueva" AutomationId="alta-clave" Placeholder="Clave nueva" IsPassword="True"
+                       SemanticProperties.Description="Clave nueva" ReturnType="Next" Completed="AlCompletarClaveNueva" />
+                <Entry x:Name="ClaveRepetida" AutomationId="alta-clave-repetida" Placeholder="Repetí la clave nueva" IsPassword="True"
+                       SemanticProperties.Description="Repetí la clave nueva" ReturnType="Go" Completed="AlCanjear" />
+                <Button x:Name="BotonCanjear" AutomationId="alta-canjear" Text="Entrar con el código" Clicked="AlCanjear" />
+                <Button x:Name="BotonVolver" AutomationId="alta-volver" Text="Volver al ingreso con clave" Clicked="AlVolver" />
+            </VerticalStackLayout>
+            <Label x:Name="Motivo" AutomationId="ingreso-motivo" FontSize="13" TextColor="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerOscuro}}" IsVisible="False" />
             <ActivityIndicator x:Name="Ocupado" IsRunning="False" IsVisible="False" />
         </VerticalStackLayout>
     </ScrollView>

@@ -17,7 +17,7 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 - Receptor: `POST /sesion/credencial-de-equipo` emite, a una sesión con cuenta, un secreto de 256 bits atado a la
   cuenta, al equipo, a la generación y a las revocaciones del equipo; guarda sólo su SHA-256 y reemplaza la anterior.
 - Receptor: el esquema `Authorization: Equipo <credencial>` vale sólo en `POST /respuestas`, fotos y adjuntos, la
-  subida por partes y el cierre (política `subida`); en otro punto, 403. Deja de servir con `cuenta-reseteo`, con
+  subida por partes, el cierre y la anulación (política `subida`); en otro punto, 403. Deja de servir con `cuenta-reseteo`, con
   `cuenta-revocar` del equipo y tras `--credencial-dias` sin uso (180 por defecto). `cuenta-equipos` la muestra con
   su último uso.
 - Core: `ClienteDeLaApi.PedirCredencialAsync`, `CredencialDelTelefono` (cuándo se pide y cuándo se olvida) y
@@ -26,7 +26,20 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
   tras cada ingreso, alta o renovación y la olvida al cerrar si el dueño no tiene pendientes; `ClienteDelReceptor`
   sube con la credencial en lugar del token (`EnviarConCredencialAsync` y afines). El trabajo de fondo todavía no la usa.
 
-### La primera entrada con código de alta, el reseteo y la revocación (el PO, 20/12/2026)
+### Trabajo de fondo de la bandeja y puente 2.9.0 (ADR-0004, K2-6; el PO, 21/12/2026, K3 1 y 4)
+- Puente **2.9.0**, cambio menor: `outbox.status` y `outbox.changed` suman `otrosDuenos?: int` y `segundoPlano?: "envia" | "avisa" | "apagado"`; capacidad nueva `notifications.local` 1.0.0 (`POST_NOTIFICATIONS`) con `notifications.status` y `notifications.request` → `{permitidas}`.
+- Android: un solo trabajo de `JobScheduler` por app, persistido (`RECEIVE_BOOT_COMPLETED`), con la red de `sync.segundoPlano` (`cualquiera`: cualquier red; `wifi`: no medida). Se programa con filas pendientes y el ajuste encendido; se cancela sin pendientes o apagado. En `Dispositivo` envía; con cuenta, con `ICredencialesDeEquipo` por dueño (en esta versión, sin emitir: avisa «hay N pendientes: abrí la app» si hay permiso).
+- Clave administrada `sync.segundoPlano` (`apagado`, `cualquiera`, `wifi`; `apagado` por defecto en la demo).
+- Consulta nueva `IDb.ContarPendientesDeOtrosAsync`: cuenta las filas pendientes de otros dueños sin leer sus datos.
+- Diagnóstico muestra el ajuste, la última corrida del trabajo de fondo y «sin avisos» cuando falta el permiso.
+
+### La primera entrada con código de alta, el reseteo y la revocación (puente 2.8.0, cambio menor; el PO, 20/12/2026)
+- Puente: `auth.signInWithCode {codigo, clave}`, con las reglas de `auth.signInWithPassword` (la clave cruza una sola
+  vez y el contenido no ve tokens); `PuertaDeSesion.razor` suma «Tengo un código de alta».
+- Cascarón: `-p:FcEsquemaDeAlta` (por defecto, el `ApplicationId`) y el filtro de intents de `<esquema>://alta?codigo=…`,
+  que abre la pantalla de alta con el código cargado; `IngresoPage` suma «Tengo un código de alta», con el código y la
+  clave nueva repetida. «Demasiados intentos: probá en N segundos.» reemplaza el texto anterior.
+- Demo: `guion.sh servir` pasa `--formas-de-alta codigo` con Api (`FC_FORMAS_DE_ALTA` vacía lo apaga).
 - Core: `CodigoDeAlta` (12 caracteres de Crockford, `XXXX-XXXX-XXXX`, normalización, enlace `<esquema>://alta?codigo=…`,
   hash), `FormasDeAlta`, `POST /sesion/alta` y `GET /sesion/formas` en `ClienteDeLaApi`; el ingreso manda el `equipo`.
 - Receptor: `--formas-de-alta codigo`, `/sesion/formas`, `/sesion/alta`, y los comandos `alta-nueva`, `cuenta-reseteo`,
@@ -35,12 +48,43 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
   `clave-corta` trae `minimo` y el teléfono muestra ese número.
 - Cascarón: el 401 en la renovación con Api avisa «Tu cuenta fue reseteada o este equipo fue revocado. Pedile un
   código al administrador.» y conserva lo pendiente; `IngresarConCodigoAsync`.
-### Trabajo de fondo de la bandeja y puente 2.7.0 (ADR-0004, K2-6; el PO, 21/12/2026, K3 1 y 4)
-- Puente **2.7.0**, cambio menor: `outbox.status` y `outbox.changed` suman `otrosDuenos?: int` y `segundoPlano?: "envia" | "avisa" | "apagado"`; capacidad nueva `notifications.local` 1.0.0 (`POST_NOTIFICATIONS`) con `notifications.status` y `notifications.request` → `{permitidas}`.
-- Android: un solo trabajo de `JobScheduler` por app, persistido (`RECEIVE_BOOT_COMPLETED`), con la red de `sync.segundoPlano` (`cualquiera`: cualquier red; `wifi`: no medida). Se programa con filas pendientes y el ajuste encendido; se cancela sin pendientes o apagado. En `Dispositivo` envía; con cuenta, con `ICredencialesDeEquipo` por dueño (en esta versión, sin emitir: avisa «hay N pendientes: abrí la app» si hay permiso).
-- Clave administrada `sync.segundoPlano` (`apagado`, `cualquiera`, `wifi`; `apagado` por defecto en la demo).
-- Consulta nueva `IDb.ContarPendientesDeOtrosAsync`: cuenta las filas pendientes de otros dueños sin leer sus datos.
-- Diagnóstico muestra el ajuste, la última corrida del trabajo de fondo y «sin avisos» cuando falta el permiso.
+- Puente: `auth.takeSignupCode` (el código del último enlace de alta, una vez) y el evento `auth.signupLink`. El enlace
+  de alta llegaba al cascarón, pero sólo lo escuchaba la pantalla propia de ingreso: con la puerta HTML del contenido, la
+  pantalla seguía en «Ingresá con tu cuenta». Ahora la puerta pide el código al montarse y con cada `auth.signupLink`, y
+  abre el alta con él cargado.
+- `config.managed` estaba en el catálogo sin implementación declarada: `config.get` contestaba CapacidadNoDisponible y
+  Ajustes decía que el cascarón no informa la configuración. Ajustes muestra además con qué cuenta se entró.
+- El botón de envío de la puerta queda entero a la vista sin tapar ningún campo: va en el flujo (sin sticky) y la puerta
+  desplaza el formulario de alta hasta su final al abrirse y al mostrar un error (`js/puerta.js` del Kit, cargado con
+  `import`). En un teléfono bajo quedaba en el pliegue y el toque en su centro caía en la línea de estado («Por
+  enviar»); pegado abajo, tapaba «Repetí la clave».
+- El enlace de alta deja el foco en «Clave nueva»: el destino del foco se resuelve después del render (antes se tomaba
+  la referencia del campo cuando todavía no existía y el foco no llegaba). En Android, el cascarón le pide al WebView
+  el foco nativo y, cuando la página ya enfocó el campo, muestra el teclado (`InputMethodManager.ShowSoftInput`): un
+  `focus()` sin gesto del usuario no lo abre. Cubre la app abierta y el arranque en frío.
+
+### Autocompletado fuera de toda la actividad en Android (falla 1c)
+- `MainActivity` pone `importantForAutofill=noExcludeDescendants` en la raíz (DecorView): el pedido venía del campo HTML como hijo virtual del WebView (`dumpsys autofill`, `i=…:65536`), no del `Entry` de `IngresoPage`.
+- Segunda vuelta: esa marca no alcanzaba, porque el WebView avisa el foco de cada campo HTML directo al `AutofillManager` (Android, `setImportantForAutofill`: «does not guarantee the view (and its children) will not be used for autofill purpose»). Mientras se crea el WebView del contenido, la actividad le da un `AutofillManager` nulo y Chromium no abre sesiones de autocompletado.
+
+### Pruebas de la anulación
+- El receptor, por HTTP (07 §2.6): 200 «anulada», «repetida» y «completada»; 404 sin la original; 409 con otro motivo u otro reemplazo; 400 con un cuerpo o un código inválido, y 401 sin token, como el cierre. El orden de salida en el outbox, en Core. Las pruebas de la compuerta referencian el receptor (`InternalsVisibleTo`) en vez de enlazar sus archivos.
+
+### Tema en vivo (el PO, 20/12/2026, pregunta 5)
+- Con `ui.tema` en «sistema», cuando el sistema cambia de tema con la app abierta, el contenido web también cambia. En Android la actividad no se recrea y el WebView seguía respondiendo `prefers-color-scheme` con el tema del arranque: ahora el cascarón (`TemaDelCascaron`, con `Application.RequestedThemeChanged`) le pasa el tema del sistema a `js/tema.js` del Kit con `uicascaronTema.sistema(oscuro)`. No es un método ni un evento del puente: el contrato no cambia. Con «claro» u «oscuro» elegidos, el cambio del sistema no mueve nada.
+- `ResolucionDelTema` (Core) junta lo que el cascarón decide del tema sin MAUI: el valor resuelto, las claves de color de las barras y el aviso al contenido. Pruebas nuevas en `TemaTests` (22 casos), entre ellas la que pide cada clave de color de las barras a `Tokens.xaml` en los dos temas.
+- El simulador suma `puenteSimulado.cambiarTemaDelSistema(oscuro)` y el recorrido del navegador, un paso del tema en vivo.
+
+### Anulación de una encuesta guardada (puente 2.7.0, cambio menor; el PO, 20/12/2026)
+- `outbox.anular {claveDeEnvio, motivo: {codigo, texto?}, reemplazadaPor?}`: la original no se toca ni se borra; la anulación es una fila más del outbox que sale después de ella (también si la original está rechazada o en carta muerta). Repetida no cambia nada; con el mismo motivo y `reemplazadaPor` nuevo, la completa; otro motivo, error.
+- `outbox.items` suma `anulada: {codigo, texto?, el, reemplazadaPor?, enviada}`, opcional. `outbox.datos {claveDeEnvio}` devuelve la carga de la fila, o `null`.
+- Receptor: `POST /respuestas/{clave}/anulacion {codigo, texto?, el, reemplazadaPor?, firma}` (200 anulada, completada o repetida; 404 sin respuesta, y el teléfono reintenta; 409 otro motivo).
+
+### Tema oscuro del framework (el PO, 20/12/2026)
+- «El tema es del usuario, por accesibilidad»: el valor resuelto de `ui.tema` (sugerencia del administrador más la elección del usuario; el administrador no lo puede fijar) rige el contenido y las pantallas nativas.
+- Tokens: `estilo/tokens.json` suma el grupo `oscuro` (todos los colores, cada opción de marca y las sombras). `scripts/tokens.py` lo emite en `tokens.css` (`html[data-theme="dark"]`), en `marcas.css` y en `Tokens.xaml` (pares `…Oscuro`), y mide los 29 pares de contraste también en el oscuro; `--verificar` falla si un color no tiene oscuro o si el oscuro no llega a su piso.
+- Contenido: `js/tema.js` del Kit (en el `<head>`, sin dependencias) pone el atributo antes del primer pintado desde lo guardado y sigue a `prefers-color-scheme` en vivo; `TemaDelContenido` lo actualiza con cada cambio de configuración, sin reiniciar.
+- Cascarón: `TemaDelCascaron` fija `Application.UserAppTheme`, las pantallas propias usan `AppThemeBinding` y las barras del sistema (Android) siguen el tema. iOS deja de forzar el claro en `Info.plist`.
 
 ### Subida reanudable, del lado del teléfono (ADR-0004, K2-12)
 - Un adjunto de un tipo activado que supera una parte sube por partes sobre `/respuestas/{clave}/adjuntos/{id}/subida`: HEAD para saber cuánto tiene el receptor, PUT con `Content-Range` y 204 por parte, y la última contesta como el PUT entero (con el `paquete`). Un 404 en el HEAD vuelve al PUT entero; un 409 se corrige con un HEAD; un 422 vuelve a 0 y cuenta un intento. La verdad es el HEAD.

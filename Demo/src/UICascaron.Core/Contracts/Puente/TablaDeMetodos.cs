@@ -78,6 +78,18 @@ public static class TablaDeMetodos
             [C("claves", "string[]", opcional: true)],
             [C("envios", "EstadoDeEnvio[]")]),
 
+        // --- Anulación de una encuesta guardada (puente 2.7.0, 02 §2.9; el PO, 20/12/2026: «se anula y, si hace falta,
+        // se hace una nueva») ---
+        new("outbox.anular",
+            "Puente 2.5: anula un envío guardado, sin tocarlo ni borrarlo. Encola la anulación, que sale después de la original. Repetida, no cambia nada; con el mismo motivo y «reemplazadaPor» nuevo, la completa; con otro motivo, error.",
+            [C("claveDeEnvio", "string"), C("motivo", "MotivoDeAnulacion"), C("reemplazadaPor", "string", opcional: true)],
+            [C("anulada", "AnulacionDelEnvio")]),
+
+        new("outbox.datos",
+            "Puente 2.5: la carga de un envío del dueño visible (para abrir la nueva con los datos de la anulada), o null si el teléfono ya no la guarda.",
+            [C("claveDeEnvio", "string")],
+            [C("datos", "json", opcional: true)]),
+
         // --- Capacidades del dispositivo: sólo por el puente (P12) ---
         new("device.info",
             "Fabricante, modelo, plataforma y versión del sistema.",
@@ -225,6 +237,24 @@ public static class TablaDeMetodos
             [C("sesion", "SesionInformada")],
             Capacidad: "auth.session"),
 
+        // Puente 2.8.0 (primera entrada; el PO, 20/12/2026): método NUEVO, cambio menor. La clave nueva cruza el puente
+        // una sola vez y por un método propio, con las mismas reglas que auth.signInWithPassword (ADR-0002).
+        new("auth.signInWithCode",
+            "Primera entrada: el cascarón canjea el código de alta y la clave nueva en la API del producto (POST /sesion/alta) y los descarta. Nunca se registran ni se guardan. Sólo con -p:FcIngreso=Api; si no, CapacidadNoDisponible. Código que no sirve, clave corta, alta no habilitada o demasiados intentos: AutenticacionFallida con el texto para la persona. Acción sesion.ingresar (SoloEnLinea). Puente 2.8.0.",
+            [C("codigo", "string"), C("clave", "string")],
+            [C("sesion", "SesionInformada")],
+            Capacidad: "auth.session"),
+
+        // Puente 2.8.0 (primera entrada) — El enlace de alta del QR llega al cascarón (Android: filtro de intents), pero la
+        // puerta del contenido es HTML: sin un camino por el puente, el código quedaba en el cascarón y la pantalla seguía
+        // en «Ingresá con tu cuenta» (verificación en el emulador). El contenido lo pide al montar la puerta (el enlace
+        // pudo llegar antes de que el contenido existiera) y cuando llega auth.signupLink.
+        new("auth.takeSignupCode",
+            "Primera entrada: el código del último enlace de alta, una sola vez (null si no hay o ya se tomó). Lo pide la puerta del contenido al montarse y al recibir auth.signupLink, para abrir el alta con el código cargado. No se registra. Puente 2.8.0.",
+            [],
+            [C("codigo", "string", opcional: true)],
+            Capacidad: "auth.session"),
+
         new("auth.lock",
             "Bloquea ya, igual que al volver de segundo plano, con cuenta o sin ella (2.1). Exige -p:FcDesbloqueo=Sistema; con Ninguno, CapacidadNoDisponible. Puente 1.2.",
             [],
@@ -262,6 +292,8 @@ public static class TablaDeMetodos
         new("actions.changed", "Cambió la evaluación de alguna acción (por la red o por la sesión). Puente 1.1.",
             [C("acciones", "EvaluacionDeAccion[]")]),
         new("auth.changed", "Cambió la sesión. Puente 1.1.", [C("sesion", "SesionInformada")]),
+        // Puente 2.8.0 (primera entrada): sin el código, que no viaja en eventos; el contenido lo toma con auth.takeSignupCode.
+        new("auth.signupLink", "Llegó un enlace de alta con la app abierta: el contenido pide el código con auth.takeSignupCode. Puente 2.8.0.", []),
         new("config.changed", "Se aplicó una configuración en un punto seguro (al arrancar, al volver al frente o al terminar una ronda de sincronización) y cambió el valor, el modo o el motivo de esas claves. Puente 2.5.",
             [C("claves", "string[]"), C("version", "VersionDeConfiguracion")])
     ];

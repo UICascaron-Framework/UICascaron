@@ -142,7 +142,12 @@ public sealed class ConfiguracionDelEquipo(
         Servicio = new ServicioDeConfiguracion(esquema, almacen, Dueno);
         _duenoAnterior = Dueno().Clave;
         sesion.Cambio += _ => AlCambiarLaSesion();
+        AplicarTema();
     }
+
+    /// <summary>El PO, 20/12/2026 (pregunta 5) — El tema resuelto (ui.tema) en las pantallas nativas y las barras.</summary>
+    public void AplicarTema() => Estilo.TemaDelCascaron.Aplicar(Estilo.TemaDelCascaron.Resolver(Servicio),
+        script => emisor.EvaluarDelKit("tema en vivo", script));
 
     /// <summary>Respuesta 8 del PO — Las elecciones son de la cuenta de la sesión; sin cuenta, de la instalación.</summary>
     public DuenoDeElecciones Dueno() =>
@@ -156,6 +161,7 @@ public sealed class ConfiguracionDelEquipo(
         var r = s.Obtener();
         if (r.Version is { } v) Emitir(new CambioDeConfiguracion([.. r.Ajustes.Select(a => a.Clave)], v));
         else emisor.Emitir("config.changed", new { claves = r.Ajustes.Select(a => a.Clave).ToArray() });
+        AplicarTema();
         Aplicada?.Invoke();
     }
 
@@ -197,9 +203,12 @@ public sealed class ConfiguracionDelEquipo(
         }
     }
 
-    private void Emitir(CambioDeConfiguracion cambio) =>
+    private void Emitir(CambioDeConfiguracion cambio)
+    {
         MainThread.BeginInvokeOnMainThread(() => emisor.Emitir("config.changed",
             new { claves = cambio.Claves, version = new { epoca = cambio.Version.Epoca, numero = cambio.Version.Numero } }));
+        AplicarTema();
+    }
 
     private async Task<string?> TokenAsync(CancellationToken ct)
     {
@@ -231,6 +240,7 @@ public sealed class AtencionDeConfiguracion(ConfiguracionDelEquipo equipo)
         }
         var resultado = s.Fijar(p.GetProperty("clave").GetString() ?? "", p.GetProperty("valor"));
         if (!resultado.Exito) throw new ExcepcionDeAjuste(resultado.CodigoDeError!.Value, resultado.Mensaje ?? "", resultado.Motivo);
+        equipo.AplicarTema();   // el cambio desde Ajustes se ve también en las pantallas nativas, sin reiniciar
         return Task.FromResult<object>(new { ajuste = Ajuste(resultado.Ajuste!) });
     }
 
