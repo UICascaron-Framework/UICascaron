@@ -13,6 +13,13 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### El teclado en pantalla achica el contenido (cascarón; el puente no cambia)
+- La página del contenido respeta también el teclado (`SafeAreaEdges="All"` en su `Grid` raíz, con `SoftInput`):
+  con MAUI 10 de borde a borde, el `Grid` respetaba sólo las barras del sistema (`Container`) y el teclado tapaba los
+  campos de abajo y el botón del formulario (en el alta, «Repetí la clave» y «Entrar con el código») hasta bajarlo.
+  Ahora el WebView se achica arriba del teclado y `js/teclado.js`, que ya contemplaba los dos modos, oculta las
+  pestañas.
+
 ### La primera entrada con código de alta, el reseteo y la revocación (puente 2.8.0, cambio menor; el PO, 20/12/2026)
 - Puente: `auth.signInWithCode {codigo, clave}`, con las reglas de `auth.signInWithPassword` (la clave cruza una sola
   vez y el contenido no ve tokens); `PuertaDeSesion.razor` suma «Tengo un código de alta».
