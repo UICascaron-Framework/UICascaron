@@ -13,6 +13,13 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### Cuándo encender el desbloqueo del sistema (documentación; el valor por defecto no cambia)
+- README de la plantilla, «Conservar la sesión cuando el sistema cierra la app»: por qué con `FcDesbloqueo=Ninguno` la
+  sesión con cuenta no sobrevive a la muerte del proceso, cuándo encender `Sistema` (ADR-0002 §2 y §4), lo que pide del
+  teléfono (Android 11 o más y bloqueo de pantalla), cómo se enciende y cómo se prueba en el emulador.
+- Capítulo 07 y README de la Demo: con `Sistema`, sin bloqueo de pantalla y con ingreso con cuenta, la app abre y se
+  ingresa con la cuenta en cada apertura (ADR-0002, enmienda 1). Decían que la app no abría.
+
 ### La credencial propia del teléfono, sólo para subir (el PO, 21/12/2026, K3 1)
 - Receptor: `POST /sesion/credencial-de-equipo` emite, a una sesión con cuenta, un secreto de 256 bits atado a la
   cuenta, al equipo, a la generación y a las revocaciones del equipo; guarda sólo su SHA-256 y reemplaza la anterior.

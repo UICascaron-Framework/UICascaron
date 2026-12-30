@@ -503,8 +503,8 @@ sesión. Cinco claves mal dan 429 durante 30 s. Detalle en `DISENO-RED-Y-AUTENTI
 
 #### Preparar el dispositivo
 
-- **Bloqueo de pantalla.** Con `FC_DESBLOQUEO=Sistema` y sin bloqueo, la app no abre: muestra una pantalla terminal con
-  el motivo (D-03 = T1). En un emulador: `adb shell locksettings set-pin 1111`. Después se enrola una huella en Ajustes,
+- **Bloqueo de pantalla.** Con `FC_DESBLOQUEO=Sistema`, sin bloqueo y sin ingreso con cuenta, la app no abre: muestra una
+  pantalla terminal con el motivo (D-03 = T1). Con ingreso, se ingresa con la cuenta en cada apertura (ADR-0002, enmienda 1). En un emulador: `adb shell locksettings set-pin 1111`. Después se enrola una huella en Ajustes,
   apoyando el dedo simulado con `adb emu finger touch 1` cuando lo pide.
 - **Con `Oidc`**, el navegador del sistema no lee la configuración de red del APK: la CA del emisor tiene que ser de
   confianza para el teléfono.
@@ -560,8 +560,8 @@ FC_DESBLOQUEO=Sistema FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://<re
      `bridge.ready`, `device.info` o `network.status`. Sin cuenta, lo pendiente sigue saliendo.
 3. «Cerrar sesión» (con `Api`) pide confirmación y avisa que lo pendiente se conserva. Después, la app vuelve a pedir
    cuenta.
-4. **Clave invalidada.** Quitar el bloqueo (`adb shell locksettings clear --old 1111`) y abrir: la app no abre y dice
-   por qué. Poner el PIN otra vez (`adb shell locksettings set-pin 1111`) y abrir:
+4. **Clave invalidada.** Quitar el bloqueo (`adb shell locksettings clear --old 1111`) y abrir: sin cuenta, la app no abre
+   y dice por qué; con `Api`, se ingresa con la cuenta (ADR-0002, enmienda 1). Poner el PIN otra vez (`adb shell locksettings set-pin 1111`) y abrir:
    - sin cuenta, el diálogo del sistema vuelve a configurar el cofre y lo pendiente no se toca;
    - con `Api`, el cofre se borra y hay que ingresar con cuenta. Lo pendiente no se pierde.
 5. La renovación del receptor vence a las 8 h: la app abre «Vencida», con la banda de reingreso. Se sigue trabajando
