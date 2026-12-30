@@ -53,6 +53,37 @@ FC_INGRESO=Api bash scripts/guion.sh servir               # receptor con ingreso
 FC_INGRESO=Api FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 bash scripts/guion.sh apk
 ```
 
+## Conservar la sesión cuando el sistema cierra la app
+
+Por defecto (`FC_DESBLOQUEO=Ninguno`) la app no guarda nada atado a la seguridad del teléfono. Con ingreso con cuenta (`FC_INGRESO=Api` u `Oidc`), la renovación de la sesión vive en memoria. Si Android mata el proceso (por falta de memoria, por ejemplo con la cámara abierta, o por un cierre forzado), al volver a abrir la app no hay sesión, y para ingresar de nuevo hace falta red. Es lo previsto: los valores por defecto son los mínimos, y una app suma piezas cuando las necesita ([ADR-0002 §2](https://github.com/UICascaron-Framework/UICascaron/blob/main/Decisiones/ADR-0002-Autenticacion-Por-Piezas.md#2-decisión)).
+
+**Cuándo encenderlo.** Encendé `FC_DESBLOQUEO=Sistema` cuando la sesión tiene que sobrevivir a la muerte del proceso, y sobre todo si la app trabaja sin red. Ingresar es una acción que necesita servidor, así que una app que trabaja sin red combina `Api` con `Sistema` ([ADR-0002 §4](https://github.com/UICascaron-Framework/UICascaron/blob/main/Decisiones/ADR-0002-Autenticacion-Por-Piezas.md#4-consecuencias)). Con `Sistema`:
+- la renovación se guarda cifrada en un cofre atado a la seguridad del teléfono;
+- al volver a abrir la app, se pide la huella, el rostro o el PIN, y se sigue con la misma cuenta, sin el formulario de ingreso y sin red;
+- el desbloqueo es obligatorio: no hay «Ahora no»;
+- la app queda fuera de la copia de seguridad de Android.
+
+**Lo que pide del teléfono.** Android 11 o más y un bloqueo de pantalla (PIN, patrón, contraseña o huella). Si el teléfono no los cumple:
+- con ingreso con cuenta, la app abre igual, pero no guarda la renovación: se ingresa con la cuenta en cada apertura, como sin `Sistema`;
+- sin ingreso (`FC_INGRESO=Ninguno`), la app no abre y dice el motivo.
+
+La app se puede instalar desde Android 7. Si tiene que conservar la sesión también en teléfonos más viejos que Android 11, el desbloqueo del sistema no alcanza.
+
+**Cómo se enciende.** Es una propiedad del contenedor nativo, no del contenido: `guion.sh apk` la pasa como `-p:FcDesbloqueo`. Cambiarla es un APK nuevo, no una versión nueva de las pantallas.
+
+```bash
+FC_INGRESO=Api FC_DESBLOQUEO=Sistema FC_RID=android-x64 FC_URL_CANAL=https://$HOST:8099 bash scripts/guion.sh apk
+```
+
+**Cómo se prueba en el emulador.**
+1. Antes de instalar, poné un bloqueo de pantalla: `adb shell locksettings set-pin 1111`.
+2. Ingresá con una cuenta. El sistema pide el PIN para configurar el cofre.
+3. Mandá la app a segundo plano y matá el proceso como lo haría el sistema: `adb shell am kill <paquete>` (el paquete Android de la app: `com.<prefijo>.<nombre en minúsculas>`).
+4. Al volver a abrirla, la app tiene que pedir el PIN y seguir con la misma cuenta, sin el formulario de ingreso.
+5. Al terminar, sacá el bloqueo: `adb shell locksettings clear --old 1111`.
+
+Con `FC_DESBLOQUEO=Ninguno`, después del paso 3 la app abre en la pantalla de ingreso.
+
 Al subir de versión los paquetes de UICascaron (`VersionUICascaron` en `Directory.Build.props` y `.config/dotnet-tools.json`), copiá también `versionado/puente.json` de esa versión del framework: el guion lo usa para la carpeta del canal.
 Si venís de la 0.1.3 o de una anterior, subí además `VersionAspNetCore` a 10.0.16 en `Directory.Build.props`: la 10.0.11 tiene un aviso de vulnerabilidad alta y, con los avisos como error, el contenido no compila.
 

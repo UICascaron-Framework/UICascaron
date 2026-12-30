@@ -73,8 +73,10 @@ con esa clave de datos (DISENO §3.4).
 **Cómo se aplica.** Con `Sistema` no hay pregunta. Sin cuenta, la app arranca bloqueada y el primer desbloqueo configura
 el cofre. Con cuenta, el cofre se configura al primer ingreso con un diálogo del sistema, sin preguntarle al contenido;
 si lo cancelás, la sesión queda sólo en memoria hasta el próximo arranque. La sesión informa `activado` desde el
-arranque, nunca `disponible`. Si el teléfono no tiene Android 11 o más y bloqueo de pantalla, la app no abre: muestra
-una pantalla terminal con el motivo. Con `Ninguno`, `desbloqueoLocal` es `noDisponible` sin motivo, y
+arranque, nunca `disponible`. Si el teléfono no tiene Android 11 o más y bloqueo de pantalla, sin ingreso con cuenta la
+app no abre y muestra una pantalla terminal con el motivo; con ingreso (`Api` u `Oidc`), se ingresa con la cuenta en cada
+apertura y no se guarda la renovación (ADR-0002, enmienda 1). Cuándo conviene encenderlo: ADR-0002 §4 y el README de la
+plantilla, «Conservar la sesión cuando el sistema cierra la app». Con `Ninguno`, `desbloqueoLocal` es `noDisponible` sin motivo, y
 `auth.enableUnlock` y `auth.lock` responden -32002.
 
 **Un caso.** E03 paso `b`: `am force-stop`, abrir, `Bloqueada`; huella simulada; entra como `encuestador` sin cuenta ni
