@@ -22,8 +22,10 @@ public sealed class NotificacionesDeAndroid : INotificacionesLocales
     public async Task<bool> PedirAsync()
     {
         if (Permitidas) return true;
-        if (Permissions.ShouldShowRationale<Permissions.PostNotifications>()
-            && Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page is { } pagina
+        // D4 — El motivo va siempre antes del diálogo del sistema, también la primera vez (notifications.request: «el
+        // cascarón muestra el motivo y después el diálogo del sistema»). Antes sólo salía si el sistema lo sugería
+        // (ShouldShowRationale), que en el primer pedido da false.
+        if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page is { } pagina
             && !await pagina.DisplayAlertAsync(PoliticaDelTrabajoDeFondo.TituloDelMotivo, PoliticaDelTrabajoDeFondo.Motivo, "Continuar", "Ahora no"))
             return false;
         var estado = await Permissions.RequestAsync<Permissions.PostNotifications>();

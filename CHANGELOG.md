@@ -13,6 +13,18 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### El permiso de avisos se pide con el ajuste ya encendido (D4, notifications.local 1.0.0)
+- Con una instalación limpia, la app nunca pedía `POST_NOTIFICATIONS` en Android 13 o más: el permiso sólo se pedía
+  por `notifications.request` del puente, y ningún contenido lo llamaba. Sin permiso, el aviso «hay N pendientes» del
+  trabajo de fondo no salía.
+- Ahora lo pide el cascarón por el estado y no por un cambio: `TrabajoDeFondo.AsegurarPermisoDeAvisosAsync`, en cada
+  reprogramación, con `sync.segundoPlano` encendido y sin permiso, una vez por proceso, con el motivo antes del diálogo
+  del sistema y sólo con una pantalla al frente. Vale también cuando el ajuste ya viene encendido al arrancar o al
+  ingresar. La regla está en `PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos`, con su prueba en Core.Tests.
+  El puente no cambia.
+- El motivo sale siempre antes del diálogo del sistema, también la primera vez, como dice `notifications.request`.
+  Antes sólo salía si el sistema lo sugería (`ShouldShowRationale`), y en el primer pedido eso da false.
+
 ### Cuándo encender el desbloqueo del sistema (documentación; el valor por defecto no cambia)
 - README de la plantilla, «Conservar la sesión cuando el sistema cierra la app»: por qué con `FcDesbloqueo=Ninguno` la
   sesión con cuenta no sobrevive a la muerte del proceso, cuándo encender `Sistema` (ADR-0002 §2 y §4), lo que pide del

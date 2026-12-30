@@ -140,6 +140,8 @@ public sealed class TrabajoDeFondo(
                 await db.EscribirConfiguracionAsync(ClaveDelAjuste, PoliticaDelTrabajoDeFondo.Texto(ajuste), ct);
                 Bitacora.Log($"fondo: sync.segundoPlano = {PoliticaDelTrabajoDeFondo.Texto(ajuste)}");
             }
+            // D4 — Por el estado y no por el cambio: también con el ajuste ya encendido al arrancar o al ingresar.
+            _ = AsegurarPermisoDeAvisosAsync();
             var pendientes = (await db.ContarOutboxAsync(ct)).Pendientes;
             var programar = PoliticaDelTrabajoDeFondo.DebeProgramarse(estado.Ajuste, pendientes);
             if (_ultimo == (estado.Ajuste, programar)) return;
@@ -151,6 +153,31 @@ public sealed class TrabajoDeFondo(
         catch (Exception ex)
         {
             Bitacora.Error("fondo: no se pudo reprogramar", ex);
+        }
+    }
+
+    private int _permisoPedido;
+
+    /// <summary>
+    /// D4 — Pide el permiso de avisos (con el motivo antes, <see cref="INotificacionesLocales.PedirAsync"/>) si el ajuste
+    /// está encendido y falta: una vez por proceso y sólo con una pantalla al frente. Sin esperar: el diálogo espera al
+    /// usuario y la reprogramación no. Antes nada lo pedía fuera del puente (notifications.request).
+    /// </summary>
+    public async Task AsegurarPermisoDeAvisosAsync()
+    {
+        try
+        {
+            var hayPantalla = Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page is not null;
+            if (!PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(estado.Ajuste, avisos.Permitidas, Volatile.Read(ref _permisoPedido) == 1, hayPantalla)
+                || Interlocked.Exchange(ref _permisoPedido, 1) == 1) return;
+            Bitacora.Log("avisos: se pide el permiso (ajuste encendido, sin permiso)");
+            var permitidas = await MainThread.InvokeOnMainThreadAsync(avisos.PedirAsync);
+            Bitacora.Log($"avisos: permitidas = {permitidas}");
+        }
+        catch (Exception ex)
+        {
+            Interlocked.Exchange(ref _permisoPedido, 0);
+            Bitacora.Error("avisos: no se pudo pedir el permiso", ex);
         }
     }
 

@@ -87,6 +87,15 @@ public static class PoliticaDelTrabajoDeFondo
     /// <summary>Regla 6 — La marca de Diagnóstico y de la app cuando el sistema no deja publicar avisos.</summary>
     public const string SinAvisos = "sin avisos";
 
+    /// <summary>
+    /// D4 — El permiso de avisos se pide por el estado, no por el cambio del ajuste: con <c>sync.segundoPlano</c>
+    /// encendido y sin permiso, una vez por proceso y con una pantalla al frente (el motivo y el diálogo la necesitan).
+    /// Vale también cuando el ajuste ya viene encendido al arrancar o al ingresar, donde el ajuste no cambia y el
+    /// aviso de <see cref="UICascaron.Core.Auth.CredencialDelTelefono.HayQueRevisarlaAlCambiarElAjuste"/> no salta.
+    /// </summary>
+    public static bool HayQuePedirElPermisoDeAvisos(SegundoPlano ajuste, bool permitidas, bool yaSePidio, bool hayPantalla) =>
+        ajuste != SegundoPlano.Apagado && !permitidas && !yaSePidio && hayPantalla;
+
     /// <summary>K3 4 (el PO, 21/12/2026) — El diálogo al cerrar sesión con pendientes, que ofrece «enviar ahora».</summary>
     public const string TituloAntesDeCerrar = "Quedan envíos pendientes";
     public static string TextoAntesDeCerrar(int pendientes) =>

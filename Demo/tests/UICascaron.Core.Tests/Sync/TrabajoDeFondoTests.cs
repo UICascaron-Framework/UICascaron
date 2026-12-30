@@ -98,4 +98,25 @@ public class TrabajoDeFondoTests
             Assert.That(UICascaron.Core.Outbox.EnvioConFotos.TramoDeRespuesta(403, "").Resultado, Is.EqualTo(UICascaron.Core.Outbox.ResultadoDeEnvio.Rechazada));
         });
     }
+
+    // D4 — El caso del teléfono real: instalación limpia, la configuración ya trae «cualquiera» al arrancar o al ingresar.
+    // El ajuste no cambia, el aviso por el cambio no salta y el permiso nunca se pedía.
+    [Test]
+    public void ElPermisoDeAvisosSePideConElAjusteYaEncendidoAlArrancar()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(CredencialDelTelefono.HayQueRevisarlaAlCambiarElAjuste(SegundoPlano.Cualquiera, SegundoPlano.Cualquiera), Is.False,
+                "el aviso por el cambio no salta: por eso no puede colgar de él");
+            Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(SegundoPlano.Cualquiera, permitidas: false, yaSePidio: false, hayPantalla: true), Is.True);
+            Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(SegundoPlano.Wifi, permitidas: false, yaSePidio: false, hayPantalla: true), Is.True);
+        });
+    }
+
+    [TestCase(SegundoPlano.Apagado, false, false, true, TestName = "Apagado: no se pide")]
+    [TestCase(SegundoPlano.Cualquiera, true, false, true, TestName = "Ya permitido: no se pide")]
+    [TestCase(SegundoPlano.Cualquiera, false, true, true, TestName = "Ya pedido en este proceso: no se repite")]
+    [TestCase(SegundoPlano.Cualquiera, false, false, false, TestName = "Sin pantalla (corrida sin actividad): no se pide")]
+    public void ElPermisoDeAvisosNoSePide(SegundoPlano ajuste, bool permitidas, bool yaSePidio, bool hayPantalla) =>
+        Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(ajuste, permitidas, yaSePidio, hayPantalla), Is.False);
 }
