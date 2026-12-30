@@ -24,6 +24,14 @@ public sealed class App(IServiceProvider servicios) : Application
         // ADR-0003 — Los estilos de las pantallas propias, después de los tokens: sus StaticResource los buscan acá.
         if (!Resources.MergedDictionaries.OfType<Estilo.Componentes>().Any()) Resources.MergedDictionaries.Add(new Estilo.Componentes());
         UserAppTheme = Estilo.TemaDelCascaron.ComoAppTheme(Estilo.TemaDelCascaron.Leer());
+#if ANDROID
+        // El teclado en pantalla achica la ventana en lugar de desplazarla (MAUI usa Pan si no se dice otra cosa): con
+        // Pan, el WebView conservaba su alto y el teclado tapaba los campos de abajo y el botón del formulario, sin forma de
+        // llegar a ellos. Con Resize, el contenido se reacomoda arriba del teclado y js/teclado.js oculta las pestañas.
+        Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.Application.UseWindowSoftInputModeAdjust(
+            this.On<Microsoft.Maui.Controls.PlatformConfiguration.Android>(),
+            Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.WindowSoftInputModeAdjust.Resize);
+#endif
         var ventana = new Window(Navegacion(servicios.GetRequiredService<ArranquePage>()));
 
         // Captura de fallas — Si la app registró un IPuertoDeReporte, una pasada de la cola al abrir. Sin puerto (el

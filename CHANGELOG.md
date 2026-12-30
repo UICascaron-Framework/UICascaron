@@ -13,6 +13,12 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### El teclado en pantalla achica la ventana (cascarón; el puente no cambia)
+- Android: la aplicación pide `WindowSoftInputModeAdjust.Resize` (MAUI usa `Pan` si no se dice otra cosa). Con `Pan`
+  el WebView conservaba su alto y el teclado tapaba los campos de abajo y el botón del formulario (en el alta,
+  «Repetí la clave» y «Entrar con el código») hasta bajarlo. Ahora el contenido se reacomoda arriba del teclado y
+  `js/teclado.js`, que ya contemplaba los dos modos, oculta las pestañas.
+
 ### La primera entrada con código de alta, el reseteo y la revocación (puente 2.8.0, cambio menor; el PO, 20/12/2026)
 - Puente: `auth.signInWithCode {codigo, clave}`, con las reglas de `auth.signInWithPassword` (la clave cruza una sola
   vez y el contenido no ve tokens); `PuertaDeSesion.razor` suma «Tengo un código de alta».
