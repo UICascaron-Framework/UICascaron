@@ -58,8 +58,12 @@ public partial class ContenidoPage : ContentPage
         // Sin autocompletado del sistema en el contenido (el Ingreso del contenido es HTML, no el Entry de IngresoPage):
         // con noExcludeDescendants en el WebView, el servicio de autocompletado no recibe ninguno de sus campos. En el
         // HTML va además autocomplete="off", que los gestores de claves pueden ignorar en un ingreso.
+        // Segunda vuelta: noExcludeDescendants no frena el aviso que el WebView hace por su cuenta al enfocar un campo; la
+        // ventana de MainActivity.CreandoWebViewSinAutocompletado le deja a Chromium un AutofillManager nulo (ver MainActivity).
+        vista.HandlerChanging += (_, _) => MainActivity.CreandoWebViewSinAutocompletado = true;
         vista.HandlerChanged += (_, _) =>
         {
+            MainActivity.CreandoWebViewSinAutocompletado = false;
             if (OperatingSystem.IsAndroidVersionAtLeast(26) && vista.Handler?.PlatformView is Android.Webkit.WebView web)
                 web.ImportantForAutofill = Android.Views.ImportantForAutofill.NoExcludeDescendants;
         };

@@ -43,6 +43,10 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
   el foco nativo y, cuando la página ya enfocó el campo, muestra el teclado (`InputMethodManager.ShowSoftInput`): un
   `focus()` sin gesto del usuario no lo abre. Cubre la app abierta y el arranque en frío.
 
+### Autocompletado fuera de toda la actividad en Android (falla 1c)
+- `MainActivity` pone `importantForAutofill=noExcludeDescendants` en la raíz (DecorView): el pedido venía del campo HTML como hijo virtual del WebView (`dumpsys autofill`, `i=…:65536`), no del `Entry` de `IngresoPage`.
+- Segunda vuelta: esa marca no alcanzaba, porque el WebView avisa el foco de cada campo HTML directo al `AutofillManager` (Android, `setImportantForAutofill`: «does not guarantee the view (and its children) will not be used for autofill purpose»). Mientras se crea el WebView del contenido, la actividad le da un `AutofillManager` nulo y Chromium no abre sesiones de autocompletado.
+
 ### Pruebas de la anulación
 - El receptor, por HTTP (07 §2.6): 200 «anulada», «repetida» y «completada»; 404 sin la original; 409 con otro motivo u otro reemplazo; 400 con un cuerpo o un código inválido, y 401 sin token, como el cierre. El orden de salida en el outbox, en Core. Las pruebas de la compuerta referencian el receptor (`InternalsVisibleTo`) en vez de enlazar sus archivos.
 
