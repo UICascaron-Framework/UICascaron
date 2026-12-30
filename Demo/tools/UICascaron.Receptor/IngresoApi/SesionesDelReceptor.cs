@@ -1,3 +1,4 @@
+using UICascaron.Core.Auth;
 using System.Security.Cryptography;
 using UICascaron.Core.Update;
 
@@ -15,6 +16,9 @@ internal sealed record IdentidadDelToken(string UsuarioId, string? Nombre);
 
 internal enum ResultadoDelIngreso { Aceptado, Credenciales, Frenado }
 
+/// <summary>POST /sesion/alta: 200, 400 {"error":"codigo"}, 400 {"error":"clave-corta"}, 403 o 429.</summary>
+internal enum ResultadoDelAlta { Aceptado, Codigo, ClaveCorta, NoHabilitada, Frenado }
+
 /// <summary>
 /// ADR-0002, pieza B — Los tokens del ingreso Api en el receptor didáctico. NO es una referencia para producción: todo
 /// vive en memoria y se pierde al reiniciar (las sesiones vuelven a pedir la cuenta).
@@ -28,8 +32,15 @@ internal enum ResultadoDelIngreso { Aceptado, Credenciales, Frenado }
 ///   — freno a la prueba de claves: <see cref="IntentosPermitidos"/> fallas seguidas para un usuario → 429 durante
 ///     <see cref="Freno"/> (RFC 6585 §4, con Retry-After).
 /// </summary>
-internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj reloj)
+// ClaveMinima: --clave-minima, 15 por defecto (NIST SP 800-63B-4 §3.1.1.2); vuelve en el 400 «clave-corta».
+internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj reloj, bool codigoHabilitado = false, int claveMinima = CodigoDeAlta.ClaveMinimaPorDefecto)
 {
+    /// <summary>--clave-minima: el largo mínimo de la clave nueva al canjear; vuelve en el 400 «clave-corta».</summary>
+    public int ClaveMinima => claveMinima;
+
+    /// <summary>--formas-de-alta codigo: el servidor decide y hace cumplir las formas de la primera entrada.</summary>
+    public FormasDeAlta Formas { get; } = new(codigoHabilitado, false);
+
     public static readonly TimeSpan VidaDelAcceso = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan VidaDeLaRenovacion = TimeSpan.FromHours(8);
     public static readonly TimeSpan Freno = TimeSpan.FromSeconds(30);
@@ -40,6 +51,10 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
         public required string UsuarioId { get; init; }
         public required string? Nombre { get; init; }
         public required DateTimeOffset RenovacionVence { get; init; }
+        /// <summary>La generación de la cuenta y las revocaciones de su equipo al emitir: si cambian, la sesión deja de servir.</summary>
+        public int Generacion { get; init; }
+        public string? Equipo { get; init; }
+        public int RevocacionesDelEquipo { get; init; }
         public string Acceso { get; set; } = "";
         public DateTimeOffset AccesoVence { get; set; }
         public string Renovacion { get; set; } = "";
@@ -72,8 +87,9 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
     private readonly Dictionary<string, Intentos> _intentos = new(StringComparer.Ordinal);
 
     /// <summary>POST /sesion/ingreso. Con <see cref="ResultadoDelIngreso.Frenado"/>, <c>Esperar</c> es el Retry-After.</summary>
-    public (ResultadoDelIngreso Resultado, SesionEmitida? Sesion, TimeSpan Esperar) Ingresar(string? usuario, string? clave)
+    public (ResultadoDelIngreso Resultado, SesionEmitida? Sesion, TimeSpan Esperar) Ingresar(string? usuario, string? clave, string? equipo = null)
     {
+        cuentas.Refrescar();
         if (string.IsNullOrWhiteSpace(usuario) || string.IsNullOrEmpty(clave)) return (ResultadoDelIngreso.Credenciales, null, TimeSpan.Zero);
         var nombreNormalizado = CuentasDelReceptor.Normalizar(usuario);
         var ahora = reloj.Ahora;
@@ -103,15 +119,63 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
 
             _intentos.Remove(nombreNormalizado);
             Podar(ahora);
-            var familia = new Familia { UsuarioId = cuenta.Id, Nombre = cuenta.Nombre ?? cuenta.Usuario, RenovacionVence = ahora + VidaDeLaRenovacion };
-            return (ResultadoDelIngreso.Aceptado, Emitir(familia, ahora), TimeSpan.Zero);
+            cuentas.AnotarIngreso(cuenta, equipo, ahora);
+            return (ResultadoDelIngreso.Aceptado, Emitir(NuevaFamilia(cuenta, equipo, ahora), ahora), TimeSpan.Zero);
         }
     }
+
+    /// <summary>
+    /// POST /sesion/alta — Canjea el código de alta (el PO, 20/12/2026). El freno es el de la clave (5 fallas seguidas →
+    /// 30 s, 429 con Retry-After), contado por equipo y por código. La clave corta no cuenta como intento ni gasta el código.
+    /// </summary>
+    public (ResultadoDelAlta Resultado, SesionEmitida? Sesion, TimeSpan Esperar) Canjear(string? codigo, string? clave, string? equipo, int iteraciones = CuentasDelReceptor.IteracionesPorDefecto)
+    {
+        if (!Formas.Codigo) return (ResultadoDelAlta.NoHabilitada, null, TimeSpan.Zero);
+        if (clave is null || clave.Length < claveMinima) return (ResultadoDelAlta.ClaveCorta, null, TimeSpan.Zero);
+        cuentas.Refrescar();
+        var normalizado = CodigoDeAlta.Normalizar(codigo);
+        var claves = new[] { "alta-equipo:" + (equipo ?? ""), "alta-codigo:" + (normalizado ?? codigo ?? "") };
+        var ahora = reloj.Ahora;
+        lock (_cerrojo)
+        {
+            var frenado = claves.Select(k => _intentos.TryGetValue(k, out var i) ? i.FrenadoHasta : null).Where(h => h > ahora).Max();
+            if (frenado is { } hasta) return (ResultadoDelAlta.Frenado, null, hasta - ahora);
+            foreach (var k in claves)
+            {
+                var intentos = _intentos.TryGetValue(k, out var i) ? i : _intentos[k] = new Intentos();
+                if (intentos.FrenadoHasta is not null) { intentos.FrenadoHasta = null; intentos.Fallas = 0; }
+                intentos.UltimoIntento = ahora;
+                if (++intentos.Fallas >= IntentosPermitidos) intentos.FrenadoHasta = ahora + Freno;
+            }
+        }
+        var cuenta = normalizado is null ? null : cuentas.Canjear(normalizado, clave, equipo, ahora, iteraciones);
+        lock (_cerrojo)
+        {
+            if (cuenta is null) return (ResultadoDelAlta.Codigo, null, TimeSpan.Zero);
+            foreach (var k in claves) _intentos.Remove(k);
+            Podar(ahora);
+            return (ResultadoDelAlta.Aceptado, Emitir(NuevaFamilia(cuenta, equipo, ahora), ahora), TimeSpan.Zero);
+        }
+    }
+
+    private static Familia NuevaFamilia(CuentaDeDemo cuenta, string? equipo, DateTimeOffset ahora) => new()
+    {
+        UsuarioId = cuenta.Id, Nombre = cuenta.Nombre ?? cuenta.Usuario, RenovacionVence = ahora + VidaDeLaRenovacion,
+        Generacion = cuenta.Generacion, Equipo = equipo, RevocacionesDelEquipo = cuenta.RevocacionesDe(equipo)
+    };
+
+    /// <summary>
+    /// La sesión sigue valiendo para la cuenta tal como está ahora en el archivo: no se borró, no se reseteó (misma
+    /// generación) y su equipo no se revocó después de emitirla.
+    /// </summary>
+    private bool Vigente(Familia f) =>
+        cuentas.PorId(f.UsuarioId) is { } c && c.Generacion == f.Generacion && c.RevocacionesDe(f.Equipo) == f.RevocacionesDelEquipo;
 
     /// <summary>POST /sesion/renovacion. null = 401 (vencida, revocada, desconocida o reusada).</summary>
     public SesionEmitida? Renovar(string? renovacion)
     {
         if (string.IsNullOrEmpty(renovacion)) return null;
+        cuentas.Refrescar();
         var ahora = reloj.Ahora;
         lock (_cerrojo)
         {
@@ -119,7 +183,8 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
             if (_porRenovacion.TryGetValue(renovacion, out var familia))
             {
                 Quitar(familia);
-                if (familia.RenovacionVence <= ahora) return null;
+                // Reseteada o revocada: 401, y el teléfono pide un código nuevo.
+                if (familia.RenovacionVence <= ahora || !Vigente(familia)) return null;
                 var sucesor = Emitir(familia, ahora);
                 _retiradas[renovacion] = new Retirada(familia, ahora, sucesor);
                 return sucesor;
@@ -151,9 +216,15 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
     public IdentidadDelToken? Validar(string? acceso)
     {
         if (string.IsNullOrEmpty(acceso)) return null;
+        cuentas.Refrescar();
         lock (_cerrojo)
         {
             if (!_porAcceso.TryGetValue(acceso, out var f) || f.AccesoVence <= reloj.Ahora) return null;
+            if (!Vigente(f))
+            {
+                Quitar(f);
+                return null;
+            }
             f.SucesorUsado = true;
             return new IdentidadDelToken(f.UsuarioId, f.Nombre);
         }
@@ -186,7 +257,8 @@ internal sealed class SesionesDelReceptor(CuentasDelReceptor cuentas, IReloj rel
         foreach (var (usuario, _) in _intentos.Where(p => p.Value.FrenadoHasta is not { } h || h <= ahora)
                      .Where(p => ahora - p.Value.UltimoIntento > OlvidoDeIntentos).ToList())
             _intentos.Remove(usuario);
-        foreach (var familia in _porRenovacion.Values.Where(f => f.RenovacionVence <= ahora).ToList()) Quitar(familia);
+        // También las de una cuenta reseteada o un equipo revocado (el archivo pudo cambiar desde otro proceso).
+        foreach (var familia in _porRenovacion.Values.Where(f => f.RenovacionVence <= ahora || !Vigente(f)).ToList()) Quitar(familia);
     }
 
     private static string TokenNuevo() =>

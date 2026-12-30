@@ -6,7 +6,7 @@ namespace UICascaron.Shell;
 
 /// <summary>
 /// La configuración del cascarón, fijada al compilar (propiedades -p:FcCanal, -p:FcCanalUrl, -p:FcReceptorUrl,
-/// -p:FcKeyId, -p:FcIngreso, -p:FcDesbloqueo, -p:FcApiUrl, -p:FcOidcAutoridad, -p:FcOidcClienteId y -p:FcPantallasDeSesion del .csproj,
+/// -p:FcKeyId, -p:FcIngreso, -p:FcDesbloqueo, -p:FcApiUrl, -p:FcOidcAutoridad, -p:FcOidcClienteId, -p:FcPantallasDeSesion y -p:FcEsquemaDeAlta del .csproj,
 /// que valida las combinaciones en IngresoDelCascaron.targets). Así la misma fuente apunta a un túnel de prueba o a un
 /// servidor propio sin editar código.
 /// </summary>
@@ -45,7 +45,14 @@ public sealed class ConfiguracionDelCascaron
             ? new ConfiguracionOidc(new Uri(Leer("FcOidcAutoridad", "").TrimEnd('/')), Leer("FcOidcClienteId", ParametrosDeSesion.ClienteIdPorDefecto),
                 new Uri(ParametrosDeSesion.Redireccion), ParametrosDeSesion.Alcances)
             : null;
+        EsquemaDeAlta = Leer("FcEsquemaDeAlta", "com.uicascaron.demo");
     }
+
+    /// <summary>
+    /// Primera entrada (el PO, 20/12/2026) — El esquema del enlace de alta «{esquema}://alta?codigo=…» que lleva el QR
+    /// (-p:FcEsquemaDeAlta; por defecto, el ApplicationId). Ver Auth/EnlaceDeAlta.cs.
+    /// </summary>
+    public string EsquemaDeAlta { get; }
 
     /// <summary>ADR-0002 §2 — Las piezas de autenticación: el ingreso (-p:FcIngreso=Ninguno|Api|Oidc) y el desbloqueo (-p:FcDesbloqueo=Ninguno|Sistema).</summary>
     public PiezasDeAutenticacion Piezas { get; }

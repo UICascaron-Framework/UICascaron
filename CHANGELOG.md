@@ -13,6 +13,36 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### La primera entrada con código de alta, el reseteo y la revocación (puente 2.8.0, cambio menor; el PO, 20/12/2026)
+- Puente: `auth.signInWithCode {codigo, clave}`, con las reglas de `auth.signInWithPassword` (la clave cruza una sola
+  vez y el contenido no ve tokens); `PuertaDeSesion.razor` suma «Tengo un código de alta».
+- Cascarón: `-p:FcEsquemaDeAlta` (por defecto, el `ApplicationId`) y el filtro de intents de `<esquema>://alta?codigo=…`,
+  que abre la pantalla de alta con el código cargado; `IngresoPage` suma «Tengo un código de alta», con el código y la
+  clave nueva repetida. «Demasiados intentos: probá en N segundos.» reemplaza el texto anterior.
+- Demo: `guion.sh servir` pasa `--formas-de-alta codigo` con Api (`FC_FORMAS_DE_ALTA` vacía lo apaga).
+- Core: `CodigoDeAlta` (12 caracteres de Crockford, `XXXX-XXXX-XXXX`, normalización, enlace `<esquema>://alta?codigo=…`,
+  hash), `FormasDeAlta`, `POST /sesion/alta` y `GET /sesion/formas` en `ClienteDeLaApi`; el ingreso manda el `equipo`.
+- Receptor: `--formas-de-alta codigo`, `/sesion/formas`, `/sesion/alta`, y los comandos `alta-nueva`, `cuenta-reseteo`,
+  `cuenta-equipos` y `cuenta-revocar`; relee el archivo de cuentas cuando cambia (generación y revocación por equipo).
+- Receptor: `--clave-minima` (15 por defecto, NIST SP 800-63B-4 §3.1.1.2; 8 sólo junto con otro factor); el 400
+  `clave-corta` trae `minimo` y el teléfono muestra ese número.
+- Cascarón: el 401 en la renovación con Api avisa «Tu cuenta fue reseteada o este equipo fue revocado. Pedile un
+  código al administrador.» y conserva lo pendiente; `IngresarConCodigoAsync`.
+- Puente: `auth.takeSignupCode` (el código del último enlace de alta, una vez) y el evento `auth.signupLink`. El enlace
+  de alta llegaba al cascarón, pero sólo lo escuchaba la pantalla propia de ingreso: con la puerta HTML del contenido, la
+  pantalla seguía en «Ingresá con tu cuenta». Ahora la puerta pide el código al montarse y con cada `auth.signupLink`, y
+  abre el alta con él cargado.
+- `config.managed` estaba en el catálogo sin implementación declarada: `config.get` contestaba CapacidadNoDisponible y
+  Ajustes decía que el cascarón no informa la configuración. Ajustes muestra además con qué cuenta se entró.
+- El botón de envío de la puerta queda entero a la vista sin tapar ningún campo: va en el flujo (sin sticky) y la puerta
+  desplaza el formulario de alta hasta su final al abrirse y al mostrar un error (`js/puerta.js` del Kit, cargado con
+  `import`). En un teléfono bajo quedaba en el pliegue y el toque en su centro caía en la línea de estado («Por
+  enviar»); pegado abajo, tapaba «Repetí la clave».
+- El enlace de alta deja el foco en «Clave nueva»: el destino del foco se resuelve después del render (antes se tomaba
+  la referencia del campo cuando todavía no existía y el foco no llegaba). En Android, el cascarón le pide al WebView
+  el foco nativo y, cuando la página ya enfocó el campo, muestra el teclado (`InputMethodManager.ShowSoftInput`): un
+  `focus()` sin gesto del usuario no lo abre. Cubre la app abierta y el arranque en frío.
+
 ### Autocompletado fuera de toda la actividad en Android (falla 1c)
 - `MainActivity` pone `importantForAutofill=noExcludeDescendants` en la raíz (DecorView): el pedido venía del campo HTML como hijo virtual del WebView (`dumpsys autofill`, `i=…:65536`), no del `Entry` de `IngresoPage`.
 - Segunda vuelta: esa marca no alcanzaba, porque el WebView avisa el foco de cada campo HTML directo al `AutofillManager` (Android, `setImportantForAutofill`: «does not guarantee the view (and its children) will not be used for autofill purpose»). Mientras se crea el WebView del contenido, la actividad le da un `AutofillManager` nulo y Chromium no abre sesiones de autocompletado.

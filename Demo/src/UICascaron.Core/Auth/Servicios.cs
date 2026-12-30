@@ -52,6 +52,15 @@ public interface ISesionDelUsuario
     /// </summary>
     Task<SesionInformada> IngresarConClaveAsync(string usuario, string clave, CancellationToken ct);
 
+    /// <summary>
+    /// La primera entrada (el PO, 20/12/2026): canjea el código de alta y fija la clave que eligió la persona, con las
+    /// mismas reglas que <see cref="IngresarConClaveAsync"/> (la clave cruza una vez y no se guarda). Sólo con Api.
+    /// </summary>
+    Task<SesionInformada> IngresarConCodigoAsync(string codigo, string clave, CancellationToken ct) => throw ExcepcionDeAutenticacion.SinIngresoConClave();
+
+    /// <summary>GET {api}/sesion/formas: si se muestra «Tengo un código de alta». Sin red, sí; el servidor decide al canjear.</summary>
+    Task<FormasDeAlta> ConsultarFormasAsync(CancellationToken ct) => Task.FromResult(new FormasDeAlta(false, false));
+
     /// <summary>auth.lock — bloquea ya (Activa → Bloqueada), igual que al volver de segundo plano, con cuenta o sin ella. Con -p:FcDesbloqueo=Ninguno, CapacidadNoDisponible.</summary>
     Task<SesionInformada> BloquearAsync(CancellationToken ct);
 
