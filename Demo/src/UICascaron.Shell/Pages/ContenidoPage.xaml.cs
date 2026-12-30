@@ -69,9 +69,11 @@ public partial class ContenidoPage : ContentPage
         };
         // Primera entrada: el enlace de alta llega con la app al frente pero sin vista con foco (document.hasFocus() da
         // false), y un focus() de la página sin gesto del usuario no abre el teclado del WebView. En frío, además, el
-        // enlace llega antes de que el WebView esté listo. Se consulta cada 250 ms, hasta 10 s: sin foco nativo se lo
-        // pide; con un campo de texto enfocado en la página («Clave nueva»), muestra el teclado y termina.
+        // enlace llega antes de esta página y el contenido carga unos 10 s después. Se consulta cada 250 ms, hasta 30 s:
+        // sin foco nativo se lo pide; con un campo de texto enfocado en la página («Clave nueva»), muestra el teclado y
+        // termina. Si el enlace llegó antes de suscribirse (en frío), arranca acá.
         EnlaceDeAlta.Llego += () => MainThread.BeginInvokeOnMainThread(() => MostrarElTecladoAlEnfocar(vista));
+        if (EnlaceDeAlta.HayPendiente) MostrarElTecladoAlEnfocar(vista);
 #endif
         Bitacora.Log($"contenido: hybridwebview agregado ({contenido.Version})");
 
@@ -217,7 +219,7 @@ public partial class ContenidoPage : ContentPage
         var mostrado = false;
         Dispatcher.StartTimer(TimeSpan.FromMilliseconds(250), () =>
         {
-            if (mostrado || ++vueltas > 40) return false;
+            if (mostrado || ++vueltas > 120) return false;
             if (vista.Handler?.PlatformView is not Android.Webkit.WebView web) return true;
             if (!web.HasFocus) web.RequestFocus();
             web.EvaluateJavascript(CampoDeTextoEnfocado, new AlEvaluar(resultado =>

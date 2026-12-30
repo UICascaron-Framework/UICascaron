@@ -32,6 +32,9 @@ public static class EnlaceDeAlta
         return true;
     }
 
+    /// <summary>Hay un código esperando que el ingreso lo tome (sin tomarlo).</summary>
+    public static bool HayPendiente => Volatile.Read(ref _pendiente) is not null;
+
     /// <summary>El código pendiente, una sola vez (null si no hay).</summary>
     public static string? Tomar() => Interlocked.Exchange(ref _pendiente, null);
 }
