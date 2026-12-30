@@ -3,12 +3,13 @@
      que decidió el arranque. Arriba, un aviso si hay respuestas en carta muerta (P5); al tocarlo abre Diagnóstico.
      Sin barra nativa, como ArranquePage: Diagnóstico se abre también desde el menú del contenido (diagnostics.open).
      La barra de estado de Android no tapa nada: la página queda en None (MAUI 10), pero el Grid raíz, como todo
-     Layout, respeta las barras del sistema por defecto (SafeAreaEdges = Container). -->
+     Layout, respeta las barras del sistema por defecto (SafeAreaEdges = Container). Con All respeta además el teclado
+     en pantalla (SoftInput): el WebView se achica arriba del teclado en lugar de quedar tapado por él. -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UICascaron.Shell.Pages.ContenidoPage"
              NavigationPage.HasNavigationBar="False">
-    <Grid RowDefinitions="Auto,Auto,*">
+    <Grid RowDefinitions="Auto,Auto,*" SafeAreaEdges="All">
         <Border x:Name="AvisoCartaMuerta" Grid.Row="0" IsVisible="False" Padding="12,8" BackgroundColor="{AppThemeBinding Light={StaticResource WarningTint}, Dark={StaticResource WarningTintOscuro}}" StrokeThickness="0">
             <Border.GestureRecognizers>
                 <TapGestureRecognizer Tapped="AlAbrirDiagnostico" />
