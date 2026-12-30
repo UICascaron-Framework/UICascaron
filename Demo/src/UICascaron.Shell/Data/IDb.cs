@@ -45,6 +45,12 @@ public interface IDb
     Task<(int Pendientes, int Rechazadas)> ContarOutboxDeAsync(string? dueno, CancellationToken ct = default);
 
     /// <summary>
+    /// K3 4 (el PO, 21/12/2026) — Cuántas filas pendientes son de otros dueños que <paramref name="duenoVisible"/>, sin
+    /// leer nada de ellas (PropiedadDelOutbox.EsDeOtroDueno). Con null (modo Dispositivo), 0.
+    /// </summary>
+    Task<int> ContarPendientesDeOtrosAsync(string? duenoVisible, CancellationToken ct = default);
+
+    /// <summary>
     /// Propuesta del expediente 0003, §3.2 — Lo que cuenta el comprobante: pendientes y «en revisión» (K3 3) de
     /// <paramref name="dueno"/>, y los pendientes de las otras cuentas del teléfono (respuesta 4 del PO). Con
     /// <paramref name="dueno"/> null (sin cuenta), todas las filas y ningún otro dueño.

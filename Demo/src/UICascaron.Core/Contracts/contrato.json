@@ -1,5 +1,5 @@
 {
-  "version": "2.8.0",
+  "version": "2.9.0",
   "transporte": {
     "script": "_framework/hybridwebview.js",
     "rutaDeInvocacion": "POST /__hwvInvokeDotNet",
@@ -578,6 +578,30 @@
       "capacidad": "network.status"
     },
     {
+      "nombre": "notifications.request",
+      "parametros": [],
+      "respuesta": [
+        {
+          "nombre": "permitidas",
+          "tipo": "bool",
+          "opcional": false
+        }
+      ],
+      "capacidad": "notifications.local"
+    },
+    {
+      "nombre": "notifications.status",
+      "parametros": [],
+      "respuesta": [
+        {
+          "nombre": "permitidas",
+          "tipo": "bool",
+          "opcional": false
+        }
+      ],
+      "capacidad": "notifications.local"
+    },
+    {
       "nombre": "outbox.anular",
       "parametros": [
         {
@@ -676,6 +700,16 @@
         {
           "nombre": "enviando",
           "tipo": "int",
+          "opcional": true
+        },
+        {
+          "nombre": "otrosDuenos",
+          "tipo": "int",
+          "opcional": true
+        },
+        {
+          "nombre": "segundoPlano",
+          "tipo": "string",
           "opcional": true
         }
       ]
@@ -872,6 +906,16 @@
           "nombre": "claves",
           "tipo": "string[]",
           "opcional": true
+        },
+        {
+          "nombre": "otrosDuenos",
+          "tipo": "int",
+          "opcional": true
+        },
+        {
+          "nombre": "segundoPlano",
+          "tipo": "string",
+          "opcional": true
         }
       ]
     },
@@ -916,6 +960,10 @@
     {
       "id": "network.status",
       "version": "1.1.0"
+    },
+    {
+      "id": "notifications.local",
+      "version": "1.0.0"
     }
   ]
 }

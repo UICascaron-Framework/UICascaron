@@ -17,6 +17,10 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_CORE);
 
 const SALIDA = process.env.SALIDA;
+// La versión del puente que informa el simulador por defecto, leída del mismo archivo que se sirve (SIM): la espera
+// sigue al simulador y no hay que tocarla en cada subida del puente.
+const PUENTE_SIMULADO = /definicion: '1', puente: '(\d+\.\d+\.\d+)'/.exec(fs.readFileSync(process.env.SIM, 'utf8'))?.[1];
+if (!PUENTE_SIMULADO) throw new Error(`no encuentro la versión por defecto del puente en ${process.env.SIM}`);
 const TIPOS = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
     '.json': 'application/json', '.wasm': 'application/wasm', '.dat': 'application/octet-stream', '.png': 'image/png'
@@ -114,7 +118,7 @@ try {
         await p.waitForSelector('[data-testid=inicio-version-definicion]:has-text("v1")');
         const ok = comprobar(await texto(p, 'inicio-version-contenido') === '1.0.0', 'v1: Inicio muestra contenido 1.0.0')
             & comprobar((await texto(p, 'inicio-version-definicion')).includes('definición v1'), 'v1: Inicio muestra definición v1')
-            & comprobar(await texto(p, 'inicio-version-puente') === '2.8.0', 'v1: Inicio muestra puente 2.8.0 (el que informa el simulador)')
+            & comprobar(await texto(p, 'inicio-version-puente') === PUENTE_SIMULADO, `v1: Inicio muestra puente ${PUENTE_SIMULADO} (el que informa el simulador)`)
             & comprobar(!(await hay(p, 'novedades')), 'v1: sin tarjeta de novedades');
         await p.waitForFunction(() => window.puenteSimulado.listo() !== null);
         const listo = await sim(p, () => window.puenteSimulado.listo());
@@ -128,7 +132,7 @@ try {
         comprobar(p.csp.length === 0, `sin violaciones de CSP (${p.csp.length})`);
         comprobar(p.errores.length === 0, `sin errores de consola (${p.errores.join(' | ')})`);
         await capturar(p, '01-inicio-v1', 'Inicio del contenido v1 (1.0.0) con la definición v1: versiones de contenido, definición, puente y capacidades.',
-            `Comprobado: versiones 1.0.0 / v1 / 2.8.0, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
+            `Comprobado: versiones 1.0.0 / v1 / ${PUENTE_SIMULADO}, Listo(${listo}) recibido por el puente, sobre JSON-RPC 2.0 con v, CSP sin violaciones${ok ? '' : ' (hubo fallas, ver salida)'}.`);
         await p.context().close();
     }
 
@@ -354,6 +358,16 @@ try {
         const directo = await sim(p, () => window.puente.llamar('2.0.0', 'acciones.ejecutar',
             JSON.stringify({ accion: 'actas.alta', coleccion: 'actas', id: 'x', datos: {} })).then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)));
         comprobar(String(directo).includes('-32005'), `Actas: el doble cerrojo rechaza acciones.ejecutar con AccionBloqueada (${String(directo).slice(0, 120)})`);
+        // Puente 2.9.0 (K2-6, D4) — El simulador informa los campos nuevos de outbox.status y contesta notifications.*.
+        const llamar = (metodo) => p.evaluate(m => window.puente.llamar('2.0.0', m, '{}')
+            .then(r => typeof r === 'string' ? r : JSON.stringify(r)).catch(e => 'excepción: ' + String(e)), metodo);
+        const estadoDelOutbox = String(await llamar('outbox.status'));
+        comprobar(estadoDelOutbox.includes('"otrosDuenos":0') && estadoDelOutbox.includes('"segundoPlano":"avisa"'),
+            `Puente 2.9.0: outbox.status trae otrosDuenos y segundoPlano «avisa» con la pieza apagada (${estadoDelOutbox.slice(0, 160)})`);
+        for (const metodo of ['notifications.status', 'notifications.request']) {
+            const avisos = String(await llamar(metodo));
+            comprobar(avisos.includes('"permitidas":false'), `Puente 2.9.0: ${metodo} contesta «sin avisos» en el simulador (${avisos.slice(0, 120)})`);
+        }
         await capturar(p, '11-actas-sin-red', 'Actas sin red y sin el plan: cartel «Sólo consulta» (el estado lo dice el aviso) y los tres botones con su motivo.',
             'Comprobado: cartel con motivos, botones deshabilitados, AccionBloqueada al llamar directo.');
         comprobar(p.csp.length === 0 && p.errores.length === 0, `Actas: sin errores de consola ni CSP (${p.errores.join(' | ')})`);
@@ -630,7 +644,7 @@ try {
                     }));
                 const ids = opciones.map(o => o.id);
                 comprobar(ids.includes('menu-diagnostico') && ids.includes('menu-versiones'),
-                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado 2.8.0) y «Versiones» (opciones: ${ids.join(', ')})`);
+                    `${vista}: el menú ⋮ abierto muestra «Diagnóstico» (puente simulado ${PUENTE_SIMULADO}) y «Versiones» (opciones: ${ids.join(', ')})`);
                 for (const o of opciones) {
                     comprobar(o.alcanzable,
                         `${vista}: la opción ${o.id} del menú ⋮ se puede tocar (en el centro de su caja está ${o.alcanzable ? 'la opción' : o.tocado})`);

@@ -55,7 +55,31 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     private SubidaReanudable Subida => _subida ??=
         new SubidaReanudable(configuracion.Reanudable, () => _httpDeAdjuntos.Actual, () => fabrica.CorteDeRed, Bitacora.Log);
 
-    /// <summary>K2-12 — La subida reanudable de un adjunto; null si va por el PUT entero (<see cref="EnviarFotoAsync"/>).</summary>
+    /// <summary>K2-12 — La subida reanudable de un adjunto; null si va por el PUT entero (<see cref="EnviarFotoAsync(string, string, byte[], string?, CancellationToken)"/>).</summary>
+    /// <summary>
+    /// El PO, 21/12/2026, K3 1 — La autorización con la credencial propia del teléfono («Authorization: Equipo …»), que
+    /// el receptor acepta sólo en los puntos de subida. La usa el envío con la app cerrada en lugar del token de la sesión.
+    /// </summary>
+    public static System.Net.Http.Headers.AuthenticationHeaderValue ConCredencial(string credencial) =>
+        new(UICascaron.Core.Auth.ContratoDeLaApi.EsquemaDeLaCredencial, credencial);
+
+    /// <summary>La subida por partes con la credencial del teléfono en lugar del token de la sesión.</summary>
+    public Task<TramoDeEnvio?> SubirReanudableConCredencialAsync(UICascaron.Core.Fotos.AlmacenDeFotos almacen, string clave, string id, string tipo,
+        byte[] bytes, string credencial, CancellationToken ct) =>
+        Subida.SubirConAutorizacionAsync(almacen, clave, id, tipo, bytes, ConCredencial(credencial), ct);
+
+    /// <summary>La fila (POST /respuestas, cierre) con la credencial del teléfono en lugar del token de la sesión.</summary>
+    public Task<TramoDeEnvio> EnviarConCredencialAsync(FilaDeOutbox fila, string credencial, CancellationToken ct) =>
+        EnviarAsync(fila, ConCredencial(credencial), ct);
+
+    /// <summary>El PUT de una foto o adjunto con la credencial del teléfono en lugar del token de la sesión.</summary>
+    public Task<TramoDeEnvio> EnviarFotoConCredencialAsync(string clave, string id, byte[] jpeg, string credencial, CancellationToken ct) =>
+        EnviarFotoAsync(clave, id, jpeg, ConCredencial(credencial), ct);
+
+    /// <summary>El DELETE de lo parcial con la credencial del teléfono (D3: la anulación también es subir).</summary>
+    public Task DescartarSubidaConCredencialAsync(string clave, string id, string credencial, CancellationToken ct) =>
+        Subida.DescartarConAutorizacionAsync(clave, id, ConCredencial(credencial), ct);
+
     public Task<TramoDeEnvio?> SubirReanudableAsync(UICascaron.Core.Fotos.AlmacenDeFotos almacen, string clave, string id, string tipo,
         byte[] bytes, string? token, CancellationToken ct) =>
         Subida.SubirAsync(almacen, clave, id, tipo, bytes, token, ct);
@@ -65,7 +89,10 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
         Subida.DescartarAsync(clave, id, token, ct);
 
     /// <param name="token">Corrector E03 — El access token del dueño de la fila (null en modo Dispositivo).</param>
-    public async Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
+    public Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, string? token, CancellationToken ct) =>
+        EnviarAsync(fila, token is null ? null : new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token), ct);
+
+    private async Task<TramoDeEnvio> EnviarAsync(FilaDeOutbox fila, System.Net.Http.Headers.AuthenticationHeaderValue? autorizacion, CancellationToken ct)
     {
         // 02 §2.9 — La anulación va a la ruta de su original: POST respuestas/{clave}/anulacion.
         var anulacion = fila.Accion == UICascaron.Core.Outbox.AnulacionDeEnvio.Accion;
@@ -78,8 +105,8 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             Content = new StringContent(fila.Payload, Encoding.UTF8, "application/json")
         };
         pedido.Headers.TryAddWithoutValidation("Idempotency-Key", fila.ClaveIdempotencia);
-        if (token is not null)
-            pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        if (autorizacion is not null)
+            pedido.Headers.Authorization = autorizacion;
         if (fila.VersionEsperada is int esperada)
             pedido.Headers.TryAddWithoutValidation("If-Match", $"\"{esperada}\"");
 
@@ -91,7 +118,10 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
     /// K2-4 — Con su tope (TopesDelEnvio.TopeDelAdjunto, según los bytes) y el vigía de «sin avance» sobre el cuerpo. Un
     /// corte de cualquiera de los dos es falla de red: Reintentar (K2-7), y EnvioConFotos le suma un intento a la foto.
     /// </summary>
-    public async Task<TramoDeEnvio> EnviarFotoAsync(string clave, string id, byte[] jpeg, string? token, CancellationToken ct)
+    public Task<TramoDeEnvio> EnviarFotoAsync(string clave, string id, byte[] jpeg, string? token, CancellationToken ct) =>
+        EnviarFotoAsync(clave, id, jpeg, token is null ? null : new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token), ct);
+
+    private async Task<TramoDeEnvio> EnviarFotoAsync(string clave, string id, byte[] jpeg, System.Net.Http.Headers.AuthenticationHeaderValue? autorizacion, CancellationToken ct)
     {
         using var vigia = new VigiaDeAvance(TopesDelEnvio.SinAvance, TimeProvider.System);
         using var pedido = new HttpRequestMessage(HttpMethod.Put, RutaDeFoto(clave, id))
@@ -99,8 +129,8 @@ public sealed class ClienteDelReceptor(ConfiguracionDelCascaron configuracion, F
             Content = new ContenidoConVigia(jpeg, vigia)
         };
         pedido.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
-        if (token is not null)
-            pedido.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        if (autorizacion is not null)
+            pedido.Headers.Authorization = autorizacion;
 
         var tope = TopesDelEnvio.TopeDelAdjunto(jpeg.Length);
         // K2-5 (B2) — El corte de la red vigente entra en el mismo token: un cambio de red cancela el PUT en vuelo.

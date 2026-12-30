@@ -8,7 +8,7 @@ namespace UICascaron.Shell.Auth;
 /// constructor de autenticación trabaja en este archivo y no en el despachador. Sólo devuelve SesionInformada: nunca
 /// tokens (P3).
 /// </summary>
-public sealed class AtencionDeSesion(ISesionDelUsuario sesion)
+public sealed class AtencionDeSesion(ISesionDelUsuario sesion, IServiceProvider servicios)
 {
     public static bool Atiende(string metodo) => metodo.StartsWith("auth.", StringComparison.Ordinal);
 
@@ -61,11 +61,37 @@ public sealed class AtencionDeSesion(ISesionDelUsuario sesion)
                 }
             case "auth.signOut":
             {
+                await OfrecerEnviarAntesDeCerrarAsync(ct);
                 var (nueva, pendientesConservados) = await sesion.CerrarAsync(ct);
                 return new { sesion = nueva, pendientesConservados };
             }
             default:
                 throw new InvalidOperationException($"AtencionDeSesion no atiende «{metodo}».");
+        }
+    }
+
+    /// <summary>
+    /// K3 4 (el PO, 21/12/2026) — Al cerrar sesión con pendientes del dueño, ofrece «enviar ahora»: una pasada del envío
+    /// antes de cerrar. Con «Cerrar igual», las filas quedan guardadas para su dueño, como siempre.
+    /// </summary>
+    private async Task OfrecerEnviarAntesDeCerrarAsync(CancellationToken ct)
+    {
+        if (servicios.GetService(typeof(UICascaron.Shell.Sync.SincronizadorDelOutbox)) is not UICascaron.Shell.Sync.SincronizadorDelOutbox sincronizador
+            || servicios.GetService(typeof(UICascaron.Shell.Data.IDb)) is not UICascaron.Shell.Data.IDb db) return;
+        var pendientes = (await db.ContarOutboxDeAsync(sesion.DuenoVisible, ct)).Pendientes;
+        if (pendientes == 0 || Application.Current?.Windows.FirstOrDefault()?.Page is not { } pagina) return;
+        var enviar = await MainThread.InvokeOnMainThreadAsync(() => pagina.DisplayAlertAsync(
+            UICascaron.Core.Sync.PoliticaDelTrabajoDeFondo.TituloAntesDeCerrar,
+            UICascaron.Core.Sync.PoliticaDelTrabajoDeFondo.TextoAntesDeCerrar(pendientes), "Enviar ahora", "Cerrar igual"));
+        if (!enviar) return;
+        try
+        {
+            var r = await sincronizador.PasadaAsync(ct, ignorarBackoff: true);
+            Bitacora.Log($"sesión: «enviar ahora» antes de cerrar: {r.Enviadas} enviadas, quedan {r.Pendientes}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Bitacora.Error("sesión: «enviar ahora» antes de cerrar", ex);
         }
     }
 }

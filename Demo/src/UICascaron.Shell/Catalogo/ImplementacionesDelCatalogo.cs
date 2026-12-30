@@ -34,11 +34,12 @@ public static class ImplementacionesDelCatalogo
     /// Catalogo/CamaraDelCascaron.cs (camera.capture y camera.discard); config.managed → Configuracion/ConfiguracionDelEquipo.cs
     /// (config.get y config.set). Sin config.managed acá, el arranque anotaba «está en el catálogo y no tiene
     /// implementación», el puente contestaba CapacidadNoDisponible a config.get y Ajustes decía que el cascarón no informa
-    /// la configuración (verificación en el emulador, puente 2.8.0).
+    /// la configuración (verificación en el emulador, puente 2.8.0). notifications.local → Sync/TrabajoDeFondo.cs
+    /// (INotificacionesLocales, puente 2.9.0).
     /// </summary>
     public static IReadOnlySet<string> AtendidasPorServicios { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        "network.status", "auth.session", "camera.capture", "config.managed"
+        "network.status", "auth.session", "camera.capture", "config.managed", "notifications.local"
     };
 
     /// <summary>¿Este binario implementa la entrada?</summary>

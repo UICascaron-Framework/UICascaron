@@ -63,6 +63,10 @@ internal static class ComandosDeCuentas
                     salida.WriteLine("fecha (UTC)          forma   equipo");
                     foreach (var i in cuenta.Ingresos)
                         salida.WriteLine($"{i.Cuando:yyyy-MM-dd HH:mm:ss}  {i.Forma,-6}  {(i.Equipo.Length > 0 ? i.Equipo : "(sin equipo)")}{(cuenta.RevocacionesDe(i.Equipo) > 0 ? "  (revocado)" : "")}");
+                    // El PO, 21/12/2026, K3 1 — Qué equipos tienen credencial propia y cuándo la usaron por última vez.
+                    salida.WriteLine(cuenta.Credenciales.Count == 0 ? "ningún equipo tiene credencial" : "credencial de equipo — último uso (UTC)");
+                    foreach (var (equipo, credencial) in cuenta.Credenciales)
+                        salida.WriteLine($"{equipo}  con credencial, último uso {credencial.UltimoUso:yyyy-MM-dd HH:mm:ss}");
                     return 0;
                 }
                 default:

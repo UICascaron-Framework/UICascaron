@@ -95,6 +95,22 @@ public partial class ArranquePage : ContentPage
             _sincronizador.PasadaTerminada += () => _ = equipo.PuntoSeguroAsync("ronda");
             _ = equipo.PuntoSeguroAsync("arranque");
         }
+        // ADR-0004, K2-6 — El trabajo de fondo de la bandeja: toma sync.segundoPlano y lo programa o lo cancela.
+        if (IPlatformApplication.Current!.Services.GetService(typeof(TrabajoDeFondo)) is TrabajoDeFondo fondo)
+        {
+            try { await fondo.IniciarAsync(); }
+            catch (Exception ex) { Bitacora.Log("fondo: no se pudo iniciar: " + ex.Message); }
+            // D3 — La sesión pide la credencial del teléfono sólo con el envío con la app cerrada encendido.
+            if (IPlatformApplication.Current.Services.GetService(typeof(ISesionDelUsuario)) is UICascaron.Shell.Auth.SesionDelUsuario sesionConCuenta
+                && IPlatformApplication.Current.Services.GetService(typeof(EstadoDelSegundoPlano)) is EstadoDelSegundoPlano segundoPlano)
+            {
+                sesionConCuenta.SegundoPlanoEncendido = () => segundoPlano.Ajuste != UICascaron.Core.Sync.SegundoPlano.Apagado;
+                // D3 — La configuración llega después del ingreso: al encenderse el ajuste, se pide si falta.
+                fondo.SeEncendio += sesionConCuenta.AsegurarCredencialDeEquipo;
+            }
+            // D2 — El ajuste se toma apenas se aplica la configuración, no recién en la pasada siguiente.
+            if (equipo is not null) equipo.Aplicada += () => _ = fondo.ReprogramarAsync();
+        }
 
         foreach (var diferencia in ImplementacionesDelCatalogo.Diferencias())
             Bitacora.Log("catálogo: " + diferencia);

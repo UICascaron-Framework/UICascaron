@@ -57,8 +57,8 @@ internal static class RecepcionDeFotos
 
         if (conAutenticacion)
         {
-            subir.RequireAuthorization(AutenticacionDelReceptor.Politica);
-            subirAdjunto.RequireAuthorization(AutenticacionDelReceptor.Politica);
+            subir.RequireAuthorization(AutenticacionDelReceptor.PoliticaDeSubida);
+            subirAdjunto.RequireAuthorization(AutenticacionDelReceptor.PoliticaDeSubida);
             ver.RequireAuthorization(AutenticacionDelReceptor.Politica);
         }
     }

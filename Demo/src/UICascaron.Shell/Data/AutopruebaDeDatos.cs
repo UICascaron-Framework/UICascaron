@@ -29,6 +29,7 @@ public static class AutopruebaDeDatos
         nameof(IDb.ListarOutboxParaEstadosAsync),
         nameof(IDb.ContarOutboxAsync),
         nameof(IDb.ContarOutboxDeAsync),
+        nameof(IDb.ContarPendientesDeOtrosAsync),
         nameof(IDb.ObtenerFilaDeOutboxAsync),
         nameof(IDb.ContarParaComprobanteAsync),
         nameof(IDb.ObtenerDefinicionAsync),
@@ -91,6 +92,17 @@ public static class AutopruebaDeDatos
                 return 0;
             }
             return (await db.ContarOutboxDeAsync(fila.Dueno, ct)).Pendientes;
+        });
+        await Probar(nameof(IDb.ContarPendientesDeOtrosAsync), async () =>
+        {
+            // Visto desde un dueño que no existe, toda fila pendiente es de otro: cuenta si hay al menos una.
+            var fila = (await db.ListarOutboxSinEnviarAsync(ct)).FirstOrDefault(f => f.Estado == EstadoDeFila.Pendiente);
+            if (fila is null)
+            {
+                Bitacora.Log("autoprueba: ContarPendientesDeOtrosAsync sin cubrir: hace falta una fila pendiente");
+                return 0;
+            }
+            return await db.ContarPendientesDeOtrosAsync("autoprueba:" + Guid.NewGuid().ToString("N"), ct);
         });
         await Probar(nameof(IDb.ListarDefinicionesAsync), async () => (await db.ListarDefinicionesAsync(null, ct)).Count);
         await Probar(nameof(IDb.ListarDefinicionesAsync) + "(id)", async () =>

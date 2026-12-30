@@ -29,7 +29,7 @@ namespace UICascaron.Shell.Sync;
 ///     Completo y después FcDiasDeLoEnviado días (respuesta 9 del PO). Sin «paquete», lo de antes.
 /// </summary>
 public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, EmisorDeEventos emisor, IMonitorDeRed red, ISesionDelUsuario sesion,
-    AlmacenDeFotos fotos, ConfiguracionDelCascaron configuracion, AjustesDeSincronizacion ajustes)
+    AlmacenDeFotos fotos, ConfiguracionDelCascaron configuracion, AjustesDeSincronizacion ajustes, EstadoDelSegundoPlano segundoPlano)
 {
     private static readonly TimeSpan EsperaEntrePasadas = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BackoffInicial = TimeSpan.FromSeconds(5);
@@ -42,7 +42,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
     // Folio 038 — Volvió el servidor: la próxima pasada no respeta el backoff de las filas (ver Iniciar).
     private volatile bool _reconexion;
     private bool _conServidor;
-    private (int, int, int) _ultimoConteo = (-1, -1, -1);
+    private (int, int, int, int, string) _ultimoConteo = (-1, -1, -1, -1, "");
     // 02 §2.8 — Las filas que están saliendo ahora (clave → dueño): «enviando» en outbox.items, .status y .changed.
     private readonly ConcurrentDictionary<string, string?> _enviando = new(StringComparer.Ordinal);
 
@@ -170,9 +170,42 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         }
     }
 
-    /// <summary>La primera fila pendiente de cada entidad, si su entidad no está trabada y ya pasó su backoff.</summary>
-    private async Task<IReadOnlyList<FilaDeOutbox>> ElegirParaEnviarAsync(CancellationToken ct, bool ignorarBackoff)
+    /// <summary>
+    /// ADR-0004, K2-6; D1 — La pasada del trabajo de fondo (Sync/TrabajoDeFondo.cs), sin pantalla y sin la sesión de la
+    /// persona. Con <paramref name="credenciales"/> null (modo Dispositivo) salen todas las filas, sin token; con cuenta,
+    /// sólo las de los dueños que tienen credencial del teléfono, cada una con la suya (K3 1). La red ya la exige el
+    /// sistema con la condición del trabajo; una falla cuenta el backoff como en cualquier pasada.
+    /// </summary>
+    public async Task<ResultadoDePasada> PasadaDeFondoAsync(IReadOnlyDictionary<string, string>? credenciales, CancellationToken ct)
     {
+        await _unaPasada.WaitAsync(ct);
+        try
+        {
+            var enviadas = 0;
+            var credencialesRechazadas = new HashSet<string>(StringComparer.Ordinal);
+            Func<FilaDeOutbox, bool> puede = credenciales is null ? _ => true : f => credenciales.ContainsKey(f.Dueno);
+            foreach (var fila in await ElegirParaEnviarAsync(ct, ignorarBackoff: false, puede))
+            {
+                if (credencialesRechazadas.Contains(fila.Dueno)) continue;   // su credencial ya no sirve: espera a su dueño
+                if (await EnviarAsync(fila, ct, credenciales ?? SinCredenciales, credencialesRechazadas) == ResultadoDeEnvio.Aceptada) enviadas++;
+            }
+            var (pendientes, rechazadas) = await AvisarSiCambioAsync(ct);
+            return new ResultadoDePasada(enviadas, pendientes, rechazadas) { CredencialesRechazadas = credencialesRechazadas };
+        }
+        finally
+        {
+            _unaPasada.Release();
+            PasadaTerminada?.Invoke();
+        }
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> SinCredenciales = new Dictionary<string, string>();
+
+    /// <summary>La primera fila pendiente de cada entidad, si su entidad no está trabada y ya pasó su backoff.</summary>
+    private async Task<IReadOnlyList<FilaDeOutbox>> ElegirParaEnviarAsync(CancellationToken ct, bool ignorarBackoff,
+        Func<FilaDeOutbox, bool>? puede = null)
+    {
+        puede ??= f => sesion.PuedeEnviarFilaDe(f.Dueno);
         var sinEnviar = await db.ListarOutboxSinEnviarAsync(ct);   // ordenadas por Id: el orden en que se encolaron
         var ahora = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var elegidas = new List<FilaDeOutbox>();
@@ -183,7 +216,7 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         // Decisión 2 de la presidencia (el PO, 20/12/2026) — La anulación sale DESPUÉS de la original: mientras la
         // original esté pendiente, espera. En carta muerta, rechazada, enviada o fuera del teléfono, sale.
         var estadoPorClave = sinEnviar.ToDictionary(f => f.ClaveIdempotencia, f => f.Estado.ToString(), StringComparer.Ordinal);
-        foreach (var fila in sinEnviar.Where(f => sesion.PuedeEnviarFilaDe(f.Dueno)))
+        foreach (var fila in sinEnviar.Where(puede))
         {
             if (fila.Accion == AnulacionDeEnvio.Accion
                 && !AnulacionDeEnvio.PuedeSalir(estadoPorClave.GetValueOrDefault(AnulacionDeEnvio.OriginalDe(fila.ClaveIdempotencia))))
@@ -196,13 +229,19 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         return elegidas;
     }
 
-    private async Task<ResultadoDeEnvio?> EnviarAsync(FilaDeOutbox fila, CancellationToken ct)
+    /// <param name="credenciales">Sólo el trabajo de fondo: el token de la fila es la credencial del teléfono de su
+    /// dueño (null en modo Dispositivo), sin pasar por la sesión.</param>
+    /// <param name="credencialesRechazadas">Sólo el trabajo de fondo: los dueños cuya credencial el receptor rechazó.</param>
+    private async Task<ResultadoDeEnvio?> EnviarAsync(FilaDeOutbox fila, CancellationToken ct, IReadOnlyDictionary<string, string>? credenciales = null,
+        ISet<string>? credencialesRechazadas = null)
     {
         // Corrector E03 — La fila se eligió al principio de la pasada; la sesión pudo cambiar después (cierre, otra
         // cuenta). Justo antes de enviar se vuelve a validar el dueño y se toma SU token, juntos y bajo el cerrojo de la
         // sesión. Si ya no corresponde, la fila no sale ni cuenta un intento: espera a su dueño.
         string? token = null;
-        if (sesion.Actual.Modo != ModoDeSesion.Dispositivo)   // con cuenta: Api u Oidc (ADR-0002)
+        if (credenciales is not null)
+            token = credenciales.GetValueOrDefault(fila.Dueno);
+        else if (sesion.Actual.Modo != ModoDeSesion.Dispositivo)   // con cuenta: Api u Oidc (ADR-0002)
         {
             token = await sesion.ObtenerAccessTokenParaAsync(fila.Dueno, ct);
             if (token is null)
@@ -215,8 +254,26 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         _enviando[fila.ClaveIdempotencia] = fila.Dueno;
         await AvisarSiCambioAsync(ct, ClaveVisible(fila));
         TramoDeEnvio tramo;
-        try { tramo = await EnviarConSusFotosAsync(fila, token, ct); }
+        var credencialRechazada = false;
+        try
+        {
+            // El PO, 21/12/2026, K3 1 — Con cuenta, el trabajo de fondo sube con la credencial del teléfono
+            // («Authorization: Equipo …»), nunca con el token de la sesión.
+            if (credenciales is not null && token is not null)
+                (tramo, credencialRechazada) = await EnviarConCredencialAsync(fila, token, ct);
+            else tramo = await EnviarConSusFotosAsync(fila, token, ct);
+        }
         catch { _enviando.TryRemove(fila.ClaveIdempotencia, out _); throw; }
+        if (credencialRechazada)
+        {
+            // K3 1 y K2-7 — Un 401 o un 403 a la credencial no es culpa de la fila: queda como estaba, pendiente, sin
+            // contar un intento ni ir a carta muerta. El trabajo de fondo olvida la credencial y avisa.
+            _enviando.TryRemove(fila.ClaveIdempotencia, out _);
+            credencialesRechazadas?.Add(fila.Dueno);
+            await AvisarSiCambioAsync(ct, ClaveVisible(fila));
+            Bitacora.Log($"outbox: {fila.ClaveIdempotencia} no sale ahora (el receptor rechazó la credencial del teléfono: {tramo.Detalle})");
+            return null;
+        }
         var (resultado, detalle) = tramo;
         // K2-7 — Un paquete incompleto no es una falla: no cuenta un intento. El detalle queda a la vista (Diagnóstico).
         if (EnvioConFotos.CuentaIntento(resultado)) fila.Intentos++;
@@ -286,6 +343,32 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         if (borradas > 0) Bitacora.Log($"cámara: {borradas} carpeta(s) enviada(s) hace más de {configuracion.DiasDeLoEnviado} día(s), borradas");
     }
 
+    /// <summary>
+    /// El PO, 21/12/2026, K3 1 — Lo mismo que <see cref="EnviarConSusFotosAsync"/>, con la credencial del teléfono en cada
+    /// pedido. Si el receptor contesta 401 o 403 a cualquiera de ellos, la credencial se revocó o venció.
+    /// </summary>
+    private async Task<(TramoDeEnvio Tramo, bool CredencialRechazada)> EnviarConCredencialAsync(FilaDeOutbox fila, string credencial, CancellationToken ct)
+    {
+        var rechazada = false;
+        TramoDeEnvio Mirar(TramoDeEnvio t)
+        {
+            if (PoliticaDelTrabajoDeFondo.CredencialRechazada(t.Codigo)) rechazada = true;
+            return t;
+        }
+        var ids = fila.Accion == ClienteDelReceptor.AccionCrearRespuesta ? EnvioConFotos.FotosDe(fila.Payload) : [];
+        if (ids.Count == 0) return (Mirar(await receptor.EnviarConCredencialAsync(fila, credencial, ct)), rechazada);
+        var tramo = await EnvioConFotos.EnviarAsync(
+            fila.ClaveIdempotencia, ids, fotos,
+            async c => Mirar(await receptor.EnviarConCredencialAsync(fila, credencial, c)),
+            async (id, jpeg, c) => Mirar(await receptor.EnviarFotoConCredencialAsync(fila.ClaveIdempotencia, id, jpeg, credencial, c)),
+            ct,
+            async (id, bytes, c) => await receptor.SubirReanudableConCredencialAsync(fotos, fila.ClaveIdempotencia, id,
+                AlmacenDeFotos.TipoDeFoto, bytes, credencial, c) is { } t ? Mirar(t) : null,
+            // Con la credencial rechazada, lo parcial no se descarta: la fila sigue pendiente.
+            (id, c) => rechazada ? Task.CompletedTask : receptor.DescartarSubidaConCredencialAsync(fila.ClaveIdempotencia, id, credencial, c));
+        return (tramo, rechazada);
+    }
+
     private async Task<TramoDeEnvio> EnviarConSusFotosAsync(FilaDeOutbox fila, string? token, CancellationToken ct)
     {
         var ids = fila.Accion == ClienteDelReceptor.AccionCrearRespuesta ? EnvioConFotos.FotosDe(fila.Payload) : [];
@@ -309,13 +392,28 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
         // P4 — Sólo las filas del dueño visible: las de otra identidad no se muestran.
         var conteo = await db.ContarOutboxDeAsync(sesion.DuenoVisible, ct);
         var enviando = EnviandoDe(sesion.DuenoVisible);
-        if ((conteo.Pendientes, conteo.Rechazadas, enviando) == _ultimoConteo && claves is null) return conteo;
+        var (otros, fondo) = await OtrosYSegundoPlanoAsync(ct);
+        if ((conteo.Pendientes, conteo.Rechazadas, enviando, otros, fondo) == _ultimoConteo && claves is null) return conteo;
         if ((conteo.Pendientes, conteo.Rechazadas) != (_ultimoConteo.Item1, _ultimoConteo.Item2))
             ConteoCambiado?.Invoke(conteo.Pendientes, conteo.Rechazadas);
-        _ultimoConteo = (conteo.Pendientes, conteo.Rechazadas, enviando);
-        // Puente 2.5.0 — «enviando» y «claves» son campos opcionales nuevos (cambio menor).
-        emisor.Emitir("outbox.changed", new { pendientes = conteo.Pendientes, rechazadas = conteo.Rechazadas, enviando, claves = claves ?? [] });
+        _ultimoConteo = (conteo.Pendientes, conteo.Rechazadas, enviando, otros, fondo);
+        // Puente 2.5.0 — «enviando» y «claves» son campos opcionales nuevos (cambio menor). Puente 2.9.0 — «otrosDuenos»
+        // (K3 4) y «segundoPlano» (K2-6), también opcionales.
+        emisor.Emitir("outbox.changed", new
+        {
+            pendientes = conteo.Pendientes, rechazadas = conteo.Rechazadas, enviando, claves = claves ?? [], otrosDuenos = otros, segundoPlano = fondo
+        });
         return conteo;
+    }
+
+    /// <summary>
+    /// Puente 2.9.0 — Las filas pendientes de otros dueños (K3 4, sin datos de ellas) y lo que hace el trabajo de fondo
+    /// con las del dueño visible (K2-6): los dos campos nuevos de outbox.status y outbox.changed.
+    /// </summary>
+    public async Task<(int OtrosDuenos, string SegundoPlano)> OtrosYSegundoPlanoAsync(CancellationToken ct)
+    {
+        var otros = await db.ContarPendientesDeOtrosAsync(sesion.DuenoVisible, ct);
+        return (otros, PoliticaDelTrabajoDeFondo.Texto(await segundoPlano.DecisionAsync(sesion.DuenoVisible, ct)));
     }
 
     /// <summary>P4 — La clave de la fila va en outbox.changed sólo si la fila es del dueño visible.</summary>
@@ -432,4 +530,8 @@ public sealed class SincronizadorDelOutbox(IDb db, ClienteDelReceptor receptor, 
 }
 
 /// <summary>Lo que dejó una pasada del sincronizador: filas aceptadas y conteo visible después.</summary>
-public sealed record ResultadoDePasada(int Enviadas, int Pendientes, int Rechazadas);
+public sealed record ResultadoDePasada(int Enviadas, int Pendientes, int Rechazadas)
+{
+    /// <summary>El PO, 21/12/2026, K3 1 — Los dueños cuya credencial del teléfono rechazó el receptor (401 o 403).</summary>
+    public IReadOnlyCollection<string> CredencialesRechazadas { get; init; } = [];
+}

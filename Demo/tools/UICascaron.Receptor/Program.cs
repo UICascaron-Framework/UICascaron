@@ -120,7 +120,7 @@ internal static class Ayuda
                               [--referencias referencias] [--configuracion configuracion] [--ahora 2026-12-01T00:00:00Z]
                               [--paquete-completo true|false] [--trabado-horas 48] [--parte-max-kib 5120]
                               [--reanudable-max-mib 2048]
-                              [--ingreso-api <cuentas.json> [--formas-de-alta codigo]
+                              [--ingreso-api <cuentas.json> [--formas-de-alta codigo] [--credencial-dias 180]
                                | --oidc-emisor <url> [--oidc-audiencia fc-receptor] [--oidc-ca <ca.crt>]]
           uicascaron-receptor cuenta-nueva --cuentas <cuentas.json> --usuario <usuario> [--nombre <nombre visible>]
                                            [--clave <clave>]
@@ -163,6 +163,10 @@ internal static class Ayuda
           --clave-minima    con --ingreso-api, el largo mínimo de la clave nueva al canjear un código (15 por
                           defecto, NIST SP 800-63B-4 §3.1.1.2; 8 sólo si la clave va junto con otro factor). Vuelve
                           en el 400 {"error":"clave-corta","minimo":N}
+          --credencial-dias con --ingreso-api, los días sin uso tras los que la credencial del teléfono deja de
+                          servir (180 por defecto). La pide una sesión con cuenta en POST /sesion/credencial-de-equipo
+                          {"equipo":"<id>"}; va como «Authorization: Equipo <credencial>» y sirve sólo para subir
+                          (POST /respuestas, fotos y adjuntos, subida por partes y cierre); en otro punto, 403
           --oidc-emisor   valida el JWT de un emisor OIDC (-p:FcIngreso=Oidc; sin verificar en la demo). Excluyente
                           con --ingreso-api
 
@@ -180,8 +184,9 @@ internal static class Ayuda
           el archivo guarda sólo su hash. Un código nuevo anula el anterior. Al canjearlo, la persona elige su clave.
           «cuenta-reseteo» borra la clave, sube la generación (las sesiones abiertas dejan de servir) e imprime un
           código nuevo; el id no cambia, así que lo pendiente en el teléfono sale al volver a entrar.
-          «cuenta-equipos» lista los ingresos (forma clave o codigo, fecha y equipo). «cuenta-revocar» hace que los
-          tokens de ese equipo dejen de servir. El receptor en marcha relee el archivo cuando cambia.
+          «cuenta-equipos» lista los ingresos (forma clave o codigo, fecha y equipo) y las credenciales de los
+          equipos con su último uso. «cuenta-revocar» hace que los tokens y la credencial de ese equipo dejen de
+          servir; «cuenta-reseteo», los de todos. El receptor en marcha relee el archivo cuando cambia.
         Para producción, la API del producto tiene que emitir, vencer, revocar y limitar sus tokens por su cuenta
         (ADR-0002 §5); este receptor sólo muestra el contrato del lado del teléfono.
         """;

@@ -91,7 +91,7 @@ public class PuertaDelDesbloqueoTests
         Assert.Multiple(() =>
         {
             Assert.That(CatalogoDeCapacidades.Buscar("auth.session")!.Version.ToString(), Is.EqualTo("2.1.0"));
-            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.8.0"));
+            Assert.That(ContratoDelPuente.Version.ToString(), Is.EqualTo("2.9.0"));
             Assert.That(PiezasDeAutenticacion.SesionPorPiezas.ToString(), Is.EqualTo("2.0.0"));
         });
     }

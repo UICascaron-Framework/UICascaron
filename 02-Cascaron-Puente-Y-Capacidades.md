@@ -377,6 +377,30 @@ La página guarda y muestra: el comportamiento de cada ajuste (tema, red, envío
 
 **El simulador del navegador** informa 2.7.0, con `config.get` y `config.set` contra el esquema de la demo en memoria;
 `?acceso=cerrada` cierra la configuración.
+### 2.13 El puente 2.9.0: el trabajo de fondo de la bandeja
+
+El puente 2.9.0 suma, sobre el 2.8.0 (la anulación de §2.8.1 en 2.7.0 y la primera entrada de FC-TEM-07 §2.4.1.1
+en 2.8.0), dos campos opcionales a un método y a un evento, dos métodos y una entrada
+del catálogo, y no cambia ninguno de los que había: es un **cambio menor** por §2.6. Un cascarón anterior no manda los
+campos nuevos y contesta `MetodoInexistente` a `notifications.*`; el contenido pregunta antes por la capacidad
+`notifications.local` (§2.5).
+
+| Método o evento | Parámetros | Respuesta | Para qué |
+| --- | --- | --- | --- |
+| `outbox.status`, `outbox.changed` | — | `otrosDuenos?`, `segundoPlano?` | Las filas pendientes de otros dueños del teléfono, sin datos de ellas (el PO, 21/12/2026, K3 4), y qué hace el trabajo de fondo con las del dueño visible: `envia`, `avisa` o `apagado` (ADR-0004, K2-6) |
+| `notifications.status` | — | `{permitidas}` | Si el sistema deja publicar avisos. Sin ellos, la app y Diagnóstico muestran «sin avisos» (ADR-0004, regla 6) |
+| `notifications.request` | — | `{permitidas}` | Pide el permiso en el uso, con el motivo antes, como `camera.capture` (§2.9). Negado o negado para siempre: `false` |
+
+**Entrada del catálogo.** `notifications.local` 1.0.0 declara `android.permission.POST_NOTIFICATIONS`.
+
+**El trabajo de fondo.** Un solo `JobService` por app, que el `JobScheduler` corre con la red de la clave administrada
+`sync.segundoPlano` (`cualquiera`: cualquier red; `wifi`: red no medida; `apagado`: no envía y sólo avisa, el valor de la demo),
+persistido con `RECEIVE_BOOT_COMPLETED`. Se programa mientras haya filas pendientes, con el ajuste encendido o apagado (K2-6). En
+`Dispositivo` envía; con cuenta pide la credencial del teléfono por dueño (K3 1) y, sin ella, publica «hay N pendientes:
+abrí la app» si hay permiso. Guarda la hora de su última corrida, que muestra Diagnóstico. No es una garantía de
+entrega: en Doze no corre.
+
+**El simulador del navegador** informa 2.9.0, con `otrosDuenos: 0`, `segundoPlano: "avisa"` y `permitidas: false`.
 
 ## 3. Aplicación por escenario
 
