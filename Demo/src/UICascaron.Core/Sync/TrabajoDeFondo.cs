@@ -87,14 +87,24 @@ public static class PoliticaDelTrabajoDeFondo
     /// <summary>Regla 6 — La marca de Diagnóstico y de la app cuando el sistema no deja publicar avisos.</summary>
     public const string SinAvisos = "sin avisos";
 
+    /// <summary>La marca del ingreso cuando no hay cuenta (modo Dispositivo): el permiso se pide una vez por instalación.</summary>
+    public const string IngresoSinCuenta = "instalacion";
+
+    /// <summary>La marca del ingreso vigente: la que la sesión guarda en cada ingreso con cuenta; sin ella, la instalación.</summary>
+    public static string MarcaDelIngreso(string? guardada) => string.IsNullOrEmpty(guardada) ? IngresoSinCuenta : guardada;
+
     /// <summary>
     /// D4 — El permiso de avisos se pide por el estado, no por el cambio del ajuste: con <c>sync.segundoPlano</c>
-    /// encendido y sin permiso, una vez por proceso y con una pantalla al frente (el motivo y el diálogo la necesitan).
-    /// Vale también cuando el ajuste ya viene encendido al arrancar o al ingresar, donde el ajuste no cambia y el
-    /// aviso de <see cref="UICascaron.Core.Auth.CredencialDelTelefono.HayQueRevisarlaAlCambiarElAjuste"/> no salta.
+    /// encendido, sin permiso y con una pantalla al frente (el motivo y el diálogo la necesitan). Vale también cuando
+    /// el ajuste ya viene encendido al arrancar o al ingresar, donde el ajuste no cambia y el aviso de
+    /// <see cref="UICascaron.Core.Auth.CredencialDelTelefono.HayQueRevisarlaAlCambiarElAjuste"/> no salta.
+    /// Cuántas veces: una por ingreso con cuenta, o una por instalación sin cuenta (<paramref name="pedidoEn"/> es la
+    /// marca del ingreso en que se pidió, guardada). Después de «Ahora no» no se vuelve a pedir solo hasta el próximo
+    /// ingreso. Nunca cuando el sistema ya lo bloqueó (<paramref name="bloqueadas"/>): se pidió antes y el sistema ya no
+    /// muestra el diálogo. El contenido igual puede pedirlo con notifications.request.
     /// </summary>
-    public static bool HayQuePedirElPermisoDeAvisos(SegundoPlano ajuste, bool permitidas, bool yaSePidio, bool hayPantalla) =>
-        ajuste != SegundoPlano.Apagado && !permitidas && !yaSePidio && hayPantalla;
+    public static bool HayQuePedirElPermisoDeAvisos(SegundoPlano ajuste, bool permitidas, bool bloqueadas, string? pedidoEn, string ingreso, bool hayPantalla) =>
+        ajuste != SegundoPlano.Apagado && !permitidas && !bloqueadas && hayPantalla && !string.Equals(pedidoEn, ingreso, StringComparison.Ordinal);
 
     /// <summary>K3 4 (el PO, 21/12/2026) — El diálogo al cerrar sesión con pendientes, que ofrece «enviar ahora».</summary>
     public const string TituloAntesDeCerrar = "Quedan envíos pendientes";

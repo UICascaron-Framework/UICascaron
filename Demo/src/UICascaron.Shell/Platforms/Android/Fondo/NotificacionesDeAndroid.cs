@@ -18,6 +18,18 @@ public sealed class NotificacionesDeAndroid : INotificacionesLocales
 
     public bool Permitidas => NotificationManagerCompat.From(Android.App.Application.Context)!.AreNotificationsEnabled();
 
+    /// <summary>Se mostró alguna vez el diálogo del sistema (Android 13 o más): sin eso, que no sugiera el motivo no dice nada.</summary>
+    private const string DialogoMostrado = "avisos.dialogoMostrado";
+
+    /// <summary>
+    /// D4 — Ya no se puede pedir: desde Android 13, se pidió antes y el sistema no sugiere el motivo (ShouldShowRationale
+    /// da false después de la segunda negativa, y también antes del primer pedido: por eso la marca). Antes de Android
+    /// 13 no hay diálogo: si están apagadas, sólo se encienden en Ajustes. En el hilo principal.
+    /// </summary>
+    public bool BloqueadasPorElSistema =>
+        !Permitidas && (!OperatingSystem.IsAndroidVersionAtLeast(33)
+                        || (Preferences.Default.Get(DialogoMostrado, false) && !Permissions.ShouldShowRationale<Permissions.PostNotifications>()));
+
     /// <summary>En el uso, con el motivo antes del diálogo del sistema cuando conviene, como la cámara (capítulo 02, §2.9).</summary>
     public async Task<bool> PedirAsync()
     {
@@ -28,6 +40,7 @@ public sealed class NotificacionesDeAndroid : INotificacionesLocales
         if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page is { } pagina
             && !await pagina.DisplayAlertAsync(PoliticaDelTrabajoDeFondo.TituloDelMotivo, PoliticaDelTrabajoDeFondo.Motivo, "Continuar", "Ahora no"))
             return false;
+        if (OperatingSystem.IsAndroidVersionAtLeast(33)) Preferences.Default.Set(DialogoMostrado, true);
         var estado = await Permissions.RequestAsync<Permissions.PostNotifications>();
         Bitacora.Log($"avisos: permiso → {estado}; habilitadas: {Permitidas}");
         return Permitidas;
