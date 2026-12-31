@@ -108,15 +108,35 @@ public class TrabajoDeFondoTests
         {
             Assert.That(CredencialDelTelefono.HayQueRevisarlaAlCambiarElAjuste(SegundoPlano.Cualquiera, SegundoPlano.Cualquiera), Is.False,
                 "el aviso por el cambio no salta: por eso no puede colgar de él");
-            Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(SegundoPlano.Cualquiera, permitidas: false, yaSePidio: false, hayPantalla: true), Is.True);
-            Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(SegundoPlano.Wifi, permitidas: false, yaSePidio: false, hayPantalla: true), Is.True);
+            Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(SegundoPlano.Cualquiera, permitidas: false, bloqueadas: false, pedidoEn: null, ingreso: "i1", hayPantalla: true), Is.True);
+            Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(SegundoPlano.Wifi, permitidas: false, bloqueadas: false, pedidoEn: null, ingreso: "i1", hayPantalla: true), Is.True);
         });
     }
 
-    [TestCase(SegundoPlano.Apagado, false, false, true, TestName = "Apagado: no se pide")]
-    [TestCase(SegundoPlano.Cualquiera, true, false, true, TestName = "Ya permitido: no se pide")]
-    [TestCase(SegundoPlano.Cualquiera, false, true, true, TestName = "Ya pedido en este proceso: no se repite")]
-    [TestCase(SegundoPlano.Cualquiera, false, false, false, TestName = "Sin pantalla (corrida sin actividad): no se pide")]
-    public void ElPermisoDeAvisosNoSePide(SegundoPlano ajuste, bool permitidas, bool yaSePidio, bool hayPantalla) =>
-        Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(ajuste, permitidas, yaSePidio, hayPantalla), Is.False);
+    [TestCase(SegundoPlano.Apagado, false, false, null, true, TestName = "Apagado: no se pide")]
+    [TestCase(SegundoPlano.Cualquiera, true, false, null, true, TestName = "Ya permitido: no se pide")]
+    [TestCase(SegundoPlano.Cualquiera, false, true, null, true, TestName = "El sistema lo bloqueó: no se pide")]
+    [TestCase(SegundoPlano.Cualquiera, false, false, "i1", true, TestName = "Ya pedido en este ingreso (también tras «Ahora no»): no se repite")]
+    [TestCase(SegundoPlano.Cualquiera, false, false, null, false, TestName = "Sin pantalla (corrida sin actividad): no se pide")]
+    public void ElPermisoDeAvisosNoSePide(SegundoPlano ajuste, bool permitidas, bool bloqueadas, string? pedidoEn, bool hayPantalla) =>
+        Assert.That(PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(ajuste, permitidas, bloqueadas, pedidoEn, "i1", hayPantalla), Is.False);
+
+    // D4 — Una vez por ingreso con cuenta: el arranque en frío con la misma sesión no
+    // vuelve a pedir, un ingreso nuevo sí. Sin cuenta, una vez por instalación.
+    [Test]
+    public void ElPermisoDeAvisosSePideUnaVezPorIngreso()
+    {
+        bool Pedir(string? pedidoEn, string ingreso) =>
+            PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(SegundoPlano.Cualquiera, permitidas: false, bloqueadas: false, pedidoEn, ingreso, hayPantalla: true);
+        var sinCuenta = PoliticaDelTrabajoDeFondo.MarcaDelIngreso(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Pedir(null, "i1"), Is.True, "primer ingreso: se pide");
+            Assert.That(Pedir("i1", "i1"), Is.False, "mismo ingreso, otro arranque: no");
+            Assert.That(Pedir("i1", "i2"), Is.True, "ingreso nuevo: se pide otra vez");
+            Assert.That(sinCuenta, Is.EqualTo(PoliticaDelTrabajoDeFondo.MarcaDelIngreso("")));
+            Assert.That(Pedir(null, sinCuenta), Is.True, "sin cuenta, la primera vez: se pide");
+            Assert.That(Pedir(sinCuenta, sinCuenta), Is.False, "sin cuenta, después: nunca más solo");
+        });
+    }
 }

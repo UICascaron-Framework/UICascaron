@@ -37,6 +37,9 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
     private const string ClaveSub = "sesion.sub";
     private const string ClaveDueno = "sesion.dueno";
     private const string ClaveUsuario = "sesion.usuario";
+
+    /// <summary>D4 — Una marca nueva en cada ingreso con cuenta: el permiso de avisos se pide una vez por ingreso.</summary>
+    public const string ClaveIngreso = "sesion.ingreso";
     private const string ClaveDesbloqueo = "sesion.desbloqueo";
     // Antes de la pieza A, el desbloqueo con cuenta era opcional y sellaba el refresh directo con la clave del sistema.
     // Ese formato no se abre más: si aparece al arrancar, se borra y se pide la cuenta.
@@ -562,6 +565,7 @@ public sealed class SesionDelUsuario : ISesionDelUsuario
             await _db.EscribirConfiguracionAsync(ClaveSub, sub, ct).ConfigureAwait(false);
             await _db.EscribirConfiguracionAsync(ClaveDueno, _dueno, ct).ConfigureAwait(false);
             await _db.EscribirConfiguracionAsync(ClaveUsuario, usuario ?? "", ct).ConfigureAwait(false);
+            await _db.EscribirConfiguracionAsync(ClaveIngreso, Guid.NewGuid().ToString("N"), ct).ConfigureAwait(false);
             Guardar(tokens);
         }
         finally

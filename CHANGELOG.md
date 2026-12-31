@@ -13,6 +13,18 @@ Los pasos para llevar cada versión a una app ya generada están en la wiki,
 
 ## Sin publicar
 
+### El permiso de avisos se pide una vez por ingreso (D4, notifications.local 1.0.0)
+- Antes el cascarón lo pedía una vez por proceso: con cuenta y sin desbloqueo volvía a pedirlo en cada arranque en
+  frío, y también después de «Ahora no» o de que el sistema lo bloqueara.
+- Ahora lo pide una vez por ingreso con cuenta, o una vez por instalación sin cuenta. La sesión guarda una marca nueva
+  en cada ingreso (`sesion.ingreso`) y el trabajo de fondo guarda en qué ingreso lo pidió (`avisos.pedidoEn`), antes
+  del diálogo. Después de «Ahora no» no lo vuelve a pedir solo hasta el próximo ingreso. Un arranque en frío que
+  desbloquea la misma sesión (`FC_DESBLOQUEO=Sistema`) no es un ingreso nuevo.
+- Nunca lo pide cuando el sistema ya lo bloqueó: desde Android 13, se pidió antes y el sistema no sugiere el motivo;
+  antes de Android 13, los avisos apagados sólo se encienden en Ajustes (`INotificacionesLocales.BloqueadasPorElSistema`).
+- La regla sigue en `PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos`, con sus pruebas en Core.Tests. El
+  contenido puede pedirlo cuando quiera con `notifications.request`, con el motivo antes: el puente no cambia.
+
 ### El permiso de avisos se pide con el ajuste ya encendido (D4, notifications.local 1.0.0)
 - Con una instalación limpia, la app nunca pedía `POST_NOTIFICATIONS` en Android 13 o más: el permiso sólo se pedía
   por `notifications.request` del puente, y ningún contenido lo llamaba. Sin permiso, el aviso «hay N pendientes» del

@@ -19,6 +19,12 @@ public interface INotificacionesLocales
     /// <summary>¿El sistema deja publicar avisos? Desde Android 13 hace falta el permiso POST_NOTIFICATIONS.</summary>
     bool Permitidas { get; }
 
+    /// <summary>
+    /// ¿El sistema ya no muestra el diálogo del permiso? Desde Android 13: se pidió antes y el sistema no sugiere el
+    /// motivo (la persona lo negó dos veces). Antes de Android 13 no hay diálogo: sin avisos, sólo se encienden en Ajustes.
+    /// </summary>
+    bool BloqueadasPorElSistema { get; }
+
     /// <summary>Pide el permiso en el uso, con el motivo antes (capítulo 02, §2.9). Devuelve si quedó permitido.</summary>
     Task<bool> PedirAsync();
 
@@ -37,6 +43,7 @@ public sealed class ProgramadorSinFondo : IProgramadorDelTrabajoDeFondo
 public sealed class NotificacionesSinSoporte : INotificacionesLocales
 {
     public bool Permitidas => false;
+    public bool BloqueadasPorElSistema => true;
     public Task<bool> PedirAsync() => Task.FromResult(false);
     public void AvisarPendientes(int pendientes) { }
 }
@@ -156,28 +163,49 @@ public sealed class TrabajoDeFondo(
         }
     }
 
-    private int _permisoPedido;
+    /// <summary>La marca del ingreso en que se pidió el permiso de avisos (D4): uno por ingreso, o por instalación sin cuenta.</summary>
+    public const string ClaveDelPermisoPedido = "avisos.pedidoEn";
+
+    private int _pidiendo;
 
     /// <summary>
     /// D4 — Pide el permiso de avisos (con el motivo antes, <see cref="INotificacionesLocales.PedirAsync"/>) si el ajuste
-    /// está encendido y falta: una vez por proceso y sólo con una pantalla al frente. Sin esperar: el diálogo espera al
-    /// usuario y la reprogramación no. Antes nada lo pedía fuera del puente (notifications.request).
+    /// está encendido y falta, sólo con una pantalla al frente: una vez por ingreso con cuenta (una por instalación sin
+    /// cuenta) y nunca si el sistema ya lo bloqueó (<see cref="PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos"/>).
+    /// La marca se guarda antes del diálogo: «Ahora no», o un proceso que muere con el diálogo abierto, no lo repite
+    /// hasta el próximo ingreso. Sin esperar: el diálogo espera al usuario y la reprogramación no.
     /// </summary>
     public async Task AsegurarPermisoDeAvisosAsync()
     {
+        if (Interlocked.Exchange(ref _pidiendo, 1) == 1) return;
         try
         {
             var hayPantalla = Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page is not null;
-            if (!PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(estado.Ajuste, avisos.Permitidas, Volatile.Read(ref _permisoPedido) == 1, hayPantalla)
-                || Interlocked.Exchange(ref _permisoPedido, 1) == 1) return;
-            Bitacora.Log("avisos: se pide el permiso (ajuste encendido, sin permiso)");
+            if (estado.Ajuste == SegundoPlano.Apagado || avisos.Permitidas || !hayPantalla) return;
+            var ingreso = PoliticaDelTrabajoDeFondo.MarcaDelIngreso(await db.LeerConfiguracionAsync(UICascaron.Shell.Auth.SesionDelUsuario.ClaveIngreso));
+            var pedidoEn = await db.LeerConfiguracionAsync(ClaveDelPermisoPedido);
+            var bloqueadas = await MainThread.InvokeOnMainThreadAsync(() => avisos.BloqueadasPorElSistema);
+            if (!PoliticaDelTrabajoDeFondo.HayQuePedirElPermisoDeAvisos(estado.Ajuste, avisos.Permitidas, bloqueadas, pedidoEn, ingreso, hayPantalla))
+            {
+                if (bloqueadas && !string.Equals(pedidoEn, ingreso, StringComparison.Ordinal))
+                {
+                    await db.EscribirConfiguracionAsync(ClaveDelPermisoPedido, ingreso);
+                    Bitacora.Log("avisos: el sistema bloqueó el permiso; no se pide");
+                }
+                return;
+            }
+            await db.EscribirConfiguracionAsync(ClaveDelPermisoPedido, ingreso);
+            Bitacora.Log("avisos: se pide el permiso (ajuste encendido, sin permiso, primera vez en este ingreso)");
             var permitidas = await MainThread.InvokeOnMainThreadAsync(avisos.PedirAsync);
             Bitacora.Log($"avisos: permitidas = {permitidas}");
         }
         catch (Exception ex)
         {
-            Interlocked.Exchange(ref _permisoPedido, 0);
             Bitacora.Error("avisos: no se pudo pedir el permiso", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _pidiendo, 0);
         }
     }
 
